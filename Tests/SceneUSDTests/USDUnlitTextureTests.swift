@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 import SceneCore
 import SceneFormats
@@ -70,4 +71,44 @@ import SceneUSD
         surface.descriptor = original
         #expect(throws: SceneFormatError.self) { try USDSceneEncoder().encodeScene(source) }
     }
+    @Test(arguments: [Float(0), 0.5, -2])
+    func textureScaleOffsetPreservesSampling(verticalScale: Float) throws {
+        let source = scene(mode: .blend)
+        let surface = try material(source)
+        var transform = Matrix4x4.identity
+        transform[0,0] = 2
+        transform[1,1] = verticalScale
+        transform[0,3] = 0.25
+        transform[1,3] = -0.125
+        surface.diffuse.contentsTransform = transform
+        let encoder = USDSceneEncoder(encoding: .usdz)
+        let bytes = try encoder.encodeScene(source)
+        let archive = try USDZArchive(bytes)
+        let stage = try USDStage(archive: archive)
+        let shader = try #require(stage.traverse().first { $0.name == "DiffuseTextureTransform" })
+        #expect(shader[property: "inputs:scale"]?.value == .tuple([.number("2.0"), .number(String(verticalScale))]))
+        let usdOffset = 1 - verticalScale + 0.125
+        #expect(shader[property: "inputs:translation"]?.value == .tuple([.number("0.25"), .number(String(usdOffset))]))
+        for v in [Float(-1), 0, 0.25, 1, 2] {
+            let engine = transform.transformPoint(SIMD3(0.5,v,0))
+            let usdV = (1-v) * verticalScale + usdOffset
+            #expect(abs(usdV - (1-engine.y)) < 0.00001)
+        }
+        let restored = try USDSceneDecoder().decodeScene(bytes)
+        #expect(try material(restored).diffuse.contentsTransform == transform)
+        #expect(try material(restored).diffuse.contents == .texture(.image(image)))
+        let again = try USDSceneDecoder().decodeScene(encoder.encodeScene(restored))
+        #expect(try material(again).descriptor == material(restored).descriptor)
+        let layer = try #require(archive.defaultLayer)
+        for extra in ["float inputs:rotation = 45", "float2 inputs:scale.connect = </Unknown.outputs:result>"] {
+            let text = String(decoding: layer.data, as: UTF8.self)
+                .replacingOccurrences(of: "uniform token info:id = \"UsdTransform2d\"", with: "uniform token info:id = \"UsdTransform2d\"\n" + extra)
+            let invalid = try USDZArchive(entries: [.init(path: layer.path, data: Array(text.utf8))] + archive.entries.dropFirst()).encoded()
+            #expect(throws: SceneFormatError.self) { try USDSceneDecoder().decodeScene(invalid) }
+        }
+        surface.descriptor.lightingModel = .physicallyBased
+        surface.descriptor.emission = .texture(.image(image))
+        #expect(throws: SceneFormatError.self) { try encoder.encodeScene(source) }
+    }
+
 }
