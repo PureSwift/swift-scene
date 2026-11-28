@@ -150,6 +150,11 @@ struct USDMaterialReader {
             guard ior == 1.5 else { throw .unsupported("USD textured material IOR") }
             result.ambientOcclusion = try self.texture(shader, slot: .occlusion).property
         }
+        if result.diffuse.contentsTransform != .identity {
+            for other in [result.emission, result.normal, result.metalness, result.roughness, result.ambientOcclusion] {
+                if case .texture = other.contents { throw .unsupported("USD diffuse UV transform with other texture maps") }
+            }
+        }
         return result
     }
 }
