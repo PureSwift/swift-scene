@@ -73,7 +73,29 @@ extension USDMaterialReader {
         }
         let uvPath = try target(st)
         guard uvPath.hasSuffix(".outputs:result") else { throw .unsupported("USD texture coordinate output") }
-        let reader = try activePrim(at: String(uvPath.dropLast(".outputs:result".count)), type: "Shader")
+        var reader = try activePrim(at: String(uvPath.dropLast(".outputs:result".count)), type: "Shader")
+        var uvTransform = Matrix4x4.identity
+        if try USDRead.attribute(reader, "info:id", types: ["token"]) == .string("UsdTransform2d") {
+            guard slot == .diffuse || slot == .unlit else { throw .unsupported("USD transforms currently require diffuse-only texturing") }
+            let allowed: Set<String> = ["info:id", "inputs:in.connect", "inputs:scale", "inputs:translation", "inputs:rotation", "outputs:result"]
+            guard reader.properties.allSatisfy({ allowed.contains($0.name) }),
+                  try USDRead.scalar(USDRead.attribute(reader, "inputs:rotation", types: ["float"]) ?? .number("0")) == 0 else {
+                throw .unsupported("USD texture rotation or transform graph")
+            }
+            let scale = try USDRead.tuple(USDRead.attribute(reader, "inputs:scale", types: ["float2"]) ??
+                .tuple([.number("1"), .number("1")]), count: 2)
+            let translation = try USDRead.tuple(USDRead.attribute(reader, "inputs:translation", types: ["float2"]) ??
+                .tuple([.number("0"), .number("0")]), count: 2)
+            uvTransform[0,0] = scale[0]; uvTransform[1,1] = scale[1]
+            uvTransform[0,3] = translation[0]; uvTransform[1,3] = 1 - scale[1] - translation[1]
+            guard uvTransform.columnMajorElements.allSatisfy(\.isFinite),
+                  let input = try USDRead.attribute(reader, "inputs:in.connect", types: ["float2"]) else {
+                throw USDRead.invalid("Invalid USD UV transform input")
+            }
+            let path = try target(input)
+            guard path.hasSuffix(".outputs:result") else { throw .unsupported("USD UV transform source") }
+            reader = try activePrim(at: String(path.dropLast(".outputs:result".count)), type: "Shader")
+        }
         guard try USDRead.attribute(reader, "info:id", types: ["token"]) == .string("UsdPrimvarReader_float2"),
               try USDRead.attribute(reader, "inputs:varname", types: ["string", "token"]) == .string("st"),
               reader.properties.allSatisfy({ ["info:id", "inputs:varname", "outputs:result"].contains($0.name) }) else {
@@ -123,6 +145,7 @@ extension USDMaterialReader {
             }
         }
         var property = MaterialProperty.texture(.image(image))
+        property.contentsTransform = uvTransform
         if slot == .normal { property.intensity = normalStrength }
         if slot == .occlusion { property.intensity = scaleValues[0] }
         property.sampler.wrapS = try wrap(texture, name: "inputs:wrapS")
