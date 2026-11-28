@@ -170,7 +170,12 @@ private struct USDSceneWriter {
                 guard mesh.stream(.textureCoordinate(0)) != nil else { throw USDRead.invalid("USDZ textured mesh requires UV0") }
                 var property = material.diffuse
                 property.intensity = 1
-                texture = try USDTextureExport(property)
+                if property.contentsTransform != .identity {
+                    for other in [material.emission, material.normal, material.metalness, material.roughness, material.ambientOcclusion] {
+                        if case .texture = other.contents { throw .unsupported("USD diffuse UV transform with other texture maps") }
+                    }
+                }
+                texture = try USDTextureExport(property, allowsTransform: true)
                 constants.diffuse = .color(SIMD4(repeating: 1))
                 constants.diffuse.intensity = material.diffuse.intensity
             }
@@ -345,12 +350,24 @@ private struct USDSceneWriter {
             line("float2 outputs:result", depth: depth + 1)
             line("}", depth: depth)
         }
+        var uvSource = "UVReader"
+        if texture.uvScale != SIMD2(repeating: 1) || texture.uvTranslation != .zero {
+            uvSource = name + "Transform"
+            line("def Shader \"\(uvSource)\"", depth: depth)
+            line("{", depth: depth)
+            line("uniform token info:id = \"UsdTransform2d\"", depth: depth + 1)
+            line("float2 inputs:in.connect = <\(materialPath)/UVReader.outputs:result>", depth: depth + 1)
+            line("float2 inputs:scale = \(tuple([texture.uvScale.x, texture.uvScale.y]))", depth: depth + 1)
+            line("float2 inputs:translation = \(tuple([texture.uvTranslation.x, texture.uvTranslation.y]))", depth: depth + 1)
+            line("float2 outputs:result", depth: depth + 1)
+            line("}", depth: depth)
+        }
         line("def Shader \"\(name)\"", depth: depth)
         line("{", depth: depth)
         line("uniform token info:id = \"UsdUVTexture\"", depth: depth + 1)
         line("asset inputs:file = @\(path)@", depth: depth + 1)
         line("token inputs:sourceColorSpace = \"\(colorSpace)\"", depth: depth + 1)
-        line("float2 inputs:st.connect = <\(materialPath)/UVReader.outputs:result>", depth: depth + 1)
+        line("float2 inputs:st.connect = <\(materialPath)/\(uvSource).outputs:result>", depth: depth + 1)
         line("token inputs:wrapS = \"\(texture.wrapS)\"", depth: depth + 1)
         line("token inputs:wrapT = \"\(texture.wrapT)\"", depth: depth + 1)
         line("float4 inputs:scale = \(tuple(scale))", depth: depth + 1)
