@@ -380,7 +380,14 @@ path jumps and duplicate records, and resolves spec kinds and field-set referenc
 Cyber Warrior’s 37 paths and 37 specs are covered by the fixture test. Variant,
 target and mapper paths remain unsupported.
 
-USDC value decoding and scene construction are not implemented yet;
+`USDCValueReader` decodes scalar booleans, integers, half/float/double values,
+strings, tokens, asset paths, 2–4 component vectors, enum metadata and value blocks.
+Inline and out-of-line values are tested against an independent OpenUSD fixture,
+including exact 64-bit integer values. Nonfinite numbers, invalid offsets and
+unsupported flags produce errors. Matrices, quaternions, arrays and compound values
+remain unsupported.
+
+USDC scene construction is not implemented yet;
 `USDSceneDecoder` still rejects Crate layers. Composition and general shading network
 evaluation also remain unimplemented. Structural inspection is not scene import.
 Apple SwiftUsd is not a dependency.
