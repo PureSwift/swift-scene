@@ -7,6 +7,12 @@ path = Path(__file__).with_name('scalar-values.usdc')
 stage = Usd.Stage.CreateNew(str(path))
 prim = stage.DefinePrim('/Values')
 for name, kind, value in [
+    ('indices', Sdf.ValueTypeNames.IntArray, list(range(64))),
+    ('unsignedIndices', Sdf.ValueTypeNames.UIntArray, [4294967295, 0, 2147483648] * 16),
+    ('smallIndices', Sdf.ValueTypeNames.IntArray, [-1, 2, -3]),
+    ('points', Sdf.ValueTypeNames.Point3fArray, [Gf.Vec3f(0.25, 0.5, 1), Gf.Vec3f(-1, 2, 3)]),
+    ('labels', Sdf.ValueTypeNames.TokenArray, ['one', 'two']),
+    ('emptyPoints', Sdf.ValueTypeNames.Point3fArray, []),
     ('matrix2', Sdf.ValueTypeNames.Matrix2d, Gf.Matrix2d(1.25, 2, 3, 4.5)),
     ('matrix3', Sdf.ValueTypeNames.Matrix3d, Gf.Matrix3d(1, 2, 3, 4, 5.25, 6, 7, 8, 9)),
     ('matrix4', Sdf.ValueTypeNames.Matrix4d, Gf.Matrix4d(1, 0, 0, 0, 0, 2, 0, 0, 0, 0, 3, 0, 4.25, 5.5, 6.75, 1)),
