@@ -66,3 +66,37 @@ import SceneUSD
         #expect(throws: SceneFormatError.self) { try asset.load() }
     }
 }
+
+@Suite struct USDComposedFileTests {
+    @Test func referencedAndSublayerFilesAreLoadedAndTrackedAsDependencies() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory.appendingPathComponent("lib"), withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let root = directory.appendingPathComponent("scene.usda")
+        let model = directory.appendingPathComponent("lib/model.usda")
+        let over = directory.appendingPathComponent("over.usda")
+        try Data("""
+        #usda 1.0
+        (subLayers = [@over.usda@] metersPerUnit = 1)
+        def "Thing" (references = @lib/model.usda@) {}
+        """.utf8).write(to: root)
+        try Data("""
+        #usda 1.0
+        (defaultPrim = "M")
+        def Mesh "M" {
+            point3f[] points = [(0,0,0), (1,0,0), (0,1,0)]
+            int[] faceVertexCounts = [3]
+            int[] faceVertexIndices = [0,1,2]
+            uniform token subdivisionScheme = "none"
+        }
+        """.utf8).write(to: model)
+        try Data("#usda 1.0\nover \"Thing\" { double3 xformOp:translate = (0, 5, 0) uniform token[] xformOpOrder = [\"xformOp:translate\"] }\n".utf8).write(to: over)
+        let file = SceneAssetFile(url: root, resourceDecoders: USDSceneDecoder().resourceFileDecoders)
+        let scene = try file.load()
+        let thing = try #require(scene.rootNode.children.first)
+        #expect(thing.geometry != nil)
+        #expect(abs(thing.worldPosition.y - 5) < 1e-4)
+        let tracked = Set(file.dependencies)
+        #expect(tracked.isSuperset(of: [root.standardizedFileURL, model.standardizedFileURL, over.standardizedFileURL]))
+    }
+}
