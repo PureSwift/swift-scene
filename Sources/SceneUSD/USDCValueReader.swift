@@ -1,15 +1,20 @@
 import SceneFormats
 
-/// Decodes Crate scalar and array values. List-op and dictionary values remain unsupported.
+/// Decodes Crate scalar and array values, token/path vectors and token/path list operations.
+/// List operations are applied to an empty weaker list, which is exact for a single standalone layer.
+/// Dictionary values remain unsupported.
 /// Format reference: OpenUSD v26.11 crateDataTypes.h and crateValueInliners.h.
 public struct USDCValueReader: Sendable {
     private let bytes: [UInt8]
     private let file: USDCFile
     private let dataEnd: Int
     private let maximumArrayElements: Int
+    private let paths: [String?]
 
-    public init(_ bytes: [UInt8], maximumArrayElements: Int = 4_000_000) throws(SceneFormatError) {
+    /// `paths` is the Crate path table (`USDCSpecTables.paths`); it is required to decode path values.
+    public init(_ bytes: [UInt8], paths: [String?] = [], maximumArrayElements: Int = 4_000_000) throws(SceneFormatError) {
         self.bytes = bytes
+        self.paths = paths
         self.maximumArrayElements = maximumArrayElements
         file = try USDCFile(bytes)
         dataEnd = file.sections.map(\.range.lowerBound).min() ?? 88
@@ -56,6 +61,9 @@ public struct USDCValueReader: Sendable {
             reader = USDCBinaryReader(bytes: bytes[offset..<dataEnd])
         }
         switch type {
+        case 32, 34, 40, 41:
+            guard !inline else { throw .malformed("USDC vector or list operation cannot be inline", offset: nil) }
+            return try decodeIndexed(type: type, reader: &reader)
         case 1:
             guard bits <= 1 else { throw .malformed("Invalid USDC boolean", offset: nil) }
             return .boolean(bits == 1)
@@ -128,6 +136,45 @@ public struct USDCValueReader: Sendable {
         default: throw .unsupported("USDC scalar type \(type)")
         }
     }
+    /// Token (32/41) and path (34/40) index vectors and list operations.
+    private func decodeIndexed(type: Int, reader: inout USDCBinaryReader) throws(SceneFormatError) -> USDValue {
+        let isPath = type == 34 || type == 40
+        func items(_ reader: inout USDCBinaryReader) throws(SceneFormatError) -> [USDValue] {
+            let count = try reader.count64()
+            guard count <= maximumArrayElements, count <= reader.remaining / 4 else {
+                throw .malformed("USDC index vector exceeds limits", offset: reader.offset)
+            }
+            var values: [USDValue] = []
+            for _ in 0..<count {
+                let index = Int(try reader.uint32())
+                if isPath {
+                    guard paths.indices.contains(index), let path = paths[index] else {
+                        throw .malformed("Invalid USDC path index", offset: nil)
+                    }
+                    values.append(.path(path))
+                } else {
+                    guard file.tokens.indices.contains(index) else { throw .malformed("Invalid USDC token index", offset: nil) }
+                    values.append(.string(file.tokens[index]))
+                }
+            }
+            return values
+        }
+        if type == 40 || type == 41 { return .array(try items(&reader)) }
+        let header = try reader.uint8()
+        guard header & 0x80 == 0 else { throw .malformed("Invalid USDC list operation header", offset: nil) }
+        var explicit: [USDValue] = [], added: [USDValue] = [], prepended: [USDValue] = [], appended: [USDValue] = []
+        if header & 0x02 != 0 { explicit = try items(&reader) }
+        if header & 0x04 != 0 { added = try items(&reader) }
+        if header & 0x08 != 0 { prepended = try items(&reader) }
+        if header & 0x10 != 0 { appended = try items(&reader) }
+        if header & 0x20 != 0 { _ = try items(&reader) } // Deleting from an empty list has no effect.
+        if header & 0x40 != 0 { _ = try items(&reader) } // Ordering an empty list has no effect.
+        if header & 0x01 != 0 { return .array(explicit) }
+        var result = prepended
+        for value in added + appended where !result.contains(value) { result.append(value) }
+        return .array(result)
+    }
+
     private func decodeArray(_ representation: UInt64) throws(SceneFormatError) -> USDValue {
         guard representation & 0x5f00_0000_0000_0000 == 0 else {
             throw .malformed("Invalid USDC array flags", offset: nil)
@@ -140,7 +187,7 @@ public struct USDCValueReader: Sendable {
         guard let stride = strides[type] else { throw .unsupported("USDC array element type \(type)") }
         let payload = representation & 0x0000_ffff_ffff_ffff
         let compressed = representation & 0x2000_0000_0000_0000 != 0
-        if compressed && (file.version.minor < 5 || ![3,4].contains(type)) {
+        if compressed && (file.version.minor < 5 || ![3,4,7,8,9].contains(type) || ([7,8,9].contains(type) && file.version.minor < 6)) {
             throw .unsupported("USDC compressed array element type \(type)")
         }
         if payload == 0 { return .array([]) }
@@ -153,6 +200,43 @@ public struct USDCValueReader: Sendable {
         }
         let count = try file.version.minor < 7 ? Int(reader.uint32()) : reader.count64()
         guard count <= maximumArrayElements else { throw .malformed("USDC array element limit exceeded", offset: offset) }
+        if compressed && count >= 16 && [7,8,9].contains(type) {
+            let code = try reader.uint8()
+            var lookup: [USDValue] = []
+            if code == 116 { // 't': scalar lookup table followed by compressed indices.
+                let size = Int(try reader.uint32())
+                guard size > 0, size <= maximumArrayElements, size <= reader.remaining / stride else {
+                    throw .malformed("Invalid USDC float lookup size", offset: reader.offset)
+                }
+                for _ in 0..<size {
+                    let value: Double
+                    switch type {
+                    case 7: value = Double(Float16(bitPattern: try reader.uint16()))
+                    case 8: value = Double(Float(bitPattern: try reader.uint32()))
+                    default: value = Double(bitPattern: try reader.uint64())
+                    }
+                    guard value.isFinite else { throw .unsupported("Nonfinite USDC numeric value") }
+                    lookup.append(.number(String(value)))
+                }
+            } else if code != 105 { // 'i': floating values represented by signed integers.
+                throw .malformed("Unknown USDC floating-point compression code", offset: reader.offset - 1)
+            }
+            let size = try reader.count64()
+            let integers = try USDCIntegerCoding.decode32(reader.read(size), count: count, maximumCount: maximumArrayElements)
+            var values: [USDValue] = []
+            for integer in integers {
+                if code == 116 {
+                    guard Int(integer) < lookup.count else { throw .malformed("USDC float lookup index out of bounds", offset: nil) }
+                    values.append(lookup[Int(integer)])
+                } else {
+                    let signed = Int32(bitPattern: integer)
+                    let value = type == 7 ? Double(Float16(signed)) : (type == 8 ? Double(Float(signed)) : Double(signed))
+                    guard value.isFinite else { throw .malformed("USDC compressed floating-point overflow", offset: nil) }
+                    values.append(.number(String(value)))
+                }
+            }
+            return .array(values)
+        }
         if compressed && count >= 16 {
             let size = try reader.count64()
             let values = try USDCIntegerCoding.decode32(reader.read(size), count: count, maximumCount: maximumArrayElements)
