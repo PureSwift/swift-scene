@@ -178,11 +178,11 @@ GLB export captures the current visible pose, hierarchy (including pivots), name
 submeshes, opacity and materials. PNG/JPEG textures are embedded as lossless PNG images using
 PureSwift/swift-png. Supported inputs include UV0/UV1, normal/occlusion/emissive maps, packed shared
 metallic-roughness maps, samplers, alpha modes, PBR factors and `KHR_materials_unlit`.
-Independent scale/offset on UV0 or UV1 uses `KHR_texture_transform` for diffuse, emission, normal,
+Independent scale/rotation/offset on UV0 or UV1 uses `KHR_texture_transform` for diffuse, emission, normal,
 occlusion and packed metallic/roughness maps, including negative and zero scales.
 GLB output declares the extension required, since no fallback UV set is authored. Import honors
 the extension's coordinate override and rotation in radians, applied after scale and before offset.
-GLB export still rejects rotation, shear and projective transforms.
+GLB export preserves rotations and reflections, including zero scales; shear and projective transforms are rejected.
 
 HDR emission uses `KHR_materials_emissive_strength`: export normalizes the core emissive RGB
 factor and stores its peak as strength; import restores HDR constants or texture multipliers.
@@ -362,7 +362,17 @@ Subdivision, other primvars, inherited primvars, skeletal deformation,
 non-default purposes and unsupported prim types throw. Both tools register the USD decoder and retain
 their import options across reloads. Viewer cameras and lights remain outside the USD unit/axis transform.
 Standalone USD image dependencies are watched for changes; USDZ watches its package. External USD layer references remain unsupported.
-USDC, composition and general shading network evaluation remain unimplemented.
+`USDCFile` provides pure-Swift structural inspection of Crate versions 0.4–0.8:
+bootstrap/version checks, bounded section-directory reads, LZ4 token decoding and
+string-table resolution. Token decompression defaults to a 64 MiB limit. The reader
+uses Apple’s `swift-binary-parsing` (`ParserSpan` and checked little-endian integer
+initializers), without native struct casts or OpenUSD dependencies.
+The Cyber Warrior fixture exercises its 0.8.0 section directory and 79-token table.
+The binary layout is referenced against [OpenUSD v26.11](https://github.com/PixarAnimationStudios/OpenUSD/blob/v26.11/pxr/usd/sdf/crateFile.cpp).
+
+USDC field, field-set, path, spec and value decoding are not implemented yet;
+`USDSceneDecoder` still rejects Crate layers. Composition and general shading network
+evaluation also remain unimplemented. Structural inspection is not scene import.
 Apple SwiftUsd is not a dependency.
 
 `USDSceneEncoder` exports the current visible pose to deterministic USDA or a USDZ with a
