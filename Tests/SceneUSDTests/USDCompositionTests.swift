@@ -3,7 +3,7 @@ import Testing
 import SceneFormats
 @testable import SceneUSD
 
-/// Sublayers, references and payloads, over USDA text and Crate layers.
+/// Sublayers, variants, references and payloads, over USDA text and Crate layers.
 @Suite struct USDCompositionTests {
     private struct Missing: Error {}
 
@@ -195,6 +195,124 @@ import SceneFormats
         #expect(throws: SceneFormatError.self) { try stage("#usda 1.0\ndef \"Top\" (references = @l39.usda@) {}", layers) }
     }
 
+    // MARK: Variants
+
+    private let variantBody = """
+    def Xform "Asset" (variants = { string look = "red" }) {
+        float base = 1
+        variantSet "look" = {
+            "red" { float base = 10 float color = 1 def "RedPart" {} }
+            "blue" { float base = 20 float color = 2 def "BluePart" { float inner = 2 } }
+        }
+    }
+    """
+
+    @Test func theSelectedVariantAppliesBelowLocalOpinions() throws {
+        let result = try stage("#usda 1.0\n" + variantBody)
+        #expect(value(result, "/Asset", "color") == .number("1"))
+        // The prim's own opinion is stronger than a variant's.
+        #expect(value(result, "/Asset", "base") == .number("1"))
+        #expect(result.prim(at: "/Asset")?.children.map(\.name) == ["RedPart"])
+        #expect(result.prim(at: "/Asset/RedPart")?.path == "/Asset/RedPart")
+        #expect(result.prim(at: "/Asset")?.metadata["variants"] == nil)
+        #expect(result.prim(at: "/Asset")?.metadata["variantSets"] == nil)
+    }
+
+    @Test func aStrongerSelectionPicksAVariantTheReferencedLayerDefines() throws {
+        let layers = ["m.usda": "#usda 1.0\n(defaultPrim = \"Asset\")\n" + variantBody]
+        let blue = try stage("""
+        #usda 1.0
+        def "Pick" (references = @m.usda@ variants = { string look = "blue" }) {}
+        """, layers)
+        #expect(value(blue, "/Pick", "color") == .number("2"))
+        #expect(value(blue, "/Pick/BluePart", "inner") == .number("2"))
+        #expect(blue.prim(at: "/Pick")?.children.map(\.name) == ["BluePart"])
+        // Without a stronger opinion the referenced prim's own selection stands.
+        let fallback = try stage("#usda 1.0\ndef \"Pick\" (references = @m.usda@) {}", layers)
+        #expect(value(fallback, "/Pick", "color") == .number("1"))
+        // A selection that names no variant, or an empty one, selects nothing.
+        for selection in ["green", ""] {
+            let none = try stage("#usda 1.0\ndef \"Pick\" (references = @m.usda@ variants = { string look = \"\(selection)\" }) {}", layers)
+            #expect(value(none, "/Pick", "color") == (selection.isEmpty ? .number("1") : nil))
+        }
+    }
+
+    @Test func aSelectionOnAChildPrimReachesAVariantSetInAReferencedLayer() throws {
+        let result = try stage("""
+        #usda 1.0
+        def "Asset" (references = @m.usda@) {
+            over "Body" (variants = { string size = "big" }) {}
+        }
+        """, ["m.usda": """
+        #usda 1.0
+        (defaultPrim = "Root")
+        def "Root" {
+            def Mesh "Body" {
+                variantSet "size" = { "big" { float scale = 2 } "small" { float scale = 1 } }
+            }
+        }
+        """])
+        #expect(value(result, "/Asset/Body", "scale") == .number("2"))
+    }
+
+    @Test func variantsNestAndCarryReferencesAndTargets() throws {
+        let result = try stage("""
+        #usda 1.0
+        def "A" (variants = { string outer = "one" }) {
+            def "Child" {}
+            variantSet "outer" = {
+                "one" (variants = { string inner = "x" }) {
+                    rel link = </A/Child>
+                    variantSet "inner" = { "x" { float depth = 2 } "y" { float depth = 3 } }
+                }
+                "two" { float other = 1 }
+            }
+        }
+        def "B" (variants = { string v = "r" }) {
+            variantSet "v" = { "r" (references = @lib.usda@</Lib>) { float local = 1 } }
+        }
+        """, ["lib.usda": "#usda 1.0\ndef \"Lib\" { float fromLib = 4 rel there = </Lib/Part> def \"Part\" {} }\n"])
+        #expect(value(result, "/A", "depth") == .number("2"))
+        #expect(value(result, "/A", "link") == .path("/A/Child"))
+        #expect(value(result, "/A", "other") == nil)
+        #expect(value(result, "/B", "local") == .number("1"))
+        #expect(value(result, "/B", "fromLib") == .number("4"))
+        #expect(value(result, "/B", "there") == .path("/B/Part"))
+    }
+
+    @Test func variantContentFromSublayersAndStrengthAmongArcs() throws {
+        let result = try stage("""
+        #usda 1.0
+        (subLayers = [@weak.usda@])
+        over "Asset" (variants = { string look = "blue" }) {}
+        """, ["weak.usda": "#usda 1.0\n" + variantBody])
+        #expect(value(result, "/Asset", "color") == .number("2"))
+        // A variant is stronger than a reference on the same prim.
+        let layered = try stage("""
+        #usda 1.0
+        def "P" (references = @r.usda@</R> variants = { string v = "a" }) {
+            variantSet "v" = { "a" { float x = 1 } }
+        }
+        """, ["r.usda": "#usda 1.0\ndef \"R\" { float x = 2 float y = 2 }\n"])
+        #expect(value(layered, "/P", "x") == .number("1"))
+        #expect(value(layered, "/P", "y") == .number("2"))
+    }
+
+    @Test func variantProblemsAreErrors() {
+        let bad = [
+            "def \"A\" { variantSet \"v\" = { \"a\" {} \"a\" {} } }",
+            "def \"A\" { variantSet \"v\" = { \"a\" {} } variantSet \"v\" = { \"b\" {} } }",
+            "def \"A\" { variantSet \"1v\" = { \"a\" {} } }",
+            "def \"A\" { variantSet \"v\" = { \"\" {} } }",
+            "def \"A\" { variantSet \"v\" = { \"a b\" {} } }",
+            "def \"A\" { variantSet \"v\" = { \"a\" { }",
+            // A variant that contains the prim that selects it.
+            "def \"A\" (variants = { string v = \"a\" }) { variantSet \"v\" = { \"a\" (references = </A>) {} } }"]
+        for text in bad {
+            #expect(throws: SceneFormatError.self, "\(text)") { try stage("#usda 1.0\n" + text) }
+        }
+    }
+
     // MARK: Crate layers
 
     private func bytes(_ name: String) throws -> [UInt8] {
@@ -235,6 +353,21 @@ import SceneFormats
         #expect(throws: SceneFormatError.self) { try USDStage(archive: package(root: "compose-conflict")) }
         let result = try USDStage(archive: package(root: "compose-explicit"))
         #expect(value(result, "/Asset", "look") == .array([.path("/Asset/Extra")]))
+    }
+
+    @Test func cratePackageSelectsVariantsThroughReferences() throws {
+        let archive = try USDZArchive(entries: [
+            .init(path: "variant-root.usdc", data: try bytes("variant-root")),
+            .init(path: "variant-model.usdc", data: try bytes("variant-model"))])
+        let result = try USDStage(archive: archive)
+        #expect(result.rootPrims.map(\.name) == ["Asset", "Plain"])
+        #expect(value(result, "/Asset", "color") == .number("2.0"))
+        #expect(result.prim(at: "/Asset")?.children.map(\.name) == ["Blue"])
+        #expect(value(result, "/Plain", "color") == .number("1.0"))
+        #expect(result.prim(at: "/Plain")?.children.map(\.name) == ["Red"])
+        // The model's own opinion is stronger than either variant's.
+        #expect(value(result, "/Asset", "base") == .number("1.0"))
+        #expect(result.prim(at: "/Asset")?.metadata["variants"] == nil)
     }
 
     @Test func crateReferencesNeedTheirLayers() throws {
