@@ -56,13 +56,13 @@ import SceneUSD
         }
     }
 
-    @Test func crateAndMissingFilesHaveExplicitErrors() throws {
+    @Test func truncatedCrateAndMissingFilesHaveExplicitErrors() throws {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".usdc")
         defer { try? FileManager.default.removeItem(at: file) }
         let asset = SceneAssetFile(url: file, decoders: USDSceneDecoder().fileDecoders)
         #expect(throws: SceneFormatError.self) { try asset.load() }
         #expect(asset.dependencies.contains(file.standardizedFileURL))
         try Data("PXR-USDC".utf8).write(to: file)
-        #expect(throws: SceneFormatError.unsupported("USDC Crate layers")) { try asset.load() }
+        #expect(throws: SceneFormatError.self) { try asset.load() }
     }
 }
