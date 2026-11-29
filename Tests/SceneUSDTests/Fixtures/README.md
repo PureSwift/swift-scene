@@ -55,5 +55,7 @@ integers, floating-point numbers, inline/out-of-line vectors and matrices, and
 half/float/double quaternions with distinct real and imaginary components. It also
 contains compressed signed/unsigned indices, small integer arrays, point vectors,
 token arrays and empty arrays, plus compressed half/float/double arrays in both
-integer and lookup-table modes. Tests decode its
+integer and lookup-table modes, and compressed 64-bit integer arrays.
+`structure-values.usdc` covers metadata dictionaries, connections and relationship targets, and
+`variants-values.usdc` a variant set, which the stage builder rejects. Tests decode its
 field values with the pure-Swift reader; no OpenUSD installation is needed to run them.
