@@ -1,20 +1,20 @@
 import SceneFormats
 
-/// Builds a static `USDStage` from a single Crate layer. Only definitions are supported; overrides, classes,
-/// composition arcs, variants, time samples and unrecognized spec fields are rejected rather than ignored.
-extension USDStage {
+/// Reads one Crate layer's specs, including overrides, classes and reference, payload and sublayer arcs.
+/// Inherits, specializes, variants, time samples and unrecognized spec fields are rejected rather than ignored.
+extension USDLayer {
     private static let crateCompositionFields: Set<String> = [
-        "references", "payload", "inheritPaths", "specializes", "variantSelection", "variantSetNames",
-        "variantChildren", "timeSamples", "subLayers", "subLayerOffsets", "clips", "relocates",
+        "inheritPaths", "specializes", "variantSelection", "variantSetNames",
+        "variantChildren", "timeSamples", "clips", "relocates",
         "instanceable", "connectionChildren", "targetChildren", "spline"
     ]
     /// Structural fields consumed by the builder rather than exposed as metadata.
     private static let crateStructuralFields: Set<String> = [
         "typeName", "specifier", "primChildren", "properties", "variability", "custom", "default",
-        "connectionPaths", "targetPaths", "rootPrimChildren"
+        "connectionPaths", "targetPaths", "rootPrimChildren", "references", "payload", "subLayers", "subLayerOffsets"
     ]
 
-    public init(crate bytes: [UInt8]) throws(SceneFormatError) {
+    init(crate bytes: [UInt8]) throws(SceneFormatError) {
         let tables = try USDCSpecTables(bytes)
         let reader = try USDCValueReader(bytes, paths: tables.paths)
         var specs: [String: [String: UInt64]] = [:]
@@ -53,6 +53,22 @@ extension USDStage {
             }
             return result
         }
+        /// A prim's reference or payload list operation, as the arcs it authors.
+        func arcs(_ fields: [String: UInt64], _ key: String) throws(SceneFormatError) -> [USDReference] {
+            guard let representation = fields[key] else { return [] }
+            var values: [USDValue]
+            switch try reader.decode(representation) {
+            case .array(let list): values = list
+            case let single: values = [single]
+            }
+            return try values.map { value throws(SceneFormatError) in
+                guard case .tuple(let parts) = value, parts.count == 2, case .asset(let asset) = parts[0],
+                      case .path(let prim) = parts[1] else {
+                    throw .malformed("Invalid USDC \(key) arc", offset: nil)
+                }
+                return USDReference(assetPath: asset, primPath: prim.isEmpty ? nil : prim)
+            }
+        }
         func property(_ name: String, in primPath: String) throws(SceneFormatError) -> [USDProperty] {
             let path = primPath + "." + name
             guard let fields = specs[path], let kind = kinds[path] else {
@@ -76,7 +92,8 @@ extension USDStage {
             let extra = try metadata(fields, at: path)
             switch kind {
             case .attribute:
-                guard let typeName = try token("typeName") else { throw .malformed("USDC attribute \(path) has no type", offset: nil) }
+                // An override of a weaker attribute may author only metadata or a value.
+                let typeName = try token("typeName")
                 var result: [USDProperty] = []
                 let value = try fields["default"].map { (representation) throws(SceneFormatError) in try reader.decode(representation) }
                 if value != nil || fields["connectionPaths"] == nil {
@@ -84,15 +101,19 @@ extension USDStage {
                                               variability: variability, value: value, metadata: extra))
                 }
                 if let connections = fields["connectionPaths"] {
-                    result.append(USDProperty(name: name + ".connect", kind: .attribute, typeName: typeName, isCustom: custom,
-                                              variability: variability, value: try reader.decode(connections),
-                                              metadata: value == nil ? extra : [:]))
+                    var connection = USDProperty(name: name + ".connect", kind: .attribute, typeName: typeName, isCustom: custom,
+                                                 variability: variability, value: try reader.decode(connections),
+                                                 metadata: value == nil ? extra : [:])
+                    connection.isListOpDelta = try !reader.listOpIsExplicit(connections)
+                    result.append(connection)
                 }
                 return result
             case .relationship:
                 let targets = try fields["targetPaths"].map { (representation) throws(SceneFormatError) in try reader.decode(representation) }
-                return [USDProperty(name: name, kind: .relationship, typeName: nil, isCustom: custom,
-                                    variability: variability, value: targets, metadata: extra)]
+                var relationship = USDProperty(name: name, kind: .relationship, typeName: nil, isCustom: custom,
+                                               variability: variability, value: targets, metadata: extra)
+                if let representation = fields["targetPaths"] { relationship.isListOpDelta = try !reader.listOpIsExplicit(representation) }
+                return [relationship]
             default:
                 throw .unsupported("USDC property spec kind \(kind) at \(path)")
             }
@@ -102,8 +123,14 @@ extension USDStage {
             guard let fields = specs[path], kinds[path] == .prim else {
                 throw .malformed("Missing USDC prim spec \(path)", offset: nil)
             }
-            guard let specifier = fields["specifier"], try reader.decode(specifier) == .string("def") else {
-                throw .unsupported("USDC override or class prim at \(path)")
+            // An unauthored specifier is the schema's fallback, `over`.
+            var specifier = USDPrim.Specifier.over
+            if let specifierField = fields["specifier"] {
+                guard case .string(let specifierName) = try reader.decode(specifierField),
+                      let named = ["def": USDPrim.Specifier.def, "over": .over, "class": .class][specifierName] else {
+                    throw .malformed("Invalid USDC specifier at \(path)", offset: nil)
+                }
+                specifier = named
             }
             var typeName: String?
             if let representation = fields["typeName"] {
@@ -120,11 +147,25 @@ extension USDStage {
             for childName in try names(fields, "primChildren") {
                 children.append(try prim(named: childName, parent: path))
             }
-            return USDPrim(name: name, path: path, typeName: typeName, metadata: try metadata(fields, at: path),
-                           properties: properties, children: children)
+            var result = USDPrim(name: name, path: path, typeName: typeName, metadata: try metadata(fields, at: path),
+                                 properties: properties, children: children)
+            result.specifier = specifier
+            result.references = try arcs(fields, "references")
+            result.payloads = try arcs(fields, "payload")
+            return result
         }
 
-        self.metadata = try metadata(rootFields, at: "/")
+        var layerMetadata = try metadata(rootFields, at: "/")
+        if let representation = rootFields["subLayers"] {
+            guard case .array(let layers) = try reader.decode(representation) else {
+                throw .malformed("Invalid USDC subLayers", offset: nil)
+            }
+            layerMetadata["subLayers"] = .array(layers.map { value in
+                if case .string(let asset) = value { return .asset(asset) }
+                return value
+            })
+        }
+        self.metadata = layerMetadata
         var roots: [USDPrim] = []
         for name in try names(rootFields, "primChildren") { roots.append(try prim(named: name, parent: "/")) }
         rootPrims = roots
