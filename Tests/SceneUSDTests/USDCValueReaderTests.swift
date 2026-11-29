@@ -30,6 +30,52 @@ import SceneFormats
         }
     }
 
+    @Test func readsMatricesAndQuaternionsInUSDOrder() throws {
+        let bytes = try fixture()
+        let tables = try USDCSpecTables(bytes)
+        let reader = try USDCValueReader(bytes)
+        func value(_ name: String) throws -> USDValue {
+            let spec = try #require(tables.specs.first { $0.path == "/Values." + name })
+            let fields = tables.fieldTables.fieldSets[spec.fieldSetIndex...].prefix { $0 != UInt32.max }
+                .map { tables.fieldTables.fields[Int($0)] }
+            let field = try #require(fields.first { $0.name == "default" })
+            return try reader.decode(field.valueRepresentation)
+        }
+        func numbers(_ value: USDValue) throws -> [Double] {
+            guard case .tuple(let components) = value else { throw SceneFormatError.unsupported("Expected tuple") }
+            return try components.map {
+                guard case .number(let text) = $0, let number = Double(text) else {
+                    throw SceneFormatError.unsupported("Expected number")
+                }
+                return number
+            }
+        }
+        let expected: [String: [[Double]]] = [
+            "matrix2": [[1.25,2], [3,4.5]],
+            "matrix3": [[1,2,3], [4,5.25,6], [7,8,9]],
+            "matrix4": [[1,0,0,0], [0,2,0,0], [0,0,3,0], [4.25,5.5,6.75,1]],
+            "diagonal2": [[-2,0], [0,-2]],
+            "diagonal3": [[3,0,0], [0,3,0], [0,0,3]],
+            "diagonal4": [[1,0,0,0], [0,1,0,0], [0,0,1,0], [0,0,0,1]]
+        ]
+        for (name, matrix) in expected {
+            guard case .tuple(let rows) = try value(name) else { Issue.record("Expected matrix rows"); continue }
+            #expect(try rows.map(numbers) == matrix)
+        }
+        for name in ["quatd", "quatf", "quath"] {
+            #expect(try numbers(value(name)) == [0.5, 0.125, -0.25, 0.75])
+        }
+        let file = try USDCFile(bytes)
+        let end = try #require(file.sections.map(\.range.lowerBound).min())
+        for type: UInt64 in 13...18 {
+            // Leave fewer bytes than even the smallest supported transform value.
+            #expect(throws: SceneFormatError.self) { try reader.decode(type << 48 | UInt64(end - 1)) }
+        }
+        for type: UInt64 in 16...18 {
+            #expect(throws: SceneFormatError.self) { try reader.decode(0x4000_0000_0000_0000 | type << 48) }
+        }
+    }
+
     @Test func rejectsInvalidReferencesAndUnsupportedFlags() throws {
         let reader = try USDCValueReader(fixture())
         func inline(_ type: UInt64, _ payload: UInt64) -> UInt64 { 0x4000_0000_0000_0000 | type << 48 | payload }
