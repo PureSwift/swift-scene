@@ -75,6 +75,23 @@ public struct USDCValueReader: Sendable {
                 return .dictionary([:])
             }
             return try decodeDictionary(reader: &reader, depth: depth)
+        case 45:
+            guard !inline else { throw .malformed("USDC variant selection cannot be inline", offset: nil) }
+            // A map from variant set name to selection, both strings.
+            let count = try reader.count64()
+            guard count <= maximumArrayElements, count <= reader.remaining / 8 else {
+                throw .malformed("USDC variant selection exceeds limits", offset: reader.offset)
+            }
+            var selections: [String: USDTypedValue] = [:]
+            for _ in 0..<count {
+                let key = Int(try reader.uint32()), value = Int(try reader.uint32())
+                guard file.strings.indices.contains(key), file.strings.indices.contains(value),
+                      selections.updateValue(USDTypedValue(typeName: "string", value: .string(file.strings[value])),
+                                             forKey: file.strings[key]) == nil else {
+                    throw .malformed("Invalid USDC variant selection", offset: nil)
+                }
+            }
+            return .dictionary(selections)
         case 32, 33, 34, 35, 40, 41, 47, 49, 50, 55:
             guard !inline else { throw .malformed("USDC vector or list operation cannot be inline", offset: nil) }
             return try decodeIndexed(type: type, reader: &reader, depth: depth)
