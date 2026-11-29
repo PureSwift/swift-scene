@@ -4,14 +4,14 @@ import SceneFormats
 /// Inherits, specializes, variants, time samples and unrecognized spec fields are rejected rather than ignored.
 extension USDLayer {
     private static let crateCompositionFields: Set<String> = [
-        "inheritPaths", "specializes", "variantSelection", "variantSetNames",
-        "variantChildren", "timeSamples", "clips", "relocates",
+        "inheritPaths", "specializes", "timeSamples", "clips", "relocates",
         "instanceable", "connectionChildren", "targetChildren", "spline"
     ]
     /// Structural fields consumed by the builder rather than exposed as metadata.
     private static let crateStructuralFields: Set<String> = [
         "typeName", "specifier", "primChildren", "properties", "variability", "custom", "default",
-        "connectionPaths", "targetPaths", "rootPrimChildren", "references", "payload", "subLayers", "subLayerOffsets"
+        "connectionPaths", "targetPaths", "rootPrimChildren", "references", "payload", "subLayers", "subLayerOffsets",
+        "variantSetChildren", "variantChildren", "variantSetNames", "variantSelection"
     ]
 
     init(crate bytes: [UInt8]) throws(SceneFormatError) {
@@ -48,6 +48,8 @@ extension USDLayer {
             var result: [String: USDValue] = [:]
             for (name, representation) in fields.sorted(by: { $0.key < $1.key }) {
                 if Self.crateCompositionFields.contains(name) { throw .unsupported("USDC composition or animation field \(name) at \(path)") }
+                // The selection is authored metadata in USDA, so both formats expose it as `variants`.
+                if name == "variantSelection" { result["variants"] = try reader.decode(representation); continue }
                 if Self.crateStructuralFields.contains(name) { continue }
                 result[name] = try reader.decode(representation)
             }
@@ -118,20 +120,8 @@ extension USDLayer {
                 throw .unsupported("USDC property spec kind \(kind) at \(path)")
             }
         }
-        func prim(named name: String, parent: String) throws(SceneFormatError) -> USDPrim {
-            let path = parent == "/" ? "/" + name : parent + "/" + name
-            guard let fields = specs[path], kinds[path] == .prim else {
-                throw .malformed("Missing USDC prim spec \(path)", offset: nil)
-            }
-            // An unauthored specifier is the schema's fallback, `over`.
-            var specifier = USDPrim.Specifier.over
-            if let specifierField = fields["specifier"] {
-                guard case .string(let specifierName) = try reader.decode(specifierField),
-                      let named = ["def": USDPrim.Specifier.def, "over": .over, "class": .class][specifierName] else {
-                    throw .malformed("Invalid USDC specifier at \(path)", offset: nil)
-                }
-                specifier = named
-            }
+        /// A prim or variant spec's contents: properties, children, metadata, arcs and variant sets.
+        func build(path: String, name: String, fields: [String: UInt64], specifier: USDPrim.Specifier) throws(SceneFormatError) -> USDPrim {
             var typeName: String?
             if let representation = fields["typeName"] {
                 guard case .string(let value) = try reader.decode(representation) else {
@@ -147,12 +137,47 @@ extension USDLayer {
             for childName in try names(fields, "primChildren") {
                 children.append(try prim(named: childName, parent: path))
             }
+            var sets: [USDVariantSet] = []
+            for setName in try names(fields, "variantSetChildren") {
+                let setPath = path + "{" + setName + "=}"
+                guard let setFields = specs[setPath], kinds[setPath] == .variantSet else {
+                    throw .malformed("Missing USDC variant set spec \(setPath)", offset: nil)
+                }
+                var variants: [USDVariantSet.Variant] = []
+                for variantName in try names(setFields, "variantChildren") {
+                    let variantPath = path + "{" + setName + "=" + variantName + "}"
+                    guard let variantFields = specs[variantPath], kinds[variantPath] == .variant else {
+                        throw .malformed("Missing USDC variant spec \(variantPath)", offset: nil)
+                    }
+                    let content = try build(path: variantPath, name: variantPath.split(separator: "/").last.map(String.init) ?? variantPath,
+                                            fields: variantFields, specifier: .over)
+                    variants.append(USDVariantSet.Variant(name: variantName, content: content))
+                }
+                sets.append(USDVariantSet(name: setName, variants: variants))
+            }
             var result = USDPrim(name: name, path: path, typeName: typeName, metadata: try metadata(fields, at: path),
                                  properties: properties, children: children)
             result.specifier = specifier
             result.references = try arcs(fields, "references")
             result.payloads = try arcs(fields, "payload")
+            result.variantSets = sets
             return result
+        }
+        func prim(named name: String, parent: String) throws(SceneFormatError) -> USDPrim {
+            let path = parent == "/" ? "/" + name : parent + "/" + name
+            guard let fields = specs[path], kinds[path] == .prim else {
+                throw .malformed("Missing USDC prim spec \(path)", offset: nil)
+            }
+            // An unauthored specifier is the schema's fallback, `over`.
+            var specifier = USDPrim.Specifier.over
+            if let specifierField = fields["specifier"] {
+                guard case .string(let specifierName) = try reader.decode(specifierField),
+                      let named = ["def": USDPrim.Specifier.def, "over": .over, "class": .class][specifierName] else {
+                    throw .malformed("Invalid USDC specifier at \(path)", offset: nil)
+                }
+                specifier = named
+            }
+            return try build(path: path, name: name, fields: fields, specifier: specifier)
         }
 
         var layerMetadata = try metadata(rootFields, at: "/")
