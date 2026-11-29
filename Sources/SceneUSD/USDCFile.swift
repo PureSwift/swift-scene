@@ -160,6 +160,10 @@ struct USDCBinaryReader {
         try parse { span throws(ParsingError) in try UInt32(parsingLittleEndian: &span) }
     }
 
+    mutating func uint64() throws(SceneFormatError) -> UInt64 {
+        try parse { span throws(ParsingError) in try UInt64(parsingLittleEndian: &span) }
+    }
+
     mutating func count64() throws(SceneFormatError) -> Int {
         try parse { span throws(ParsingError) in
             try Int(parsing: &span, storedAsLittleEndian: UInt64.self)
