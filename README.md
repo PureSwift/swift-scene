@@ -32,7 +32,7 @@ side by side. Codecs read files into scenes, physics moves `EntityStore` transfo
 | `SceneGraph` | `Scene`, `Node`, `Geometry` and the built-in primitives, `QuadricSurface` (QuickDraw 3D's ellipsoids, cones, cylinders, disks and tori), `NURBSPatch` and `NURBSCurve`, `Material`, `Light`, `Camera`, `Action`, `Transaction`, `SceneRenderer`, `@NodeBuilder` |
 | `SceneReality` | The ECS surface: `World`, `Entity`, `Component`, `System` *(planned)* |
 | `SceneFormats` | `ThreeDMFDecoder`: QuickDraw 3D metafiles, binary (either byte order, parsed with [apple/swift-binary-parsing](https://github.com/apple/swift-binary-parsing)) and text, ported from Quesa — geometry, attributes, textures, lights, cameras, view hints and styles; `WavefrontOBJDecoder` and `MTLDecoder`: Wavefront OBJ and material libraries; `PNGDecoder` (over [PureSwift/swift-png](https://github.com/PureSwift/swift-png)) and `TextureImageLoader` for PNG/JPEG textures via [PureSwift/swift-jpeg](https://github.com/PureSwift/swift-jpeg); `GLTFDecoder` for glTF/GLB with animation and CPU skinning, `ColladaDecoder`, `SCNArchiveDecoder`, and `SceneAssetFile` for local resources and dependency tracking |
-| `SceneUSD` | Pure-Swift USDZ I/O, static USDA parsing, polygon mesh/transform import and static triangle export; USDC and composition remain planned |
+| `SceneUSD` | Pure-Swift USDZ I/O, static USDA parsing, polygon mesh/transform import and static triangle export; USDC import, and composition of sublayers, references and payloads; inherits, specializes, variants and time samples remain planned |
 | `ScenePhysics` | `PhysicsWorld`, `PhysicsBody`, `PhysicsShape` (spheres, capsules, boxes, convex hulls, triangle meshes) and joints (hinge, slider, ball and socket, distance, weld) over [Box3D](https://github.com/erincatto/box3d); `PhysicsBodyComponent` keeps `EntityStore` transforms in step, and `Scene.physicsWorld` and `Node.makePhysicsBody` give SceneGraph SceneKit's physics; on Linux and macOS |
 | `SceneSDL` | `SDLRenderBackend`: an SDL3 window with an OpenGL 3.3 Core / ES 3.0 context, and `OpenGLRenderer`, which draws `SceneCore` frames in any current GL context |
 
@@ -320,14 +320,14 @@ let points = world?[property: "points"]?.value
 The stage retains prim and property order, declared type names, custom/variability qualifiers,
 metadata, typed dictionaries, arrays, tuples, relationship targets, asset paths and value blocks.
 `USDValue.number` preserves numeric spelling rather than converting integers through floating point.
-One explicit, prepend or append `apiSchemas` list per prim is accepted and normalized to its
-authored token order for the standalone layer; this does not implement composition across layers.
+`apiSchemas` lists (explicit, prepend or append) are normalized to their authored token order, and lists
+from several layers or arcs are united, strongest first.
 This is a syntax model: it does not validate schema-specific attribute types, apply schema defaults,
 resolve assets or evaluate transforms. Traversal includes inactive authored definitions.
 
 The current subset requires ASCII prim/property identifiers, supports UTF-8 strings and asset paths,
-and limits combined hierarchy/value nesting to 32 levels. Composition arcs, overrides/classes,
-variants, general list operations, non-shading connections, time samples, triple-delimited asset paths and uncommon
+and limits combined hierarchy/value nesting to 32 levels. Inherits, specializes, variants, general list
+operations other than prepend/append/add on `apiSchemas`, `references` and `payload`, non-shading connections, time samples, triple-delimited asset paths and uncommon
 string escapes throw errors. A mesh fixture serialized by OpenUSD 26.11, malformed input tests,
 truncation tests and byte-mutation tests exercise the parser without a native USD dependency.
 
@@ -361,7 +361,7 @@ inputs throw; `geometryOnly: true` discards shading in favor of default material
 Subdivision, other primvars, inherited primvars, skeletal deformation,
 non-default purposes and unsupported prim types throw. Both tools register the USD decoder and retain
 their import options across reloads. Viewer cameras and lights remain outside the USD unit/axis transform.
-Standalone USD image dependencies are watched for changes; USDZ watches its package. External USD layer references remain unsupported.
+Standalone USD image dependencies are watched for changes; USDZ watches its package. Layers composed from files are tracked as dependencies too.
 `USDCFile` provides pure-Swift structural inspection of Crate versions 0.4–0.8:
 bootstrap/version checks, bounded section-directory reads, LZ4 token decoding and
 string-table resolution. Token decompression defaults to a 64 MiB limit. The reader
@@ -397,9 +397,25 @@ weaker list, and metadata dictionaries (`customData`, `assetInfo`) keep their en
 types. Variant-selection and relationship-target path syntax is read; variant specs are
 not composed. `USDStage(crate:)` assembles prims, properties, relationships, shading
 connections and metadata from a single Crate layer, and `USDSceneDecoder` imports it,
-including USDZ packages whose default layer is Crate. Only `def` prims are accepted;
-overrides, classes, composition arcs, variants and time samples
-are rejected, as are fields whose value type is not decoded.
+including USDZ packages whose default layer is Crate. Inherits, specializes, variants and time
+samples are rejected, as are fields whose value type is not decoded.
+
+### Composition
+
+`USDStage` composes a root layer with its sublayers, references and payloads (LIVRPS's L, R and P) into
+a static stage. Layers are USDA or Crate and are found through the package (USDZ) or the resource
+loader (files), by asset paths relative to the layer that authors them; absolute paths, URLs and paths that
+leave the package are rejected, as are cycles and fan-out beyond 2,000,000 prims or 256 layers.
+Stronger opinions win per field: the layer stack (root layer, then its sublayers in order), then
+references, then payloads. Children merge by name, properties by name with their metadata merged key by key,
+`customData` and other dictionaries entry by entry. `over` specs apply but do not create prims, and
+`class` prims are left out. References take a prim path or the layer's `defaultPrim`, or point into the same
+layer; relationship and connection targets are mapped into the referencing prim's namespace, and a target
+outside the referenced prim is rejected. Asset paths are rewritten relative to the root layer.
+Layer offsets are ignored, since they only retime animation. Where several specs author
+references, payloads or `apiSchemas`, the lists are united, strongest first; an explicit list does not
+hide weaker ones. A connection or relationship list that prepends or appends cannot be combined with a
+weaker opinion and is rejected; an explicit one replaces it.
 Authored `primvars:tangents` (float4) are imported as tangent streams. Linear
 texture min/mag filters are accepted; other filters are rejected, and an unauthored
 texture color space is treated as sRGB for color slots. Composition and general
