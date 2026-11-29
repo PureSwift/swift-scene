@@ -170,12 +170,8 @@ private struct USDSceneWriter {
                 guard mesh.stream(.textureCoordinate(0)) != nil else { throw USDRead.invalid("USDZ textured mesh requires UV0") }
                 var property = material.diffuse
                 property.intensity = 1
-                if property.contentsTransform != .identity {
-                    for other in [material.emission, material.normal, material.metalness, material.roughness, material.ambientOcclusion] {
-                        if case .texture = other.contents { throw .unsupported("USD diffuse UV transform with other texture maps") }
-                    }
-                }
-                texture = try USDTextureExport(property, allowsTransform: true)
+
+                texture = try USDTextureExport(property)
                 constants.diffuse = .color(SIMD4(repeating: 1))
                 constants.diffuse.intensity = material.diffuse.intensity
             }
