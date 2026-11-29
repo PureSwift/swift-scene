@@ -181,7 +181,8 @@ metallic-roughness maps, samplers, alpha modes, PBR factors and `KHR_materials_u
 Independent scale/offset on UV0 or UV1 uses `KHR_texture_transform` for diffuse, emission, normal,
 occlusion and packed metallic/roughness maps, including negative and zero scales.
 GLB output declares the extension required, since no fallback UV set is authored. Import honors
-the extension's coordinate override. Rotation, shear and projective transforms are explicitly rejected.
+the extension's coordinate override and rotation in radians, applied after scale and before offset.
+GLB export still rejects rotation, shear and projective transforms.
 
 HDR emission uses `KHR_materials_emissive_strength`: export normalizes the core emissive RGB
 factor and stores its peak as strength; import restores HDR constants or texture multipliers.
