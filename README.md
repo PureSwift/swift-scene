@@ -388,17 +388,18 @@ unsupported flags produce errors. Matrix2d/3d/4d values preserve USD row order,
 including compact inline diagonals. Quatd/quatf/quath values are reordered from
 Crate storage into USD’s real-first tuple convention. Uncompressed numeric, vector,
 matrix, quaternion, string, token and asset arrays are supported, as are compressed
-32-bit integer arrays and compressed half/float/double arrays (integer and lookup-table modes). Array decoding defaults to a four-million-element limit and
+32/64-bit integer arrays and compressed half/float/double arrays (integer and lookup-table modes). Array decoding defaults to a four-million-element limit and
 checks payload bounds before constructing values. Cyber Warrior’s 841,998 triangle
-face counts exercise the compressed path. Compressed 64-bit integer
-arrays remain unsupported.
+face counts exercise the compressed path.
 
 Token/path vectors and token/path list operations are decoded as if applied to an empty
-weaker list. `USDStage(crate:)` assembles prims, properties, relationships, shading
+weaker list, and metadata dictionaries (`customData`, `assetInfo`) keep their entries' declared
+types. Variant-selection and relationship-target path syntax is read; variant specs are
+not composed. `USDStage(crate:)` assembles prims, properties, relationships, shading
 connections and metadata from a single Crate layer, and `USDSceneDecoder` imports it,
 including USDZ packages whose default layer is Crate. Only `def` prims are accepted;
 overrides, classes, composition arcs, variants and time samples
-are rejected, as are fields whose value type is not decoded (such as dictionaries).
+are rejected, as are fields whose value type is not decoded.
 Authored `primvars:tangents` (float4) are imported as tangent streams. Linear
 texture min/mag filters are accepted; other filters are rejected, and an unauthored
 texture color space is treated as sRGB for color slots. Composition and general
