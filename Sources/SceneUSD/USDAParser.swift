@@ -5,7 +5,7 @@ struct USDAParser {
     private var lexer: USDALexer
     private var token: USDALexer.Token
     private static let compositionKeys: Set<String> = [
-        "payloads", "inherits", "specializes", "variantSets", "variants", "relocates", "clips"
+        "payloads", "inherits", "specializes", "relocates", "clips"
     ]
     /// The reference and payload arcs a prim's metadata block authored, taken by the prim that owns the block.
     private var arcs: (references: [USDReference], payloads: [USDReference]) = ([], [])
@@ -81,7 +81,6 @@ struct USDAParser {
         case .identifier("def"): specifier = .def
         case .identifier("over"): specifier = .over
         case .identifier("class"): specifier = .class
-        case .identifier("variantSet"): throw .unsupported("USDA variantSet composition")
         default: throw malformed("Expected a prim definition")
         }
         try advance()
@@ -96,13 +95,29 @@ struct USDAParser {
         let primArcs = arcs
         arcs = ([], [])
         try require(123)
+        var result = try primBody(path: path, name: name, typeName: type, metadata: metadata, depth: depth)
+        result.specifier = specifier
+        result.references = primArcs.references
+        result.payloads = primArcs.payloads
+        return result
+    }
+
+    /// The contents of a prim's braces, after the opening brace, through the closing one.
+    private mutating func primBody(path: String, name: String, typeName: String?, metadata: [String: USDValue],
+                                   depth: Int) throws(SceneFormatError) -> USDPrim {
         var children: [USDPrim] = []
         var properties: [USDProperty] = []
         var childNames: Set<String> = []
         var propertyNames: Set<String> = []
+        var variantSets: [USDVariantSet] = []
+        var variantSetNames: Set<String> = []
         while token.kind != .punctuation(125) {
             if token.kind == .end { throw .unexpectedEndOfData(offset: token.offset) }
-            if case .identifier(let word) = token.kind, ["def", "over", "class", "variantSet"].contains(word) {
+            if token.kind == .identifier("variantSet") {
+                let set = try variantSet(parent: path, depth: depth + 1)
+                guard variantSetNames.insert(set.name).inserted else { throw malformed("Duplicate variant set") }
+                variantSets.append(set)
+            } else if case .identifier(let word) = token.kind, ["def", "over", "class"].contains(word) {
                 let child = try prim(parent: path, depth: depth + 1)
                 guard childNames.insert(child.name).inserted else { throw malformed("Duplicate child prim") }
                 children.append(child)
@@ -114,11 +129,46 @@ struct USDAParser {
         }
         try advance()
         _ = try accept(59)
-        var result = USDPrim(name: name, path: path, typeName: type, metadata: metadata, properties: properties, children: children)
-        result.specifier = specifier
-        result.references = primArcs.references
-        result.payloads = primArcs.payloads
+        var result = USDPrim(name: name, path: path, typeName: typeName, metadata: metadata, properties: properties, children: children)
+        result.variantSets = variantSets
         return result
+    }
+
+    /// `variantSet "name" = { "variant" (metadata) { body } ... }`. A variant's content is a prim spec whose path
+    /// carries the selection, and its children's paths continue from that.
+    private mutating func variantSet(parent: String, depth: Int) throws(SceneFormatError) -> USDVariantSet {
+        try checkDepth(depth)
+        try advance()
+        guard case .string(let name) = token.kind, USDALexer.isIdentifier(name) else {
+            throw malformed("Expected a variant set name")
+        }
+        try advance()
+        try require(61)
+        try require(123)
+        var variants: [USDVariantSet.Variant] = []
+        var seen = Set<String>()
+        while token.kind != .punctuation(125) {
+            guard case .string(let variantName) = token.kind, !variantName.isEmpty,
+                  variantName.allSatisfy({ $0 == "_" || $0 == "-" || $0 == "|" || $0.isLetter || $0.isNumber }) else {
+                throw malformed("Expected a variant name")
+            }
+            guard seen.insert(variantName).inserted else { throw malformed("Duplicate variant") }
+            try advance()
+            let path = parent + "{" + name + "=" + variantName + "}"
+            arcs = ([], [])
+            let metadata = try metadata(depth: depth + 1)
+            let variantArcs = arcs
+            arcs = ([], [])
+            try require(123)
+            var content = try primBody(path: path, name: path.split(separator: "/").last.map(String.init) ?? path,
+                                       typeName: nil, metadata: metadata, depth: depth + 1)
+            content.references = variantArcs.references
+            content.payloads = variantArcs.payloads
+            variants.append(USDVariantSet.Variant(name: variantName, content: content))
+        }
+        try advance()
+        _ = try accept(59)
+        return USDVariantSet(name: name, variants: variants)
     }
 
     private mutating func property(depth: Int) throws(SceneFormatError) -> USDProperty {
@@ -185,7 +235,7 @@ struct USDAParser {
                 }
                 operation = name
                 name = try identifier()
-                guard ["apiSchemas", "references", "payload"].contains(name) else {
+                guard ["apiSchemas", "references", "payload", "variantSets"].contains(name) else {
                     throw .unsupported("USDA metadata list operations")
                 }
             }
