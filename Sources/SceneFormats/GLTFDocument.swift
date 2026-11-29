@@ -31,7 +31,16 @@ struct GLTFDocument: Decodable {
     }
     struct Scene: Decodable { var name: String?; var nodes: [Int]? }
     struct Skin: Decodable { var name: String?; var joints: [Int]; var inverseBindMatrices: Int?; var skeleton: Int? }
-    struct TextureInfo: Decodable { var index: Int; var texCoord: Int?; var scale: Float?; var strength: Float? }
+    struct TextureInfo: Decodable {
+        struct Extensions: Decodable {
+            struct Transform: Decodable {
+                var offset: [Float]?; var scale: [Float]?; var rotation: Float?; var texCoord: Int?
+            }
+            var KHR_texture_transform: Transform?
+        }
+        var extensions: Extensions?
+        var index: Int; var texCoord: Int?; var scale: Float?; var strength: Float?
+    }
     struct PBR: Decodable {
         var baseColorFactor: [Float]?; var baseColorTexture: TextureInfo?
         var metallicFactor: Float?; var roughnessFactor: Float?; var metallicRoughnessTexture: TextureInfo?
