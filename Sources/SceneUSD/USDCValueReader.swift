@@ -1,19 +1,22 @@
 import SceneFormats
 
-/// Decodes scalar Crate values. Array, list-op and dictionary values remain unsupported.
+/// Decodes Crate scalar and array values. List-op and dictionary values remain unsupported.
 /// Format reference: OpenUSD v26.11 crateDataTypes.h and crateValueInliners.h.
 public struct USDCValueReader: Sendable {
     private let bytes: [UInt8]
     private let file: USDCFile
     private let dataEnd: Int
+    private let maximumArrayElements: Int
 
-    public init(_ bytes: [UInt8]) throws(SceneFormatError) {
+    public init(_ bytes: [UInt8], maximumArrayElements: Int = 4_000_000) throws(SceneFormatError) {
         self.bytes = bytes
+        self.maximumArrayElements = maximumArrayElements
         file = try USDCFile(bytes)
         dataEnd = file.sections.map(\.range.lowerBound).min() ?? 88
     }
 
     public func decode(_ representation: UInt64) throws(SceneFormatError) -> USDValue {
+        if representation & 0x8000_0000_0000_0000 != 0 { return try decodeArray(representation) }
         guard representation & 0xb000_0000_0000_0000 == 0 else {
             throw .unsupported("USDC array, compressed or array-edit value")
         }
@@ -125,4 +128,55 @@ public struct USDCValueReader: Sendable {
         default: throw .unsupported("USDC scalar type \(type)")
         }
     }
+    private func decodeArray(_ representation: UInt64) throws(SceneFormatError) -> USDValue {
+        guard representation & 0x5f00_0000_0000_0000 == 0 else {
+            throw .malformed("Invalid USDC array flags", offset: nil)
+        }
+        let type = Int((representation >> 48) & 255)
+        let strides = [1:1, 2:1, 3:4, 4:4, 5:8, 6:8, 7:2, 8:4, 9:8,
+                       10:4, 11:4, 12:4, 13:32, 14:72, 15:128, 16:32, 17:16, 18:8,
+                       19:16, 20:8, 21:4, 22:8, 23:24, 24:12, 25:6, 26:12,
+                       27:32, 28:16, 29:8, 30:16]
+        guard let stride = strides[type] else { throw .unsupported("USDC array element type \(type)") }
+        let payload = representation & 0x0000_ffff_ffff_ffff
+        let compressed = representation & 0x2000_0000_0000_0000 != 0
+        if compressed && (file.version.minor < 5 || ![3,4].contains(type)) {
+            throw .unsupported("USDC compressed array element type \(type)")
+        }
+        if payload == 0 { return .array([]) }
+        guard let offset = Int(exactly: payload), offset >= 88, offset < dataEnd else {
+            throw .malformed("USDC array offset outside data region", offset: nil)
+        }
+        var reader = USDCBinaryReader(bytes: bytes[offset..<dataEnd])
+        if file.version.minor < 5 {
+            guard try reader.uint32() == 1 else { throw .unsupported("USDC multidimensional array") }
+        }
+        let count = try file.version.minor < 7 ? Int(reader.uint32()) : reader.count64()
+        guard count <= maximumArrayElements else { throw .malformed("USDC array element limit exceeded", offset: offset) }
+        if compressed && count >= 16 {
+            let size = try reader.count64()
+            let values = try USDCIntegerCoding.decode32(reader.read(size), count: count, maximumCount: maximumArrayElements)
+            return .array(values.map { .number(type == 3 ? String(Int32(bitPattern: $0)) : String($0)) })
+        }
+        guard count <= reader.remaining / stride else { throw .malformed("Truncated USDC array", offset: reader.offset) }
+        var values: [USDValue] = []
+        for _ in 0..<count {
+            let elementOffset = reader.offset
+            let value: USDValue
+            switch type {
+            case 1, 2:
+                value = try decode(0x4000_0000_0000_0000 | UInt64(type) << 48 | UInt64(reader.uint8()))
+            case 7:
+                value = try decode(0x4000_0000_0000_0000 | UInt64(type) << 48 | UInt64(reader.uint16()))
+            case 3, 4, 8, 10, 11, 12:
+                value = try decode(0x4000_0000_0000_0000 | UInt64(type) << 48 | UInt64(reader.uint32()))
+            default:
+                value = try decode(UInt64(type) << 48 | UInt64(elementOffset))
+                _ = try reader.read(stride)
+            }
+            values.append(value)
+        }
+        return .array(values)
+    }
+
 }
