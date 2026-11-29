@@ -370,7 +370,12 @@ initializers), without native struct casts or OpenUSD dependencies.
 The Cyber Warrior fixture exercises its 0.8.0 section directory and 79-token table.
 The binary layout is referenced against [OpenUSD v26.11](https://github.com/PixarAnimationStudios/OpenUSD/blob/v26.11/pxr/usd/sdf/crateFile.cpp).
 
-USDC field, field-set, path, spec and value decoding are not implemented yet;
+`USDCFieldTables` decodes compressed 32-bit integer streams, field token indices,
+64-bit encoded value references and terminated field-set index streams. The Cyber
+Warrior fixture contains 58 field records and 119 field-set indices. Limits bound
+decompression and table sizes; malformed indices and unterminated sets are rejected.
+
+USDC path, spec and value decoding are not implemented yet;
 `USDSceneDecoder` still rejects Crate layers. Composition and general shading network
 evaluation also remain unimplemented. Structural inspection is not scene import.
 Apple SwiftUsd is not a dependency.
