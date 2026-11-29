@@ -22,3 +22,26 @@ triangle and a bound constant Preview Surface shader with diffuse color (0.25, 0
 0.75), metallic 0.5 and roughness 0.25. `UsdShade.MaterialBindingAPI.Apply` authors
 the usual `prepend apiSchemas` metadata. Tests load it and round-trip through USDZ;
 running tests does not require OpenUSD.
+
+# Cyber Warrior Buster
+
+`Cyber_Warrior_Buster_.usdz` was supplied by the repository owner on 2026-11-29,
+who stated that they own the asset and requested its inclusion for testing.
+The original file is retained unchanged (33,327,115 bytes).
+SHA-256: `deb936cdb3195e29b966e3734a89288a74a77f320272400b88a22911823b090f`.
+
+The package contains `model.6_exhfyx.usdc` (29,093,504 bytes) and
+`extracted_image_0.png` (4,233,301 bytes). Independent inspection with OpenUSD
+26.11 found one mesh, 505,270 points, 841,998 faces, a diffuse texture and a
+Preview Surface material, with Y-up and metres as the stage conventions.
+
+Tests verify exact extracted payload preservation, entry order and alignment after
+repackaging. On macOS, SceneKit renders the original and repackaged archives and
+compares pixels under the same camera and lighting. ZIP metadata is normalized;
+whole-archive byte identity is not required. No external OpenUSD runtime is used
+by the tests.
+
+Pure-Swift scene import currently reports a known issue because the default layer
+is binary USDC. Repackaging/rendering via SceneKit does **not** establish that our
+scene decoder, scene encoder or OpenGL renderer reproduces this asset. That
+acceptance test remains pending Crate support.
