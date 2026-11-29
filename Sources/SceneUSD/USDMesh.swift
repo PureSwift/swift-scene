@@ -37,7 +37,11 @@ enum USDMesh {
                                   fallback: "vertex", points: points.count, faces: counts.count, corners: total)
         let uv = try samples(prim, name: "primvars:st", types: ["texCoord2f[]", "float2[]"], width: 2,
                              fallback: "constant", points: points.count, faces: counts.count, corners: total)
+        // Optional authored tangent frame (xyz tangent, w handedness), as glTF TANGENT.
+        let tangents = try samples(prim, name: "primvars:tangents", types: ["float4[]"], width: 4,
+                                   fallback: "vertex", points: points.count, faces: counts.count, corners: total)
         var positions: [SIMD3<Float>] = []
+        var tangentData: [Float] = []
         var normalData: [Float] = []
         var uvData: [Float] = []
         var offset = 0
@@ -45,7 +49,8 @@ enum USDMesh {
             defer { offset += count }
             guard !holeSet.contains(face) else { continue }
             let polygon = (0..<count).map { points[indices[offset + $0]] }
-            let triangles = Triangulation.triangulate([polygon])
+            // A triangle needs no triangulation, and zero-area triangles are valid authored topology.
+            let triangles = count == 3 ? [SIMD3<Int>(0, 1, 2)] : Triangulation.triangulate([polygon])
             guard triangles.count == count - 2 else { throw USDRead.invalid("Degenerate USD polygon") }
             let faceNormal = Triangulation.newellNormal(polygon) * (leftHanded ? -1 : 1)
             for triangle in triangles {
@@ -56,6 +61,9 @@ enum USDMesh {
                     if let normals {
                         normalData += normals.sample(point: vertex, face: face, corner: offset + corner)
                     } else { normalData += [faceNormal.x, faceNormal.y, faceNormal.z] }
+                    if let tangents {
+                        tangentData += tangents.sample(point: vertex, face: face, corner: offset + corner)
+                    }
                     if let uv {
                         let value = uv.sample(point: vertex, face: face, corner: offset + corner)
                         // USD st is bottom-origin; SceneFormats' texture streams are top-origin.
@@ -67,6 +75,7 @@ enum USDMesh {
         var streams = [VertexStream(semantic: .position, vectors: positions),
                        VertexStream(semantic: .normal, componentCount: 3, data: normalData)]
         if uv != nil { streams.append(VertexStream(semantic: .textureCoordinate(0), componentCount: 2, data: uvData)) }
+        if tangents != nil { streams.append(VertexStream(semantic: .tangent, componentCount: 4, data: tangentData)) }
         return MeshBuffer(vertexCount: positions.count, streams: streams,
                           submeshes: positions.isEmpty ? [] : [Submesh(range: 0..<positions.count, materialIndex: 0)])
     }
