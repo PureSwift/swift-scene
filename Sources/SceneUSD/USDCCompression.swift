@@ -4,6 +4,12 @@ import SceneFormats
 /// Format reference: OpenUSD v26.11 pxr/base/tf/fastCompression.cpp.
 enum USDCCompression {
     static func decode(_ bytes: ArraySlice<UInt8>, size: Int) throws(SceneFormatError) -> [UInt8] {
+        let output = try decode(bytes, maximumSize: size)
+        guard output.count == size else { throw .malformed("USDC decompressed size mismatch", offset: nil) }
+        return output
+    }
+
+    static func decode(_ bytes: ArraySlice<UInt8>, maximumSize size: Int) throws(SceneFormatError) -> [UInt8] {
         var reader = USDCBinaryReader(bytes: bytes)
         guard size >= 0 else { throw .malformed("Negative USDC output size", offset: nil) }
         let chunks = Int(try reader.uint8())
@@ -18,7 +24,6 @@ enum USDCCompression {
             }
         }
         try reader.finish()
-        guard output.count == size else { throw .malformed("USDC decompressed size mismatch", offset: nil) }
         return output
     }
 
