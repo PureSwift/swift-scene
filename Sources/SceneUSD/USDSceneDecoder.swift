@@ -26,8 +26,7 @@ public struct USDSceneDecoder: SceneAssetDecoder {
             let archive = try USDZArchive(data)
             return try decodeScene(USDStage(archive: archive), archive: archive)
         }
-        if data.prefix(8).elementsEqual(Array("PXR-USDC".utf8)) { return try decodeScene(USDStage(crate: data)) }
-        return try decodeScene(USDStage(usda: data))
+        return try decodeScene(USDStage(bytes: data, resourceLoader: resourceLoader))
     }
 
     public func decodeScene(_ stage: USDStage) throws(SceneFormatError) -> Scene {
