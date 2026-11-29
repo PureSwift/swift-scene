@@ -26,7 +26,7 @@ public struct USDSceneDecoder: SceneAssetDecoder {
             let archive = try USDZArchive(data)
             return try decodeScene(USDStage(archive: archive), archive: archive)
         }
-        if data.prefix(8).elementsEqual(Array("PXR-USDC".utf8)) { throw .unsupported("USDC Crate layers") }
+        if data.prefix(8).elementsEqual(Array("PXR-USDC".utf8)) { return try decodeScene(USDStage(crate: data)) }
         return try decodeScene(USDStage(usda: data))
     }
 
@@ -65,7 +65,7 @@ public struct USDSceneDecoder: SceneAssetDecoder {
             if property.name.hasPrefix("skel:") || property.name.hasPrefix("primvars:skel:") {
                 throw .unsupported("USD skeletal deformation")
             }
-            if property.name.hasPrefix("primvars:"), !["primvars:st", "primvars:st:indices"].contains(property.name) {
+            if property.name.hasPrefix("primvars:"), !["primvars:st", "primvars:st:indices", "primvars:tangents", "primvars:tangents:indices"].contains(property.name) {
                 throw .unsupported("USD primvar \(property.name)")
             }
             if property.name.hasPrefix("primvars:"), prim.typeName != "Mesh" {
