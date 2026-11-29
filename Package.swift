@@ -71,7 +71,10 @@ let package = Package(
         // OpenUSD: .usda, .usdc and .usdz.
         .target(
             name: "SceneUSD",
-            dependencies: ["SceneCore", "SceneGraph", "SceneReality", "SceneFormats"],
+            dependencies: [
+                "SceneCore", "SceneGraph", "SceneReality", "SceneFormats",
+                .product(name: "BinaryParsing", package: "swift-binary-parsing"),
+            ],
             swiftSettings: swiftSettings
         ),
         // Rigid body physics over Box3D, on Linux for now.
