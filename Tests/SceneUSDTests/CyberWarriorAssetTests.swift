@@ -2,6 +2,7 @@ import Foundation
 import Testing
 import SceneFormats
 import SceneCore
+import SceneGraph
 import SceneUSD
 #if canImport(SceneKit) && canImport(AppKit)
 import AppKit
@@ -29,13 +30,23 @@ import simd
         #expect(try restored.encoded() == encoded)
     }
 
-    @Test func pureSwiftSceneImportRequiresCrateSupport() throws {
+    @Test func pureSwiftSceneImportBuildsStageFromCrate() throws {
         let bytes = try Array(Data(contentsOf: assetURL()))
-        // Keep the actual asset's missing import capability visible in test results.
-        // Remove this known issue when Crate import is implemented, then add scene/render round trips.
-        withKnownIssue("USDC Crate import is not implemented; native renderer parity is unverified") {
-            _ = try USDSceneDecoder().decodeScene(bytes)
-        }
+        let stage = try USDStage(archive: USDZArchive(bytes))
+        #expect(stage.defaultPrim?.name == "Root")
+        let mesh = try #require(stage.prim(at: "/Root/mesh1"))
+        #expect(mesh.typeName == "Mesh")
+        #expect(mesh[property: "material:binding"]?.value == .array([.path("/Root/Materials/mat0")]))
+        let connection = try #require(stage.prim(at: "/Root/Materials/mat0/PbrPreview")?[property: "inputs:diffuseColor.connect"])
+        #expect(connection.value == .array([.path("/Root/Materials/mat0/tex_base_color.outputs:rgb")]))
+        let scene = try USDSceneDecoder().decodeScene(bytes)
+        var meshes: [MeshBuffer] = []
+        scene.rootNode.enumerateHierarchy { node, _ in if let mesh = node.geometry?.mesh { meshes.append(mesh) } }
+        let imported = try #require(meshes.first)
+        #expect(meshes.count == 1)
+        #expect(imported.vertexCount == 841_998 * 3)
+        #expect(imported.stream(.tangent)?.componentCount == 4)
+        #expect(imported.stream(.textureCoordinate(0)) != nil)
     }
 
 #if canImport(SceneKit) && canImport(AppKit)
