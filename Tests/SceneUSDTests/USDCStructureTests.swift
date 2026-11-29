@@ -180,13 +180,16 @@ import SceneFormats
 
     // MARK: Variants
 
-    @Test func variantPathsAreReadButCompositionIsRejected() throws {
+    @Test func variantPathsAreReadAndTheSelectedVariantIsComposed() throws {
         let data = try bytes("variants-values")
         let tables = try USDCSpecTables(data)
         #expect(tables.specs.contains { $0.path == "/V{look=}" && $0.kind == .variantSet })
         #expect(tables.specs.contains { $0.path == "/V{look=red}" && $0.kind == .variant })
         #expect(tables.specs.contains { $0.path == "/V{look=red}/Inside" && $0.kind == .prim })
-        #expect(throws: SceneFormatError.self) { try USDStage(crate: data) }
+        let stage = try USDStage(crate: data)
+        // The authored selection is "red", whose content defines /V/Inside.
+        #expect(stage.prim(at: "/V/Inside") != nil)
+        #expect(stage.prim(at: "/V")?.metadata["variants"] == nil)
     }
 
     @Test func buildsVariantTargetAndRelationalAttributePaths() throws {
