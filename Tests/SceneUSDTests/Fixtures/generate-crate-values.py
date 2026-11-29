@@ -7,6 +7,12 @@ path = Path(__file__).with_name('scalar-values.usdc')
 stage = Usd.Stage.CreateNew(str(path))
 prim = stage.DefinePrim('/Values')
 for name, kind, value in [
+    ('halfIntegers', Sdf.ValueTypeNames.HalfArray, list(range(-16, 16))),
+    ('floatIntegers', Sdf.ValueTypeNames.FloatArray, list(range(-16, 16))),
+    ('doubleIntegers', Sdf.ValueTypeNames.DoubleArray, list(range(-16, 16))),
+    ('halfLookup', Sdf.ValueTypeNames.HalfArray, [0.125, -0.25, 0.5] * 16),
+    ('floatLookup', Sdf.ValueTypeNames.FloatArray, [0.125, -0.25, 0.5] * 16),
+    ('doubleLookup', Sdf.ValueTypeNames.DoubleArray, [0.125, -0.25, 0.5] * 16),
     ('indices', Sdf.ValueTypeNames.IntArray, list(range(64))),
     ('unsignedIndices', Sdf.ValueTypeNames.UIntArray, [4294967295, 0, 2147483648] * 16),
     ('smallIndices', Sdf.ValueTypeNames.IntArray, [-1, 2, -3]),
