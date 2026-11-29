@@ -33,6 +33,7 @@ side by side. Codecs read files into scenes, physics moves `EntityStore` transfo
 | `SceneReality` | The ECS surface: `World`, `Entity`, `Component`, `System` *(planned)* |
 | `SceneFormats` | `ThreeDMFDecoder`: QuickDraw 3D metafiles, binary (either byte order, parsed with [apple/swift-binary-parsing](https://github.com/apple/swift-binary-parsing)) and text, ported from Quesa — geometry, attributes, textures, lights, cameras, view hints and styles; `WavefrontOBJDecoder` and `MTLDecoder`: Wavefront OBJ and material libraries; `PNGDecoder` (over [PureSwift/swift-png](https://github.com/PureSwift/swift-png)) and `TextureImageLoader` for PNG/JPEG textures via [PureSwift/swift-jpeg](https://github.com/PureSwift/swift-jpeg); `GLTFDecoder` for glTF/GLB with animation and CPU skinning, `ColladaDecoder`, `SCNArchiveDecoder`, and `SceneAssetFile` for local resources and dependency tracking |
 | `SceneUSD` | Pure-Swift USDZ I/O, static USDA parsing, polygon mesh/transform import and static triangle export; USDC import, and composition of sublayers, variants, references and payloads; inherits, specializes and time samples remain planned |
+| `USDKit` | A stub of Apple's USDKit (`USDLayer`, `USDStage`, `USDPrim`, `USDToken`, `USDValue`) for platforms without it; empty on Apple platforms, where `import USDKit` is Apple's framework |
 | `ScenePhysics` | `PhysicsWorld`, `PhysicsBody`, `PhysicsShape` (spheres, capsules, boxes, convex hulls, triangle meshes) and joints (hinge, slider, ball and socket, distance, weld) over [Box3D](https://github.com/erincatto/box3d); `PhysicsBodyComponent` keeps `EntityStore` transforms in step, and `Scene.physicsWorld` and `Node.makePhysicsBody` give SceneGraph SceneKit's physics; on Linux and macOS |
 | `SceneSDL` | `SDLRenderBackend`: an SDL3 window with an OpenGL 3.3 Core / ES 3.0 context, and `OpenGLRenderer`, which draws `SceneCore` frames in any current GL context |
 
@@ -398,6 +399,26 @@ types. Variant-selection and relationship-target path syntax is read. `USDStage(
 connections and metadata from a single Crate layer, and `USDSceneDecoder` imports it,
 including USDZ packages whose default layer is Crate. Inherits, specializes and time
 samples are rejected, as are fields whose value type is not decoded.
+
+### USDKit
+
+The `USDKit` module declares the API surface of Apple's USDKit framework (documented for macOS) for
+platforms that don't ship it, so code written against USDKit can compile elsewhere. It is a **stub**:
+- Working: `USDToken` (namespaces and identifier checks), `USDLayer.Path` (building, parents, prefixes, variant
+  stripping), `USDLayer.AssetPath`, both `TimeCode` types, `USDValue` and the vector and matrix value types,
+  `USDPrim.Attribute.ValueType` (names, arrays, roles), `USDPrim.Predicate`, and the option sets.
+- Throwing `USDKitError.unimplemented`: everything that would open, parse, compose, author, save or export: `USDStage.open`,
+  `USDStage(string:)`, `USDLayer.open`, `save`, `exportFlattened`, `exportPackage`, and the reference, payload and
+  variant authoring calls.
+- Invalid or empty: handles and queries that can't throw return invalid handles (`isValid == false`) and empty collections, as
+  USDKit does for a missing object. A stage can be created in memory, but holds no prims.
+
+Not yet declared: `FilePath` overloads (they need swift-system), `USDPrim.Spec`'s property surface beyond names and
+children, change notices, `USDStage.Object`, `USDPlayer` and `USDStageComponent` (RealityKit), and relative path
+conversion. The `SpecType`, `ListPosition` and `PathExpression` cases follow USD, not Apple's documentation, and are
+unverified. The module defines `USDStage`, `USDPrim` and `USDLayer` types of its own, so a file that imports both
+`USDKit` and `SceneUSD` must qualify the names. `SceneUSD` holds the pure-Swift reader and composer a real
+implementation would sit on.
 
 ### Composition
 
