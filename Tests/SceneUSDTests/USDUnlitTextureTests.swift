@@ -114,7 +114,62 @@ import SceneUSD
         }
         surface.descriptor.lightingModel = .physicallyBased
         surface.descriptor.emission = .texture(.image(image))
-        #expect(throws: SceneFormatError.self) { try encoder.encodeScene(source) }
+        _ = try encoder.encodeScene(source)
+    }
+
+    @Test(arguments: [0, 1])
+    func independentMapTransformsRoundTrip(channel: Int) throws {
+        let paths: [WritableKeyPath<MaterialDescriptor, MaterialProperty>] = [
+            \.diffuse, \.emission, \.normal, \.ambientOcclusion, \.metalness
+        ]
+        var descriptor = MaterialDescriptor.physicallyBased()
+        descriptor.alphaMode = .blend
+        for (index, path) in paths.enumerated() {
+            var transform = Matrix4x4.identity
+            transform[0,0] = Float(index + 1)
+            transform[1,1] = -Float(index) // Include a collapsed coordinate and reflections.
+            transform[0,3] = Float(index) / 8
+            transform[1,3] = -Float(index + 1) / 8
+            descriptor[keyPath: path] = MaterialProperty(.texture(.image(image)), mappingChannel: channel,
+                contentsTransform: transform)
+        }
+        descriptor.normal.intensity = 0.5
+        descriptor.ambientOcclusion.intensity = 0.75
+        descriptor.roughness = descriptor.metalness
+        let source = scene(mode: .blend)
+        source.rootNode.opacity = 1
+        try material(source).descriptor = descriptor
+        let node = try #require(source.rootNode.children.first)
+        let geometry = try #require(node.geometry)
+        var mesh = geometry.mesh
+        mesh.streams.append(VertexStream(semantic: .normal, vectors: Array(repeating: SIMD3<Float>(0,0,1), count: 3)))
+        if channel == 1 {
+            mesh.streams.append(VertexStream(semantic: .textureCoordinate(1), vectors: [SIMD2<Float>(1,0), SIMD2(0,0), SIMD2(1,1)]))
+        }
+        node.geometry = Geometry(mesh: mesh, materials: [Material(descriptor)])
+        func check(_ scene: Scene) throws {
+            let restored = try material(scene).descriptor
+            for path in paths + [\.roughness] {
+                #expect(restored[keyPath: path].contentsTransform == descriptor[keyPath: path].contentsTransform)
+                #expect(restored[keyPath: path].mappingChannel == channel)
+                #expect(restored[keyPath: path].contents == descriptor[keyPath: path].contents)
+                #expect(restored[keyPath: path].intensity == descriptor[keyPath: path].intensity)
+            }
+        }
+        let gltf = try GLTFDecoder().decodeScene(GLBEncoder().encodeScene(source))
+        try check(gltf)
+        if channel == 0 {
+            let encoder = USDSceneEncoder(encoding: .usdz)
+            let bytes = try encoder.encodeScene(gltf)
+            let stage = try USDStage(archive: USDZArchive(bytes))
+            let transforms = stage.traverse().filter { $0[property: "info:id"]?.value == .string("UsdTransform2d") }
+            #expect(transforms.count == 5)
+            let usd = try USDSceneDecoder().decodeScene(bytes)
+            try check(usd)
+            try check(GLTFDecoder().decodeScene(GLBEncoder().encodeScene(usd)))
+        } else {
+            #expect(throws: SceneFormatError.self) { try USDSceneEncoder(encoding: .usdz).encodeScene(gltf) }
+        }
     }
 
 }
