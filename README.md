@@ -384,7 +384,9 @@ target and mapper paths remain unsupported.
 strings, tokens, asset paths, 2–4 component vectors, enum metadata and value blocks.
 Inline and out-of-line values are tested against an independent OpenUSD fixture,
 including exact 64-bit integer values. Nonfinite numbers, invalid offsets and
-unsupported flags produce errors. Matrices, quaternions, arrays and compound values
+unsupported flags produce errors. Matrix2d/3d/4d values preserve USD row order,
+including compact inline diagonals. Quatd/quatf/quath values are reordered from
+Crate storage into USD’s real-first tuple convention. Arrays and compound values
 remain unsupported.
 
 USDC scene construction is not implemented yet;
