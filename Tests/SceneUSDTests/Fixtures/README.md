@@ -57,5 +57,7 @@ contains compressed signed/unsigned indices, small integer arrays, point vectors
 token arrays and empty arrays, plus compressed half/float/double arrays in both
 integer and lookup-table modes, and compressed 64-bit integer arrays.
 `structure-values.usdc` covers metadata dictionaries, connections and relationship targets, and
-`variants-values.usdc` a variant set, which the stage builder rejects. Tests decode its
+`variants-values.usdc` a variant set, which the stage builder rejects. The `compose-*.usdc` files
+are packaged by the tests as `compose-root.usdc`, `lib/compose-model.usdc` and `over/compose-over.usdc`; they
+cover a sublayer override, a reference, a payload, a class prim, and prepended and explicit targets. Tests decode its
 field values with the pure-Swift reader; no OpenUSD installation is needed to run them.
