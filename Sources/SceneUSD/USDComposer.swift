@@ -1,7 +1,11 @@
 import SceneFormats
 
-/// Composes layers into a static stage: sublayers, references and payloads (LIVRPS's L, R and P), with
-/// overrides and defs. Inherits, specializes and variants are rejected by the layer readers.
+/// Composes layers into a static stage: sublayers, variants, references and payloads (LIVRPS's L, V, R and P),
+/// with overrides and defs. Inherits and specializes are rejected by the layer readers.
+///
+/// Each prim's opinions come from an ordered list of sites, strongest first: the prim's specs in the layer
+/// stack, then for each site the variants it selects, then the prims it references, then its payloads, each
+/// followed by what they in turn bring in. Child prims are found by extending every site of their parent.
 ///
 /// Stronger opinions win per field. Children are merged by name, properties by name with their metadata merged
 /// key by key, and API schema lists are united. Reference and payload lists authored by several specs are
@@ -27,6 +31,7 @@ final class USDComposer {
             while let prim = pending.popLast() {
                 index[prim.path] = prim
                 pending.append(contentsOf: prim.children)
+                for set in prim.variantSets { pending.append(contentsOf: set.variants.map(\.content)) }
             }
             prims = index
         }
@@ -65,7 +70,8 @@ final class USDComposer {
         }
         var prims: [USDPrim] = []
         for name in names {
-            if let prim = try compose("/" + name, in: root, active: []), let concrete = Self.concrete(prim) { prims.append(concrete) }
+            let seed = Site(stack: root, path: "/" + name, mappings: [])
+            if let prim = try compose("/" + name, seeds: [seed], depth: 0), let concrete = Self.concrete(prim) { prims.append(concrete) }
         }
         return (metadata, prims)
     }
@@ -137,54 +143,140 @@ final class USDComposer {
         return (up.isEmpty ? ["."] : up).joined(separator: "/") + "/" + parts[shared...].joined(separator: "/")
     }
 
+    // MARK: Sites
+
+    /// How a path written in one namespace reads in the next one out, along the arcs that brought it in.
+    private struct Mapping {
+        let source: String
+        let destination: String
+        /// A path outside `source` is an error, as for the paths in a referenced prim. Paths in a variant's
+        /// content are usually written without the variant selection, so they are left as they are.
+        let strict: Bool
+    }
+
+    /// One source of a prim's opinions: a prim path in a layer stack, with how its paths map outward.
+    private struct Site {
+        let stack: [Layer]
+        let path: String
+        let mappings: [Mapping]
+        /// The specs at the path, strongest layer first.
+        let specs: [(layer: Layer, prim: USDPrim)]
+
+        init(stack: [Layer], path: String, mappings: [Mapping]) {
+            self.stack = stack
+            self.path = path
+            self.mappings = mappings
+            specs = stack.compactMap { layer in layer.prims[path].map { (layer, $0) } }
+        }
+
+        var stackIdentifier: String { stack.first?.identifier ?? "" }
+    }
+
+    private static let maximumDepth = 128
+
+    /// The sites a prim draws on, from the sites it is seeded with, given the variants selected.
+    private func expand(_ seeds: [Site], selections: [String: String],
+                        hasVariantSets: inout Bool) throws(SceneFormatError) -> [Site] {
+        var result: [Site] = []
+        for seed in seeds { try expand(seed, selections: selections, chain: [], into: &result, hasVariantSets: &hasVariantSets) }
+        return result
+    }
+
+    private func expand(_ site: Site, selections: [String: String], chain: Set<String>, into result: inout [Site],
+                        hasVariantSets: inout Bool) throws(SceneFormatError) {
+        guard !site.specs.isEmpty else { return }
+        result.append(site)
+        // Variants are stronger than references.
+        var setNames: [String] = []
+        for (_, spec) in site.specs {
+            for set in spec.variantSets where !setNames.contains(set.name) { setNames.append(set.name) }
+        }
+        if !setNames.isEmpty { hasVariantSets = true }
+        for name in setNames {
+            guard let selected = selections[name] else { continue }
+            let path = site.path + "{" + name + "=" + selected + "}"
+            let variant = Site(stack: site.stack, path: path, mappings: [Mapping(source: path, destination: site.path, strict: false)] + site.mappings)
+            try expand(variant, selections: selections, chain: chain, into: &result, hasVariantSets: &hasVariantSets)
+        }
+        var arcs: [(arc: USDReference, layer: Layer)] = []
+        for (layer, spec) in site.specs { arcs += spec.references.map { ($0, layer) } }
+        for (layer, spec) in site.specs { arcs += spec.payloads.map { ($0, layer) } }
+        var done = Set<String>()
+        for (arc, layer) in arcs {
+            let (targetStack, targetPath) = try resolve(arc, from: layer, in: site.stack)
+            let key = (targetStack.first?.identifier ?? "") + "#" + targetPath
+            let sameStack = (targetStack.first?.identifier ?? "") == site.stackIdentifier
+            // A reference to the prim itself or to an ancestor would contain itself.
+            let containsItself = sameStack && (site.path == targetPath || site.path.hasPrefix(targetPath + "/") || site.path.hasPrefix(targetPath + "{"))
+            guard !containsItself, !chain.contains(key), chain.count < Self.maximumArcDepth else {
+                throw .malformed("USD reference cycle or nesting too deep at \(site.path)", offset: nil)
+            }
+            guard done.insert(key).inserted else { continue }
+            let target = Site(stack: targetStack, path: targetPath,
+                              mappings: [Mapping(source: targetPath, destination: site.path, strict: true)] + site.mappings)
+            guard !target.specs.isEmpty else {
+                throw .malformed("USD reference to missing prim \(targetPath) in \(target.stackIdentifier)", offset: nil)
+            }
+            try expand(target, selections: selections, chain: chain.union([key]), into: &result, hasVariantSets: &hasVariantSets)
+        }
+    }
+
+    /// The strongest selection authored for each variant set by the sites' specs.
+    private func selections(in sites: [Site]) -> [String: String] {
+        var result: [String: String] = [:]
+        for site in sites {
+            for (_, spec) in site.specs {
+                guard case .dictionary(let entries)? = spec.metadata["variants"] else { continue }
+                for (set, entry) in entries where result[set] == nil {
+                    if case .string(let name) = entry.value, !name.isEmpty { result[set] = name }
+                }
+            }
+        }
+        return result
+    }
+
     // MARK: Prims
 
-    private func compose(_ path: String, in stack: [Layer], active: Set<String>) throws(SceneFormatError) -> USDPrim? {
-        var specs: [(layer: Layer, prim: USDPrim)] = []
-        for layer in stack {
-            if let prim = layer.prims[path] { specs.append((layer, prim)) }
+    private func compose(_ path: String, seeds: [Site], depth: Int) throws(SceneFormatError) -> USDPrim? {
+        guard depth <= Self.maximumDepth else { throw .malformed("USD hierarchy or reference nesting too deep at \(path)", offset: nil) }
+        // Selections can come from the sites a selection brings in, so settle them by repeating.
+        var chosen: [String: String] = [:]
+        var sites: [Site] = []
+        var settled = false
+        for _ in 0..<8 {
+            var hasVariantSets = false
+            sites = try expand(seeds, selections: chosen, hasVariantSets: &hasVariantSets)
+            let found = selections(in: sites)
+            if !hasVariantSets || found == chosen { settled = true; break }
+            chosen = found
         }
-        guard !specs.isEmpty else { return nil }
+        guard settled else { throw .malformed("USD variant selections do not settle at \(path)", offset: nil) }
+        guard !sites.isEmpty else { return nil }
         composedPrims += 1
         guard composedPrims <= Self.maximumPrims else { throw .unsupported("USD composition exceeds \(Self.maximumPrims) prims") }
 
+        let name = path.split(separator: "/").last.map(String.init) ?? ""
         var result: USDPrim?
         var childNames: [String] = []
         var seenChildren = Set<String>()
-        for (layer, spec) in specs {
-            let local = try reanchored(spec, from: layer)
-            if let stronger = result { result = try Self.merge(strong: stronger, weak: local) } else { result = local }
-            for child in spec.children where seenChildren.insert(child.name).inserted { childNames.append(child.name) }
+        for site in sites {
+            for (layer, spec) in site.specs {
+                let local = try Self.mapped(try reanchored(spec, from: layer), through: site.mappings, name: name, path: path)
+                if let stronger = result { result = try Self.merge(strong: stronger, weak: local) } else { result = local }
+                for child in spec.children where seenChildren.insert(child.name).inserted { childNames.append(child.name) }
+            }
         }
         guard var composed = result else { return nil }
         var children: [USDPrim] = []
-        for name in childNames {
-            if let child = try compose(path == "/" ? "/" + name : path + "/" + name, in: stack, active: active) {
+        for childName in childNames {
+            let childSeeds = sites.map { Site(stack: $0.stack, path: $0.path + "/" + childName, mappings: $0.mappings) }
+            if let child = try compose(path == "/" ? "/" + childName : path + "/" + childName, seeds: childSeeds, depth: depth + 1) {
                 children.append(child)
             }
         }
-        composed = USDPrim(name: composed.name, path: composed.path, typeName: composed.typeName, metadata: composed.metadata,
+        composed = USDPrim(name: composed.name, path: composed.path, typeName: composed.typeName,
+                           metadata: composed.metadata.filter { $0.key != "variants" && $0.key != "variantSets" },
                            properties: composed.properties, children: children, specifier: composed.specifier)
-
-        // Arcs: references, then payloads, each strongest layer first. They are weaker than local opinions.
-        var arcs: [(arc: USDReference, layer: Layer)] = []
-        for (layer, spec) in specs { arcs += spec.references.map { ($0, layer) } }
-        for (layer, spec) in specs { arcs += spec.payloads.map { ($0, layer) } }
-        var done = Set<USDReference>()
-        for (arc, layer) in arcs {
-            let (targetStack, targetPath) = try resolve(arc, from: layer, in: stack)
-            let source = (stack.first?.identifier ?? "") + "#" + path
-            let target = (targetStack.first?.identifier ?? "") + "#" + targetPath
-            guard !active.contains(target), source != target, active.count < Self.maximumArcDepth else {
-                throw .malformed("USD reference cycle or nesting too deep at \(path)", offset: nil)
-            }
-            let identity = USDReference(assetPath: target, primPath: nil)
-            guard done.insert(identity).inserted else { continue }
-            guard let referenced = try compose(targetPath, in: targetStack, active: active.union([source, target])) else {
-                throw .malformed("USD reference to missing prim \(targetPath) in \(targetStack.first?.identifier ?? "")", offset: nil)
-            }
-            composed = try Self.merge(strong: composed, weak: try Self.remap(referenced, from: targetPath, to: path))
-        }
         return composed
     }
 
@@ -278,19 +370,24 @@ final class USDComposer {
         return result
     }
 
-    /// The prim moved from one namespace to another, with relationship and connection targets mapped along.
-    private static func remap(_ prim: USDPrim, from source: String, to destination: String) throws(SceneFormatError) -> USDPrim {
-        if source == destination { return prim }
-        func mapped(_ path: String) throws(SceneFormatError) -> String {
-            if path == source { return destination }
-            for separator in ["/", "."] where path.hasPrefix(source + separator) {
-                return destination + path.dropFirst(source.count)
+    /// The spec as the composed prim's: renamed, with relationship and connection targets mapped outward.
+    private static func mapped(_ prim: USDPrim, through mappings: [Mapping], name: String, path: String) throws(SceneFormatError) -> USDPrim {
+        func map(_ original: String) throws(SceneFormatError) -> String {
+            var current = original
+            for mapping in mappings {
+                if current == mapping.source {
+                    current = mapping.destination
+                } else if ["/", "."].contains(where: { current.hasPrefix(mapping.source + $0) }) {
+                    current = mapping.destination + current.dropFirst(mapping.source.count)
+                } else if mapping.strict {
+                    throw .unsupported("USD target \(original) lies outside the referenced prim \(mapping.source)")
+                }
             }
-            throw .unsupported("USD target \(path) lies outside the referenced prim \(source)")
+            return current
         }
         func mapValue(_ value: USDValue) throws(SceneFormatError) -> USDValue {
             switch value {
-            case .path(let path): return .path(try mapped(path))
+            case .path(let target): return .path(try map(target))
             case .array(let list):
                 var result: [USDValue] = []
                 for item in list { result.append(try mapValue(item)) }
@@ -300,7 +397,8 @@ final class USDComposer {
         }
         var properties: [USDProperty] = []
         for property in prim.properties {
-            guard property.kind == .relationship || property.name.hasSuffix(".connect"), let value = property.value else {
+            guard !mappings.isEmpty, property.kind == .relationship || property.name.hasSuffix(".connect"),
+                  let value = property.value else {
                 properties.append(property)
                 continue
             }
@@ -309,11 +407,8 @@ final class USDComposer {
             copy.isListOpDelta = property.isListOpDelta
             properties.append(copy)
         }
-        var children: [USDPrim] = []
-        for child in prim.children { children.append(try remap(child, from: source, to: destination)) }
-        return USDPrim(name: prim.path == source ? String(destination.split(separator: "/").last ?? "") : prim.name,
-                       path: try mapped(prim.path), typeName: prim.typeName, metadata: prim.metadata,
-                       properties: properties, children: children, specifier: prim.specifier)
+        return USDPrim(name: name, path: path, typeName: prim.typeName, metadata: prim.metadata,
+                       properties: properties, children: [], specifier: prim.specifier)
     }
 
     /// The prim with its asset paths written relative to the root layer instead of the layer that authors them.
