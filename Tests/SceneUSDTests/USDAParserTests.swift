@@ -110,18 +110,27 @@ import SceneFormats
         }
         for metadata in [
             "prepend apiSchemas = [1]", "apiSchemas = \"MaterialBindingAPI\"",
-            "prepend apiSchemas = [] append apiSchemas = []",
             "delete apiSchemas = [\"MaterialBindingAPI\"]"
         ] {
             #expect(throws: SceneFormatError.self) { try parse("def Mesh \"M\" (\(metadata)) {}") }
         }
     }
 
+    @Test func prependedAndAppendedSchemasCombine() throws {
+        let stage = try parse("def Mesh \"M\" (append apiSchemas = [\"B\"] prepend apiSchemas = [\"A\"]) {}")
+        #expect(stage.prim(at: "/M")?.metadata["apiSchemas"] == .array([.string("A"), .string("B")]))
+    }
+
     @Test func rejectsCompositionAndAnimationInsteadOfDroppingThem() throws {
         for text in [
-            "(subLayers = [@other.usda@])", "over \"World\" {}", "class \"Base\" {}",
+            // Layers that cannot be loaded without a resource loader.
+            "(subLayers = [@other.usda@])",
             "def \"World\" (references = @other.usda@) {}",
             "def \"World\" (prepend references = @other.usda@) {}",
+            "def \"World\" (payload = @other.usda@</P>) {}",
+            "def \"World\" (inherits = </Base>) {}",
+            "def \"World\" (specializes = </Base>) {}",
+            "def \"World\" (delete references = @other.usda@) {}",
             "def \"World\" (variants = { string model = \"a\" }) {}",
             "def \"World\" { variantSet \"model\" = {} }",
             "def \"World\" { float x.timeSamples = { 0: 1 } }",
