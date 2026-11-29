@@ -7,6 +7,9 @@ path = Path(__file__).with_name('scalar-values.usdc')
 stage = Usd.Stage.CreateNew(str(path))
 prim = stage.DefinePrim('/Values')
 for name, kind, value in [
+    ('signedWide', Sdf.ValueTypeNames.Int64Array, [i * 5000000000 - 40000000000 for i in range(40)]),
+    ('unsignedWide', Sdf.ValueTypeNames.UInt64Array, [i * 4000000000000 for i in range(40)] + [18446744073709551615]),
+    ('signedNarrow', Sdf.ValueTypeNames.Int64Array, [-7, 3, 100000, -100000] * 8),
     ('halfIntegers', Sdf.ValueTypeNames.HalfArray, list(range(-16, 16))),
     ('floatIntegers', Sdf.ValueTypeNames.FloatArray, list(range(-16, 16))),
     ('doubleIntegers', Sdf.ValueTypeNames.DoubleArray, list(range(-16, 16))),
@@ -40,4 +43,34 @@ for name, kind, value in [
     ('position', Sdf.ValueTypeNames.Double3, Gf.Vec3d(0.125, -0.25, 12345.6789)),
 ]:
     prim.CreateAttribute(name, kind).Set(value)
+stage.GetRootLayer().Save()
+
+
+# Prim hierarchy, metadata dictionaries and list operations.
+structure = Path(__file__).with_name('structure-values.usdc')
+stage = Usd.Stage.CreateNew(str(structure))
+a = stage.DefinePrim('/A')
+b = stage.DefinePrim('/B')
+a.SetCustomDataByKey('note', 'hi')
+a.SetCustomDataByKey('nested:count', 3)
+a.SetAssetInfo({'name': 'asset', 'version': '1.0'})
+out = a.CreateAttribute('out', Sdf.ValueTypeNames.Float)
+out.Set(2.5)
+out.SetCustomDataByKey('k', 1.5)
+b.CreateAttribute('in', Sdf.ValueTypeNames.Float).AddConnection('/A.out')
+targets = b.CreateRelationship('targets')
+targets.AddTarget('/A')
+targets.AddTarget('/A.out')
+stage.GetRootLayer().Save()
+
+# Variant sets, which the stage builder must reject rather than flatten.
+variantFixture = Path(__file__).with_name('variants-values.usdc')
+stage = Usd.Stage.CreateNew(str(variantFixture))
+v = stage.DefinePrim('/V')
+variants = v.GetVariantSets().AddVariantSet('look')
+variants.AddVariant('red')
+variants.AddVariant('blue')
+variants.SetVariantSelection('red')
+with variants.GetVariantEditContext():
+    stage.DefinePrim('/V/Inside')
 stage.GetRootLayer().Save()
