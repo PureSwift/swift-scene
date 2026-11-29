@@ -35,10 +35,20 @@ extension USDMaterialReader {
         }
         let allowed: Set<String> = ["info:id", "inputs:file", "inputs:st.connect", "inputs:sourceColorSpace",
             "inputs:wrapS", "inputs:wrapT", "inputs:scale", "inputs:bias", "outputs:rgb", "outputs:a", "outputs:g", "outputs:b", "outputs:r"]
-        guard texture.properties.allSatisfy({ allowed.contains($0.name) }) else {
+        // Linear filtering is the UsdUVTexture default; other filter modes cannot be represented.
+        for filter in ["inputs:minFilter", "inputs:magFilter"] {
+            if let value = try USDRead.attribute(texture, filter, types: ["token"]), value != .string("linear") {
+                throw .unsupported("USD texture filter \(filter)")
+            }
+        }
+        guard texture.properties.allSatisfy({ allowed.contains($0.name) || $0.name == "inputs:minFilter" || $0.name == "inputs:magFilter" }) else {
             throw .unsupported("USD texture graph has unsupported inputs")
         }
-        guard try USDRead.attribute(texture, "inputs:sourceColorSpace", types: ["token"]) == .string((slot == .metallicRoughness || slot == .normal || slot == .occlusion) ? "raw" : "sRGB") else {
+        let isDataSlot = slot == .metallicRoughness || slot == .normal || slot == .occlusion
+        // Unauthored color space is "auto", which USD resolves to sRGB for 8-bit color images.
+        let colorSpace = try USDRead.attribute(texture, "inputs:sourceColorSpace", types: ["token"])
+            ?? (isDataSlot ? nil : .string("sRGB"))
+        guard colorSpace == .string(isDataSlot ? "raw" : "sRGB") else {
             throw .unsupported("USD color textures require sRGB and packed data textures require raw color space")
         }
         let biasValues: [Float]
