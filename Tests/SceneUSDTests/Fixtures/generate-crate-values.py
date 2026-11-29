@@ -74,3 +74,51 @@ variants.SetVariantSelection('red')
 with variants.GetVariantEditContext():
     stage.DefinePrim('/V/Inside')
 stage.GetRootLayer().Save()
+
+
+# Composition: a library layer, a root layer that references and pays it and has a stronger sublayer. The tests
+# package them as lib/compose-model.usdc and over/compose-over.usdc, next to compose-root.usdc.
+from pxr import UsdGeom
+libPath = Path(__file__).with_name('compose-model.usdc')
+stage = Usd.Stage.CreateNew(str(libPath))
+model = UsdGeom.Xform.Define(stage, '/Model').GetPrim()
+stage.SetDefaultPrim(model)
+UsdGeom.Cube.Define(stage, '/Model/Body')
+model.CreateAttribute('size', Sdf.ValueTypeNames.Float).Set(5)
+model.CreateAttribute('keep', Sdf.ValueTypeNames.Float).Set(1)
+model.CreateAttribute('texture', Sdf.ValueTypeNames.Asset).Set(Sdf.AssetPath('./tex.png'))
+model.CreateRelationship('look').AddTarget('/Model/Body')
+model.SetCustomDataByKey('lib', 1)
+stage.GetRootLayer().Save()
+
+overPath = Path(__file__).with_name('compose-over.usdc')
+stage = Usd.Stage.CreateNew(str(overPath))
+over = stage.OverridePrim('/Asset')
+over.CreateAttribute('size', Sdf.ValueTypeNames.Float).Set(7)
+over.CreateAttribute('skin', Sdf.ValueTypeNames.Asset).Set(Sdf.AssetPath('./skin.png'))
+over.SetCustomDataByKey('over', 2)
+stage.GetRootLayer().Save()
+
+rootPath = Path(__file__).with_name('compose-root.usdc')
+stage = Usd.Stage.CreateNew(str(rootPath))
+stage.GetRootLayer().subLayerPaths.append('./over/compose-over.usdc')
+asset = stage.DefinePrim('/Asset')
+asset.GetReferences().AddReference('./lib/compose-model.usdc')
+asset.CreateAttribute('mine', Sdf.ValueTypeNames.Float).Set(3)
+heavy = stage.DefinePrim('/Heavy')
+heavy.GetPayloads().AddPayload('./lib/compose-model.usdc', '/Model')
+stage.DefinePrim('/Abstract', 'Xform')
+stage.CreateClassPrim('/_class')
+stage.GetRootLayer().Save()
+
+# A prepended target over a weaker opinion cannot be combined; an explicit one replaces it.
+for name, explicit in [('compose-conflict.usdc', False), ('compose-explicit.usdc', True)]:
+    stage = Usd.Stage.CreateNew(str(Path(__file__).with_name(name)))
+    asset = stage.DefinePrim('/Asset')
+    asset.GetReferences().AddReference('./lib/compose-model.usdc')
+    look = asset.CreateRelationship('look')
+    if explicit:
+        look.SetTargets(['/Asset/Extra'])
+    else:
+        look.AddTarget('/Asset/Extra')
+    stage.GetRootLayer().Save()
