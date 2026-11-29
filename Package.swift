@@ -77,13 +77,13 @@ let package = Package(
             ],
             swiftSettings: swiftSettings
         ),
-        // Rigid body physics over Box3D, on Linux for now.
+        // Rigid body physics over Box3D, on Linux and macOS.
         .target(
             name: "ScenePhysics",
             dependencies: [
                 "SceneCore",
                 "SceneGraph",
-                .target(name: "CBox3D", condition: .when(platforms: [.linux])),
+                .target(name: "CBox3D", condition: .when(platforms: [.linux, .macOS])),
             ],
             swiftSettings: swiftSettings
         ),
