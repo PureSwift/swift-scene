@@ -30,6 +30,47 @@ import SceneFormats
         }
     }
 
+    @Test func readsIndependentArraysAndEnforcesLimits() throws {
+        let bytes = try fixture()
+        let tables = try USDCSpecTables(bytes)
+        let reader = try USDCValueReader(bytes)
+        let limited = try USDCValueReader(bytes, maximumArrayElements: 1)
+        let expected: [String: [USDValue]] = [
+            "indices": (0..<64).map { .number(String($0)) },
+            "unsignedIndices": Array(repeating: [USDValue.number("4294967295"), .number("0"), .number("2147483648")], count: 16).flatMap { $0 },
+            "smallIndices": [.number("-1"), .number("2"), .number("-3")],
+            "points": [.tuple([.number("0.25"), .number("0.5"), .number("1.0")]),
+                       .tuple([.number("-1.0"), .number("2.0"), .number("3.0")])],
+            "labels": [.string("one"), .string("two")], "emptyPoints": []]
+        for (name, values) in expected {
+            let spec = try #require(tables.specs.first { $0.path == "/Values." + name })
+            let fields = tables.fieldTables.fieldSets[spec.fieldSetIndex...].prefix { $0 != UInt32.max }
+                .map { tables.fieldTables.fields[Int($0)] }
+            let field = try #require(fields.first { $0.name == "default" })
+            #expect(try reader.decode(field.valueRepresentation) == .array(values))
+            if !values.isEmpty {
+                #expect(throws: SceneFormatError.self) { try limited.decode(field.valueRepresentation) }
+            }
+        }
+        let end = try #require(USDCFile(bytes).sections.map(\.range.lowerBound).min())
+        #expect(throws: SceneFormatError.self) { try reader.decode(0x8003_0000_0000_0000 | UInt64(end - 1)) }
+    }
+
+    @Test func readsCyberWarriorTopologyArray() throws {
+        let url = try #require(Bundle.module.url(forResource: "Cyber_Warrior_Buster_", withExtension: "usdz", subdirectory: "Fixtures"))
+        let archive = try USDZArchive(Array(Data(contentsOf: url)))
+        let bytes = Array(try #require(archive.defaultLayer).data)
+        let tables = try USDCSpecTables(bytes)
+        let spec = try #require(tables.specs.first { $0.path == "/Root/mesh1.faceVertexCounts" })
+        let fields = tables.fieldTables.fieldSets[spec.fieldSetIndex...].prefix { $0 != UInt32.max }
+            .map { tables.fieldTables.fields[Int($0)] }
+        let field = try #require(fields.first { $0.name == "default" })
+        let value = try USDCValueReader(bytes).decode(field.valueRepresentation)
+        guard case .array(let counts) = value else { Issue.record("Expected topology array"); return }
+        #expect(counts.count == 841_998)
+        #expect(counts.allSatisfy { $0 == .number("3") })
+    }
+
     @Test func readsMatricesAndQuaternionsInUSDOrder() throws {
         let bytes = try fixture()
         let tables = try USDCSpecTables(bytes)
