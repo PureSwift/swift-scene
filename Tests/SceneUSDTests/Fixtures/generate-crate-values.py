@@ -7,6 +7,15 @@ path = Path(__file__).with_name('scalar-values.usdc')
 stage = Usd.Stage.CreateNew(str(path))
 prim = stage.DefinePrim('/Values')
 for name, kind, value in [
+    ('matrix2', Sdf.ValueTypeNames.Matrix2d, Gf.Matrix2d(1.25, 2, 3, 4.5)),
+    ('matrix3', Sdf.ValueTypeNames.Matrix3d, Gf.Matrix3d(1, 2, 3, 4, 5.25, 6, 7, 8, 9)),
+    ('matrix4', Sdf.ValueTypeNames.Matrix4d, Gf.Matrix4d(1, 0, 0, 0, 0, 2, 0, 0, 0, 0, 3, 0, 4.25, 5.5, 6.75, 1)),
+    ('diagonal2', Sdf.ValueTypeNames.Matrix2d, Gf.Matrix2d(-2)),
+    ('diagonal3', Sdf.ValueTypeNames.Matrix3d, Gf.Matrix3d(3)),
+    ('diagonal4', Sdf.ValueTypeNames.Matrix4d, Gf.Matrix4d(1)),
+    ('quatd', Sdf.ValueTypeNames.Quatd, Gf.Quatd(0.5, Gf.Vec3d(0.125, -0.25, 0.75))),
+    ('quatf', Sdf.ValueTypeNames.Quatf, Gf.Quatf(0.5, Gf.Vec3f(0.125, -0.25, 0.75))),
+    ('quath', Sdf.ValueTypeNames.Quath, Gf.Quath(0.5, Gf.Vec3h(0.125, -0.25, 0.75))),
     ('enabled', Sdf.ValueTypeNames.Bool, True),
     ('signed', Sdf.ValueTypeNames.Int64, -5000000000),
     ('unsigned', Sdf.ValueTypeNames.UInt64, 18446744073709551615),
