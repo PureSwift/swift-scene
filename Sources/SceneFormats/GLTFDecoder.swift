@@ -237,7 +237,7 @@ private struct GLTFSceneBuilder {
         material.isDoubleSided = source.doubleSided ?? false
         material.emission = .color(SIMD4(emission[0], emission[1], emission[2], 1))
         if let texture = pbr?.baseColorTexture {
-            material.diffuse = try textureProperty(texture, allowsTransform: true)
+            material.diffuse = try textureProperty(texture)
             material.diffuseFactor = SIMD4(base[0], base[1], base[2], base[3])
         }
         if let texture = pbr?.metallicRoughnessTexture {
@@ -258,15 +258,11 @@ private struct GLTFSceneBuilder {
         case "BLEND": material.alphaMode = .blend
         default: throw .malformed("Unknown alpha mode", offset: nil)
         }
-        if material.diffuse.contentsTransform != .identity {
-            for other in [material.emission, material.normal, material.metalness, material.roughness, material.ambientOcclusion] {
-                if case .texture = other.contents { throw .unsupported("glTF diffuse UV transform with other texture maps") }
-            }
-        }
+
         return Material(material)
     }
 
-    func textureProperty(_ info: GLTFDocument.TextureInfo, allowsTransform: Bool = false) throws(SceneFormatError) -> MaterialProperty {
+    func textureProperty(_ info: GLTFDocument.TextureInfo) throws(SceneFormatError) -> MaterialProperty {
         let extensionTransform = info.extensions?.KHR_texture_transform
         let channel = extensionTransform?.texCoord ?? info.texCoord ?? 0
         var transform = Matrix4x4.identity
@@ -278,9 +274,7 @@ private struct GLTFSceneBuilder {
             guard (extensionTransform.rotation ?? 0) == 0 else { throw .unsupported("glTF texture rotation") }
             transform[0,0] = scale[0]; transform[1,1] = scale[1]
             transform[0,3] = offset[0]; transform[1,3] = offset[1]
-            guard transform == .identity || (allowsTransform && channel == 0) else {
-                throw .unsupported("glTF texture transforms require diffuse-only UV0 texturing")
-            }
+
         }
         guard (0...1).contains(channel) else { throw .unsupported("Texture coordinate channels beyond 1") }
         let textures = document.textures ?? []
