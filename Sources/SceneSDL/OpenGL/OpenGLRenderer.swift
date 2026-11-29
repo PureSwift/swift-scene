@@ -194,7 +194,7 @@ public final class OpenGLRenderer {
         uniform("u_hasDiffuseTexture") { gl.uniform1i($0, texture == nil ? 0 : 1) }
         gl.activeTexture(GLConstant.texture0)
         gl.bindTexture(GLConstant.texture2D, texture?.name ?? whiteTexture)
-        setMatrix("u_textureTransform", material.diffuse.contentsTransform)
+        setMatrix("u_diffuseTransform", material.diffuse.contentsTransform)
         uniform("u_diffuseChannel") { gl.uniform1i($0, GLint(material.diffuse.mappingChannel)) }
         func bind(_ property: MaterialProperty, unit: GLint, name: String) {
             gl.activeTexture(GLConstant.texture0 + GLenum(unit))
@@ -205,6 +205,7 @@ public final class OpenGLRenderer {
             gl.bindTexture(GLConstant.texture2D, texture?.name ?? whiteTexture)
             uniform("u_has" + name + "Texture") { gl.uniform1i($0, texture == nil ? 0 : 1) }
             let lower = name.prefix(1).lowercased() + name.dropFirst()
+            setMatrix("u_" + lower + "Transform", property.contentsTransform)
             uniform("u_" + lower + "Texture") { gl.uniform1i($0, unit) }
             uniform("u_" + lower + "Channel") { gl.uniform1i($0, GLint(property.mappingChannel)) }
         }
