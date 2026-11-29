@@ -52,5 +52,7 @@ acceptance test remains pending Crate support.
 `generate-crate-values.py`, with Crate version 0.8.0 requested explicitly. It covers
 scalar metadata, strings, tokens, asset paths, full-width signed/unsigned 64-bit
 integers, floating-point numbers, inline/out-of-line vectors and matrices, and
-half/float/double quaternions with distinct real and imaginary components. Tests decode its
+half/float/double quaternions with distinct real and imaginary components. It also
+contains compressed signed/unsigned indices, small integer arrays, point vectors,
+token arrays and empty arrays. Tests decode its
 field values with the pure-Swift reader; no OpenUSD installation is needed to run them.
