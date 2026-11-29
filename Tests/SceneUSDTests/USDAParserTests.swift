@@ -37,12 +37,12 @@ import SceneFormats
         }
     }
 
-    @Test func opensPackagedUSDAAndRejectsCrate() throws {
+    @Test func opensPackagedUSDAAndRejectsTruncatedCrate() throws {
         let url = try #require(Bundle.module.url(forResource: "reference", withExtension: "usdz", subdirectory: "Fixtures"))
         let stage = try USDStage(archive: USDZArchive(Array(Data(contentsOf: url))))
         #expect(stage.defaultPrim?.name == "World")
         let crate = try USDZArchive(entries: [.init(path: "root.usdc", data: Array("PXR-USDC".utf8))])
-        #expect(throws: SceneFormatError.unsupported("USDC Crate layers")) { try USDStage(archive: crate) }
+        #expect(throws: SceneFormatError.self) { try USDStage(archive: crate) }
         let empty = try USDZArchive(entries: [])
         #expect(throws: SceneFormatError.self) { try USDStage(archive: empty) }
     }
