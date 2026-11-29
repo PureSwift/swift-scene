@@ -375,7 +375,12 @@ The binary layout is referenced against [OpenUSD v26.11](https://github.com/Pixa
 Warrior fixture contains 58 field records and 119 field-set indices. Limits bound
 decompression and table sizes; malformed indices and unterminated sets are rejected.
 
-USDC path, spec and value decoding are not implemented yet;
+`USDCSpecTables` reconstructs ordinary prim and namespaced property paths, validates
+path jumps and duplicate records, and resolves spec kinds and field-set references.
+Cyber Warrior’s 37 paths and 37 specs are covered by the fixture test. Variant,
+target and mapper paths remain unsupported.
+
+USDC value decoding and scene construction are not implemented yet;
 `USDSceneDecoder` still rejects Crate layers. Composition and general shading network
 evaluation also remain unimplemented. Structural inspection is not scene import.
 Apple SwiftUsd is not a dependency.
