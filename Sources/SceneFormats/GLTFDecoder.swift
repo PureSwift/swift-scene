@@ -271,10 +271,13 @@ private struct GLTFSceneBuilder {
             guard scale.count == 2, offset.count == 2, (scale + offset).allSatisfy(\.isFinite) else {
                 throw .malformed("Invalid glTF texture scale or offset", offset: nil)
             }
-            guard (extensionTransform.rotation ?? 0) == 0 else { throw .unsupported("glTF texture rotation") }
-            transform[0,0] = scale[0]; transform[1,1] = scale[1]
+            let rotation = extensionTransform.rotation ?? 0
+            guard rotation.isFinite else { throw .malformed("Invalid glTF texture rotation", offset: nil) }
+            // KHR_texture_transform applies scale, then rotation in radians, then offset.
+            let cosine = cos(rotation), sine = sin(rotation)
+            transform[0,0] = cosine * scale[0]; transform[1,0] = sine * scale[0]
+            transform[0,1] = -sine * scale[1]; transform[1,1] = cosine * scale[1]
             transform[0,3] = offset[0]; transform[1,3] = offset[1]
-
         }
         guard (0...1).contains(channel) else { throw .unsupported("Texture coordinate channels beyond 1") }
         let textures = document.textures ?? []
