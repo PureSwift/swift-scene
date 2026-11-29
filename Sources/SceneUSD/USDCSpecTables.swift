@@ -65,15 +65,22 @@ public struct USDCSpecTables: Sendable {
         self.specs = specs
     }
 
+    /// What a path element names; it decides which elements may follow it.
+    private enum PathKind { case prim, property, target }
+
     static func buildPaths(indices: [UInt32], elements: [Int32], jumps: [Int32], pathCount: Int,
                            tokens: [String], maximumPathBytes: Int = 64 * 1024 * 1024) throws(SceneFormatError) -> [String?] {
         guard pathCount >= 0, indices.count <= pathCount, elements.count == indices.count, jumps.count == indices.count else {
             throw .malformed("Invalid USDC path table sizes", offset: nil)
         }
+        func isIdentifier(_ text: Substring) -> Bool {
+            guard let first = text.first, first == "_" || first.isLetter else { return false }
+            return text.allSatisfy { $0 == "_" || $0.isLetter || $0.isNumber }
+        }
         var paths = [String?](repeating: nil, count: pathCount)
         var visited = Set<Int>()
         var names = Set<String>()
-        var pending: [(index: Int, parent: String?)] = indices.isEmpty ? [] : [(0, nil)]
+        var pending: [(index: Int, parent: String?, kind: PathKind?)] = indices.isEmpty ? [] : [(0, nil, nil)]
         var pathBytes = 0
         while let item = pending.popLast() {
             let index = item.index
@@ -86,20 +93,50 @@ public struct USDCSpecTables: Sendable {
                 throw .malformed("Invalid USDC path or token index", offset: nil)
             }
             let path: String
-            if let parent = item.parent {
+            let kind: PathKind
+            if let parent = item.parent, let parentKind = item.kind {
                 let token = tokens[tokenIndex]
-                // Only ordinary prim names and namespaced property names are represented here.
-                let parts = token.split(separator: ":", omittingEmptySubsequences: false)
-                guard !token.isEmpty, parts.allSatisfy({ part in
-                    guard let first = part.first, first == "_" || first.isLetter else { return false }
-                    return part.allSatisfy { $0 == "_" || $0.isLetter || $0.isNumber }
-                }), !parent.contains("."), elements[index] < 0 || parts.count == 1 else {
-                    throw .unsupported("USDC variant, target or non-identifier path element")
+                if elements[index] < 0 {
+                    // A property of a prim, or a relational attribute of a relationship target.
+                    let parts = token.split(separator: ":", omittingEmptySubsequences: false)
+                    guard parentKind != .property, parent != "/", !parts.isEmpty, parts.allSatisfy(isIdentifier) else {
+                        throw .unsupported("USDC non-identifier property path element")
+                    }
+                    path = parent + "." + token
+                    kind = .property
+                } else if token.hasPrefix("{") {
+                    // A variant selection, "{set=selection}", which prims may then be children of.
+                    guard parentKind == .prim, token.hasSuffix("}"), token.utf8.count >= 4 else {
+                        throw .malformed("Invalid USDC variant path element", offset: nil)
+                    }
+                    let body = token.dropFirst().dropLast()
+                    let halves = body.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
+                    guard halves.count == 2, isIdentifier(halves[0]),
+                          halves[1].allSatisfy({ $0 == "_" || $0 == "-" || $0 == "|" || $0.isLetter || $0.isNumber }) else {
+                        throw .unsupported("USDC variant path element \(token)")
+                    }
+                    path = parent + token
+                    kind = .prim
+                } else if token.hasPrefix("[") {
+                    // A relationship target or attribute connection, "[/target/path]".
+                    guard parentKind == .property, token.hasSuffix("]"), token.utf8.count >= 4,
+                          token.dropFirst().first == "/",
+                          !token.dropFirst().dropLast().contains(where: { "[]{} \t\n".contains($0) }) else {
+                        throw .malformed("Invalid USDC target path element", offset: nil)
+                    }
+                    path = parent + token
+                    kind = .target
+                } else {
+                    guard parentKind == .prim, isIdentifier(token[...]) else {
+                        throw .unsupported("USDC non-identifier prim path element")
+                    }
+                    path = parent + (parent == "/" ? "" : "/") + token
+                    kind = .prim
                 }
-                path = parent + (elements[index] < 0 ? "." : (parent == "/" ? "" : "/")) + token
             } else {
                 guard index == 0 else { throw .malformed("Multiple USDC root paths", offset: nil) }
                 path = "/"
+                kind = .prim
             }
             guard path.utf8.count <= maximumPathBytes - pathBytes, names.insert(path).inserted else {
                 throw .malformed("Duplicate USDC path or path-byte limit exceeded", offset: nil)
@@ -109,12 +146,12 @@ public struct USDCSpecTables: Sendable {
             let jump = Int(jumps[index])
             if jump > 0 {
                 guard jump < indices.count - index else { throw .malformed("USDC sibling jump outside table", offset: nil) }
-                pending.append((index + jump, item.parent))
-                pending.append((index + 1, path))
+                pending.append((index + jump, item.parent, item.kind))
+                pending.append((index + 1, path, kind))
             } else if jump == -1 {
-                pending.append((index + 1, path))
+                pending.append((index + 1, path, kind))
             } else if jump == 0 {
-                pending.append((index + 1, item.parent))
+                pending.append((index + 1, item.parent, item.kind))
             }
         }
         guard visited.count == indices.count else { throw .malformed("Unreachable USDC path records", offset: nil) }
