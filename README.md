@@ -32,7 +32,7 @@ side by side. Codecs read files into scenes, physics moves `EntityStore` transfo
 | `SceneGraph` | `Scene`, `Node`, `Geometry` and the built-in primitives, `QuadricSurface` (QuickDraw 3D's ellipsoids, cones, cylinders, disks and tori), `NURBSPatch` and `NURBSCurve`, `Material`, `Light`, `Camera`, `Action`, `Transaction`, `SceneRenderer`, `@NodeBuilder` |
 | `SceneReality` | The ECS surface: `World`, `Entity`, `Component`, `System` *(planned)* |
 | `SceneFormats` | `ThreeDMFDecoder`: QuickDraw 3D metafiles, binary (either byte order, parsed with [apple/swift-binary-parsing](https://github.com/apple/swift-binary-parsing)) and text, ported from Quesa — geometry, attributes, textures, lights, cameras, view hints and styles; `WavefrontOBJDecoder` and `MTLDecoder`: Wavefront OBJ and material libraries; `PNGDecoder` (over [PureSwift/swift-png](https://github.com/PureSwift/swift-png)) and `TextureImageLoader` for PNG/JPEG textures via [PureSwift/swift-jpeg](https://github.com/PureSwift/swift-jpeg); `GLTFDecoder` for glTF/GLB with animation and CPU skinning, `ColladaDecoder`, `SCNArchiveDecoder`, and `SceneAssetFile` for local resources and dependency tracking |
-| `SceneUSD` | Pure-Swift USDZ I/O, static USDA parsing, polygon mesh/transform import and static triangle export; USDC import, and composition of sublayers, references and payloads; inherits, specializes, variants and time samples remain planned |
+| `SceneUSD` | Pure-Swift USDZ I/O, static USDA parsing, polygon mesh/transform import and static triangle export; USDC import, and composition of sublayers, variants, references and payloads; inherits, specializes and time samples remain planned |
 | `ScenePhysics` | `PhysicsWorld`, `PhysicsBody`, `PhysicsShape` (spheres, capsules, boxes, convex hulls, triangle meshes) and joints (hinge, slider, ball and socket, distance, weld) over [Box3D](https://github.com/erincatto/box3d); `PhysicsBodyComponent` keeps `EntityStore` transforms in step, and `Scene.physicsWorld` and `Node.makePhysicsBody` give SceneGraph SceneKit's physics; on Linux and macOS |
 | `SceneSDL` | `SDLRenderBackend`: an SDL3 window with an OpenGL 3.3 Core / ES 3.0 context, and `OpenGLRenderer`, which draws `SceneCore` frames in any current GL context |
 
@@ -326,7 +326,7 @@ This is a syntax model: it does not validate schema-specific attribute types, ap
 resolve assets or evaluate transforms. Traversal includes inactive authored definitions.
 
 The current subset requires ASCII prim/property identifiers, supports UTF-8 strings and asset paths,
-and limits combined hierarchy/value nesting to 32 levels. Inherits, specializes, variants, general list
+and limits combined hierarchy/value nesting to 32 levels. Inherits, specializes, general list
 operations other than prepend/append/add on `apiSchemas`, `references` and `payload`, non-shading connections, time samples, triple-delimited asset paths and uncommon
 string escapes throw errors. A mesh fixture serialized by OpenUSD 26.11, malformed input tests,
 truncation tests and byte-mutation tests exercise the parser without a native USD dependency.
@@ -394,24 +394,28 @@ face counts exercise the compressed path.
 
 Token/path vectors and token/path list operations are decoded as if applied to an empty
 weaker list, and metadata dictionaries (`customData`, `assetInfo`) keep their entries' declared
-types. Variant-selection and relationship-target path syntax is read; variant specs are
-not composed. `USDStage(crate:)` assembles prims, properties, relationships, shading
+types. Variant-selection and relationship-target path syntax is read. `USDStage(crate:)` assembles prims, properties, relationships, shading
 connections and metadata from a single Crate layer, and `USDSceneDecoder` imports it,
-including USDZ packages whose default layer is Crate. Inherits, specializes, variants and time
+including USDZ packages whose default layer is Crate. Inherits, specializes and time
 samples are rejected, as are fields whose value type is not decoded.
 
 ### Composition
 
-`USDStage` composes a root layer with its sublayers, references and payloads (LIVRPS's L, R and P) into
-a static stage. Layers are USDA or Crate and are found through the package (USDZ) or the resource
+`USDStage` composes a root layer with its sublayers, variants, references and payloads (LIVRPS's L, V, R and P)
+into a static stage. Layers are USDA or Crate and are found through the package (USDZ) or the resource
 loader (files), by asset paths relative to the layer that authors them; absolute paths, URLs and paths that
 leave the package are rejected, as are cycles and fan-out beyond 2,000,000 prims or 256 layers.
 Stronger opinions win per field: the layer stack (root layer, then its sublayers in order), then
-references, then payloads. Children merge by name, properties by name with their metadata merged key by key,
+variants, then references, then payloads, applied at each prim and recursively inside what it brings in. Children merge by name, properties by name with their metadata merged key by key,
 `customData` and other dictionaries entry by entry. `over` specs apply but do not create prims, and
 `class` prims are left out. References take a prim path or the layer's `defaultPrim`, or point into the same
 layer; relationship and connection targets are mapped into the referencing prim's namespace, and a target
 outside the referenced prim is rejected. Asset paths are rewritten relative to the root layer.
+Variant sets (USDA `variantSet` blocks and Crate variant specs) apply the variant their `variants`
+selection names; the strongest selection among the prim's sites wins, wherever its set is defined, so a
+referencing prim, or an `over` of a child prim, can choose a variant of a referenced layer's set. A selection
+that names no variant selects nothing. Variants may nest, and may carry their own references. Paths in a
+variant's content may be written with or without the variant selection.
 Layer offsets are ignored, since they only retime animation. Where several specs author
 references, payloads or `apiSchemas`, the lists are united, strongest first; an explicit list does not
 hide weaker ones. A connection or relationship list that prepends or appends cannot be combined with a
