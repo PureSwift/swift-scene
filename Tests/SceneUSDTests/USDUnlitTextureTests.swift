@@ -96,6 +96,12 @@ import SceneUSD
         }
         let restored = try USDSceneDecoder().decodeScene(bytes)
         #expect(try material(restored).diffuse.contentsTransform == transform)
+        let glb = try GLBEncoder().encodeScene(restored)
+        let gltf = try GLTFDecoder().decodeScene(glb)
+        #expect(try material(gltf).diffuse.contentsTransform == transform)
+        #expect(try material(gltf).diffuse.contents == .texture(.image(image)))
+        let fromGLB = try USDSceneDecoder().decodeScene(encoder.encodeScene(gltf))
+        #expect(try material(fromGLB).diffuse.contentsTransform == transform)
         #expect(try material(restored).diffuse.contents == .texture(.image(image)))
         let again = try USDSceneDecoder().decodeScene(encoder.encodeScene(restored))
         #expect(try material(again).descriptor == material(restored).descriptor)
