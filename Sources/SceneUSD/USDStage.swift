@@ -33,6 +33,17 @@ public struct USDProperty: Hashable, Sendable {
     public let variability: Variability
     public let value: USDValue?
     public let metadata: [String: USDValue]
+    /// Whether the authored connection or target list adds to a weaker opinion (prepend, append, add or delete)
+    /// rather than replacing it. Such lists can only be composed when one layer authors them.
+    var isListOpDelta = false
+}
+
+/// A reference or payload arc: a prim in another layer, or in the same one when `assetPath` is empty.
+public struct USDReference: Hashable, Sendable {
+    /// Empty for a reference into the layer that authors it.
+    public let assetPath: String
+    /// Nil for the referenced layer's default prim.
+    public let primPath: String?
 }
 
 public struct USDPrim: Hashable, Sendable {
@@ -43,35 +54,67 @@ public struct USDPrim: Hashable, Sendable {
     public let metadata: [String: USDValue]
     public let properties: [USDProperty]
     public let children: [USDPrim]
+    public enum Specifier: Hashable, Sendable { case def, over, `class` }
+    /// What the prim's spec authors. Composed stages hold only defined, concrete prims.
+    public internal(set) var specifier = Specifier.def
+    /// Reference and payload arcs of a layer's spec, as authored; composition resolves them.
+    public internal(set) var references: [USDReference] = []
+    public internal(set) var payloads: [USDReference] = []
+
+    init(name: String, path: String, typeName: String?, metadata: [String: USDValue], properties: [USDProperty],
+         children: [USDPrim], specifier: Specifier = .def) {
+        self.name = name
+        self.path = path
+        self.typeName = typeName
+        self.metadata = metadata
+        self.properties = properties
+        self.children = children
+        self.specifier = specifier
+    }
 
     public subscript(property name: String) -> USDProperty? {
         properties.first { $0.name == name }
     }
 }
 
-/// A standalone, static USDA stage containing definitions from one layer.
-/// Shading input/output connection paths are retained without evaluation.
-/// Composition arcs, overrides/classes, variants, other connections and time samples are rejected.
-/// Assets and relationship paths are retained as authored; no files are opened or resolved.
+/// A static stage composed from a root layer, its sublayers, and the layers its references and payloads name.
+/// Overrides, `def`s, references, payloads and sublayers are composed; inherits, specializes, variants, time
+/// samples and list-edited connection targets that need merging are rejected. Abstract (`class`) prims are
+/// left out. Shading connection paths are retained without evaluation. Asset paths are made relative to the root
+/// layer, and nothing is opened except layers that composition needs.
 public struct USDStage: Hashable, Sendable {
     public let metadata: [String: USDValue]
     public let rootPrims: [USDPrim]
 
+    /// A stage from USDA text. References and payloads into other layers cannot be followed.
     public init(usda bytes: [UInt8]) throws(SceneFormatError) {
-        var parser = try USDAParser(bytes: bytes)
-        (metadata, rootPrims) = try parser.parse()
+        try self.init(root: USDLayer(usda: bytes), identifier: "", loader: nil)
     }
 
-    /// Opens the package's first layer, either USDA text or a Crate (USDC) layer.
+    /// A stage from a Crate (USDC) layer. References and payloads into other layers cannot be followed.
+    public init(crate bytes: [UInt8]) throws(SceneFormatError) {
+        try self.init(root: USDLayer(crate: bytes), identifier: "", loader: nil)
+    }
+
+    /// A stage from a USDA or Crate layer, following sublayers, references and payloads through the loader, which
+    /// takes a path relative to the root layer's directory.
+    public init(bytes: [UInt8], resourceLoader: SceneResourceLoader? = nil) throws(SceneFormatError) {
+        try self.init(root: USDLayer(bytes: bytes), identifier: "", loader: resourceLoader)
+    }
+
+    /// Opens the package's first layer, USDA text or Crate, composing other layers from the package.
     public init(archive: USDZArchive) throws(SceneFormatError) {
         guard let layer = archive.defaultLayer else {
             throw .malformed("USDZ has no default USD layer", offset: nil)
         }
-        if layer.data.prefix(8).elementsEqual(Array("PXR-USDC".utf8)) {
-            try self.init(crate: Array(layer.data))
-        } else {
-            try self.init(usda: Array(layer.data))
+        try self.init(root: USDLayer(bytes: Array(layer.data)), identifier: layer.path) { path throws(SceneFormatError) in
+            guard let entry = archive[path] else { throw .malformed("Missing USDZ layer \(path)", offset: nil) }
+            return Array(entry.data)
         }
+    }
+
+    init(root: USDLayer, identifier: String, loader: USDComposer.Loader?) throws(SceneFormatError) {
+        (metadata, rootPrims) = try USDComposer(root: root, identifier: identifier, loader: loader).compose()
     }
 
     public var defaultPrim: USDPrim? {
