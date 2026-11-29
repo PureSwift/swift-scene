@@ -76,7 +76,6 @@ extension USDMaterialReader {
         var reader = try activePrim(at: String(uvPath.dropLast(".outputs:result".count)), type: "Shader")
         var uvTransform = Matrix4x4.identity
         if try USDRead.attribute(reader, "info:id", types: ["token"]) == .string("UsdTransform2d") {
-            guard slot == .diffuse || slot == .unlit else { throw .unsupported("USD transforms currently require diffuse-only texturing") }
             let allowed: Set<String> = ["info:id", "inputs:in.connect", "inputs:scale", "inputs:translation", "inputs:rotation", "outputs:result"]
             guard reader.properties.allSatisfy({ allowed.contains($0.name) }),
                   try USDRead.scalar(USDRead.attribute(reader, "inputs:rotation", types: ["float"]) ?? .number("0")) == 0 else {
