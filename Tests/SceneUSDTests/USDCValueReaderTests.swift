@@ -56,6 +56,33 @@ import SceneFormats
         #expect(throws: SceneFormatError.self) { try reader.decode(0x8003_0000_0000_0000 | UInt64(end - 1)) }
     }
 
+    @Test func readsCompressedFloatingArrays() throws {
+        let bytes = try fixture()
+        let tables = try USDCSpecTables(bytes)
+        let reader = try USDCValueReader(bytes)
+        let integers: [USDValue] = (-16..<16).map { .number(String(Double($0))) }
+        let lookup = Array(repeating: [USDValue.number("0.125"), .number("-0.25"), .number("0.5")], count: 16).flatMap { $0 }
+        // Mode byte follows the 8-byte count in Crate 0.8: 'i' (105) or 't' (116).
+        let cases: [(String, [USDValue], UInt8)] = [
+            ("halfIntegers", integers, 105), ("floatIntegers", integers, 105), ("doubleIntegers", integers, 105),
+            ("halfLookup", lookup, 116), ("floatLookup", lookup, 116), ("doubleLookup", lookup, 116)]
+        for (name, values, mode) in cases {
+            let spec = try #require(tables.specs.first { $0.path == "/Values." + name })
+            let fields = tables.fieldTables.fieldSets[spec.fieldSetIndex...].prefix { $0 != UInt32.max }
+                .map { tables.fieldTables.fields[Int($0)] }
+            let representation = try #require(fields.first { $0.name == "default" }).valueRepresentation
+            #expect(representation & 0x2000_0000_0000_0000 != 0)
+            let offset = Int(representation & 0x0000_ffff_ffff_ffff)
+            #expect(bytes[offset + 8] == mode)
+            #expect(try reader.decode(representation) == .array(values))
+
+            // Corrupt the mode byte to an unknown code.
+            var corrupt = bytes
+            corrupt[offset + 8] = 0x7a
+            #expect(throws: SceneFormatError.self) { try USDCValueReader(corrupt).decode(representation) }
+        }
+    }
+
     @Test func readsCyberWarriorTopologyArray() throws {
         let url = try #require(Bundle.module.url(forResource: "Cyber_Warrior_Buster_", withExtension: "usdz", subdirectory: "Fixtures"))
         let archive = try USDZArchive(Array(Data(contentsOf: url)))
