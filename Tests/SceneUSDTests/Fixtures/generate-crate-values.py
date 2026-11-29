@@ -122,3 +122,31 @@ for name, explicit in [('compose-conflict.usdc', False), ('compose-explicit.usdc
     else:
         look.AddTarget('/Asset/Extra')
     stage.GetRootLayer().Save()
+
+
+# Variants: a library prim with a variant set and a default selection, and a root that references it and
+# selects another variant, and one that selects through a nested prim.
+modelPath = Path(__file__).with_name('variant-model.usdc')
+stage = Usd.Stage.CreateNew(str(modelPath))
+model = UsdGeom.Xform.Define(stage, '/Model').GetPrim()
+stage.SetDefaultPrim(model)
+model.CreateAttribute('base', Sdf.ValueTypeNames.Float).Set(1)
+look = model.GetVariantSets().AddVariantSet('look')
+for name, color in [('red', 1), ('blue', 2)]:
+    look.AddVariant(name)
+    look.SetVariantSelection(name)
+    with look.GetVariantEditContext():
+        model.CreateAttribute('color', Sdf.ValueTypeNames.Float).Set(color)
+        model.CreateAttribute('base', Sdf.ValueTypeNames.Float).Set(color * 10)
+        stage.DefinePrim('/Model/' + name.capitalize(), 'Xform')
+look.SetVariantSelection('red')
+stage.GetRootLayer().Save()
+
+rootPath = Path(__file__).with_name('variant-root.usdc')
+stage = Usd.Stage.CreateNew(str(rootPath))
+asset = stage.DefinePrim('/Asset')
+asset.GetReferences().AddReference('./variant-model.usdc')
+asset.GetVariantSets().GetVariantSet('look').SetVariantSelection('blue')
+plain = stage.DefinePrim('/Plain')
+plain.GetReferences().AddReference('./variant-model.usdc')
+stage.GetRootLayer().Save()
