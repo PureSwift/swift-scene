@@ -176,6 +176,62 @@ struct OpenGLRendererTests {
         #expect(pixel(try backend.snapshot(commands), x: 32, y: 32) == SIMD4(255, 0, 0, 255))
     }
 
+    @Test(arguments: [0, 1], ["diffuse", "emission", "normal", "occlusion", "metallicRoughness"])
+    func independentTextureTransforms(channel: Int, slot: String) throws {
+        let backend = try makeBackend()
+        var mesh = quad
+        mesh.streams.append(VertexStream(semantic: .normal, vectors: Array(repeating: SIMD3<Float>(0, 0, 1), count: 4)))
+        mesh.streams.append(VertexStream(semantic: .textureCoordinate(1), vectors: [SIMD2<Float>(1, 1), SIMD2(0, 1), SIMD2(0, 0), SIMD2(1, 0)]))
+        let colors: [UInt8] = slot == "normal"
+            ? [128, 128, 255, 255, 255, 128, 128, 255]
+            : [32, 32, 32, 255, 224, 224, 224, 255]
+        let sampler = TextureSampler(wrapS: .repeat, minificationFilter: .nearest, magnificationFilter: .nearest)
+        func render(transformed: Bool, swapped: Bool) throws -> SIMD4<UInt8> {
+            let pixels = swapped ? Array(colors[4..<8]) + Array(colors[0..<4]) : colors
+            let image = ImageBuffer(width: 2, height: 1, format: .rgba8, pixels: pixels)
+            let property = MaterialProperty(.texture(.image(image)), sampler: sampler, mappingChannel: channel,
+                contentsTransform: transformed ? Matrix4x4(translation: SIMD3(0.5, 0, 0)) : .identity)
+            var material = MaterialDescriptor.lambert(diffuse: SIMD4(repeating: 0.5))
+            switch slot {
+            case "diffuse": material.diffuse = property
+            case "emission": material.emission = property
+            case "normal": material.normal = property
+            case "occlusion": material.ambientOcclusion = property
+            default:
+                material.lightingModel = .physicallyBased
+                material.metalness = property
+                material.roughness = property
+            }
+            var commands = RecordedCommandBuffer(target: RenderTargetDescriptor(width: 64, height: 64))
+            commands.setCamera(CameraUniforms(viewMatrix: .identity, projectionMatrix: .identity))
+            commands.setLights([
+                LightInstance(light: LightDescriptor(kind: .ambient, intensity: 200), worldTransform: .identity),
+                LightInstance(light: LightDescriptor(kind: .directional, intensity: 300), worldTransform: .identity)
+            ])
+            commands.drawImmediate(mesh, materials: [material], transform: .identity)
+            return pixel(try backend.snapshot(commands), x: 16, y: 32)
+        }
+        let actual = try render(transformed: true, swapped: false)
+        // Translating half a repeating two-texel image must match swapping its texels.
+        #expect(actual == (try render(transformed: false, swapped: true)))
+        #expect(actual != (try render(transformed: false, swapped: false)))
+    }
+
+    @Test func diffuseTransformDoesNotMoveEmission() throws {
+        let backend = try makeBackend()
+        let image = ImageBuffer(width: 2, height: 1, format: .rgba8, pixels: [255, 0, 0, 255, 0, 255, 0, 255])
+        let sampler = TextureSampler(wrapS: .repeat, minificationFilter: .nearest, magnificationFilter: .nearest)
+        var material = MaterialDescriptor.unlit(color: SIMD4(repeating: 1))
+        material.diffuse = MaterialProperty(.texture(.image(image)), sampler: sampler,
+            contentsTransform: Matrix4x4(translation: SIMD3(0.5, 0, 0)))
+        material.emission = MaterialProperty(.texture(.image(image)), sampler: sampler)
+        var commands = RecordedCommandBuffer(target: RenderTargetDescriptor(width: 64, height: 64))
+        commands.setCamera(CameraUniforms(viewMatrix: .identity, projectionMatrix: .identity))
+        commands.drawImmediate(quad, materials: [material], transform: .identity)
+        // Shifted green diffuse plus unshifted red emission must be yellow.
+        #expect(pixel(try backend.snapshot(commands), x: 16, y: 32) == SIMD4(255, 255, 0, 255))
+    }
+
     @Test func punctualLightsUseInverseSquareFalloffAndRange() throws {
         let backend = try makeBackend()
         var mesh = quad
