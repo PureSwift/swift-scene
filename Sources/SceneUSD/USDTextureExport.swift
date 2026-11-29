@@ -10,7 +10,7 @@ struct USDTextureExport {
     let wrapS: String
     let wrapT: String
 
-    init(_ property: MaterialProperty, allowsTransform: Bool = false) throws(SceneFormatError) {
+    init(_ property: MaterialProperty) throws(SceneFormatError) {
         guard case .texture(let source) = property.contents else {
             throw .unsupported("USDZ texture source required")
         }
@@ -21,8 +21,7 @@ struct USDTextureExport {
         var expected = Matrix4x4.identity
         expected[0,0] = transform[0,0]; expected[1,1] = transform[1,1]
         expected[0,3] = transform[0,3]; expected[1,3] = transform[1,3]
-        guard transform.columnMajorElements.allSatisfy(\.isFinite), transform == expected,
-              allowsTransform || transform == .identity else { throw .unsupported("USD texture transform requires diffuse-only 2D scale and offset") }
+        guard transform.columnMajorElements.allSatisfy(\.isFinite), transform == expected else { throw .unsupported("USD texture transform requires 2D scale and offset") }
         uvScale = SIMD2(transform[0,0], transform[1,1])
         uvTranslation = SIMD2(transform[0,3], 1 - transform[1,1] - transform[1,3])
         guard uvTranslation.x.isFinite, uvTranslation.y.isFinite else { throw USDRead.invalid("USD UV transform overflow") }
