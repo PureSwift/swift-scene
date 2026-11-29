@@ -38,6 +38,18 @@ public struct USDProperty: Hashable, Sendable {
     var isListOpDelta = false
 }
 
+/// A named variant set and the specs of its variants. Each variant's content is a prim spec whose path carries
+/// the variant selection, such as `/Asset{look=red}`, and whose children's paths continue from it.
+public struct USDVariantSet: Hashable, Sendable {
+    public let name: String
+    public let variants: [Variant]
+
+    public struct Variant: Hashable, Sendable {
+        public let name: String
+        public let content: USDPrim
+    }
+}
+
 /// A reference or payload arc: a prim in another layer, or in the same one when `assetPath` is empty.
 public struct USDReference: Hashable, Sendable {
     /// Empty for a reference into the layer that authors it.
@@ -60,6 +72,8 @@ public struct USDPrim: Hashable, Sendable {
     /// Reference and payload arcs of a layer's spec, as authored; composition resolves them.
     public internal(set) var references: [USDReference] = []
     public internal(set) var payloads: [USDReference] = []
+    /// The variant sets this spec authors, as authored; composition applies the selected variants.
+    public internal(set) var variantSets: [USDVariantSet] = []
 
     init(name: String, path: String, typeName: String?, metadata: [String: USDValue], properties: [USDProperty],
          children: [USDPrim], specifier: Specifier = .def) {
