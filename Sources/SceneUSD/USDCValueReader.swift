@@ -21,6 +21,14 @@ public struct USDCValueReader: Sendable {
     }
 
     public func decode(_ representation: UInt64) throws(SceneFormatError) -> USDValue {
+        try decode(representation, depth: 0)
+    }
+
+    /// Dictionaries hold values that may hold dictionaries; a corrupt file can make that cyclic.
+    private static let maximumDepth = 32
+
+    private func decode(_ representation: UInt64, depth: Int) throws(SceneFormatError) -> USDValue {
+        guard depth <= Self.maximumDepth else { throw .malformed("USDC values nested too deeply", offset: nil) }
         if representation & 0x8000_0000_0000_0000 != 0 { return try decodeArray(representation) }
         guard representation & 0xb000_0000_0000_0000 == 0 else {
             throw .unsupported("USDC array, compressed or array-edit value")
@@ -61,6 +69,12 @@ public struct USDCValueReader: Sendable {
             reader = USDCBinaryReader(bytes: bytes[offset..<dataEnd])
         }
         switch type {
+        case 31:
+            if inline {
+                guard bits == 0 else { throw .malformed("Invalid inline USDC dictionary", offset: nil) }
+                return .dictionary([:])
+            }
+            return try decodeDictionary(reader: &reader, depth: depth)
         case 32, 34, 40, 41:
             guard !inline else { throw .malformed("USDC vector or list operation cannot be inline", offset: nil) }
             return try decodeIndexed(type: type, reader: &reader)
@@ -136,6 +150,63 @@ public struct USDCValueReader: Sendable {
         default: throw .unsupported("USDC scalar type \(type)")
         }
     }
+    /// The USDA type name of a value stored in a dictionary, from its Crate type code and array flag.
+    private static func typeName(of representation: UInt64) throws(SceneFormatError) -> String {
+        let type = Int((representation >> 48) & 255)
+        let base: String
+        switch type {
+        case 1: base = "bool"
+        case 2: base = "uchar"
+        case 3: base = "int"
+        case 4: base = "uint"
+        case 5: base = "int64"
+        case 6: base = "uint64"
+        case 7: base = "half"
+        case 8: base = "float"
+        case 9: base = "double"
+        case 10: base = "string"
+        case 11: base = "token"
+        case 12: base = "asset"
+        case 13: base = "matrix2d"
+        case 14: base = "matrix3d"
+        case 15: base = "matrix4d"
+        case 16: base = "quatd"
+        case 17: base = "quatf"
+        case 18: base = "quath"
+        case 19...30:
+            base = ["double", "float", "half", "int"][(type - 19) % 4] + String((type - 19) / 4 + 2)
+        case 31: base = "dictionary"
+        default: throw .unsupported("USDC dictionary value type \(type)")
+        }
+        return representation & 0x8000_0000_0000_0000 != 0 ? base + "[]" : base
+    }
+
+    /// A dictionary is a count, then per entry a string key, a forward offset to the value's representation
+    /// (the value's own data lies between them), and the entries continue after that representation.
+    private func decodeDictionary(reader: inout USDCBinaryReader, depth: Int) throws(SceneFormatError) -> USDValue {
+        let count = try reader.count64()
+        guard count <= maximumArrayElements, count <= reader.remaining / 12 else {
+            throw .malformed("USDC dictionary exceeds limits", offset: reader.offset)
+        }
+        var result: [String: USDTypedValue] = [:]
+        for _ in 0..<count {
+            let key = Int(try reader.uint32())
+            guard file.strings.indices.contains(key) else { throw .malformed("Invalid USDC dictionary key", offset: nil) }
+            let start = reader.offset
+            let forward = Int(Int64(bitPattern: try reader.uint64()))
+            // The representation follows its data, so the offset only moves forward.
+            guard forward >= 8 else { throw .malformed("Invalid USDC dictionary value offset", offset: start) }
+            _ = try reader.read(forward - 8)
+            let representation = try reader.uint64()
+            let entry = USDTypedValue(typeName: try Self.typeName(of: representation),
+                                      value: try decode(representation, depth: depth + 1))
+            guard result.updateValue(entry, forKey: file.strings[key]) == nil else {
+                throw .malformed("Duplicate USDC dictionary key", offset: nil)
+            }
+        }
+        return .dictionary(result)
+    }
+
     /// Token (32/41) and path (34/40) index vectors and list operations.
     private func decodeIndexed(type: Int, reader: inout USDCBinaryReader) throws(SceneFormatError) -> USDValue {
         let isPath = type == 34 || type == 40
@@ -163,12 +234,14 @@ public struct USDCValueReader: Sendable {
         let header = try reader.uint8()
         guard header & 0x80 == 0 else { throw .malformed("Invalid USDC list operation header", offset: nil) }
         var explicit: [USDValue] = [], added: [USDValue] = [], prepended: [USDValue] = [], appended: [USDValue] = []
+        // Header bits (crateFile.cpp _ListOpHeader): explicit 1, explicit items 2, added 4, deleted 8,
+        // ordered 16, prepended 32, appended 64. Vectors are stored in the order below.
         if header & 0x02 != 0 { explicit = try items(&reader) }
         if header & 0x04 != 0 { added = try items(&reader) }
-        if header & 0x08 != 0 { prepended = try items(&reader) }
-        if header & 0x10 != 0 { appended = try items(&reader) }
-        if header & 0x20 != 0 { _ = try items(&reader) } // Deleting from an empty list has no effect.
-        if header & 0x40 != 0 { _ = try items(&reader) } // Ordering an empty list has no effect.
+        if header & 0x20 != 0 { prepended = try items(&reader) }
+        if header & 0x40 != 0 { appended = try items(&reader) }
+        if header & 0x08 != 0 { _ = try items(&reader) } // Deleting from an empty list has no effect.
+        if header & 0x10 != 0 { _ = try items(&reader) } // Ordering an empty list has no effect.
         if header & 0x01 != 0 { return .array(explicit) }
         var result = prepended
         for value in added + appended where !result.contains(value) { result.append(value) }
@@ -187,7 +260,7 @@ public struct USDCValueReader: Sendable {
         guard let stride = strides[type] else { throw .unsupported("USDC array element type \(type)") }
         let payload = representation & 0x0000_ffff_ffff_ffff
         let compressed = representation & 0x2000_0000_0000_0000 != 0
-        if compressed && (file.version.minor < 5 || ![3,4,7,8,9].contains(type) || ([7,8,9].contains(type) && file.version.minor < 6)) {
+        if compressed && (file.version.minor < 5 || ![3,4,5,6,7,8,9].contains(type) || ([7,8,9].contains(type) && file.version.minor < 6)) {
             throw .unsupported("USDC compressed array element type \(type)")
         }
         if payload == 0 { return .array([]) }
@@ -236,6 +309,11 @@ public struct USDCValueReader: Sendable {
                 }
             }
             return .array(values)
+        }
+        if compressed && count >= 16 && (type == 5 || type == 6) {
+            let size = try reader.count64()
+            let values = try USDCIntegerCoding.decode64(reader.read(size), count: count, maximumCount: maximumArrayElements)
+            return .array(values.map { .number(type == 5 ? String(Int64(bitPattern: $0)) : String($0)) })
         }
         if compressed && count >= 16 {
             let size = try reader.count64()
