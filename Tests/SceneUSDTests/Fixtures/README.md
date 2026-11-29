@@ -54,5 +54,6 @@ scalar metadata, strings, tokens, asset paths, full-width signed/unsigned 64-bit
 integers, floating-point numbers, inline/out-of-line vectors and matrices, and
 half/float/double quaternions with distinct real and imaginary components. It also
 contains compressed signed/unsigned indices, small integer arrays, point vectors,
-token arrays and empty arrays. Tests decode its
+token arrays and empty arrays, plus compressed half/float/double arrays in both
+integer and lookup-table modes. Tests decode its
 field values with the pure-Swift reader; no OpenUSD installation is needed to run them.
