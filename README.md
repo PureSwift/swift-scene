@@ -142,7 +142,7 @@ pose while skinning continues; `scene.isPaused` pauses updates. CPU skinning pri
 throughput. The GL renderer uses approximate metallic-roughness lighting; environment IBL belongs to Phase 5.
 
 The readers are bounded implementations, not complete replacements for every vendor extension: required glTF
-extensions other than `KHR_materials_unlit`, `KHR_materials_emissive_strength` and `KHR_lights_punctual` (including compressed geometry), additional joint sets and texture channels beyond UV1 are rejected.
+extensions other than `KHR_materials_unlit`, `KHR_materials_emissive_strength`, `KHR_texture_transform` and `KHR_lights_punctual` (including compressed geometry), additional joint sets and texture channels beyond UV1 are rejected.
 Collada controllers, polygon holes and skew transforms are rejected; Collada animation is not imported. SCN
 skinners/morphers, custom geometry classes, embedded platform image objects, constraints, actions and effects are
 not reconstructed. SCN procedural tessellation uses SceneGraph defaults. The retained transform representation
@@ -178,6 +178,11 @@ GLB export captures the current visible pose, hierarchy (including pivots), name
 submeshes, opacity and materials. PNG/JPEG textures are embedded as lossless PNG images using
 PureSwift/swift-png. Supported inputs include UV0/UV1, normal/occlusion/emissive maps, packed shared
 metallic-roughness maps, samplers, alpha modes, PBR factors and `KHR_materials_unlit`.
+Diffuse-only UV0 scale/offset uses `KHR_texture_transform`, including negative and zero scales.
+GLB output declares the extension required, since no fallback UV set is authored. Import honors
+the extension's coordinate override. Rotation, nonidentity UV1 transforms and transforms on
+other texture slots are explicitly rejected; identity transforms may select either supported UV set.
+
 HDR emission uses `KHR_materials_emissive_strength`: export normalizes the core emissive RGB
 factor and stores its peak as strength; import restores HDR constants or texture multipliers.
 This preserves HDR emission during USDZ-to-GLB conversion. Strength defaults to 1 and must be
@@ -203,7 +208,7 @@ mapping and produce errors. `--geometry-only` explicitly omits all cameras and l
 necessary for 3DMF export of scenes containing them.
 
 Animation tracks, physics and GLB backgrounds are not exported. Unsupported vertex streams, separate transparency maps,
-independent metallic/roughness textures, texture transforms/intensities,
+independent metallic/roughness textures, unsupported texture transforms/intensities,
 front-face culling, custom blend/depth state and unresolved textures produce errors.
 Hidden branches are omitted. Skin/morph meshes are exported at their current evaluated pose.
 Binary 3DMF output uses the stricter color-material subset
@@ -398,8 +403,9 @@ Standalone USDA image loading is available through an explicit resource loader o
 Diffuse-only texture scale and offset round-trip through `UsdTransform2d`. Negative and zero
 scales are supported; the exporter conjugates the transform by the UV V flip so sampling stays
 consistent. Import restores `MaterialProperty.contentsTransform`. Rotation, shear, projective
-transforms and combinations with other texture maps remain unsupported. This restriction reflects
-the renderer's shared transformed UV0 path. GLB export still rejects texture transforms.
+transforms and combinations with other texture maps remain unsupported. These codec restrictions remain pending broader round-trip coverage. GLB preserves the same subset with `KHR_texture_transform`, including its UV-origin convention.
+The OpenGL renderer applies independent texture transforms to diffuse, emission, normal, occlusion,
+and packed metallic/roughness maps on UV0 or UV1. Normal-map placement preserves the mesh tangent frame.
 
 Unlit diffuse textures round-trip through USDZ using the emission-only Preview Surface
 approximation (zero diffuse, IOR 1). RGB connects to emission; blended and masked materials
