@@ -34,11 +34,12 @@ public final class Scene {
     /// The store the scene's nodes' components are in.
     public var store: EntityStore { rootNode.store }
 
-    /// Moves the scene on by the time: actions run, then systems, then transactions' completions that are due.
+    /// Moves the scene on by the time: actions run, then constraints, then systems, then transactions' completions that are due.
     public func update(by delta: Duration) {
         guard !isPaused, delta > .zero else { return }
         time += delta
         rootNode.advanceActions(by: delta)
+        rootNode.applyConstraints(elapsed: Float(delta.components.seconds) + Float(delta.components.attoseconds) * 1e-18, scene: self)
         for system in systems {
             system.update(self, by: delta)
         }
