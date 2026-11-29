@@ -62,15 +62,16 @@ public struct USDStage: Hashable, Sendable {
         (metadata, rootPrims) = try parser.parse()
     }
 
-    /// Opens the package's first layer when it contains USDA text. Crate layers are unsupported.
+    /// Opens the package's first layer, either USDA text or a Crate (USDC) layer.
     public init(archive: USDZArchive) throws(SceneFormatError) {
         guard let layer = archive.defaultLayer else {
             throw .malformed("USDZ has no default USD layer", offset: nil)
         }
         if layer.data.prefix(8).elementsEqual(Array("PXR-USDC".utf8)) {
-            throw .unsupported("USDC Crate layers")
+            try self.init(crate: Array(layer.data))
+        } else {
+            try self.init(usda: Array(layer.data))
         }
-        try self.init(usda: Array(layer.data))
     }
 
     public var defaultPrim: USDPrim? {
