@@ -40,6 +40,7 @@ private struct GLBWriter {
     var images: [[String: Any]] = []
     var textures: [[String: Any]] = []
     var samplers: [[String: Any]] = []
+    var usesTextureTransform = false
     var usesUnlit = false
     var usesEmissiveStrength = false
 
@@ -54,6 +55,10 @@ private struct GLBWriter {
             document[key] = values
         }
         var extensionsUsed: [String] = []
+        if usesTextureTransform {
+            extensionsUsed.append("KHR_texture_transform")
+            document["extensionsRequired"] = ["KHR_texture_transform"]
+        }
         if usesEmissiveStrength { extensionsUsed.append("KHR_materials_emissive_strength") }
         if usesUnlit { extensionsUsed.append("KHR_materials_unlit") }
         if !lights.isEmpty {
@@ -211,7 +216,12 @@ private struct GLBWriter {
         let color = [base.x, base.y, base.z, base.w]
         guard color.allSatisfy({ $0.isFinite && (0...1).contains($0) }) else { throw .malformed("Invalid base color", offset: nil) }
         var pbr: [String: Any] = ["baseColorFactor": color]
-        pbr["baseColorTexture"] = try texture(m.diffuse, attributes: attributes)
+        if m.diffuse.contentsTransform != .identity {
+            for other in [m.emission, m.normal, m.metalness, m.roughness, m.ambientOcclusion] {
+                if case .texture = other.contents { throw .unsupported("GLB diffuse UV transform with other texture maps") }
+            }
+        }
+        pbr["baseColorTexture"] = try texture(m.diffuse, attributes: attributes, allowsTransform: true)
         let metallic = m.lightingModel == .physicallyBased ? (m.metalness.color?.x ?? 1) * m.metalnessFactor : 0
         let roughness = m.lightingModel == .physicallyBased ? (m.roughness.color?.x ?? 1) * m.roughnessFactor : 1
         guard [metallic, roughness].allSatisfy({ $0.isFinite && (0...1).contains($0) }) else {
@@ -274,11 +284,19 @@ private struct GLBWriter {
         return materials.count - 1
     }
 
-    mutating func texture(_ property: MaterialProperty, attributes: [String: Int]) throws(SceneFormatError) -> [String: Any]? {
+    mutating func texture(_ property: MaterialProperty, attributes: [String: Int], allowsTransform: Bool = false) throws(SceneFormatError) -> [String: Any]? {
         guard case .texture(let source) = property.contents else { return nil }
-        guard property.contentsTransform == .identity, property.intensity == 1,
+        guard property.intensity == 1,
               attributes["TEXCOORD_\(property.mappingChannel)"] != nil else {
             throw .unsupported("GLB texture transform/intensity or missing UV channel")
+        }
+        let transform = property.contentsTransform
+        var expected = Matrix4x4.identity
+        expected[0,0] = transform[0,0]; expected[1,1] = transform[1,1]
+        expected[0,3] = transform[0,3]; expected[1,3] = transform[1,3]
+        guard transform.columnMajorElements.allSatisfy(\.isFinite), transform == expected,
+              transform == .identity || (allowsTransform && property.mappingChannel == 0) else {
+            throw .unsupported("GLB texture transform requires diffuse-only UV0 scale and offset")
         }
         guard let image = TextureImageLoader.load(source) else { throw .unsupported("Cannot resolve GLB texture \(source)") }
         let bufferView = view(try PNGEncoder.encode(image))
@@ -305,7 +323,15 @@ private struct GLBWriter {
                          "minFilter": minFilter, "magFilter": sampler.magnificationFilter == .linear ? 9729 : 9728])
         let index = textures.count
         textures.append(["source": imageIndex, "sampler": samplerIndex])
-        return ["index": index, "texCoord": property.mappingChannel]
+        var result: [String: Any] = ["index": index, "texCoord": property.mappingChannel]
+        if transform != .identity {
+            usesTextureTransform = true
+            result["extensions"] = ["KHR_texture_transform": [
+                "scale": [transform[0,0], transform[1,1]],
+                "offset": [transform[0,3], transform[1,3]]
+            ]]
+        }
+        return result
     }
 
     func words(_ values: [UInt32]) -> [UInt8] {
