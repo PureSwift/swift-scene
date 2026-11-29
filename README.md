@@ -178,10 +178,10 @@ GLB export captures the current visible pose, hierarchy (including pivots), name
 submeshes, opacity and materials. PNG/JPEG textures are embedded as lossless PNG images using
 PureSwift/swift-png. Supported inputs include UV0/UV1, normal/occlusion/emissive maps, packed shared
 metallic-roughness maps, samplers, alpha modes, PBR factors and `KHR_materials_unlit`.
-Diffuse-only UV0 scale/offset uses `KHR_texture_transform`, including negative and zero scales.
+Independent scale/offset on UV0 or UV1 uses `KHR_texture_transform` for diffuse, emission, normal,
+occlusion and packed metallic/roughness maps, including negative and zero scales.
 GLB output declares the extension required, since no fallback UV set is authored. Import honors
-the extension's coordinate override. Rotation, nonidentity UV1 transforms and transforms on
-other texture slots are explicitly rejected; identity transforms may select either supported UV set.
+the extension's coordinate override. Rotation, shear and projective transforms are explicitly rejected.
 
 HDR emission uses `KHR_materials_emissive_strength`: export normalizes the core emissive RGB
 factor and stores its peak as strength; import restores HDR constants or texture multipliers.
@@ -400,10 +400,11 @@ Images shared between diffuse and emissive slots are deduplicated, while sampler
 UVs, missing/corrupt images, unsupported color spaces or other graph structures produce errors.
 Standalone USDA image loading is available through an explicit resource loader or the file registrations described below.
 
-Diffuse-only texture scale and offset round-trip through `UsdTransform2d`. Negative and zero
+Independent UV0 texture scale and offset round-trip through `UsdTransform2d` for diffuse, emission,
+normal, occlusion and packed metallic/roughness maps. Negative and zero
 scales are supported; the exporter conjugates the transform by the UV V flip so sampling stays
 consistent. Import restores `MaterialProperty.contentsTransform`. Rotation, shear, projective
-transforms and combinations with other texture maps remain unsupported. These codec restrictions remain pending broader round-trip coverage. GLB preserves the same subset with `KHR_texture_transform`, including its UV-origin convention.
+transforms remain unsupported. GLB preserves these transforms with `KHR_texture_transform`, including its UV-origin convention.
 The OpenGL renderer applies independent texture transforms to diffuse, emission, normal, occlusion,
 and packed metallic/roughness maps on UV0 or UV1. Normal-map placement preserves the mesh tangent frame.
 
