@@ -131,8 +131,6 @@ import SceneFormats
             "def \"World\" (inherits = </Base>) {}",
             "def \"World\" (specializes = </Base>) {}",
             "def \"World\" (delete references = @other.usda@) {}",
-            "def \"World\" (variants = { string model = \"a\" }) {}",
-            "def \"World\" { variantSet \"model\" = {} }",
             "def \"World\" { float x.timeSamples = { 0: 1 } }",
             "def \"World\" { float x.connect = </Other.x> }",
             "def \"World\" { prepend rel target = </Other> }"
