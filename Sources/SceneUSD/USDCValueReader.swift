@@ -68,6 +68,34 @@ public struct USDCValueReader: Sendable {
             return try number(Double(Float16(bitPattern: UInt16(bits))))
         case 8: return try number(Double(Float(bitPattern: bits)))
         case 9: return try number(inline ? Double(Float(bitPattern: bits)) : Double(bitPattern: reader.uint64()))
+        case 13...15:
+            let dimension = type - 11
+            var rows: [USDValue] = []
+            for row in 0..<dimension {
+                var values: [USDValue] = []
+                for column in 0..<dimension {
+                    if inline {
+                        let diagonal = Int8(bitPattern: UInt8(truncatingIfNeeded: bits >> (row * 8)))
+                        values.append(.number(String(row == column ? Int(diagonal) : 0)))
+                    } else {
+                        values.append(try number(Double(bitPattern: reader.uint64())))
+                    }
+                }
+                rows.append(.tuple(values))
+            }
+            return .tuple(rows)
+        case 16...18:
+            guard !inline else { throw .malformed("USDC quaternion cannot be inline", offset: nil) }
+            var components: [USDValue] = []
+            for _ in 0..<4 {
+                switch type {
+                case 16: components.append(try number(Double(bitPattern: reader.uint64())))
+                case 17: components.append(try number(Double(Float(bitPattern: reader.uint32()))))
+                default: components.append(try number(Double(Float16(bitPattern: reader.uint16()))))
+                }
+            }
+            // Crate stores the imaginary vector first; USD syntax puts the real part first.
+            return .tuple([components[3], components[0], components[1], components[2]])
         case 19...30:
             let dimensions = (type - 19) / 4 + 2
             let scalar = (type - 19) % 4
