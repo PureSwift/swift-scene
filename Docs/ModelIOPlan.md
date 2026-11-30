@@ -1,6 +1,6 @@
 # Plan: a Swift-first Model I/O for swift-scene, under Perry's provider
 
-Status: Phase 0 done (2026-11-30); Phases 1–7 not started.
+Status: Phases 0 and 1 done (2026-11-30); Phases 2–7 not started.
 
 Phase 0 delivered:
 - **FoundationEssentials port.** SceneFormats, SceneUSD and USDKit import FoundationEssentials on Linux and Foundation
@@ -13,6 +13,27 @@ Phase 0 delivered:
 - **Targets.** `SceneModelIO` and `SceneModelIOGraph` exist.
 - **Oracle.** `Tools/modelio-oracle` is written, with 12 recorded cases (generators and an OBJ/MTL cube), checked
   by `OracleReferenceTests`.
+
+Phase 1 delivered the data model, in `Sources/SceneModelIO`:
+- **Vertex data:** `VertexFormat`, `VertexAttribute`, `VertexBufferLayout` and `VertexDescriptor`; the buffer,
+  allocator and zone protocols, with `ModelDataBuffer` and `ModelDataAllocator`.
+- **Meshes:** `ModelSubmesh` and `ModelSubmeshTopology`, and `ModelMesh` with attribute data and conversion.
+- **Objects:** `ModelObject`, components, `ModelObjectContainer` and `ModelAsset` as a container.
+- **Transforms and animation:** `ModelTransform`, and `AnimatedValue` and `AnimatedArray`.
+- **Materials:** `ModelMaterial`, `ModelMaterialProperty`, the scattering functions, the texture sampler and filter,
+  and the property graph.
+- **Cameras and lights:** `ModelCamera`, `ModelStereoscopicCamera`, `ModelLight`, `PhysicallyPlausibleLight` and
+  `AreaLight`.
+- **Oracle:** a second script, `Tools/modelio-oracle/data-model.swift`, records eight families of data-model behavior,
+  and four test suites compare against them. Mesh oracle schema 2 adds topology and real color values.
+
+Known gaps, documented where they apply:
+- Model I/O's luminance of float3 and float4 properties follows a formula not yet identified.
+- Color temperatures match within 0.015 from 2,000 K up.
+- `frameBoundingBox` doesn't copy Model I/O, whose result isn't finite.
+- Graphs of property nodes can't be compared, because Model I/O can't make one.
+- Unnamed objects stay unnamed; Perry gives them Model I/O's `Obj` names.
+- Double-precision quaternions and matrices aren't animatable yet.
 
 ## Goal
 
@@ -31,7 +52,7 @@ overlay stay in Perry (`Sources/PerryModelIO`, `Sources/CPerryModelIO`, `Darwin/
 | Question | Decision |
 | --- | --- |
 | Foundation | Engine and the codecs it links may use **FoundationEssentials** only, never full Foundation |
-| Naming | **`Model` prefix** for graph and clashing types (`ModelAsset`, `ModelObject`, `ModelMesh`, `ModelSubmesh`, `ModelTexture`, `ModelTransform`, `ModelTextureSampler`); plain names where nothing clashes (`VertexDescriptor`, `VertexFormat`, `Material`) |
+| Naming | **`Model` prefix** for graph and clashing types (`ModelAsset`, `ModelObject`, `ModelMesh`, `ModelSubmesh`, `ModelTexture`, `ModelTransform`, `ModelTextureSampler`, and `ModelMaterial`, `ModelMaterialProperty`, `ModelTextureFilter`, which SceneCore and SceneGraph already name); plain names where nothing clashes (`VertexDescriptor`, `VertexFormat`, `MaterialSemantic`, `AnimatedValue`) |
 | Scope | Core (data model, mesh operations, USD/OBJ/PLY/STL I/O) **plus** textures, skeletons and animation, baking, voxels and light probes |
 | Alembic (`.abc`) | **Out of scope**; import and export throw an explicit `unsupported` error |
 | Format parsing | **One parser per format, one mapper per output.** Each file format is read once into a document that keeps what the file says (indices, polygons, groups, file UVs). SceneGraph and SceneModelIO each map that document to their own model; neither reads files the other already reads |
@@ -152,8 +173,8 @@ I/O's semantics depend on it, and uses values everywhere else.
 | Formats and layout | `VertexFormat` (enum), `VertexAttribute`, `VertexBufferLayout`, `VertexDescriptor` (structs) | Pure data; `setPackedOffsets`/`setPackedStrides` become methods |
 | Buffers | `protocol ModelMeshBuffer: AnyObject` (`length`, `type`, `withUnsafeBytes`, `withUnsafeMutableBytes`), `protocol ModelMeshBufferAllocator`, default `ModelDataBuffer` | Perry and MetalKit hand out storage the engine must write into and never copy |
 | Object graph | `final class ModelAsset`; `class ModelObject` with `ModelMesh`, `ModelCamera`, `ModelLight`, `ModelSkeleton` subclasses; components by protocol | Parent links, shared children and `objectAtPath:` need identity |
-| Mesh data | `ModelSubmesh` and `ModelSubmeshTopology` (structs) holding a `ModelMeshBuffer` | Values with shared storage, as Model I/O shares buffers |
-| Materials | `Material`, `MaterialProperty` (enum-backed value), `ScatteringFunction` (struct with a physically plausible case), property graph as values | Data; Perry keeps peer identity for apps that compare pointers |
+| Mesh data | `ModelSubmesh` and `ModelSubmeshTopology` (classes) holding a `ModelMeshBuffer` | Meshes share submeshes, and apps change a submesh's material in place |
+| Materials | `ModelMaterial`, `ModelMaterialProperty` and the `ScatteringFunction` hierarchy (classes); `MaterialSemantic` and `ModelTextureFilter` (values) | The oracle shows a material lists its scattering function's own property objects, and graph connections join property objects |
 | Textures | `ModelTexture` protocol; URL, checkerboard, color swatch, noise, normal map and sky cube types; `ModelTextureSampler`, `ModelTextureFilter` | Lazy texel generation behind one protocol |
 | Animation | `AnimatedValue<Value>` generic over scalar, vector, quaternion, matrix and their arrays; `ModelTransform`, `TransformStack` with `TransformOp` cases; `PackedJointAnimation` | One generic replaces 10 Objective-C classes; Perry's peers specialize it |
 | Errors | `ModelIOError` with typed throws | No `NSError` in the engine |
@@ -207,7 +228,8 @@ Each phase ends with:
 - `ModelMesh`, `ModelSubmesh`, topology (face counts, holes, creases), `ModelTransform`, `AnimatedValue<Value>`.
 - Material, material property, scattering functions, property graph (connections and nodes as data), camera,
   stereoscopic camera, the light family as data.
-- Done when every Phase 1 type round-trips the oracle's descriptors and Perry's existing unit expectations.
+- Done when every Phase 1 type round-trips the oracle's descriptors and Perry's existing unit expectations. Done:
+  Perry has no Model I/O unit tests, so the oracle families are the standard.
 
 ### Phase 2: Mesh operations (medium to large)
 - Port Perry's generators, then validate them against the oracle: box, sphere, hemisphere, cylinder, capsule, cone,
