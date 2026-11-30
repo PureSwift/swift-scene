@@ -797,3 +797,53 @@ try write("camera-light", "MDLCamera, MDLStereoscopicCamera and the light family
                               Double(area.superEllipticPower.y), Double(area.aspect)])
     r.color("area.default.color", area.color)
 }
+
+// MARK: Import and export
+
+try write("io", "MDLAsset.canImportFileExtension, canExportFileExtension and export(to:)") { r in
+    let extensions = ["obj", "OBJ", "ply", "stl", "usd", "usda", "usdc", "usdz", "abc", "fbx", "dae", "gltf", "glb",
+                      "3mf", "scn", "dxf", "x3d", ""]
+    r.values("canImport", extensions.map { MDLAsset.canImportFileExtension($0) ? 1.0 : 0.0 })
+    r.values("canExport", extensions.map { MDLAsset.canExportFileExtension($0) ? 1.0 : 0.0 })
+    r.text("extensions", extensions)
+
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent("modelio-oracle-export")
+    try? FileManager.default.removeItem(at: directory)
+    try! FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    func exported(_ asset: MDLAsset, _ name: String, _ label: String) {
+        let url = directory.appendingPathComponent(name)
+        do {
+            try asset.export(to: url)
+            for file in (try FileManager.default.contentsOfDirectory(atPath: directory.path)).sorted() {
+                let data = try Data(contentsOf: directory.appendingPathComponent(file))
+                if let text = String(data: data, encoding: .utf8) {
+                    r.text("export.\(label).\(file)", text.components(separatedBy: "\n"))
+                } else {
+                    r.values("export.\(label).\(file).bytes", data.map(Double.init))
+                }
+                try FileManager.default.removeItem(at: directory.appendingPathComponent(file))
+            }
+        } catch {
+            r.text("export.\(label).error", "\(error)")
+        }
+    }
+    let box = MDLAsset()
+    box.add(MDLMesh(boxWithExtent: [1, 2, 3], segments: [1, 1, 1], inwardNormals: false, geometryType: .triangles, allocator: nil))
+    for name in ["box.obj", "box.ply", "box.stl", "box.usda"] { exported(box, name, name) }
+    let cube = MDLAsset(url: fixtures.appendingPathComponent("assets/cube.obj"), vertexDescriptor: nil, bufferAllocator: nil,
+                        preserveTopology: false, error: nil)
+    for name in ["cube.obj", "cube.ply", "cube.stl"] { exported(cube, name, name) }
+    let quads = MDLAsset(url: fixtures.appendingPathComponent("assets/cube.obj"), vertexDescriptor: nil, bufferAllocator: nil,
+                         preserveTopology: true, error: nil)
+    exported(quads, "quads.obj", "quads.obj")
+    let pyramid = MDLAsset(url: fixtures.appendingPathComponent("assets/pyramid-ascii.ply"), vertexDescriptor: nil,
+                           bufferAllocator: nil, preserveTopology: false, error: nil)
+    for name in ["pyramid.ply", "pyramid.obj"] { exported(pyramid, name, name) }
+    let moved = MDLAsset()
+    let mesh = MDLMesh(boxWithExtent: [1, 1, 1], segments: [1, 1, 1], inwardNormals: false, geometryType: .triangles, allocator: nil)
+    let transform = MDLTransform()
+    transform.translation = [5, 0, 0]
+    mesh.transform = transform
+    moved.add(mesh)
+    for name in ["moved.obj", "moved.stl"] { exported(moved, name, name) }
+}
