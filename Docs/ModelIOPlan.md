@@ -34,6 +34,7 @@ overlay stay in Perry (`Sources/PerryModelIO`, `Sources/CPerryModelIO`, `Darwin/
 | Naming | **`Model` prefix** for graph and clashing types (`ModelAsset`, `ModelObject`, `ModelMesh`, `ModelSubmesh`, `ModelTexture`, `ModelTransform`, `ModelTextureSampler`); plain names where nothing clashes (`VertexDescriptor`, `VertexFormat`, `Material`) |
 | Scope | Core (data model, mesh operations, USD/OBJ/PLY/STL I/O) **plus** textures, skeletons and animation, baking, voxels and light probes |
 | Alembic (`.abc`) | **Out of scope**; import and export throw an explicit `unsupported` error |
+| Format parsing | **One parser per format, one mapper per output.** Each file format is read once into a document that keeps what the file says (indices, polygons, groups, file UVs). SceneGraph and SceneModelIO each map that document to their own model; neither reads files the other already reads |
 | Perry rollout | **Family by family**: each group of `MDL*` peers moves onto the engine once it passes the reference tests through the peers, and Perry's own code for it is removed then |
 
 ## Where things stand
@@ -68,6 +69,10 @@ measured from the source:
 - **Not a Model I/O data model yet:** importers produce a SceneGraph `Scene` with de-indexed, triangulated,
   top-origin-UV `MeshBuffer`s. Model I/O keeps indexed vertices, optional polygon topology and file UV conventions,
   so the Model I/O layer can't go through `Scene` without losing what it must report.
+- **Where the two would duplicate each other:** USD already has a shared document, the composed `USDStage`, that
+  SceneUSD maps to `Scene`. OBJ does not: `WavefrontOBJDecoder` reads and maps to `Scene` in one pass, keeping its
+  corners and groups internal (`OBJCorner`, `OBJGroup`). Writing a second OBJ reader, or a second USD reader, for
+  Model I/O would duplicate parsing that already exists and is validated.
 
 ### Foundation footprint
 
@@ -110,16 +115,24 @@ Darwin takes the `Foundation` branch, where FoundationEssentials isn't imported 
   SceneGraph users ── adapters ────────▶ └──────┬───────────┬───────────┘
                                                 │           │
                                           SceneUSD    SceneFormats
-                                       (stage, Crate, (PNG, JPEG,
-                                        composition)   errors)
+                                       (USDStage,     (OBJDocument, PLY and
+                                        Crate,         STL documents, PNG,
+                                        composition)   JPEG, errors)
                                                 └── SceneCore ──┘
+
+  Per format:   file ──▶ parser ──▶ document ──┬──▶ Scene mapper      (SceneUSD / SceneFormats)
+                                               └──▶ ModelAsset mapper (SceneModelIO)
                         all on FoundationEssentials or no Foundation
 ```
 
 | Target | Contents |
 | --- | --- |
-| `SceneModelIO` | The Model I/O engine (below). Depends on SceneCore, SceneUSD (for `USDStage` and the Crate reader) and SceneFormats (images, OBJ/MTL tokenizing, the error type) |
-| `SceneModelIOGraph` | Adapters between `ModelAsset` and SceneGraph's `Scene`, the counterpart of `SCNScene(mdlAsset:)` and `SCNGeometry(mdlMesh:)` |
+| `SceneModelIO` | The Model I/O engine (below). Depends on SceneCore, SceneUSD (for `USDStage` and the Crate reader) and SceneFormats (the OBJ, PLY and STL documents, images, text helpers). Its importers are mappers from those documents; it contains no file parser of its own except for formats only Model I/O needs |
+| `SceneModelIOGraph` | Adapters between `ModelAsset` and SceneGraph's `Scene`, the counterpart of `SCNScene(mdlAsset:)` and `SCNGeometry(mdlMesh:)`. The `Scene`-to-`ModelAsset` direction also lets Model I/O users open the formats only SceneFormats reads (glTF, COLLADA, SceneKit archives, 3MF), with `Scene`'s de-indexed geometry |
+
+The modules stay separate because their outputs can't be merged: `Scene` is shaped for rendering (triangulated,
+de-indexed, top-origin UVs), and `ModelAsset` must keep what Model I/O reports and lets apps edit (indices, polygons,
+submeshes per group, any vertex layout). Sharing happens one level down, at the parsed document.
 
 **CI enforces the Foundation rule on Linux.** A step builds `SceneModelIO` and checks:
 - no linked binary or module names `Foundation` (as opposed to `FoundationEssentials`), using `readelf -d` on a test
@@ -209,17 +222,29 @@ Each phase ends with:
 ### Phase 3: Asset import and export (large)
 - `ModelAsset.canImport(extension:)` and `canExport(extension:)` follow Model I/O's lists, except `abc`, which reports
   unsupported.
-- Import directly from file data, not through `Scene`:
-  - **OBJ/MTL:** move Perry's loader here and fix it against the oracle (corner de-duplication, groups to submeshes,
-    MTL to material properties).
-  - **PLY:** new, ASCII and binary, with vertex colors and custom properties as attributes.
-  - **STL:** new, ASCII and binary.
-  - **USD (USDA, USDC, USDZ):** a new USD-to-Model-I/O mapper over SceneUSD's composed `USDStage`, covering Xform
-    stacks, meshes with topology, primvars, materials, cameras and lights. It does not reuse the triangulating scene
-    decoder.
+- Import from each format's shared document, not through `Scene` and not with a second parser:
+  - **OBJ/MTL:** split `WavefrontOBJDecoder` in SceneFormats into a parser that produces an `OBJDocument` (positions,
+    texture coordinates, normals, faces as corner index triples, groups, `usemtl` ranges, MTL materials) and the
+    existing mapper to `Scene`, now written over the document. The `Scene` output must not change: the existing OBJ
+    tests and asset comparisons are the check. SceneModelIO adds a `ModelAsset` mapper over the same document and fixes
+    it against the oracle (corner de-duplication, groups to submeshes, MTL to material properties). Perry's OBJ loader
+    is deleted, not moved.
+  - **PLY:** new, ASCII and binary, in SceneFormats: a `PLYDocument` (elements and typed properties, so vertex colors
+    and custom properties survive) with mappers to `Scene` and to `ModelAsset`.
+  - **STL:** new, ASCII and binary, in SceneFormats, in the same shape.
+  - **USD (USDA, USDC, USDZ):** a `ModelAsset` mapper over SceneUSD's composed `USDStage`, alongside the existing
+    `Scene` mapper, covering Xform stacks, meshes with topology, primvars, materials, cameras and lights. Schema reading
+    that both mappers need (material networks, primvar interpolation, light and camera attributes) moves into shared
+    SceneUSD readers that return values, so the two mappers differ only in what they build.
+  - **glTF, COLLADA, SceneKit archives, 3MF:** not Model I/O formats, so `canImport` reports them unsupported, matching
+    Apple. `SceneModelIOGraph` can still convert their `Scene`s.
+- New format work lands once: PLY and STL reach the scene viewer and `scene-convert` through their `Scene` mappers in
+  the same change.
 - Asset resolvers: relative, path and bundle (bundle as a directory-or-package resolver), and the `vertexDescriptor`
   and `bufferAllocator` load options.
-- Export to OBJ/MTL, USDA, USDC (needs a Crate writer, new), USDZ, PLY and STL. `MDLUtility.convertToUSDZ`.
+- Export to OBJ/MTL, USDA, USDC (needs a Crate writer, new), USDZ, PLY and STL. `MDLUtility.convertToUSDZ`. Exporters
+  write the same documents the parsers produce (an `OBJDocument` serializer, a USD layer writer in SceneUSD), so
+  `scene-convert` can use them for `Scene` export too.
 
 ### Phase 4: Textures (medium)
 - The `ModelTexture` protocol: dimensions, channel encoding, mip levels, cube maps, `texelDataWithTopLeftOrigin`,
@@ -237,7 +262,8 @@ Each phase ends with:
 - `TransformStack` and its 9 ops, keyed animation sampling, `PackedJointAnimation`, `ModelSkeleton`,
   `AnimationBindComponent`, joint attribute handling.
 - USD import of `UsdSkel` and time samples. This depends on adding time samples and skeleton reading to SceneUSD,
-  which is also the outstanding SceneUSD roadmap item, so it is planned jointly.
+  which is also the outstanding SceneUSD roadmap item, so it is planned jointly. The reading is written once, in
+  SceneUSD, and both the `Scene` and `ModelAsset` mappers consume it.
 
 ### Phase 6: Baking, voxels and probes (large)
 - A CPU BVH ray tracer in SceneCore, shared with picking.
@@ -287,6 +313,9 @@ Phases 1–3 are the core: they turn Perry's OBJ-only `MDLAsset` into USD/OBJ/PL
   and arm64 Linux, so swift-scene's Linux CI must cover both, as it already does.
 - **Binary size and startup.** Providers load into every app that links Model I/O. Keep the engine free of eager
   global state, and make procedural textures and baking lazy.
+- **Refactoring validated importers.** Splitting the OBJ decoder and sharing USD schema readers touches code the
+  Cyber Warrior and Arcade Cruiser comparisons already validate. Each split lands on its own, before the Model I/O
+  mapper that uses it, with the existing `Scene` tests unchanged and passing.
 - **Scope creep in USD.** The Model I/O mapper must fail explicitly on unsupported schemas (the existing SceneUSD
   rule) rather than drop data silently.
 - **No Apple code.** Everything is implemented from documentation, observation and published papers. The oracle
