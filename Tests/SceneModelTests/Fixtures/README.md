@@ -81,7 +81,11 @@ Phase 5 added `skinned.usda`, which passes `usdchecker`:
   sampled translations and rotations and unsampled half-precision scales;
 - two skinned meshes: one of two quads with two vertex influences per point and a bind transform, one triangle with
   one constant influence;
-- an Xform whose operations include a sampled `rotateX`, an inverted translate and a `rotateZYX`.
+- an Xform whose operations include a sampled `rotateX`, an inverted translate and a `rotateZYX`;
+- a second skeleton root that binds its skeleton itself, whose mesh inherits that binding and has five
+  influences per point, and whose skeleton plays no animation.
+
+The USD wrap-up added `textured.usdz`, `usdzip`'s package of `textured.usda` with `rgba.png` and `gray.png`.
 
 `assets/cube.obj` and `cube.mtl` were written for these tests: a unit cube with shared positions, per-face texture
 coordinates and normals, two groups (`sides`, `caps`) and two materials (`red` and a half-transparent `blue`).
@@ -384,7 +388,8 @@ back unflipped, so the oracle reads from the top left first.
   `norm` aren't read.
 - **USD.** An input connected to a `UsdUVTexture` becomes text: the file's absolute path, or empty if the file is
   missing. Its sampler's filter is there only when the shader sets `wrapS` or `wrapT`. Metallic and roughness
-  stay in place; others are added under their own names.
+  stay in place; others are added under their own names. Inside a USDZ package, the text is
+  `<package path>[<member>]`, and `loadTextures` reads the member from the package.
 - **`loadTextures`.** Each path that resolves becomes a texture property, its sampler holding an `MDLTexture` with
   no name, four eight-bit channels, premultiplied, rows from the top. Unlike `MDLURLTexture`, the rows aren't
   turned over. A missing file keeps its path.
@@ -418,10 +423,12 @@ makes it double and keeps doubles. `clear` gives zeros and no precision again.
   `animations`, named by its prim's path, so its path is that path with underscores. A channel's samples are its
   keys in seconds. A channel with only a default is keyed at 0. Rotations are float quaternions, interpolated
   component by component.
-- **Binding.** The skeleton gets a bind component naming the animation, with an identity bind transform. A skinned
-  mesh gets one naming the skeleton, with its `geomBindTransform` or identity.
-- **Joint attributes.** `jointIndices` as `uShort` and `jointWeights` as `float` times the element size, each in its
-  own buffer after the mesh's other attributes. Constant influences are repeated for each vertex.
+- **Binding.** A skeleton that plays an animation gets a bind component naming it, with an identity bind
+  transform; one that plays none gets no bind component. A skinned mesh gets one naming its skeleton, its own or
+  an ancestor's, with its `geomBindTransform` or identity.
+- **Joint attributes.** `jointIndices` as `uShort` and `jointWeights` as `float` times the element size, five
+  included (raw formats `0x50005` and `0xC0005`, which Model I/O doesn't name), each in its own buffer after the
+  mesh's other attributes. Constant influences are repeated for each vertex.
 - **Ops.** Ops are named without `xformOp:`, such as `translate` or `rotateZYX`.
 - **Export.** Skeletons are written as plain Xforms, and joint attributes, bind transforms and animations aren't
   written. Repeated material names are numbered from 0: `material`, `material0`.
