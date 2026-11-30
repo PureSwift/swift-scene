@@ -6,37 +6,41 @@ open class ModelMesh: ModelObject {
     /// The bounds Model I/O reports for a mesh with no referenced vertices: min 0 and max -1 on every axis.
     public static let emptyBoundingBox = BoundingBox(min: .zero, max: SIMD3(repeating: -1))
 
+    /// The number of vertices. As in Model I/O, setting it changes nothing else: the buffers keep their size.
     public var vertexCount: Int
-    public var vertexDescriptor: VertexDescriptor
+    /// Where each attribute is. Setting it lays the data out anew, as Model I/O does: attributes with the same name
+    /// are converted to their new formats and places, and new ones start at their initialization value.
+    public var vertexDescriptor: VertexDescriptor {
+        get { storedDescriptor }
+        set { relayout(to: newValue) }
+    }
+    var storedDescriptor: VertexDescriptor
     public var vertexBuffers: [any ModelMeshBuffer]
     public var submeshes: [ModelSubmesh]
     /// Makes the mesh's new buffers.
     public let allocator: any ModelMeshBufferAllocator
-    /// The extent of the vertices the submeshes reference, as Model I/O computes it when the mesh is made; it isn't
-    /// recomputed when the data changes.
-    public var boundingBox: BoundingBox
+
+    /// The extent of the positions the submeshes reference, computed when asked for, as in Model I/O.
+    public var boundingBox: BoundingBox { computeBoundingBox() }
 
     /// No vertices, buffers, submeshes or descriptor slots, as `MDLMesh()` is.
     public init(allocator: (any ModelMeshBufferAllocator)? = nil) {
         vertexCount = 0
-        vertexDescriptor = .empty
+        storedDescriptor = .empty
         vertexBuffers = []
         submeshes = []
         self.allocator = allocator ?? ModelDataAllocator()
-        boundingBox = Self.emptyBoundingBox
         super.init()
     }
 
     public init(vertexBuffers: [any ModelMeshBuffer], vertexCount: Int, descriptor: VertexDescriptor,
                 submeshes: [ModelSubmesh], name: String = "") {
         self.vertexCount = vertexCount
-        vertexDescriptor = descriptor
+        storedDescriptor = descriptor
         self.vertexBuffers = vertexBuffers
         self.submeshes = submeshes
         allocator = vertexBuffers.first?.allocator ?? ModelDataAllocator()
-        boundingBox = Self.emptyBoundingBox
         super.init(name: name)
-        boundingBox = computeBoundingBox()
     }
 
     public convenience init(vertexBuffer: any ModelMeshBuffer, vertexCount: Int, descriptor: VertexDescriptor,
@@ -45,14 +49,16 @@ open class ModelMesh: ModelObject {
                   submeshes: submeshes, name: name)
     }
 
-    /// The extent of the positions of the vertices any submesh references; `emptyBoundingBox` when there are none.
+    /// The extent of the positions of the vertices any submesh references, whatever the vertex count, as far as the
+    /// buffer holds them; `emptyBoundingBox` when there are none.
     public func computeBoundingBox() -> BoundingBox {
-        guard let positions = attributeValues(named: VertexAttributeName.position) else { return Self.emptyBoundingBox }
+        guard let data = vertexAttributeData(named: VertexAttributeName.position) else { return Self.emptyBoundingBox }
+        let referenced = submeshes.flatMap(\.indices)
+        let count = Int(referenced.max() ?? 0) + 1
+        let positions = data.values(count: count)
         var bounds = BoundsAccumulator()
-        for submesh in submeshes {
-            for index in submesh.indices where Int(index) < positions.count {
-                bounds.add(positions[Int(index)].xyz)
-            }
+        for index in referenced where Int(index) < positions.count {
+            bounds.add(positions[Int(index)].xyz)
         }
         return bounds.box ?? Self.emptyBoundingBox
     }
