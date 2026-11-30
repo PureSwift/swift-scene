@@ -3,12 +3,13 @@ import SceneFormats
 import SceneGraph
 
 enum USDTransform {
-    /// The prim's local transform: its operations' default values, or their first samples when they have none.
-    static func matrix(_ prim: USDPrim) throws(SceneFormatError) -> (matrix: Matrix4x4, reset: Bool) {
+    /// The prim's local transform at `timeCode`: its operations' samples there, or their defaults when they have
+    /// none. Without a time code, the defaults, or the first samples when there are none.
+    static func matrix(_ prim: USDPrim, at timeCode: Double? = nil) throws(SceneFormatError) -> (matrix: Matrix4x4, reset: Bool) {
         let (operations, reset) = try USDTransformOperation.operations(prim)
         var matrix = Matrix4x4.identity
         for operation in operations {
-            matrix *= try operation.matrix(operation.staticValue)
+            matrix *= try operation.matrix(timeCode.map(operation.components) ?? operation.staticValue)
             guard matrix.columnMajorElements.allSatisfy({ $0.isFinite }) else { throw USDRead.invalid("USD transform overflow") }
         }
         return (matrix, reset)
