@@ -1,5 +1,5 @@
 import SceneCore
-import SceneModelIO
+import SceneModel
 import Testing
 
 /// A cube of the given half extent, as Model I/O's box generator places it, with an optional transform.

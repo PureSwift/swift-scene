@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-import SceneModelIO
+import SceneModel
 
 /// Checks that the committed Model I/O reference data is complete and self-consistent, so later comparisons against
 /// it can trust it.

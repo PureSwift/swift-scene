@@ -1,10 +1,10 @@
-// Records Apple's Model I/O as reference data for SceneModelIO's tests. macOS only; never part of a build or test.
+// Records Apple's Model I/O as reference data for SceneModel's tests. macOS only; never part of a build or test.
 // It produces data only: no Apple code or binaries are copied, and the tests compare against its JSON.
 //
-//   xcrun swift Tools/modelio-oracle/main.swift Tests/SceneModelIOTests/Fixtures
+//   xcrun swift Tools/modelio-oracle/main.swift Tests/SceneModelTests/Fixtures
 //
 // Reads assets from <fixtures>/assets and writes one JSON file per case to <fixtures>/oracle. The schema is
-// described in Tests/SceneModelIOTests/Fixtures/README.md; bump `schemaVersion` when it changes.
+// described in Tests/SceneModelTests/Fixtures/README.md; bump `schemaVersion` when it changes.
 import CoreGraphics
 import Foundation
 import ModelIO
@@ -269,7 +269,7 @@ func write(_ name: String, operation: String, variants: [(String, () -> MDLMesh)
 
 // MARK: Cases
 
-let fixtures = URL(fileURLWithPath: CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "Tests/SceneModelIOTests/Fixtures")
+let fixtures = URL(fileURLWithPath: CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "Tests/SceneModelTests/Fixtures")
 let output = fixtures.appendingPathComponent("oracle")
 try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
 

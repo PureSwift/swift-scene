@@ -1,7 +1,7 @@
 # Model I/O reference data
 
 `oracle/*.json` is reference data recorded from Apple's Model I/O by the two scripts in `Tools/modelio-oracle`. It is
-the independent standard SceneModelIO is tested against (see `Docs/ModelIOPlan.md`). The scripts record data only: no
+the independent standard SceneModel is tested against (see `Docs/ModelIOPlan.md`). The scripts record data only: no
 Apple code or binaries are copied, and the tests run on every platform without Model I/O.
 
 - `main.swift` records meshes: the generators and the OBJ cube, one file per case.
@@ -10,8 +10,8 @@ Apple code or binaries are copied, and the tests run on every platform without M
 To regenerate, on macOS, from the repository root:
 
 ```sh
-xcrun swift Tools/modelio-oracle/main.swift Tests/SceneModelIOTests/Fixtures
-xcrun swift Tools/modelio-oracle/data-model.swift Tests/SceneModelIOTests/Fixtures
+xcrun swift Tools/modelio-oracle/main.swift Tests/SceneModelTests/Fixtures
+xcrun swift Tools/modelio-oracle/data-model.swift Tests/SceneModelTests/Fixtures
 ```
 
 Each file records the operating system it came from. The current files come from macOS 27.
@@ -147,7 +147,7 @@ data that isn't (u, v, 0, 1).
 
 `OracleReferenceTests` checks that every mesh case is present, uses the current schema, and is self-consistent: value
 counts, index ranges, buffer lengths and the referenced-vertex bounding box. `VertexDataTests`, `MaterialTests`,
-`TransformTests` and `ObjectTests` compare SceneModelIO with all of it, including rebuilding each recorded mesh from
+`TransformTests` and `ObjectTests` compare SceneModel with all of it, including rebuilding each recorded mesh from
 its values and matching the buffer hashes.
 
 ## Phase 2 behavior the data shows
@@ -199,7 +199,7 @@ ellipsoid of any but triangles and lines.
   each old edge's halves. Boundaries use the smooth rules, corners included.
 - **Unwrapping.** Makes vertices unique, and overwrites an existing attribute of that name in place.
 
-`GeneratorTests` and `MeshOperationTests` compare SceneModelIO's results with every case. Two kinds of corner aren't
+`GeneratorTests` and `MeshOperationTests` compare SceneModel's results with every case. Two kinds of corner aren't
 compared, because float noise decides them:
 - the zero-area triangles at a sphere's top pole;
 - the nearly degenerate ones at its bottom pole, along with the band whose smoothing takes those in.

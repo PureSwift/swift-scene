@@ -1,5 +1,5 @@
 import SceneCore
-import SceneModelIO
+import SceneModel
 import Testing
 
 /// Model I/O's generated shapes, vertex for vertex and index for index against the recorded ones.

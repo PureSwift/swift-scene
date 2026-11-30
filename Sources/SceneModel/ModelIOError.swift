@@ -1,4 +1,4 @@
-// SceneModelIO: a Swift-first implementation of Model I/O's asset, mesh, material, texture and animation model,
+// SceneModel: a Swift-first implementation of Model I/O's asset, mesh, material, texture and animation model,
 // with Model I/O's conventions (indexed vertices, file texture coordinates, attribute names). Perry's Model I/O
 // provider is built on it, so it imports FoundationEssentials at most; see Docs/ModelIOPlan.md.
 

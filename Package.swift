@@ -25,8 +25,8 @@ let package = Package(
         .library(name: "SceneFormats", targets: ["SceneFormats"]),
         .library(name: "SceneUSD", targets: ["SceneUSD"]),
         .library(name: "USDKit", targets: ["USDKit"]),
-        .library(name: "SceneModelIO", targets: ["SceneModelIO"]),
-        .library(name: "SceneModelIOGraph", targets: ["SceneModelIOGraph"]),
+        .library(name: "SceneModel", targets: ["SceneModel"]),
+        .library(name: "SceneModelGraph", targets: ["SceneModelGraph"]),
         .library(name: "ScenePhysics", targets: ["ScenePhysics"]),
         .library(name: "SceneSDL", targets: ["SceneSDL"]),
         .executable(name: "scene-convert", targets: ["scene-convert"]),
@@ -89,14 +89,14 @@ let package = Package(
         // Model I/O, Swift-first: assets, meshes, materials, textures and animation with Model I/O's conventions. Perry's
         // Model I/O provider is built on it, so it and everything it links use FoundationEssentials at most.
         .target(
-            name: "SceneModelIO",
+            name: "SceneModel",
             dependencies: ["SceneCore", "SceneFormats", "SceneUSD"],
             swiftSettings: swiftSettings
         ),
-        // Conversions between SceneModelIO's assets and SceneGraph's scenes.
+        // Conversions between SceneModel's assets and SceneGraph's scenes.
         .target(
-            name: "SceneModelIOGraph",
-            dependencies: ["SceneModelIO", "SceneGraph"],
+            name: "SceneModelGraph",
+            dependencies: ["SceneModel", "SceneGraph"],
             swiftSettings: swiftSettings
         ),
         // Rigid body physics over Box3D, on Linux and macOS.
@@ -166,8 +166,8 @@ let package = Package(
             swiftSettings: swiftSettings
         ),
         .testTarget(
-            name: "SceneModelIOTests",
-            dependencies: ["SceneModelIO", "SceneModelIOGraph"],
+            name: "SceneModelTests",
+            dependencies: ["SceneModel", "SceneModelGraph"],
             resources: [.copy("Fixtures")],
             swiftSettings: swiftSettings
         ),

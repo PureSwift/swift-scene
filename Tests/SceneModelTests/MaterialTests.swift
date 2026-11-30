@@ -1,6 +1,6 @@
 import Foundation
 import SceneCore
-import SceneModelIO
+import SceneModel
 import Testing
 
 /// Materials, properties, scattering functions and the property graph against Model I/O's recorded behavior.

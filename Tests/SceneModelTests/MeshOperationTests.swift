@@ -1,6 +1,6 @@
 import Foundation
 import SceneCore
-import SceneModelIO
+import SceneModel
 import Testing
 
 /// Model I/O's mesh operations against the recorded results, each applied to the same mesh Model I/O was given.

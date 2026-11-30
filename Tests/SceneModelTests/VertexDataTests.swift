@@ -1,6 +1,6 @@
 import Foundation
 import SceneCore
-import SceneModelIO
+import SceneModel
 import Testing
 
 /// Vertex formats, descriptors, buffers, submeshes and meshes against Model I/O's recorded behavior.

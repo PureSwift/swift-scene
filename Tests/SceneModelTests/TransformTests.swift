@@ -1,5 +1,5 @@
 import SceneCore
-import SceneModelIO
+import SceneModel
 import Testing
 
 /// Transforms and animated values against Model I/O's recorded behavior.

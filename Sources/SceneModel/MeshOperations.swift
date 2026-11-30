@@ -2,7 +2,7 @@ import SceneCore
 
 // Model I/O's mesh operations: attributes added, removed, replaced and relaid out; vertices made unique; normals,
 // tangent bases and flipped texture coordinates. Each follows what Model I/O does, as the reference data records it
-// (Tests/SceneModelIOTests/Fixtures/README.md), including where that isn't what the documentation suggests.
+// (Tests/SceneModelTests/Fixtures/README.md), including where that isn't what the documentation suggests.
 
 extension ModelMesh {
 

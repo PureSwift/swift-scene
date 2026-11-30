@@ -1,11 +1,11 @@
-// Records how Apple's Model I/O data model behaves, as reference data for SceneModelIO's Phase 1 tests: vertex
+// Records how Apple's Model I/O data model behaves, as reference data for SceneModel's Phase 1 tests: vertex
 // formats and descriptors, submeshes, materials, transforms, animated values, the object graph, cameras and lights.
 // macOS only; never part of a build or test. It produces data only.
 //
-//   xcrun swift Tools/modelio-oracle/data-model.swift Tests/SceneModelIOTests/Fixtures
+//   xcrun swift Tools/modelio-oracle/data-model.swift Tests/SceneModelTests/Fixtures
 //
 // Writes one JSON file per family to <fixtures>/oracle/model-<family>.json. Each holds labelled records of numbers
-// and text; the labels are what the tests look up. The schema is in Tests/SceneModelIOTests/Fixtures/README.md.
+// and text; the labels are what the tests look up. The schema is in Tests/SceneModelTests/Fixtures/README.md.
 import CoreGraphics
 import Foundation
 import ModelIO
@@ -58,7 +58,7 @@ final class Recorder {
     }
 }
 
-let fixtures = URL(fileURLWithPath: CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "Tests/SceneModelIOTests/Fixtures")
+let fixtures = URL(fileURLWithPath: CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "Tests/SceneModelTests/Fixtures")
 let output = fixtures.appendingPathComponent("oracle")
 try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
 
