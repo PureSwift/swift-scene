@@ -1,0 +1,15 @@
+# Materials for shapes.obj: a full Phong material with texture maps, and a bare one.
+newmtl green
+Ka 0.1 0.1 0.1
+Kd 0.2 0.8 0.2
+Ks 0.5 0.5 0.5
+Ke 0.1 0 0
+Ns 100
+Ni 1.5
+d 0.75
+illum 2
+map_Kd green.png
+map_Bump bump.png
+
+newmtl plain
+Kd 1 1 1
