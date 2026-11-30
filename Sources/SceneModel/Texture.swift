@@ -5,6 +5,7 @@ import Foundation
 #endif
 import SceneCore
 import SceneFormats
+import SceneUSD
 
 // Textures (`MDLTexture` and `MDLURLTexture`), with the behavior the reference data records: texels kept from the
 // top left, mip levels made on request, image files read with their rows from the bottom up and their alpha
@@ -274,7 +275,12 @@ enum ImageFile {
     }
 
     static func decode(_ url: URL) -> Decoded? {
-        guard let bytes = try? Data(contentsOf: url), let image = try? TextureImageLoader.decodeImage([UInt8](bytes)) else { return nil }
+        guard let bytes = try? Data(contentsOf: url) else { return nil }
+        return decode(bytes: [UInt8](bytes))
+    }
+
+    static func decode(bytes: [UInt8]) -> Decoded? {
+        guard let image = try? TextureImageLoader.decodeImage(bytes) else { return nil }
         return decode(image)
     }
 
@@ -334,6 +340,12 @@ extension ModelAsset {
                     switch property.type {
                     case .string:
                         guard let path = property.stringValue, !path.isEmpty else { continue }
+                        if let texture = packagedImage(path) {
+                            let sampler = property.textureSamplerValue ?? ModelTextureSampler()
+                            sampler.texture = texture
+                            property.textureSamplerValue = sampler
+                            continue
+                        }
                         url = path.hasPrefix("/") ? URL(fileURLWithPath: path) : resolver?.resolve(name: path)
                     case .url: url = property.urlValue
                     default: continue
@@ -345,5 +357,15 @@ extension ModelAsset {
                 }
             }
         }
+    }
+
+    /// The image a `<package>[<member>]` path names, from a package the asset was loaded from.
+    func packagedImage(_ path: String) -> ModelTexture? {
+        guard path.hasSuffix("]"), let open = path.lastIndex(of: "[") else { return nil }
+        let member = String(path[path.index(after: open)..<path.index(before: path.endIndex)])
+        guard let archive = packages[String(path[..<open])], let entry = archive[member],
+              let image = ImageFile.decode(bytes: Array(entry.data)) else { return nil }
+        return ModelTexture(data: image.texels, topLeftOrigin: true, name: "", dimensions: image.dimensions,
+                            rowStride: Int(image.dimensions.x) * 4, channelCount: 4, channelEncoding: .uInt8, isCube: false)
     }
 }
