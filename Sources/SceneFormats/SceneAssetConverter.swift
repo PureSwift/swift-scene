@@ -1,4 +1,8 @@
+#if canImport(FoundationEssentials)
+import FoundationEssentials
+#else
 import Foundation
+#endif
 import SceneGraph
 
 /// File-to-file conversion of the current scene pose. Writes only after encoding succeeds.
