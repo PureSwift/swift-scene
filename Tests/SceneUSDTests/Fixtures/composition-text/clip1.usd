@@ -1,0 +1,19 @@
+#usda 1.0
+
+def Xform "Model"
+{
+    double pulse.timeSamples = {
+        0: 0,
+        5: 10,
+        10: 0,
+    }
+
+    def Xform "Part"
+    {
+        double spin.timeSamples = {
+            0: 0,
+            10: 90,
+        }
+    }
+}
+
