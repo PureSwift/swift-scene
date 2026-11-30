@@ -17,6 +17,8 @@ public final class ModelAsset: Sequence {
     public var endTime: Double = 0
     public var frameInterval: Double = 0
     public var upAxis = SIMD3<Float>(0, 1, 0)
+    /// Animations that aren't part of the hierarchy, such as the joint animations a USD file's skeletons play.
+    public var animations: any ModelObjectContainerComponent = ModelObjectContainer()
     /// Makes the buffers of meshes the asset loads.
     public let bufferAllocator: any ModelMeshBufferAllocator
 
