@@ -9,6 +9,10 @@ import SceneModelIO
         "generator-box", "generator-box-segments", "generator-box-inward", "generator-sphere", "generator-hemisphere",
         "generator-cylinder", "generator-capsule", "generator-cone", "generator-plane", "generator-icosahedron",
         "asset-cube-obj", "asset-cube-obj-topology",
+        "generators-box", "generators-sphere", "generators-cylinder", "generators-capsule", "generators-cone",
+        "generators-plane", "generators-icosahedron", "generators-class-methods",
+        "operation-normals", "operation-tangents", "operation-unique", "operation-attributes", "operation-subdivide",
+        "operation-unwrap",
     ]
 
     @Test func everyCaseIsRecordedWithTheCurrentSchema() throws {
@@ -25,29 +29,38 @@ import SceneModelIO
     @Test(arguments: expectedCases.sorted())
     func meshesAreSelfConsistent(_ name: String) throws {
         let reference = try OracleReference.named(name)
-        let meshes = reference.objects.compactMap(\.mesh)
-        #expect(!meshes.isEmpty)
-        for mesh in meshes {
+        #expect(!reference.objects.compactMap(\.mesh).isEmpty)
+        for object in reference.objects {
+            guard let mesh = object.mesh else { continue }
+            // Setting the vertex count changes nothing else, so those variants have too few or too many vertices.
+            let countChanged = object.label?.hasPrefix("count-") == true
             #expect(mesh.vertexCount > 0)
             for attribute in mesh.attributes {
-                #expect(attribute.values.count == mesh.vertexCount * attribute.componentCount, "\(name): \(attribute.name)")
+                #expect(mesh.vertexBuffers.indices.contains(attribute.bufferIndex))
+                // An attribute Model I/O sizes as zero bytes gets an empty buffer and a zero stride, so no values.
+                if mesh.vertexBuffers[attribute.bufferIndex].length == 0 {
+                    #expect(attribute.values.isEmpty)
+                    continue
+                }
+                #expect(countChanged || attribute.values.count == mesh.vertexCount * attribute.componentCount,
+                        "\(name): \(attribute.name)")
                 #expect(attribute.values.allSatisfy { $0.isFinite }, "\(name): \(attribute.name)")
                 #expect(mesh.layouts.indices.contains(attribute.bufferIndex))
-                #expect(mesh.vertexBuffers.indices.contains(attribute.bufferIndex))
                 // Every attribute fits within its layout's stride and its buffer.
                 let layout = mesh.layouts[attribute.bufferIndex]
                 #expect(attribute.offset < layout.stride)
-                #expect(mesh.vertexBuffers[attribute.bufferIndex].length >= mesh.vertexCount * layout.stride)
+                #expect(countChanged || mesh.vertexBuffers[attribute.bufferIndex].length >= mesh.vertexCount * layout.stride)
             }
             for buffer in mesh.vertexBuffers { #expect(buffer.fnv1a64.count == 16) }
             for submesh in mesh.submeshes {
                 #expect(submesh.indices.count == submesh.indexCount)
-                #expect(submesh.indices.allSatisfy { Int($0) < mesh.vertexCount }, "\(name): \(submesh.name)")
+                #expect(countChanged || submesh.indices.allSatisfy { Int($0) < mesh.vertexCount }, "\(name): \(submesh.name)")
             }
             // Model I/O's bounding box is exactly the extent of the vertices submeshes reference, not of every vertex
             // in the buffer (the hemisphere generator leaves unreferenced ones).
             let positions = try #require(mesh.attribute("position"))
             #expect(positions.componentCount == 3)
+            guard !countChanged else { continue }
             let referenced = Set(mesh.submeshes.flatMap(\.indices).map(Int.init)).sorted()
             for axis in 0..<3 {
                 let values = referenced.map { positions.values[$0 * 3 + axis] }
