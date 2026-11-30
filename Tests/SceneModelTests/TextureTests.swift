@@ -256,7 +256,7 @@ import Testing
 /// Materials that name textures, from MTL and USD, before and after `loadTextures`, against Model I/O's.
 @Suite struct MaterialTextureTests {
 
-    @Test(arguments: ["textured.obj", "textured.usda"], [false, true])
+    @Test(arguments: ["textured.obj", "textured.usda", "textured.usdz"], [false, true])
     func materialsNameAndLoadTexturesAsModelIODoes(_ file: String, _ load: Bool) throws {
         let reference = try TextureTests.reference.get()
         let url = try AssetImportTests.fixture(file)
