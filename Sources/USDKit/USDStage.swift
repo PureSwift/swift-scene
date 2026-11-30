@@ -1,6 +1,10 @@
 #if !canImport(Darwin)
-
+#if canImport(FoundationEssentials)
+import FoundationEssentials
+#else
 import Foundation
+#endif
+
 
 /// A 3D scene composed from one or more Universal Scene Description (USD) documents.
 ///
