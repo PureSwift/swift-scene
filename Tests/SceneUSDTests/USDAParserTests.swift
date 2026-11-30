@@ -128,8 +128,7 @@ import SceneFormats
             "def \"World\" (references = @other.usda@) {}",
             "def \"World\" (prepend references = @other.usda@) {}",
             "def \"World\" (payload = @other.usda@</P>) {}",
-            "def \"World\" (inherits = </Base>) {}",
-            "def \"World\" (specializes = </Base>) {}",
+            "def \"World\" (relocates = { </A>: </B> }) {}",
             "def \"World\" (delete references = @other.usda@) {}",
             "def \"World\" { float x.connect = </Other.x> }",
             "def \"World\" { prepend rel target = </Other> }"
