@@ -63,7 +63,26 @@ package enum Elementary {
     package static func atan2(_ y: Float, _ x: Float) -> Float { atan2f(y, x) }
     package static func pow(_ x: Float, _ y: Float) -> Float { powf(x, y) }
     package static func fmod(_ x: Float, _ y: Float) -> Float { fmodf(x, y) }
+    package static func hypot(_ x: Float, _ y: Float) -> Float { hypotf(x, y) }
+
+    // Double precision, for codecs that compute in Double.
+    package static func sin(_ x: Double) -> Double { sinDouble(x) }
+    package static func cos(_ x: Double) -> Double { cosDouble(x) }
+    package static func tan(_ x: Double) -> Double { tanDouble(x) }
+    package static func atan(_ x: Double) -> Double { atanDouble(x) }
+    package static func atan2(_ y: Double, _ x: Double) -> Double { atan2Double(y, x) }
+    package static func pow(_ x: Double, _ y: Double) -> Double { powDouble(x, y) }
+    package static func hypot(_ x: Double, _ y: Double) -> Double { hypotDouble(x, y) }
 }
+
+// The C library's double precision functions under names `Elementary` can call without recursing into itself.
+private func sinDouble(_ x: Double) -> Double { sin(x) }
+private func cosDouble(_ x: Double) -> Double { cos(x) }
+private func tanDouble(_ x: Double) -> Double { tan(x) }
+private func atanDouble(_ x: Double) -> Double { atan(x) }
+private func atan2Double(_ y: Double, _ x: Double) -> Double { atan2(y, x) }
+private func powDouble(_ x: Double, _ y: Double) -> Double { pow(x, y) }
+private func hypotDouble(_ x: Double, _ y: Double) -> Double { hypot(x, y) }
 
 /// Degrees as radians.
 @inlinable
