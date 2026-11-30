@@ -309,11 +309,11 @@ private struct USDSceneWriter {
                                        depth: indent + 1, colorSpace: "raw")
                 }
                 if let normalTexture {
-                    // Flipping mesh V reverses the bitangent: negate tangent-space Y to preserve lighting.
-                    try textureShaders(normalTexture, name: "NormalTexture", scale: [2 * normalStrength, -2 * normalStrength, 2, 1],
+                    // Standard signed decoding: USD, glTF and the engine share +Y toward the image top.
+                    try textureShaders(normalTexture, name: "NormalTexture", scale: [2 * normalStrength, 2 * normalStrength, 2, 1],
                                        writeUVReader: texture == nil && emissionTexture == nil && packedTexture == nil,
                                        materialPath: materialPath, depth: indent + 1, colorSpace: "raw",
-                                       bias: [-normalStrength, normalStrength, -1, 0])
+                                       bias: [-normalStrength, -normalStrength, -1, 0])
                 }
                 if let occlusionTexture {
                     // Match mix(1, red, strength) without altering shared ORM image pixels.
@@ -366,6 +366,7 @@ private struct USDSceneWriter {
         line("float2 inputs:st.connect = <\(materialPath)/\(uvSource).outputs:result>", depth: depth + 1)
         line("token inputs:wrapS = \"\(texture.wrapS)\"", depth: depth + 1)
         line("token inputs:wrapT = \"\(texture.wrapT)\"", depth: depth + 1)
+        if let minFilter = texture.minFilter { line("token inputs:minFilter = \"\(minFilter)\"", depth: depth + 1) }
         line("float4 inputs:scale = \(tuple(scale))", depth: depth + 1)
         if let bias { line("float4 inputs:bias = \(tuple(bias))", depth: depth + 1) }
         line("float3 outputs:rgb", depth: depth + 1)
