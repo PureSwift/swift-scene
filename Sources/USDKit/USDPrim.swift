@@ -1,6 +1,5 @@
 #if !canImport(Darwin)
 
-import Foundation
 
 /// A single node in a stage's scene hierarchy that holds attributes, relationships, metadata, and child prims.
 ///
