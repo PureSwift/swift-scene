@@ -159,7 +159,9 @@ enum GLShaders {
                 bool supplied = dot(v_tangent.xyz, v_tangent.xyz) > 1e-8;
                 vec3 t = supplied ? v_tangent.xyz : (q1 * st2.y - q2 * st1.y) / determinant;
                 t = normalize(t - n * dot(n, t));
-                vec3 b = normalize(cross(n, t)) * (supplied ? v_tangent.w : sign(determinant));
+                // Tangent-space +Y points toward the image's top (decreasing V), as glTF and UsdPreviewSurface
+                // define it: cross(n, t) for unmirrored UVs, whose determinant is negative in window space.
+                vec3 b = normalize(cross(n, t)) * (supplied ? v_tangent.w : -sign(determinant));
                 vec3 sampleNormal = texture(u_normalTexture, transformedUV(u_normalChannel, u_normalTransform)).xyz * 2.0 - 1.0;
                 sampleNormal.xy *= u_normalScale;
                 n = normalize(mat3(t, b, n) * sampleNormal);
