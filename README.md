@@ -441,9 +441,13 @@ Layer offsets are ignored, since they only retime animation. Where several specs
 references, payloads or `apiSchemas`, the lists are united, strongest first; an explicit list does not
 hide weaker ones. A connection or relationship list that prepends or appends cannot be combined with a
 weaker opinion and is rejected; an explicit one replaces it.
-Authored `primvars:tangents` (float4) are imported as tangent streams. Linear
-texture min/mag filters are accepted; other filters are rejected, and an unauthored
-texture color space is treated as sRGB for color slots. Composition and general
+Authored `primvars:tangents` (float4) are imported as tangent streams. `UsdUVTexture`
+min/mag filter tokens map to the sampler: `nearest`/`linear` magnification, and all six
+minification tokens as a minification filter plus a mip filter (`linearMipmapLinear` is linear with
+linear mipmapping, as glTF's `LINEAR_MIPMAP_LINEAR`); unauthored filters are linear without
+mipmapping. Export writes `linearMipmapLinear` for linear mipmapping and leaves the default otherwise. An unauthored or `auto` source color space resolves as OpenUSD does: sRGB for 8-bit
+images with three or four channels, raw otherwise (8-bit grayscale PNG data maps are raw; JPEG is
+treated as color). Color slots require sRGB and data slots raw. Composition and general
 shading network evaluation remain unimplemented. Cyber Warrior imports natively;
 renderer parity with Apple's USD renderer is not verified.
 Apple SwiftUsd is not a dependency.
@@ -504,13 +508,19 @@ Packed metallic/roughness maps also round-trip through USDZ: roughness uses gree
 uses blue, and both connections share one `UsdUVTexture` in raw color space. Their independent
 factors are stored in the corresponding scale channels. Export requires a physically based
 material with identical metalness/roughness texture properties, including sampler and UV settings.
-Separate maps, single connected channels, different channel packing and sRGB data maps are rejected.
+Import also accepts separate metallic and roughness maps, each connected through `outputs:r`:
+it packs them into one image (roughness in green, metallic in blue), which requires equal sizes and
+identical sampling and UVs; export writes the packed form. Single connected channels, other channel
+packing and sRGB data maps are rejected.
 The packed image may share storage with color textures while each shader retains its own color space.
 
 Tangent-space normal maps also round-trip through USDZ using raw RGB, signed scale/bias and
-uniform nonnegative XY strength. Export negates tangent-space Y to compensate for the mesh UV V
-flip. Import accepts that encoding or standard positive-Y USD normal decoding, converting the
-green channel for the latter. Image alpha is ignored. Normal maps require UV0; custom tangent
+uniform nonnegative XY strength. UsdPreviewSurface, glTF and the engine share one convention,
+tangent-space +Y toward the image's top, so images pass between them unchanged: export writes
+standard positive-Y decoding, and import converts the green channel only for negative-Y decoding
+(which earlier versions of this exporter wrote). The OpenGL backend uses the same convention whether
+tangents are authored or derived from UVs; a SceneKit-referenced render test checks both and GLB.
+Alpha's scale and bias are ignored, since only RGB is read. Normal maps require UV0; custom tangent
 streams, anisotropic XY strength, object-space normals and unlit normal maps remain unsupported.
 GLB conversion preserves normal strength through `normalTexture.scale`.
 
