@@ -19,6 +19,11 @@ public indirect enum USDValue: Hashable, Sendable {
 public struct USDTypedValue: Hashable, Sendable {
     public let typeName: String
     public let value: USDValue
+
+    public init(typeName: String, value: USDValue) {
+        self.typeName = typeName
+        self.value = value
+    }
 }
 
 public struct USDProperty: Hashable, Sendable {
@@ -36,6 +41,32 @@ public struct USDProperty: Hashable, Sendable {
     /// Whether the authored connection or target list adds to a weaker opinion (prepend, append, add or delete)
     /// rather than replacing it. Such lists can only be composed when one layer authors them.
     var isListOpDelta = false
+    /// The attribute's values over time (`.timeSamples`), in time-code order; empty when it has none.
+    public internal(set) var timeSamples: [USDTimeSample] = []
+
+    /// A property of a layer to write (`USDLayerWriter`).
+    public init(name: String, kind: Kind, typeName: String?, isCustom: Bool = false, variability: Variability = .varying,
+                value: USDValue?, metadata: [String: USDValue] = [:], timeSamples: [USDTimeSample] = []) {
+        self.name = name
+        self.kind = kind
+        self.typeName = typeName
+        self.isCustom = isCustom
+        self.variability = variability
+        self.value = value
+        self.metadata = metadata
+        self.timeSamples = timeSamples
+    }
+}
+
+/// An attribute's value at a time code.
+public struct USDTimeSample: Hashable, Sendable {
+    public let time: Double
+    public let value: USDValue
+
+    public init(time: Double, value: USDValue) {
+        self.time = time
+        self.value = value
+    }
 }
 
 /// A named variant set and the specs of its variants. Each variant's content is a prim spec whose path carries
@@ -75,8 +106,9 @@ public struct USDPrim: Hashable, Sendable {
     /// The variant sets this spec authors, as authored; composition applies the selected variants.
     public internal(set) var variantSets: [USDVariantSet] = []
 
-    init(name: String, path: String, typeName: String?, metadata: [String: USDValue], properties: [USDProperty],
-         children: [USDPrim], specifier: Specifier = .def) {
+    /// A prim of a layer to write (`USDLayerWriter`).
+    public init(name: String, path: String, typeName: String?, metadata: [String: USDValue], properties: [USDProperty],
+                children: [USDPrim], specifier: Specifier = .def) {
         self.name = name
         self.path = path
         self.typeName = typeName
@@ -92,8 +124,8 @@ public struct USDPrim: Hashable, Sendable {
 }
 
 /// A static stage composed from a root layer, its sublayers, and the layers its references and payloads name.
-/// Overrides, `def`s, references, payloads and sublayers are composed; inherits, specializes, variants, time
-/// samples and list-edited connection targets that need merging are rejected. Abstract (`class`) prims are
+/// Overrides, `def`s, references, payloads, sublayers and time samples are composed; inherits, specializes, variants
+/// and list-edited connection targets that need merging are rejected. Abstract (`class`) prims are
 /// left out. Shading connection paths are retained without evaluation. Asset paths are made relative to the root
 /// layer, and nothing is opened except layers that composition needs.
 public struct USDStage: Hashable, Sendable {
