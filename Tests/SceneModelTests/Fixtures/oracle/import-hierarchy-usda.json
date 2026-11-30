@@ -1,0 +1,693 @@
+{
+  "name" : "import-hierarchy-usda",
+  "objects" : [
+    {
+      "className" : "MDLObject",
+      "name" : "World",
+      "path" : "/World",
+      "transform" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "className" : "MDLObject",
+      "name" : "Animated",
+      "path" : "/World/Animated",
+      "transform" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "className" : "MDLMesh",
+      "mesh" : {
+        "attributes" : [
+          {
+            "bufferIndex" : 0,
+            "componentCount" : 3,
+            "format" : 786435,
+            "name" : "position",
+            "offset" : 0,
+            "values" : [
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              1,
+              0
+            ]
+          },
+          {
+            "bufferIndex" : 1,
+            "componentCount" : 3,
+            "format" : 786435,
+            "name" : "normal",
+            "offset" : 0,
+            "values" : [
+              0,
+              0,
+              1,
+              0,
+              0,
+              1,
+              0,
+              0,
+              1
+            ]
+          }
+        ],
+        "boundingBoxMax" : [
+          1,
+          1,
+          0
+        ],
+        "boundingBoxMin" : [
+          0,
+          0,
+          0
+        ],
+        "layouts" : [
+          {
+            "stride" : 12
+          },
+          {
+            "stride" : 12
+          }
+        ],
+        "submeshes" : [
+          {
+            "geometryType" : 2,
+            "indexCount" : 3,
+            "indexType" : 32,
+            "indices" : [
+              0,
+              1,
+              2
+            ],
+            "material" : {
+              "name" : "material",
+              "properties" : [
+                {
+                  "color" : [
+                    1,
+                    1,
+                    1,
+                    1
+                  ],
+                  "name" : "baseColor",
+                  "semantic" : 0,
+                  "type" : 4
+                },
+                {
+                  "color" : [
+                    0,
+                    0,
+                    0,
+                    1
+                  ],
+                  "name" : "emission",
+                  "semantic" : 13,
+                  "type" : 4
+                },
+                {
+                  "float" : 1,
+                  "name" : "materialIndexOfRefraction",
+                  "semantic" : 17,
+                  "type" : 5
+                },
+                {
+                  "float" : 1,
+                  "name" : "interfaceIndexOfRefraction",
+                  "semantic" : 16,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "ambientOcclusion",
+                  "semantic" : 22,
+                  "type" : 5
+                },
+                {
+                  "float" : 1,
+                  "name" : "ambientOcclusionScale",
+                  "semantic" : 23,
+                  "type" : 5
+                }
+              ]
+            },
+            "name" : "submesh"
+          }
+        ],
+        "vertexBuffers" : [
+          {
+            "fnv1a64" : "1d3535e07c06fa35",
+            "length" : 36
+          },
+          {
+            "fnv1a64" : "7ce656229a057e88",
+            "length" : 36
+          }
+        ],
+        "vertexCount" : 3
+      },
+      "name" : "Triangle",
+      "path" : "/World/Animated/Triangle",
+      "transform" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "className" : "MDLCamera",
+      "name" : "Camera",
+      "path" : "/World/Camera",
+      "transform" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        10,
+        1
+      ]
+    },
+    {
+      "className" : "MDLObject",
+      "name" : "Group",
+      "path" : "/World/Group",
+      "transform" : [
+        1.2246469e-16,
+        0,
+        -2,
+        0,
+        0,
+        2,
+        0,
+        0,
+        2,
+        0,
+        1.2246469e-16,
+        0,
+        1,
+        2,
+        3,
+        1
+      ]
+    },
+    {
+      "className" : "MDLMesh",
+      "mesh" : {
+        "attributes" : [
+          {
+            "bufferIndex" : 0,
+            "componentCount" : 3,
+            "format" : 786435,
+            "name" : "position",
+            "offset" : 0,
+            "values" : [
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              1,
+              1,
+              0,
+              0,
+              1,
+              0,
+              2,
+              0,
+              0,
+              3,
+              1,
+              0,
+              2.5,
+              2,
+              0,
+              1.5,
+              2,
+              0,
+              1,
+              0,
+              0,
+              1,
+              1,
+              0,
+              1,
+              1,
+              0,
+              2,
+              0,
+              0
+            ]
+          },
+          {
+            "bufferIndex" : 1,
+            "componentCount" : 3,
+            "format" : 786435,
+            "name" : "normal",
+            "offset" : 0,
+            "values" : [
+              0,
+              0,
+              1,
+              0,
+              0,
+              1,
+              0,
+              0,
+              1,
+              0,
+              0,
+              1,
+              0,
+              0,
+              1,
+              0,
+              0,
+              1,
+              0,
+              0,
+              1,
+              0,
+              0,
+              1,
+              0,
+              0,
+              1,
+              0,
+              0,
+              1,
+              0,
+              0,
+              1,
+              0,
+              0,
+              1
+            ]
+          },
+          {
+            "bufferIndex" : 2,
+            "componentCount" : 2,
+            "format" : 786434,
+            "name" : "textureCoordinate",
+            "offset" : 0,
+            "values" : [
+              0,
+              0,
+              1,
+              0,
+              1,
+              1,
+              0,
+              1,
+              0.5,
+              0.5,
+              0,
+              0,
+              1,
+              0,
+              1,
+              1,
+              1,
+              0,
+              1,
+              1,
+              0,
+              1,
+              0.5,
+              0.5
+            ]
+          },
+          {
+            "bufferIndex" : 3,
+            "componentCount" : 4,
+            "format" : 786436,
+            "name" : "color",
+            "offset" : 0,
+            "values" : [
+              1,
+              0,
+              0,
+              1,
+              1,
+              0,
+              0,
+              1,
+              1,
+              0,
+              0,
+              1,
+              1,
+              0,
+              0,
+              1,
+              1,
+              0,
+              0,
+              1,
+              1,
+              0,
+              0,
+              1,
+              1,
+              0,
+              0,
+              1,
+              1,
+              0,
+              0,
+              1,
+              1,
+              0,
+              0,
+              1,
+              1,
+              0,
+              0,
+              1,
+              1,
+              0,
+              0,
+              1,
+              1,
+              0,
+              0,
+              1
+            ]
+          }
+        ],
+        "boundingBoxMax" : [
+          3,
+          2,
+          0
+        ],
+        "boundingBoxMin" : [
+          0,
+          0,
+          0
+        ],
+        "layouts" : [
+          {
+            "stride" : 12
+          },
+          {
+            "stride" : 12
+          },
+          {
+            "stride" : 8
+          },
+          {
+            "stride" : 16
+          }
+        ],
+        "submeshes" : [
+          {
+            "geometryType" : 2,
+            "indexCount" : 18,
+            "indexType" : 32,
+            "indices" : [
+              0,
+              1,
+              2,
+              0,
+              2,
+              3,
+              8,
+              4,
+              9,
+              10,
+              11,
+              5,
+              10,
+              5,
+              6,
+              10,
+              6,
+              7
+            ],
+            "material" : {
+              "name" : "Red",
+              "properties" : [
+                {
+                  "float" : 0,
+                  "name" : "subsurface",
+                  "semantic" : 1,
+                  "type" : 5
+                },
+                {
+                  "float" : 0.6,
+                  "name" : "metallic",
+                  "semantic" : 2,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "specular",
+                  "semantic" : 3,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "specularTint",
+                  "semantic" : 5,
+                  "type" : 5
+                },
+                {
+                  "float" : 0.3,
+                  "name" : "roughness",
+                  "semantic" : 6,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "anisotropicRotation",
+                  "semantic" : 8,
+                  "type" : 5
+                },
+                {
+                  "float" : 0.05,
+                  "name" : "sheen",
+                  "semantic" : 9,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "sheenTint",
+                  "semantic" : 10,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "clearcoat",
+                  "semantic" : 11,
+                  "type" : 5
+                },
+                {
+                  "float" : 0.99,
+                  "name" : "clearcoatGloss",
+                  "semantic" : 12,
+                  "type" : 5
+                },
+                {
+                  "float3" : [
+                    0.18,
+                    0.18,
+                    0.18
+                  ],
+                  "name" : "baseColor",
+                  "semantic" : 0,
+                  "type" : 7
+                },
+                {
+                  "float3" : [
+                    0,
+                    0,
+                    0
+                  ],
+                  "name" : "emission",
+                  "semantic" : 13,
+                  "type" : 7
+                },
+                {
+                  "float" : 1,
+                  "name" : "materialIndexOfRefraction",
+                  "semantic" : 17,
+                  "type" : 5
+                },
+                {
+                  "float" : 1,
+                  "name" : "interfaceIndexOfRefraction",
+                  "semantic" : 16,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "ambientOcclusion",
+                  "semantic" : 22,
+                  "type" : 5
+                },
+                {
+                  "float" : 1,
+                  "name" : "ambientOcclusionScale",
+                  "semantic" : 23,
+                  "type" : 5
+                },
+                {
+                  "float3" : [
+                    0.8,
+                    0.1,
+                    0.1
+                  ],
+                  "name" : "diffuseColor",
+                  "semantic" : 0,
+                  "type" : 7
+                },
+                {
+                  "float3" : [
+                    0.1,
+                    0,
+                    0
+                  ],
+                  "name" : "emissiveColor",
+                  "semantic" : 13,
+                  "type" : 7
+                },
+                {
+                  "float" : 1.4,
+                  "name" : "ior",
+                  "semantic" : 17,
+                  "type" : 5
+                },
+                {
+                  "float" : 0.9,
+                  "name" : "opacity",
+                  "semantic" : 15,
+                  "type" : 5
+                }
+              ]
+            },
+            "name" : "submesh"
+          }
+        ],
+        "vertexBuffers" : [
+          {
+            "fnv1a64" : "c2e7130b4a777fc8",
+            "length" : 144
+          },
+          {
+            "fnv1a64" : "027440451cb758c5",
+            "length" : 144
+          },
+          {
+            "fnv1a64" : "2ca9fbb4d57b0488",
+            "length" : 96
+          },
+          {
+            "fnv1a64" : "12cdd85a98a07ce5",
+            "length" : 192
+          }
+        ],
+        "vertexCount" : 12
+      },
+      "name" : "Shape",
+      "path" : "/World/Group/Shape",
+      "transform" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "className" : "MDLObject",
+      "name" : "Lamp",
+      "path" : "/World/Lamp"
+    },
+    {
+      "className" : "MDLObject",
+      "name" : "Looks",
+      "path" : "/World/Looks"
+    },
+    {
+      "className" : "MDLObject",
+      "name" : "Sun",
+      "path" : "/World/Sun"
+    }
+  ],
+  "operation" : "MDLAsset(url: hierarchy.usda, vertexDescriptor: nil, bufferAllocator: nil, preserveTopology: false, error: nil)",
+  "source" : {
+    "operatingSystem" : "Version 27.0.1 (Build 26A434)",
+    "schemaVersion" : 2,
+    "tool" : "modelio-oracle"
+  }
+}
