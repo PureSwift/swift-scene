@@ -95,6 +95,16 @@ public struct USDCValueReader: Sendable {
         case 32, 33, 34, 35, 40, 41, 47, 49, 50, 55:
             guard !inline else { throw .malformed("USDC vector or list operation cannot be inline", offset: nil) }
             return try decodeIndexed(type: type, reader: &reader, depth: depth)
+        case 48:
+            // A vector of doubles, as time sample times are.
+            guard !inline else { throw .malformed("USDC double vector cannot be inline", offset: nil) }
+            let count = try reader.count64()
+            guard count <= maximumArrayElements, count <= reader.remaining / 8 else {
+                throw .malformed("USDC double vector exceeds limits", offset: reader.offset)
+            }
+            var values: [USDValue] = []
+            for _ in 0..<count { values.append(try number(Double(bitPattern: try reader.uint64()))) }
+            return .array(values)
         case 1:
             guard bits <= 1 else { throw .malformed("Invalid USDC boolean", offset: nil) }
             return .boolean(bits == 1)
@@ -294,6 +304,39 @@ public struct USDCValueReader: Sendable {
         var result = prepended
         for value in added + appended where !result.contains(value) { result.append(value) }
         return .array(result)
+    }
+
+    /// An attribute's time samples (type 46): a forward offset to the times' representation, a vector of doubles,
+    /// then a forward offset to the value count and one representation per time.
+    /// Layout reference: OpenUSD crateFile.cpp, `Write(TimeSamples)` and `_RecursiveWrite`.
+    public func timeSamples(_ representation: UInt64) throws(SceneFormatError) -> [USDTimeSample] {
+        let type = Int((representation >> 48) & 255)
+        guard type == 46, representation & 0xf000_0000_0000_0000 == 0,
+              let offset = Int(exactly: representation & 0x0000_ffff_ffff_ffff), offset >= 88, offset < dataEnd else {
+            throw .malformed("Not USDC time samples", offset: nil)
+        }
+        var reader = USDCBinaryReader(bytes: bytes[offset..<dataEnd])
+        func jump() throws(SceneFormatError) {
+            let start = reader.offset
+            let forward = Int(Int64(bitPattern: try reader.uint64()))
+            guard forward >= 8, forward - 8 <= reader.remaining else { throw .malformed("Invalid USDC time sample offset", offset: start) }
+            _ = try reader.read(forward - 8)
+        }
+        try jump()
+        guard case .array(let times) = try decode(try reader.uint64()) else {
+            throw .malformed("USDC time sample times aren't a vector", offset: nil)
+        }
+        try jump()
+        let count = try reader.count64()
+        guard count == times.count, count <= reader.remaining / 8 else { throw .malformed("USDC time sample count", offset: nil) }
+        var samples: [USDTimeSample] = []
+        for time in times {
+            guard case .number(let spelling) = time, let value = Double(spelling) else {
+                throw .malformed("Invalid USDC time code", offset: nil)
+            }
+            samples.append(USDTimeSample(time: value, value: try decode(try reader.uint64())))
+        }
+        return samples
     }
 
     /// Whether a list operation replaces weaker opinions, rather than adding to or deleting from them.
