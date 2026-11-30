@@ -1,16 +1,16 @@
 import SceneFormats
 
-/// Reads one Crate layer's specs, including overrides, classes and reference, payload and sublayer arcs.
-/// Inherits, specializes and unrecognized spec fields are rejected rather than ignored.
+/// Reads one Crate layer's specs, including overrides, classes, value clips and reference, payload, inherit,
+/// specialize and sublayer arcs with their layer offsets. Unrecognized spec fields are rejected rather than ignored.
 extension USDLayer {
     private static let crateCompositionFields: Set<String> = [
-        "inheritPaths", "specializes", "clips", "relocates",
-        "instanceable", "connectionChildren", "targetChildren", "spline"
+        "relocates", "connectionChildren", "targetChildren", "spline"
     ]
     /// Structural fields consumed by the builder rather than exposed as metadata.
     private static let crateStructuralFields: Set<String> = [
         "typeName", "specifier", "primChildren", "properties", "variability", "custom", "default", "timeSamples",
         "connectionPaths", "targetPaths", "rootPrimChildren", "references", "payload", "subLayers", "subLayerOffsets",
+        "inheritPaths", "specializes",
         "variantSetChildren", "variantChildren", "variantSetNames", "variantSelection"
     ]
 
@@ -64,11 +64,28 @@ extension USDLayer {
             case let single: values = [single]
             }
             return try values.map { value throws(SceneFormatError) in
-                guard case .tuple(let parts) = value, parts.count == 2, case .asset(let asset) = parts[0],
+                guard case .tuple(let parts) = value, parts.count == 2 || parts.count == 4, case .asset(let asset) = parts[0],
                       case .path(let prim) = parts[1] else {
                     throw .malformed("Invalid USDC \(key) arc", offset: nil)
                 }
-                return USDReference(assetPath: asset, primPath: prim.isEmpty ? nil : prim)
+                var offset = USDTimeOffset()
+                if parts.count == 4, case .number(let start) = parts[2], case .number(let scale) = parts[3] {
+                    offset = USDTimeOffset(offset: Double(start) ?? 0, scale: Double(scale) ?? 1)
+                }
+                return USDReference(assetPath: asset, primPath: prim.isEmpty ? nil : prim, timeOffset: offset)
+            }
+        }
+        /// A prim's inherit or specialize list operation, as the paths it names.
+        func paths(_ fields: [String: UInt64], _ key: String) throws(SceneFormatError) -> [String] {
+            guard let representation = fields[key] else { return [] }
+            var values: [USDValue]
+            switch try reader.decode(representation) {
+            case .array(let list): values = list
+            case let single: values = [single]
+            }
+            return try values.map { value throws(SceneFormatError) in
+                guard case .path(let path) = value else { throw .malformed("Invalid USDC \(key) path", offset: nil) }
+                return path
             }
         }
         func property(_ name: String, in primPath: String) throws(SceneFormatError) -> [USDProperty] {
@@ -161,6 +178,8 @@ extension USDLayer {
             result.specifier = specifier
             result.references = try arcs(fields, "references")
             result.payloads = try arcs(fields, "payload")
+            result.inherits = try paths(fields, "inheritPaths")
+            result.specializes = try paths(fields, "specializes")
             result.variantSets = sets
             return result
         }
@@ -190,6 +209,9 @@ extension USDLayer {
                 if case .string(let asset) = value { return .asset(asset) }
                 return value
             })
+        }
+        if let representation = rootFields["subLayerOffsets"] {
+            layerMetadata["subLayerOffsets"] = try reader.decode(representation)
         }
         self.metadata = layerMetadata
         var roots: [USDPrim] = []
