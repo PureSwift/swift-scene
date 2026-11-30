@@ -1,4 +1,3 @@
-import Foundation
 import SceneCore
 import SceneGraph
 
@@ -47,7 +46,7 @@ private final class ColladaBuilder {
         for child in visual.all("node") { scene.rootNode.addChild(try node(child, visited: [])) }
         let unit = root["asset"]?["unit"]?.attributes["meter"].flatMap(Float.init) ?? 1
         guard unit.isFinite, unit > 0 else { throw .malformed("Invalid COLLADA unit", offset: nil) }
-        let up = root["asset"]?["up_axis"]?.text.trimmingCharacters(in: .whitespacesAndNewlines) ?? "Y_UP"
+        let up = root["asset"]?["up_axis"]?.text.trimmingWhitespace ?? "Y_UP"
         let rotation: Quaternion
         switch up {
         case "Y_UP": rotation = .identity
@@ -274,10 +273,10 @@ private final class ColladaBuilder {
             }
             if let texture = node["texture"], let samplerID = texture.attributes["texture"] {
                 let sampler = profile.all("newparam").first { $0.attributes["sid"] == samplerID }
-                let surfaceID = sampler?["sampler2D"]?["source"]?.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                let surfaceID = sampler?["sampler2D"]?["source"]?.text.trimmingWhitespace
                 let surface = profile.all("newparam").first { $0.attributes["sid"] == surfaceID }
-                let imageID = surface?["surface"]?["init_from"]?.text.trimmingCharacters(in: .whitespacesAndNewlines) ?? samplerID
-                guard let image = ids[imageID], let uri = image["init_from"]?.text.trimmingCharacters(in: .whitespacesAndNewlines) else {
+                let imageID = surface?["surface"]?["init_from"]?.text.trimmingWhitespace ?? samplerID
+                guard let image = ids[imageID], let uri = image["init_from"]?.text.trimmingWhitespace else {
                     throw .malformed("Missing COLLADA texture image", offset: nil)
                 }
                 let bytes = try GLTFStorage.resource(uri, loader: resourceLoader)
