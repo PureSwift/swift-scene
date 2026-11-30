@@ -114,33 +114,35 @@ public struct USDSceneDecoder: SceneAssetDecoder {
     }
 }
 
-enum USDRead {
-    static func invalid(_ message: String) -> SceneFormatError { .malformed(message, offset: nil) }
-    static func scalar(_ value: USDValue) throws(SceneFormatError) -> Float {
+/// Reads USD values as numbers, strings and arrays, failing on anything else; the schema readers and both USD
+/// mappers use it.
+public enum USDRead {
+    public static func invalid(_ message: String) -> SceneFormatError { .malformed(message, offset: nil) }
+    public static func scalar(_ value: USDValue) throws(SceneFormatError) -> Float {
         guard case .number(let spelling) = value, let number = Float(spelling), number.isFinite else {
             throw invalid("Expected finite USD number representable as Float")
         }
         return number
     }
-    static func string(_ value: USDValue) throws(SceneFormatError) -> String {
+    public static func string(_ value: USDValue) throws(SceneFormatError) -> String {
         guard case .string(let string) = value else { throw invalid("Expected USD token or string") }
         return string
     }
-    static func boolean(_ value: USDValue) throws(SceneFormatError) -> Bool {
+    public static func boolean(_ value: USDValue) throws(SceneFormatError) -> Bool {
         guard case .boolean(let boolean) = value else { throw invalid("Expected USD boolean") }
         return boolean
     }
-    static func array(_ value: USDValue) throws(SceneFormatError) -> [USDValue] {
+    public static func array(_ value: USDValue) throws(SceneFormatError) -> [USDValue] {
         guard case .array(let values) = value else { throw invalid("Expected USD array") }
         return values
     }
-    static func tuple(_ value: USDValue, count: Int) throws(SceneFormatError) -> [Float] {
+    public static func tuple(_ value: USDValue, count: Int) throws(SceneFormatError) -> [Float] {
         guard case .tuple(let values) = value, values.count == count else { throw invalid("Invalid USD tuple size") }
         var result: [Float] = []
         for value in values { result.append(try scalar(value)) }
         return result
     }
-    static func integers(_ value: USDValue) throws(SceneFormatError) -> [Int] {
+    public static func integers(_ value: USDValue) throws(SceneFormatError) -> [Int] {
         var result: [Int] = []
         for value in try array(value) {
             guard case .number(let spelling) = value, let integer = Int(spelling) else {
@@ -150,7 +152,7 @@ enum USDRead {
         }
         return result
     }
-    static func attribute(_ prim: USDPrim, _ name: String, types: [String]) throws(SceneFormatError) -> USDValue? {
+    public static func attribute(_ prim: USDPrim, _ name: String, types: [String]) throws(SceneFormatError) -> USDValue? {
         guard let property = prim[property: name] else { return nil }
         guard property.kind == .attribute, let type = property.typeName, types.contains(type) else {
             throw invalid("Invalid USD type for \(prim.path).\(name)")
