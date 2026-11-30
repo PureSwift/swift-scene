@@ -181,8 +181,14 @@ struct USDExport {
     private mutating func materialName(_ submesh: ModelSubmesh) -> String? {
         guard let material = submesh.material else { return nil }
         if let known = materials.first(where: { $0.material === material }) { return known.name }
-        var taken = Set(materials.map(\.name))
-        let name = Self.unique(Self.identifier(material.name), in: &taken)
+        // Model I/O numbers a repeated material name from 0, with no separator: `material`, `material0`.
+        let base = Self.identifier(material.name)
+        var name = base
+        var number = 0
+        while materials.contains(where: { $0.name == name }) {
+            name = "\(base)\(number)"
+            number += 1
+        }
         materials.append((material, name))
         return name
     }
