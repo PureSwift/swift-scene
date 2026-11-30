@@ -91,7 +91,7 @@ extension ModelAsset {
         let resolver = resolver ?? RelativeAssetResolver(asset: url)
         try self.init(data: data, fileExtension: url.pathExtension, name: url.deletingPathExtension().lastPathComponent,
                       vertexDescriptor: vertexDescriptor, bufferAllocator: bufferAllocator,
-                      preserveTopology: preserveTopology, resolver: resolver)
+                      preserveTopology: preserveTopology, resolver: resolver, source: url)
         self.url = url
         self.resolver = resolver
     }
@@ -100,6 +100,14 @@ extension ModelAsset {
     public convenience init(data: [UInt8], fileExtension: String, name: String, vertexDescriptor: VertexDescriptor? = nil,
                             bufferAllocator: (any ModelMeshBufferAllocator)? = nil, preserveTopology: Bool = false,
                             resolver: (any ModelAssetResolver)? = nil) throws(ModelIOError) {
+        try self.init(data: data, fileExtension: fileExtension, name: name, vertexDescriptor: vertexDescriptor,
+                      bufferAllocator: bufferAllocator, preserveTopology: preserveTopology, resolver: resolver, source: nil)
+    }
+
+    /// Loads a file's bytes; `source` is the file they came from, which names a package's textures.
+    convenience init(data: [UInt8], fileExtension: String, name: String, vertexDescriptor: VertexDescriptor?,
+                     bufferAllocator: (any ModelMeshBufferAllocator)?, preserveTopology: Bool,
+                     resolver: (any ModelAssetResolver)?, source: URL?) throws(ModelIOError) {
         self.init(bufferAllocator: bufferAllocator)
         self.resolver = resolver
         let allocator = self.bufferAllocator
@@ -113,8 +121,12 @@ extension ModelAsset {
             case "stl": mesh = try STLImport.mesh(STLDocument(data), name: name, allocator: allocator)
             case "usd", "usda", "usdc", "usdz":
                 let stage: USDStage
+                var package: USDImport.Package?
                 if data.starts(with: [0x50, 0x4b, 3, 4]) {
-                    stage = try USDStage(archive: USDZArchive(data))
+                    let archive = try USDZArchive(data)
+                    stage = try USDStage(archive: archive)
+                    package = USDImport.Package(path: source?.path ?? name + ".usdz", archive: archive)
+                    packages[package!.path] = archive
                 } else {
                     stage = try USDStage(bytes: data) { path throws(SceneFormatError) in
                         guard let url = resolver?.resolve(name: path), let bytes = try? Data(contentsOf: url) else {
@@ -123,7 +135,8 @@ extension ModelAsset {
                         return [UInt8](bytes)
                     }
                 }
-                var reader = USDImport(stage: stage, allocator: allocator, preserveTopology: preserveTopology, resolver: resolver)
+                var reader = USDImport(stage: stage, allocator: allocator, preserveTopology: preserveTopology, resolver: resolver,
+                                       package: package)
                 try reader.load(into: self)
                 if let vertexDescriptor {
                     for mesh in childObjects(of: ModelMesh.self) { mesh.vertexDescriptor = vertexDescriptor }
