@@ -494,3 +494,31 @@ try write("operation-unwrap", operation: "addUnwrappedTextureCoordinates(forAttr
     ("box-replace", { () -> MDLMesh in let m = box(); m.addUnwrappedTextureCoordinates(forAttributeNamed: MDLVertexAttributeTextureCoordinate); return m }),
     ("obj", { () -> MDLMesh in let m = objCube(topology: false); m.addUnwrappedTextureCoordinates(forAttributeNamed: "unwrapped"); return m }),
 ], to: output)
+
+// MARK: Phase 3: importing
+
+for (file, name) in [("shapes.obj", "import-shapes-obj"), ("bare.obj", "import-bare-obj"),
+                     ("pyramid-ascii.ply", "import-pyramid-ascii-ply"),
+                     ("pyramid-binary-little.ply", "import-pyramid-binary-little-ply"),
+                     ("pyramid-binary-big.ply", "import-pyramid-binary-big-ply"),
+                     ("tetrahedron-ascii.stl", "import-tetrahedron-ascii-stl"),
+                     ("tetrahedron-binary.stl", "import-tetrahedron-binary-stl")] {
+    let url = fixtures.appendingPathComponent("assets/" + file)
+    for topology in [false, true] {
+        let asset = MDLAsset(url: url, vertexDescriptor: nil, bufferAllocator: nil, preserveTopology: topology, error: nil)
+        try write(name + (topology ? "-topology" : ""),
+                  operation: "MDLAsset(url: \(file), vertexDescriptor: nil, bufferAllocator: nil, preserveTopology: \(topology), error: nil)",
+                  objects: objects(in: asset), to: output)
+    }
+}
+
+// A vertex descriptor given to the loader: separate buffers and other formats.
+let loadDescriptor = MDLVertexDescriptor()
+loadDescriptor.attributes[0] = MDLVertexAttribute(name: MDLVertexAttributePosition, format: .float3, offset: 0, bufferIndex: 0)
+loadDescriptor.attributes[1] = MDLVertexAttribute(name: MDLVertexAttributeNormal, format: .half4, offset: 0, bufferIndex: 1)
+loadDescriptor.attributes[2] = MDLVertexAttribute(name: MDLVertexAttributeTextureCoordinate, format: .float2, offset: 8, bufferIndex: 1)
+loadDescriptor.layouts[0] = MDLVertexBufferLayout(stride: 12)
+loadDescriptor.layouts[1] = MDLVertexBufferLayout(stride: 16)
+let described = MDLAsset(url: cube, vertexDescriptor: loadDescriptor, bufferAllocator: nil, preserveTopology: false, error: nil)
+try write("import-cube-obj-descriptor", operation: "MDLAsset(url: cube.obj, vertexDescriptor: <position float3 buffer 0; normal half4 and texture coordinate float2 buffer 1>, bufferAllocator: nil, preserveTopology: false, error: nil)",
+          objects: objects(in: described), to: output)
