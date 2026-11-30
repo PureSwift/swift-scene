@@ -58,11 +58,17 @@ public struct USDPrimvar: Sendable {
     public let indices: [Int]?
     /// `constant`, `uniform`, `vertex`, `varying` or `faceVarying`.
     public let interpolation: String
+    /// How many scalars make one element: 1 unless the primvar groups them, as UsdSkel's joint influences do.
+    public let elementSize: Int
 
     /// The attribute named `name`, or nil when the prim doesn't author it. `fallback` is the interpolation when none
     /// is authored.
+    ///
+    /// With `grouped`, the attribute is an array of scalars whose `elementSize` metadata says how many make one
+    /// element, and each of `values` holds that many; `width` must be 1. Without it, an element size other than 1
+    /// is unsupported.
     public init?(_ prim: USDPrim, name: String, types: [String], width: Int, fallback: String,
-                 topology: USDMeshTopology) throws(SceneFormatError) {
+                 topology: USDMeshTopology, grouped: Bool = false) throws(SceneFormatError) {
         guard let value = try USDRead.attribute(prim, name, types: types) else {
             if prim[property: name + ":indices"] != nil { throw USDRead.invalid("USD primvar indices without values") }
             return nil
@@ -77,10 +83,25 @@ public struct USDPrimvar: Sendable {
         case "faceVarying": expected = topology.cornerCount
         default: throw .unsupported("USD interpolation \(interpolation)")
         }
-        if let size = metadata["elementSize"], size != .number("1") { throw .unsupported("USD primvar elementSize") }
+        var elementSize = 1
+        if let size = metadata["elementSize"] {
+            guard case .number(let spelling) = size, let parsed = Int(spelling), parsed >= 1 else {
+                throw USDRead.invalid("Invalid USD primvar elementSize")
+            }
+            elementSize = parsed
+        }
+        if elementSize != 1, !grouped { throw .unsupported("USD primvar elementSize") }
         if metadata["unauthoredValuesIndex"] != nil { throw .unsupported("USD unauthored primvar values") }
         var values: [[Float]] = []
-        for value in try USDRead.array(value) { values.append(try USDRead.tuple(value, count: width)) }
+        if grouped {
+            precondition(width == 1, "Grouped primvars hold scalars")
+            var scalars: [Float] = []
+            for value in try USDRead.array(value) { scalars.append(try USDRead.scalar(value)) }
+            guard scalars.count % elementSize == 0 else { throw USDRead.invalid("USD primvar elementSize mismatch") }
+            values = stride(from: 0, to: scalars.count, by: elementSize).map { Array(scalars[$0..<$0 + elementSize]) }
+        } else {
+            for value in try USDRead.array(value) { values.append(try USDRead.tuple(value, count: width)) }
+        }
         if let value = try USDRead.attribute(prim, name + ":indices", types: ["int[]"]) {
             let parsed = try USDRead.integers(value)
             guard parsed.count == expected, parsed.allSatisfy({ values.indices.contains($0) }) else {
@@ -93,6 +114,7 @@ public struct USDPrimvar: Sendable {
         }
         self.values = values
         self.interpolation = interpolation
+        self.elementSize = elementSize
     }
 
     /// Where a corner's value is in `values`.
