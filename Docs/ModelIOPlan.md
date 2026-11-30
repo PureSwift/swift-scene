@@ -1,6 +1,6 @@
 # Plan: a Swift-first Model I/O for swift-scene, under Perry's provider
 
-Status: Phases 0, 1 and 2 done, and Phase 3's OBJ, PLY and STL part (2026-11-30); Phase 3's USD part and Phases 4–7 not started.
+Status: Phases 0, 1, 2 and 3 done (2026-11-30); Phases 4–7 not started.
 
 Phase 0 delivered:
 - **FoundationEssentials port.** SceneFormats, SceneUSD and USDKit import FoundationEssentials on Linux and Foundation
@@ -51,12 +51,28 @@ Phase 3, first part, delivered OBJ, PLY and STL, each read once into a SceneForm
 - **Resolvers:** relative, path and bundle.
 - **Export:** OBJ with MTL, PLY and STL, written through the same documents; every recorded file matches Model I/O's.
 
-Phase 3's second part:
-- USD: the `ModelAsset` mapper over `USDStage`, with the shared schema readers.
-- The USDA layer writer and the Crate writer for USDC.
-- USDZ, and `MDLUtility.convertToUSDZ`.
+Phase 3, second part, delivered USD:
+- **SceneUSD time samples:** USDA `.timeSamples` and Crate `TimeSamples` are read, composed and kept on each
+  property. The `Scene` mapper still takes static values.
+- **Shared schema readers:** `USDMeshTopology`, `USDPrimvar` and `USDTransformOperation` now serve both the `Scene`
+  mapper and the new `ModelAsset` mapper.
+- **Import:** USDA, USDC and USDZ load as Model I/O loads them, matching 8 recorded imports and the recorded
+  timing, transforms over time and cameras. That includes:
+  - `ModelTransformStack`, Model I/O's transform stack;
+  - vertex numbering, ear clipping and `preserveTopology`;
+  - Preview Surface materials.
+- **Writers:** `USDLayerWriter` writes any layer as USDA text or as Crate 0.8.0. Every SceneUSD fixture reads back
+  the same from both, and `usdcat` reads the Crate files.
+- **Export:** `usda`, `usdc` and `usd`, laid out as Model I/O lays them out. Six recorded exports match after
+  reading back. Model I/O numbers mesh vertices in a hash table's order, so meshes are compared face by face.
+- **`ModelUtility.convertToUSDZ`:** saves the layer as Crate `<stem>.usdc` in a package that matches Model I/O's and
+  passes `usdchecker`.
 
-Until then, USD import and export report `unsupported`.
+Phase 3 gaps:
+- Light prims load as plain objects, as in Model I/O. `ModelLight`s are exported as Scopes.
+- Texture-valued material inputs are written as UsdUVTexture networks from a file name. USD import doesn't read
+  texture networks yet; Phase 4 attaches textures.
+- UsdSkel, sublayer time offsets and value clips aren't read.
 
 Phase 2 gaps:
 - Normals at zero-area triangles, and normals and tangents next to a sphere's nearly degenerate bottom pole, aren't
@@ -318,7 +334,8 @@ Each phase ends with:
 - Material properties gain texture values, and the USD and MTL importers attach them.
 
 ### Phase 5: Skeletons and animation (medium to large)
-- `TransformStack` and its 9 ops, keyed animation sampling, `PackedJointAnimation`, `ModelSkeleton`,
+- `ModelTransformStack` and USD time samples arrived in Phase 3, with the translate, rotate, scale, orient and matrix
+  ops USD authors. Still to come: the remaining ops, keyed animation sampling, `PackedJointAnimation`, `ModelSkeleton`,
   `AnimationBindComponent`, joint attribute handling.
 - USD import of `UsdSkel` and time samples. This depends on adding time samples and skeleton reading to SceneUSD,
   which is also the outstanding SceneUSD roadmap item, so it is planned jointly. The reading is written once, in
