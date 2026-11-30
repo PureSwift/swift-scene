@@ -16,7 +16,7 @@ struct DataModelReference: Decodable {
     }
 
     static let families = ["vertex-formats", "vertex-descriptor", "mesh", "materials", "transform", "animated-values",
-                           "objects", "camera-light", "usd"]
+                           "objects", "camera-light", "usd", "textures"]
 
     var source: Source
     var name: String
