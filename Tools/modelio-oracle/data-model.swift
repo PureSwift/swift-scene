@@ -1088,7 +1088,7 @@ try write("textures", "MDLTexture, MDLURLTexture and the procedural textures; te
     }
 
     // Materials that name textures, before and after loadTextures.
-    for file in ["textured.obj", "textured.usda"] {
+    for file in ["textured.obj", "textured.usda", "textured.usdz"] {
         for load in [false, true] {
             let asset = MDLAsset(url: fixtures.appendingPathComponent("assets/" + file))
             if load { asset.loadTextures() }
