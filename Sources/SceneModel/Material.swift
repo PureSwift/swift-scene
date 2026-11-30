@@ -223,19 +223,14 @@ public struct ModelTextureFilter: Hashable, Sendable {
     public init() {}
 }
 
-/// A texture (`MDLTexture`). Phase 4 of the plan fills this in; for now it's what a sampler refers to.
-public protocol ModelTexture: AnyObject {
-    var name: String { get }
-}
-
 /// A texture, its filter and a transform of its coordinates (`MDLTextureSampler`). A new sampler has an identity
 /// transform, as in Model I/O, and no texture or filter.
 public final class ModelTextureSampler {
-    public var texture: (any ModelTexture)?
+    public var texture: ModelTexture?
     public var hardwareFilter: ModelTextureFilter?
     public var transform: ModelTransform?
 
-    public init(texture: (any ModelTexture)? = nil, hardwareFilter: ModelTextureFilter? = nil,
+    public init(texture: ModelTexture? = nil, hardwareFilter: ModelTextureFilter? = nil,
                 transform: ModelTransform? = ModelTransform()) {
         self.texture = texture
         self.hardwareFilter = hardwareFilter
