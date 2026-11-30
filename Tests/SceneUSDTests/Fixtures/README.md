@@ -122,3 +122,27 @@ side) cover a referenced variant set whose selection is overridden by the refere
 are packaged by the tests as `compose-root.usdc`, `lib/compose-model.usdc` and `over/compose-over.usdc`; they
 cover a sublayer override, a reference, a payload, a class prim, and prepended and explicit targets. Tests decode its
 field values with the pure-Swift reader; no OpenUSD installation is needed to run them.
+
+# Animation, skinning, composition and lights
+
+These fixtures and their reference data are written by scripts that run OpenUSD 26.11's Python API
+(`pip install usd-core`, which needs Python 3.13 or earlier). Running the tests doesn't need OpenUSD.
+
+- `generate-animation.py` authors `animation.usda` (translate, rotateXYZ, scale, rotateX, orient, matrix and
+  inverse ops with time samples, a default the samples override, a reset stack and sampled points) and
+  `skinning.usda` (a skeleton under a transformed Xform, a `SkelAnimation` naming its joints in its own order
+  and leaving one at rest, a mesh with two influences per point, a bind transform, unnormalized weights and the
+  skeleton bound on its root, a rigid mesh with one constant influence, and one with five influences per point).
+  `animation-reference.json` holds every Xformable prim's local-to-world matrix and every mesh's world-space
+  points at seven time codes, skinned by `UsdSkel.SkinningQuery.ComputeSkinnedPoints`.
+- `generate-composition.py` writes the same layers as USDA in `composition-text/` and as Crate in
+  `composition-crate/`, all named `.usd`: a root with a class two prims inherit, a reference to an asset whose
+  prim inherits its own class of the same name (an implied inherit), a specialize under a reference, two
+  instances with overrides over and on them, a sublayer with an offset and scale, a reference with its own
+  offset, and value clips with a `times` mapping across two clips. `composition-reference.json` holds every
+  composed prim, instance proxies included, with each attribute's value at the default time and at ten time
+  codes; the script checks that both formats compose alike.
+- `generate-breadth.py` authors `breadth.usda`: every UsdLux light type with authored inputs over schema
+  fallbacks, a Catmull–Clark cube with vertex display colors, constant opacity, authored normals and an unused
+  primvar, and a mesh inheriting a constant display color. `breadth-reference.json` holds each light's resolved
+  inputs and each mesh's display primvars as `FindPrimvarWithInheritance` finds them.
