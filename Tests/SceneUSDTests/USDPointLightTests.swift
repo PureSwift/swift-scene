@@ -60,12 +60,11 @@ import SceneUSD
         #expect(!hasLight)
     }
 
-    @Test func rejectsAreaLightsAndLegacyFalloff() throws {
+    @Test func rejectsUnsupportedSphereLightFeaturesAndLegacyFalloff() throws {
         let valid = ["bool treatAsPoint = true", "bool inputs:normalize = true",
                      "float inputs:radius = 0", "bool inputs:shadow:enable = false"]
-        for attribute in ["bool treatAsPoint = false", "bool inputs:normalize = false",
-                          "float inputs:radius = 1", "float inputs:radius = -1",
-                          "bool inputs:shadow:enable = true", "float inputs:shaping:cone:angle = 30"] {
+        for attribute in ["float inputs:radius = -1", "float inputs:shaping:focus = 2", "asset inputs:shaping:ies:file = @profile.ies@",
+                          "float inputs:specular = 0", "rel collection:lightLink:includes = </Elsewhere>"] {
             let name = attribute.split(separator: " ")[1]
             let attributes = valid.filter { $0.split(separator: " ")[1] != name } + [attribute]
             let bytes = Array(("#usda 1.0\ndef SphereLight \"Light\" {\n" + attributes.joined(separator: "\n") + "\n}").utf8)
