@@ -5,6 +5,7 @@ import Foundation
 #endif
 import SceneCore
 import SceneFormats
+import SceneUSD
 
 // Saving assets (`exportAssetToURL:`), each format as SceneFormats' document written out, laid out as Model I/O
 // writes it. Meshes are written in their asset's space: each one's global transform is applied to its positions, but
@@ -35,8 +36,12 @@ extension ModelAsset {
             return PLYExport.files(meshes, stem: stem)
         case "stl":
             return [("\(stem).stl", STLExport.document(meshes, name: stem).serialized(binary: true))]
-        case "usd", "usda", "usdc":
-            throw .unsupported("USD export, the next step of Phase 3")
+        case "usda":
+            var export = USDExport(asset: self, stem: stem)
+            do { return [("\(stem).\(fileExtension)", try export.layer().usda())] } catch { throw .malformed("\(error)") }
+        case "usd", "usdc":
+            var export = USDExport(asset: self, stem: stem)
+            do { return [("\(stem).\(fileExtension)", try export.layer().crate())] } catch { throw .malformed("\(error)") }
         case "abc": throw .unsupported("Alembic")
         default: throw .unsupported("Exporting .\(fileExtension)")
         }
