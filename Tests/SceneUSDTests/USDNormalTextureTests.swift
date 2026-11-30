@@ -44,14 +44,13 @@ import SceneUSD
             }
         }
         let scale = try floats("inputs:scale"), bias = try floats("inputs:bias")
-        #expect(scale == [2*strength, -2*strength, 2, 1])
-        #expect(bias == [-strength, strength, -1, 0])
-        // For this +X/+Y plane, flipping V negates the derived bitangent.
-        // Compare world normals after applying the authored shader values.
+        #expect(scale == [2*strength, 2*strength, 2, 1])
+        #expect(bias == [-strength, -strength, -1, 0])
+        // USD and the engine share the tangent-space convention: the authored decoding reproduces the engine's.
         for offset in stride(from: 0, to: image.pixels.count, by: 4) {
             let p = SIMD3(Float(image.pixels[offset]), Float(image.pixels[offset+1]), Float(image.pixels[offset+2])) / 255
             let engine = SIMD3((2*p.x-1)*strength, (2*p.y-1)*strength, 2*p.z-1).normalized
-            let usd = SIMD3(p.x*scale[0]+bias[0], -(p.y*scale[1]+bias[1]), p.z*scale[2]+bias[2]).normalized
+            let usd = SIMD3(p.x*scale[0]+bias[0], p.y*scale[1]+bias[1], p.z*scale[2]+bias[2]).normalized
             #expect((engine - usd).length < 0.00001)
         }
         let restoredScene = try USDSceneDecoder().decodeScene(bytes)
@@ -67,12 +66,14 @@ import SceneUSD
         #expect(try material(gltf).normal.contents == .texture(.image(image)))
     }
 
-    @Test func standardUSDNormalDecodingConvertsGreenChannel() throws {
+    /// Files written with tangent-space Y negated (the opposite convention, and this package's former export)
+    /// decode with green inverted back to the standard convention.
+    @Test func negativeYNormalDecodingConvertsGreenChannel() throws {
         let archive = try USDZArchive(USDSceneEncoder(encoding: .usdz).encodeScene(scene()))
         let layer = try #require(archive.defaultLayer)
         let standard = String(decoding: layer.data, as: UTF8.self)
-            .replacingOccurrences(of: "(2.0, -2.0, 2.0, 1.0)", with: "(2, 2, 2, 1)")
-            .replacingOccurrences(of: "(-1.0, 1.0, -1.0, 0.0)", with: "(-1, -1, -1, 0)")
+            .replacingOccurrences(of: "(2.0, 2.0, 2.0, 1.0)", with: "(2, -2, 2, 1)")
+            .replacingOccurrences(of: "(-1.0, -1.0, -1.0, 0.0)", with: "(-1, 1, -1, 0)")
         let bytes = try USDZArchive(entries: [.init(path: "scene.usda", data: Array(standard.utf8))] + archive.entries.dropFirst()).encoded()
         let restored = try material(USDSceneDecoder().decodeScene(bytes)).descriptor
         guard case .texture(.image(let converted)) = restored.normal.contents else { Issue.record("Missing normal image"); return }
@@ -92,8 +93,8 @@ import SceneUSD
         let layer = try #require(archive.defaultLayer)
         for (old, new) in [
             ("\"raw\"", "\"sRGB\""),
-            ("(2.0, -2.0, 2.0, 1.0)", "(2, -1, 2, 1)"),
-            ("(-1.0, 1.0, -1.0, 0.0)", "(0, 0, 0, 0)"),
+            ("(2.0, 2.0, 2.0, 1.0)", "(2, -1, 2, 1)"),
+            ("(-1.0, -1.0, -1.0, 0.0)", "(0, 0, 0, 0)"),
             ("texCoord2f[] primvars:st", "texCoord2f[] unused")
         ] {
             let text = String(decoding: layer.data, as: UTF8.self).replacingOccurrences(of: old, with: new)
