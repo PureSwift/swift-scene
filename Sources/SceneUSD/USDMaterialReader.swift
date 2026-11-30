@@ -136,11 +136,24 @@ struct USDMaterialReader {
         }
         if shader[property: "inputs:metallic.connect"] != nil || shader[property: "inputs:roughness.connect"] != nil {
             guard ior == 1.5 else { throw .unsupported("USD textured material IOR") }
-            let packed = try self.texture(shader, slot: .metallicRoughness)
-            result.metalness = packed.property
-            result.roughness = packed.property
-            result.metalnessFactor = packed.factor.z
-            result.roughnessFactor = packed.factor.y
+            guard let metallic = try USDRead.attribute(shader, "inputs:metallic.connect", types: ["float"]),
+                  shader[property: "inputs:roughness.connect"] != nil else {
+                throw .unsupported("USD metallic and roughness textures must both be connected")
+            }
+            if try target(metallic).hasSuffix(".outputs:b") {
+                let packed = try self.texture(shader, slot: .metallicRoughness)
+                result.metalness = packed.property
+                result.roughness = packed.property
+                result.metalnessFactor = packed.factor.z
+                result.roughnessFactor = packed.factor.y
+            } else {
+                let metal = try self.texture(shader, slot: .metallic), rough = try self.texture(shader, slot: .roughness)
+                let packed = try packMetallicRoughness(metallic: metal.property, roughness: rough.property)
+                result.metalness = packed
+                result.roughness = packed
+                result.metalnessFactor = metal.factor.x
+                result.roughnessFactor = rough.factor.x
+            }
         }
         if shader[property: "inputs:normal.connect"] != nil {
             guard ior == 1.5 else { throw .unsupported("USD textured material IOR") }
