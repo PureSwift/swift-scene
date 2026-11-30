@@ -847,3 +847,94 @@ try write("io", "MDLAsset.canImportFileExtension, canExportFileExtension and exp
     moved.add(mesh)
     for name in ["moved.obj", "moved.stl"] { exported(moved, name, name) }
 }
+
+// MARK: USD
+
+func allObjects(_ asset: MDLAsset) -> [MDLObject] {
+    var result: [MDLObject] = []
+    func visit(_ object: MDLObject) {
+        result.append(object)
+        for case let child as MDLObject in object.children.objects { visit(child) }
+    }
+    for index in 0..<asset.count { if let object = asset.object(at: index) as MDLObject? { visit(object) } }
+    return result
+}
+
+try write("usd", "USD assets' objects, transforms over time, cameras and lights; USD export and USDZ conversion") { r in
+    for file in ["hierarchy.usda", "hierarchy.usdc", "hierarchy.usdz", "zup.usda"] {
+        let asset = MDLAsset(url: fixtures.appendingPathComponent("assets/" + file))
+        r.values("\(file).asset", [asset.startTime, asset.endTime, asset.frameInterval, Double(asset.count)])
+        r.vector("\(file).asset.upAxis", asset.upAxis)
+        let objects = allObjects(asset)
+        r.text("\(file).objects", objects.map { "\($0.path) \(String(describing: type(of: $0)))" })
+        for object in objects {
+            let label = "\(file).\(object.path)"
+            r.text(label + ".name", object.name)
+            if let transform = object.transform {
+                r.values(label + ".keyTimes", transform.keyTimes.map { $0.doubleValue })
+                r.values(label + ".times", [transform.minimumTime, transform.maximumTime])
+                for time: TimeInterval in [0, 1, 2] { r.matrix(label + ".local.\(time)", transform.localTransform?(atTime: time) ?? matrix_identity_float4x4) }
+                r.flag(label + ".resetsTransform", transform.resetsTransform)
+                r.text(label + ".transformClass", String(describing: type(of: transform)))
+            }
+            r.matrix(label + ".global.0", MDLTransform.globalTransform(with: object, atTime: 0))
+            r.matrix(label + ".global.1", MDLTransform.globalTransform(with: object, atTime: 1))
+            if let camera = object as? MDLCamera {
+                r.values(label + ".camera", [
+                    Double(camera.projection.rawValue), Double(camera.nearVisibilityDistance), Double(camera.farVisibilityDistance),
+                    Double(camera.focalLength), Double(camera.focusDistance), Double(camera.fieldOfView), Double(camera.fStop),
+                    Double(camera.sensorVerticalAperture), Double(camera.sensorAspect), Double(camera.worldToMetersConversionScale),
+                ])
+            }
+            if let light = object as? MDLLight {
+                r.values(label + ".light.type", [Double(light.lightType.rawValue)])
+                r.text(label + ".light.colorSpace", light.colorSpace)
+                if let physical = light as? MDLPhysicallyPlausibleLight {
+                    r.values(label + ".light.physical", [Double(physical.lumens), Double(physical.innerConeAngle),
+                                                         Double(physical.outerConeAngle), Double(physical.attenuationStartDistance),
+                                                         Double(physical.attenuationEndDistance)])
+                    r.color(label + ".light.color", physical.color)
+                }
+                if let area = light as? MDLAreaLight {
+                    r.values(label + ".light.area", [Double(area.areaRadius), Double(area.aspect)])
+                }
+            }
+        }
+    }
+
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent("modelio-oracle-usd")
+    try? FileManager.default.removeItem(at: directory)
+    try! FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    func exported(_ asset: MDLAsset, _ name: String) {
+        let url = directory.appendingPathComponent(name)
+        do {
+            try asset.export(to: url)
+            for file in (try FileManager.default.contentsOfDirectory(atPath: directory.path)).sorted() {
+                let data = try Data(contentsOf: directory.appendingPathComponent(file))
+                if file.hasSuffix(".usda"), let text = String(data: data, encoding: .utf8) {
+                    r.text("export.\(name).\(file)", text.components(separatedBy: "\n"))
+                } else {
+                    r.values("export.\(name).\(file).bytes", data.map(Double.init))
+                }
+                try FileManager.default.removeItem(at: directory.appendingPathComponent(file))
+            }
+        } catch {
+            r.text("export.\(name).error", "\(error)")
+        }
+    }
+    let hierarchy = MDLAsset(url: fixtures.appendingPathComponent("assets/hierarchy.usda"))
+    exported(hierarchy, "hierarchy.usda")
+    exported(hierarchy, "hierarchy.usdc")
+    exported(hierarchy, "hierarchy.usd")
+    let cube = MDLAsset(url: fixtures.appendingPathComponent("assets/cube.obj"))
+    exported(cube, "cube.usda")
+    let quads = MDLAsset(url: fixtures.appendingPathComponent("assets/cube.obj"), vertexDescriptor: nil, bufferAllocator: nil,
+                         preserveTopology: true, error: nil)
+    exported(quads, "quads.usda")
+    let shapes = MDLAsset(url: fixtures.appendingPathComponent("assets/shapes.obj"))
+    exported(shapes, "shapes.usda")
+
+    let zipped = directory.appendingPathComponent("converted.usdz")
+    MDLUtility.convert(toUSDZ: fixtures.appendingPathComponent("assets/hierarchy.usda"), writeTo: zipped)
+    if let data = try? Data(contentsOf: zipped) { r.values("convertToUSDZ.hierarchy.usda.bytes", data.map(Double.init)) }
+}
