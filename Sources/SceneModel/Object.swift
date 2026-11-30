@@ -111,9 +111,10 @@ open class ModelObject {
 
     // MARK: Paths
 
-    /// The names from the root, each after a slash: `/a/b`.
+    /// The names from the root, each after a slash: `/a/b`. As in Model I/O, spaces and slashes in a name become
+    /// underscores.
     public var path: String {
-        (parent?.path ?? "") + "/" + name
+        (parent?.path ?? "") + "/" + String(name.map { $0 == " " || $0 == "/" ? "_" : $0 })
     }
 
     /// The descendant at a relative path of names (`b/c`); nil for any other path, including one that starts with a
