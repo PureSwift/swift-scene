@@ -352,6 +352,8 @@ final class USDComposer {
                                  variability: strong.variability == .uniform || weak.variability == .uniform ? .uniform : .varying,
                                  value: value, metadata: merge(strong.metadata, weak.metadata))
         result.isListOpDelta = delta
+        // The strongest opinion with samples wins; without any, the weaker one's.
+        result.timeSamples = strong.timeSamples.isEmpty && strong.value == nil ? weak.timeSamples : strong.timeSamples
         return result
     }
 
@@ -405,6 +407,7 @@ final class USDComposer {
             var copy = USDProperty(name: property.name, kind: property.kind, typeName: property.typeName, isCustom: property.isCustom,
                                    variability: property.variability, value: try mapValue(value), metadata: property.metadata)
             copy.isListOpDelta = property.isListOpDelta
+            copy.timeSamples = property.timeSamples
             properties.append(copy)
         }
         return USDPrim(name: name, path: path, typeName: prim.typeName, metadata: prim.metadata,
@@ -438,6 +441,7 @@ final class USDComposer {
             var copy = USDProperty(name: property.name, kind: property.kind, typeName: property.typeName, isCustom: property.isCustom,
                                    variability: property.variability, value: try convert(value), metadata: property.metadata)
             copy.isListOpDelta = property.isListOpDelta
+            copy.timeSamples = property.timeSamples
             properties.append(copy)
         }
         return USDPrim(name: local.name, path: local.path, typeName: local.typeName, metadata: local.metadata,
