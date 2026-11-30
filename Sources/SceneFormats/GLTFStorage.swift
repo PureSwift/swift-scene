@@ -1,4 +1,8 @@
+#if canImport(FoundationEssentials)
+import FoundationEssentials
+#else
 import Foundation
+#endif
 
 public typealias SceneResourceLoader = (String) throws -> [UInt8]
 
