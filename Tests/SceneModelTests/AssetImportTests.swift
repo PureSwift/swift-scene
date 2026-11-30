@@ -58,6 +58,8 @@ import Testing
         switch object {
         case is ModelMesh: "MDLMesh"
         case is ModelCamera: "MDLCamera"
+        case is ModelSkeleton: "MDLSkeleton"
+        case is ModelPackedJointAnimation: "MDLPackedJointAnimation"
         default: "MDLObject"
         }
     }
