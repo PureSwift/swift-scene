@@ -100,7 +100,9 @@ public struct USDPrimvar: Sendable {
             guard scalars.count % elementSize == 0 else { throw USDRead.invalid("USD primvar elementSize mismatch") }
             values = stride(from: 0, to: scalars.count, by: elementSize).map { Array(scalars[$0..<$0 + elementSize]) }
         } else {
-            for value in try USDRead.array(value) { values.append(try USDRead.tuple(value, count: width)) }
+            for value in try USDRead.array(value) {
+                values.append(width == 1 ? [try USDRead.scalar(value)] : try USDRead.tuple(value, count: width))
+            }
         }
         if let value = try USDRead.attribute(prim, name + ":indices", types: ["int[]"]) {
             let parsed = try USDRead.integers(value)
