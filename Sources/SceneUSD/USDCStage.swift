@@ -1,15 +1,15 @@
 import SceneFormats
 
 /// Reads one Crate layer's specs, including overrides, classes and reference, payload and sublayer arcs.
-/// Inherits, specializes, variants, time samples and unrecognized spec fields are rejected rather than ignored.
+/// Inherits, specializes and unrecognized spec fields are rejected rather than ignored.
 extension USDLayer {
     private static let crateCompositionFields: Set<String> = [
-        "inheritPaths", "specializes", "timeSamples", "clips", "relocates",
+        "inheritPaths", "specializes", "clips", "relocates",
         "instanceable", "connectionChildren", "targetChildren", "spline"
     ]
     /// Structural fields consumed by the builder rather than exposed as metadata.
     private static let crateStructuralFields: Set<String> = [
-        "typeName", "specifier", "primChildren", "properties", "variability", "custom", "default",
+        "typeName", "specifier", "primChildren", "properties", "variability", "custom", "default", "timeSamples",
         "connectionPaths", "targetPaths", "rootPrimChildren", "references", "payload", "subLayers", "subLayerOffsets",
         "variantSetChildren", "variantChildren", "variantSetNames", "variantSelection"
     ]
@@ -98,9 +98,10 @@ extension USDLayer {
                 let typeName = try token("typeName")
                 var result: [USDProperty] = []
                 let value = try fields["default"].map { (representation) throws(SceneFormatError) in try reader.decode(representation) }
+                let samples = try fields["timeSamples"].map { (representation) throws(SceneFormatError) in try reader.timeSamples(representation) } ?? []
                 if value != nil || fields["connectionPaths"] == nil {
                     result.append(USDProperty(name: name, kind: .attribute, typeName: typeName, isCustom: custom,
-                                              variability: variability, value: value, metadata: extra))
+                                              variability: variability, value: value, metadata: extra, timeSamples: samples))
                 }
                 if let connections = fields["connectionPaths"] {
                     var connection = USDProperty(name: name + ".connect", kind: .attribute, typeName: typeName, isCustom: custom,
