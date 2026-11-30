@@ -26,6 +26,8 @@ struct Oracle: Encodable {
 }
 
 struct Object: Encodable {
+    /// Which variant of the case this is, in files that record several.
+    var label: String?
     var path: String
     var className: String
     var name: String
@@ -42,7 +44,7 @@ struct Mesh: Encodable {
         var bufferIndex: Int
         /// Components per vertex, from the format.
         var componentCount: Int
-        /// The attribute's values as floats, vertex by vertex.
+        /// The attribute's values as floats, vertex by vertex, for as many vertices as the buffer holds.
         var values: [Float]
     }
     struct Layout: Encodable { var stride: Int }
@@ -101,6 +103,18 @@ func fnv1a64(_ bytes: UnsafeRawBufferPointer) -> String {
     return String(format: "%016llx", hash)
 }
 
+/// The bytes one value of `format` takes.
+func format(_ format: MDLVertexFormat) -> Int {
+    if format.rawValue & 0x1000 != 0 { return 4 }
+    let size: Int
+    switch format.rawValue >> 16 {
+    case 0x1, 0x2, 0x3, 0x4: size = 1
+    case 0x5, 0x6, 0x7, 0x8, 0xB: size = 2
+    default: size = 4
+    }
+    return size * Int(format.rawValue & 0xFFF)
+}
+
 func componentCount(_ format: MDLVertexFormat) -> Int {
     // Packed formats hold four components in one word.
     if format.rawValue & 0x1000 != 0 { return 4 }
@@ -136,7 +150,10 @@ func record(_ mesh: MDLMesh) -> Mesh {
         let buffer = mesh.vertexBuffers[attribute.bufferIndex].map().bytes
         let stride = layoutList[attribute.bufferIndex].stride
         var values: [Float] = []
-        for vertex in 0..<mesh.vertexCount {
+        // Setting vertexCount doesn't resize the buffers: read only the vertices the buffer holds.
+        let length = mesh.vertexBuffers[attribute.bufferIndex].length
+        let held = stride > 0 && length >= attribute.offset + format(attribute.format) ? (length - attribute.offset - format(attribute.format)) / stride + 1 : 0
+        for vertex in 0..<min(mesh.vertexCount, held) {
             let base = buffer.advanced(by: vertex * stride + attribute.offset)
             for component in 0..<count {
                 values.append(scalar(base, component: component, format: attribute.format))
@@ -220,7 +237,7 @@ func record(_ object: MDLObject) -> Object {
         let matrix = component.matrix
         transform = [matrix.columns.0, matrix.columns.1, matrix.columns.2, matrix.columns.3].flatMap { [$0.x, $0.y, $0.z, $0.w] }
     }
-    return Object(path: object.path, className: String(describing: type(of: object)), name: object.name,
+    return Object(label: nil, path: object.path, className: String(describing: type(of: object)), name: object.name,
                   transform: transform, mesh: (object as? MDLMesh).map(record))
 }
 
@@ -232,6 +249,22 @@ func write(_ name: String, operation: String, objects: [MDLObject], to directory
     encoder.outputFormatting = [.sortedKeys, .prettyPrinted, .withoutEscapingSlashes]
     try encoder.encode(oracle).write(to: directory.appendingPathComponent(name + ".json"))
     print("wrote \(name)")
+}
+
+/// Writes a case of several labelled meshes, each made by its closure.
+func write(_ name: String, operation: String, variants: [(String, () -> MDLMesh)], to directory: URL) throws {
+    let objects = variants.map { label, make in
+        var object = record(make() as MDLObject)
+        object.label = label
+        return object
+    }
+    let oracle = Oracle(source: .init(schemaVersion: schemaVersion,
+                                      operatingSystem: ProcessInfo.processInfo.operatingSystemVersionString),
+                        name: name, operation: operation, objects: objects)
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = [.sortedKeys, .prettyPrinted, .withoutEscapingSlashes]
+    try encoder.encode(oracle).write(to: directory.appendingPathComponent(name + ".json"))
+    print("wrote \(name) (\(objects.count) variants)")
 }
 
 // MARK: Cases
@@ -283,3 +316,181 @@ try write("asset-cube-obj", operation: "MDLAsset(url: cube.obj, vertexDescriptor
 let topology = MDLAsset(url: cube, vertexDescriptor: nil, bufferAllocator: nil, preserveTopology: true, error: nil)
 try write("asset-cube-obj-topology", operation: "MDLAsset(url: cube.obj, vertexDescriptor: nil, bufferAllocator: nil, preserveTopology: true, error: nil)",
           objects: objects(in: topology), to: output)
+
+// MARK: Phase 2: generator variants and the class-method generators
+
+try write("generators-box", operation: "MDLMesh(boxWithExtent:segments:inwardNormals:geometryType:allocator:), by label", variants: [
+    ("lines", { MDLMesh(boxWithExtent: [1, 2, 3], segments: [1, 1, 1], inwardNormals: false, geometryType: .lines, allocator: nil) }),
+    ("quads", { MDLMesh(boxWithExtent: [1, 2, 3], segments: [2, 1, 1], inwardNormals: false, geometryType: .quads, allocator: nil) }),
+    ("quads-inward", { MDLMesh(boxWithExtent: [1, 1, 1], segments: [1, 1, 1], inwardNormals: true, geometryType: .quads, allocator: nil) }),
+    ("segments-3-1-2", { MDLMesh(boxWithExtent: [2, 1, 3], segments: [3, 1, 2], inwardNormals: false, geometryType: .triangles, allocator: nil) }),
+], to: output)
+
+try write("generators-sphere", operation: "MDLMesh(sphereWithExtent:...) and MDLMesh(hemisphereWithExtent:...), by label", variants: [
+    ("sphere-5-3-elliptical", { MDLMesh(sphereWithExtent: [1, 2, 3], segments: [5, 3], inwardNormals: false, geometryType: .triangles, allocator: nil) }),
+    ("sphere-inward", { MDLMesh(sphereWithExtent: [1, 1, 1], segments: [6, 4], inwardNormals: true, geometryType: .triangles, allocator: nil) }),
+    ("sphere-lines", { MDLMesh(sphereWithExtent: [1, 1, 1], segments: [4, 3], inwardNormals: false, geometryType: .lines, allocator: nil) }),
+    ("hemisphere-6-3-cap", { MDLMesh(hemisphereWithExtent: [1, 1, 1], segments: [6, 3], inwardNormals: false, cap: true, geometryType: .triangles, allocator: nil) }),
+    ("hemisphere-6-3-open", { MDLMesh(hemisphereWithExtent: [1, 1, 1], segments: [6, 3], inwardNormals: false, cap: false, geometryType: .triangles, allocator: nil) }),
+    ("hemisphere-8-4-open", { MDLMesh(hemisphereWithExtent: [1, 1, 1], segments: [8, 4], inwardNormals: false, cap: false, geometryType: .triangles, allocator: nil) }),
+    ("hemisphere-5-4-elliptical", { MDLMesh(hemisphereWithExtent: [2, 1, 1], segments: [5, 4], inwardNormals: false, cap: true, geometryType: .triangles, allocator: nil) }),
+    ("hemisphere-inward", { MDLMesh(hemisphereWithExtent: [1, 1, 1], segments: [6, 4], inwardNormals: true, cap: true, geometryType: .triangles, allocator: nil) }),
+], to: output)
+
+try write("generators-cylinder", operation: "MDLMesh(cylinderWithExtent:segments:inwardNormals:topCap:bottomCap:geometryType:allocator:), by label", variants: [
+    ("open", { MDLMesh(cylinderWithExtent: [1, 2, 1], segments: [6, 1], inwardNormals: false, topCap: false, bottomCap: false, geometryType: .triangles, allocator: nil) }),
+    ("top", { MDLMesh(cylinderWithExtent: [1, 2, 1], segments: [6, 1], inwardNormals: false, topCap: true, bottomCap: false, geometryType: .triangles, allocator: nil) }),
+    ("bottom", { MDLMesh(cylinderWithExtent: [1, 2, 1], segments: [6, 1], inwardNormals: false, topCap: false, bottomCap: true, geometryType: .triangles, allocator: nil) }),
+    ("elliptical-6-3", { MDLMesh(cylinderWithExtent: [1, 3, 2], segments: [6, 3], inwardNormals: false, topCap: true, bottomCap: true, geometryType: .triangles, allocator: nil) }),
+    ("inward", { MDLMesh(cylinderWithExtent: [1, 2, 1], segments: [5, 2], inwardNormals: true, topCap: true, bottomCap: true, geometryType: .triangles, allocator: nil) }),
+    ("lines", { MDLMesh(cylinderWithExtent: [1, 2, 1], segments: [4, 1], inwardNormals: false, topCap: true, bottomCap: true, geometryType: .lines, allocator: nil) }),
+], to: output)
+
+try write("generators-capsule", operation: "MDLMesh(capsuleWithExtent:cylinderSegments:hemisphereSegments:inwardNormals:geometryType:allocator:), by label", variants: [
+    ("tall-8-2-3", { MDLMesh(capsuleWithExtent: [1, 4, 1], cylinderSegments: [8, 2], hemisphereSegments: 3, inwardNormals: false, geometryType: .triangles, allocator: nil) }),
+    ("elliptical-6-3-2", { MDLMesh(capsuleWithExtent: [2, 5, 1], cylinderSegments: [6, 3], hemisphereSegments: 2, inwardNormals: false, geometryType: .triangles, allocator: nil) }),
+    ("short-8-1-1", { MDLMesh(capsuleWithExtent: [1, 2, 1], cylinderSegments: [8, 1], hemisphereSegments: 1, inwardNormals: false, geometryType: .triangles, allocator: nil) }),
+    ("squat", { MDLMesh(capsuleWithExtent: [1, 1, 1], cylinderSegments: [4, 1], hemisphereSegments: 2, inwardNormals: false, geometryType: .triangles, allocator: nil) }),
+    ("squat-4-3-3", { MDLMesh(capsuleWithExtent: [1, 1, 1], cylinderSegments: [4, 3], hemisphereSegments: 3, inwardNormals: false, geometryType: .triangles, allocator: nil) }),
+    ("squat-ellipsoid-elliptical", { MDLMesh(capsuleWithExtent: [2, 0.5, 1], cylinderSegments: [5, 2], hemisphereSegments: 2, inwardNormals: false, geometryType: .triangles, allocator: nil) }),
+    ("squat-elliptical-6-2-4", { MDLMesh(capsuleWithExtent: [2, 1.5, 1], cylinderSegments: [6, 2], hemisphereSegments: 4, inwardNormals: false, geometryType: .triangles, allocator: nil) }),
+    ("inward", { MDLMesh(capsuleWithExtent: [1, 3, 1], cylinderSegments: [5, 2], hemisphereSegments: 2, inwardNormals: true, geometryType: .triangles, allocator: nil) }),
+], to: output)
+
+try write("generators-cone", operation: "MDLMesh(coneWithExtent:segments:inwardNormals:cap:geometryType:allocator:), by label", variants: [
+    ("8-3", { MDLMesh(coneWithExtent: [1, 2, 1], segments: [8, 3], inwardNormals: false, cap: true, geometryType: .triangles, allocator: nil) }),
+    ("wide-6-1", { MDLMesh(coneWithExtent: [2, 1, 2], segments: [6, 1], inwardNormals: false, cap: true, geometryType: .triangles, allocator: nil) }),
+    ("elliptical-4-2", { MDLMesh(coneWithExtent: [1, 3, 2], segments: [4, 2], inwardNormals: false, cap: true, geometryType: .triangles, allocator: nil) }),
+    ("tall-4-1", { MDLMesh(coneWithExtent: [1, 4, 1], segments: [4, 1], inwardNormals: false, cap: true, geometryType: .triangles, allocator: nil) }),
+    ("open", { MDLMesh(coneWithExtent: [1, 2, 1], segments: [6, 2], inwardNormals: false, cap: false, geometryType: .triangles, allocator: nil) }),
+    ("inward", { MDLMesh(coneWithExtent: [1, 2, 1], segments: [6, 2], inwardNormals: true, cap: true, geometryType: .triangles, allocator: nil) }),
+], to: output)
+
+try write("generators-plane", operation: "MDLMesh(planeWithExtent:segments:geometryType:allocator:), by label", variants: [
+    ("yz", { MDLMesh(planeWithExtent: [0, 1, 2], segments: [3, 2], geometryType: .triangles, allocator: nil) }),
+    ("xy", { MDLMesh(planeWithExtent: [3, 2, 0], segments: [1, 2], geometryType: .triangles, allocator: nil) }),
+    ("cube", { MDLMesh(planeWithExtent: [2, 2, 2], segments: [1, 1], geometryType: .triangles, allocator: nil) }),
+    ("quads", { MDLMesh(planeWithExtent: [2, 0, 1], segments: [2, 2], geometryType: .quads, allocator: nil) }),
+    ("lines", { MDLMesh(planeWithExtent: [2, 0, 1], segments: [2, 1], geometryType: .lines, allocator: nil) }),
+], to: output)
+
+try write("generators-icosahedron", operation: "MDLMesh(icosahedronWithExtent:inwardNormals:geometryType:allocator:), by label", variants: [
+    ("elliptical", { MDLMesh(icosahedronWithExtent: [1, 2, 3], inwardNormals: false, geometryType: .triangles, allocator: nil) }),
+    ("inward", { MDLMesh(icosahedronWithExtent: [1, 1, 1], inwardNormals: true, geometryType: .triangles, allocator: nil) }),
+    ("lines", { MDLMesh(icosahedronWithExtent: [1, 1, 1], inwardNormals: false, geometryType: .lines, allocator: nil) }),
+], to: output)
+
+try write("generators-class-methods", operation: "The MDLMesh new... class methods, by label", variants: [
+    ("newBox", { MDLMesh.newBox(withDimensions: [1, 2, 3], segments: [1, 2, 1], geometryType: .triangles, inwardNormals: false, allocator: nil) }),
+    ("newEllipsoid", { MDLMesh.newEllipsoid(withRadii: [1, 2, 1], radialSegments: 6, verticalSegments: 4, geometryType: .triangles, inwardNormals: false, hemisphere: false, allocator: nil) }),
+    ("newEllipsoid-hemisphere", { MDLMesh.newEllipsoid(withRadii: [1, 1, 1], radialSegments: 6, verticalSegments: 4, geometryType: .triangles, inwardNormals: false, hemisphere: true, allocator: nil) }),
+    ("newCylinder", { MDLMesh.newCylinder(withHeight: 2, radii: [1, 0.5], radialSegments: 6, verticalSegments: 2, geometryType: .triangles, inwardNormals: false, allocator: nil) }),
+    ("newCapsule", { MDLMesh.newCapsule(withHeight: 4, radii: [1, 1], radialSegments: 6, verticalSegments: 2, hemisphereSegments: 2, geometryType: .triangles, inwardNormals: false, allocator: nil) }),
+    ("newEllipticalCone", { MDLMesh.newEllipticalCone(withHeight: 2, radii: [1, 0.5], radialSegments: 6, verticalSegments: 2, geometryType: .triangles, inwardNormals: false, allocator: nil) }),
+    ("newPlane", { MDLMesh.newPlane(withDimensions: [2, 1], segments: [2, 1], geometryType: .triangles, allocator: nil) }),
+    ("newIcosahedron", { MDLMesh.newIcosahedron(withRadius: 2, inwardNormals: false, geometryType: .triangles, allocator: nil) }),
+    ("newIcosahedron-default", { MDLMesh.newIcosahedron(withRadius: 1, inwardNormals: false, allocator: nil) }),
+], to: output)
+
+// MARK: Phase 2: mesh operations
+
+func box() -> MDLMesh { MDLMesh(boxWithExtent: [1, 2, 3], segments: [1, 1, 1], inwardNormals: false, geometryType: .triangles, allocator: nil) }
+func sphere() -> MDLMesh { MDLMesh(sphereWithExtent: [1, 1, 1], segments: [6, 4], inwardNormals: false, geometryType: .triangles, allocator: nil) }
+func objCube(topology: Bool) -> MDLMesh {
+    MDLAsset(url: cube, vertexDescriptor: nil, bufferAllocator: nil, preserveTopology: topology, error: nil).object(at: 0) as! MDLMesh
+}
+
+try write("operation-normals", operation: "addNormals(withAttributeNamed:creaseThreshold:), by label", variants: [
+    ("sphere-0", { () -> MDLMesh in let m = sphere(); m.addNormals(withAttributeNamed: MDLVertexAttributeNormal, creaseThreshold: 0); return m }),
+    ("sphere-1", { () -> MDLMesh in let m = sphere(); m.addNormals(withAttributeNamed: MDLVertexAttributeNormal, creaseThreshold: 1); return m }),
+    ("box-new-0.5", { () -> MDLMesh in let m = box(); m.addNormals(withAttributeNamed: "smooth", creaseThreshold: 0.5); return m }),
+    ("box-0", { () -> MDLMesh in let m = box(); m.addNormals(withAttributeNamed: MDLVertexAttributeNormal, creaseThreshold: 0); return m }),
+    ("obj-0", { () -> MDLMesh in let m = objCube(topology: false); m.addNormals(withAttributeNamed: MDLVertexAttributeNormal, creaseThreshold: 0); return m }),
+    ("obj-0.9", { () -> MDLMesh in let m = objCube(topology: false); m.addNormals(withAttributeNamed: MDLVertexAttributeNormal, creaseThreshold: 0.9); return m }),
+    ("obj-topology-0", { () -> MDLMesh in let m = objCube(topology: true); m.addNormals(withAttributeNamed: MDLVertexAttributeNormal, creaseThreshold: 0); return m }),
+    ("icosahedron-1", { () -> MDLMesh in let m = MDLMesh(icosahedronWithExtent: [1, 1, 1], inwardNormals: false, geometryType: .triangles, allocator: nil); m.addNormals(withAttributeNamed: MDLVertexAttributeNormal, creaseThreshold: 1); return m }),
+], to: output)
+
+try write("operation-tangents", operation: "addTangentBasis and addOrthTanBasis, by label", variants: [
+    ("box-tangent-bitangent", { () -> MDLMesh in let m = box(); m.addTangentBasis(forTextureCoordinateAttributeNamed: MDLVertexAttributeTextureCoordinate, tangentAttributeNamed: MDLVertexAttributeTangent, bitangentAttributeNamed: MDLVertexAttributeBitangent); return m }),
+    ("box-normal-tangent", { () -> MDLMesh in let m = box(); m.addTangentBasis(forTextureCoordinateAttributeNamed: MDLVertexAttributeTextureCoordinate, normalAttributeNamed: MDLVertexAttributeNormal, tangentAttributeNamed: MDLVertexAttributeTangent); return m }),
+    ("box-orthogonal", { () -> MDLMesh in let m = box(); m.addOrthTanBasis(forTextureCoordinateAttributeNamed: MDLVertexAttributeTextureCoordinate, normalAttributeNamed: MDLVertexAttributeNormal, tangentAttributeNamed: MDLVertexAttributeTangent); return m }),
+    ("sphere-tangent-bitangent", { () -> MDLMesh in let m = sphere(); m.addTangentBasis(forTextureCoordinateAttributeNamed: MDLVertexAttributeTextureCoordinate, tangentAttributeNamed: MDLVertexAttributeTangent, bitangentAttributeNamed: MDLVertexAttributeBitangent); return m }),
+    ("sphere-normal-tangent", { () -> MDLMesh in let m = sphere(); m.addTangentBasis(forTextureCoordinateAttributeNamed: MDLVertexAttributeTextureCoordinate, normalAttributeNamed: MDLVertexAttributeNormal, tangentAttributeNamed: MDLVertexAttributeTangent); return m }),
+    ("sphere-orthogonal", { () -> MDLMesh in let m = sphere(); m.addOrthTanBasis(forTextureCoordinateAttributeNamed: MDLVertexAttributeTextureCoordinate, normalAttributeNamed: MDLVertexAttributeNormal, tangentAttributeNamed: MDLVertexAttributeTangent); return m }),
+], to: output)
+
+try write("operation-unique", operation: "makeVerticesUniqueAndReturnError(), by label", variants: [
+    ("box", { () -> MDLMesh in let m = box(); try? m.makeVerticesUniqueAndReturnError(); return m }),
+    ("sphere", { () -> MDLMesh in let m = sphere(); try? m.makeVerticesUniqueAndReturnError(); return m }),
+    ("obj", { () -> MDLMesh in let m = objCube(topology: false); try? m.makeVerticesUniqueAndReturnError(); return m }),
+    ("obj-topology", { () -> MDLMesh in let m = objCube(topology: true); try? m.makeVerticesUniqueAndReturnError(); return m }),
+    ("box-lines", { () -> MDLMesh in let m = MDLMesh(boxWithExtent: [1, 1, 1], segments: [1, 1, 1], inwardNormals: false, geometryType: .lines, allocator: nil); try? m.makeVerticesUniqueAndReturnError(); return m }),
+], to: output)
+
+try write("operation-attributes", operation: "Flipping, adding, removing, replacing and updating attributes, and setting the descriptor and count, by label", variants: [
+    ("flip", { () -> MDLMesh in let m = box(); m.flipTextureCoordinates(inAttributeNamed: MDLVertexAttributeTextureCoordinate); return m }),
+    ("add-color", { () -> MDLMesh in let m = box(); m.addAttribute(withName: MDLVertexAttributeColor, format: .uChar4Normalized); return m }),
+    ("add-float", { () -> MDLMesh in let m = box(); m.addAttribute(withName: "weight", format: .float); return m }),
+    ("add-data", { () -> MDLMesh in let m = box()
+        var values: [Float] = (0..<m.vertexCount).map { Float($0) }
+        m.addAttribute(withName: "index", format: .float, type: MDLVertexAttributeColor, data: Data(bytes: &values, count: values.count * 4), stride: 4)
+        return m }),
+    ("add-data-timed", { () -> MDLMesh in let m = box()
+        var values: [Float] = (0..<m.vertexCount).map { Float($0) * 2 }
+        m.addAttribute(withName: "index", format: .float, type: MDLVertexAttributeColor, data: Data(bytes: &values, count: values.count * 4), stride: 4, time: 1)
+        return m }),
+    ("remove-normal", { () -> MDLMesh in let m = box(); m.removeAttributeNamed(MDLVertexAttributeNormal); return m }),
+    ("replace-position", { () -> MDLMesh in let m = box()
+        let data = m.vertexAttributeData(forAttributeNamed: MDLVertexAttributePosition)!
+        for v in 0..<m.vertexCount { data.dataStart.advanced(by: v * data.stride).storeBytes(of: Float(v), as: Float.self) }
+        m.replaceAttributeNamed(MDLVertexAttributePosition, with: data)
+        return m }),
+    ("update-position", { () -> MDLMesh in let m = box()
+        var values: [Float] = (0..<m.vertexCount * 3).map { Float($0) }
+        let buffer = MDLMeshBufferData(type: .vertex, data: Data(bytes: &values, count: values.count * 4))
+        let map = buffer.map()
+        let data = MDLVertexAttributeData()
+        data.map = map
+        data.dataStart = map.bytes
+        data.stride = 12
+        data.format = .float3
+        data.bufferSize = values.count * 4
+        m.updateAttributeNamed(MDLVertexAttributePosition, with: data)
+        return m }),
+    ("descriptor-separate", { () -> MDLMesh in let m = box()
+        let d = MDLVertexDescriptor()
+        d.attributes[0] = MDLVertexAttribute(name: MDLVertexAttributePosition, format: .float3, offset: 0, bufferIndex: 0)
+        d.attributes[1] = MDLVertexAttribute(name: MDLVertexAttributeNormal, format: .half4, offset: 0, bufferIndex: 1)
+        d.attributes[2] = MDLVertexAttribute(name: MDLVertexAttributeColor, format: .float4, offset: 8, bufferIndex: 1)
+        d.layouts[0] = MDLVertexBufferLayout(stride: 12)
+        d.layouts[1] = MDLVertexBufferLayout(stride: 24)
+        m.vertexDescriptor = d
+        return m }),
+    ("count-30", { () -> MDLMesh in let m = box(); m.vertexCount = 30; return m }),
+    ("count-10", { () -> MDLMesh in let m = box(); m.vertexCount = 10; return m }),
+], to: output)
+
+func quadBox() -> MDLMesh { MDLMesh(boxWithExtent: [1, 1, 1], segments: [1, 1, 1], inwardNormals: false, geometryType: .quads, allocator: nil) }
+func subdivided(_ mesh: MDLMesh, _ submesh: Int, _ levels: Int) -> MDLMesh {
+    MDLMesh(meshBySubdividingMesh: mesh, submeshIndex: Int32(submesh), subdivisionLevels: UInt32(levels), allocator: nil)
+}
+let subdivisionVariants: [(String, () -> MDLMesh)] = [
+    ("box-quads-1", { subdivided(quadBox(), 0, 1) }),
+    ("box-quads-2", { subdivided(quadBox(), 0, 2) }),
+    ("box-triangles-1", { subdivided(box(), 0, 1) }),
+    ("obj-topology-1", { subdivided(objCube(topology: true), 0, 1) }),
+    ("obj-topology-caps-1", { subdivided(objCube(topology: true), 1, 1) }),
+    ("plane-quads-1", { subdivided(MDLMesh(planeWithExtent: [2, 0, 2], segments: [2, 2], geometryType: .quads, allocator: nil), 0, 1) }),
+    ("icosahedron-1", { subdivided(MDLMesh(icosahedronWithExtent: [1, 1, 1], inwardNormals: false, geometryType: .triangles, allocator: nil), 0, 1) }),
+    ("newSubdividedMesh-box-1", { MDLMesh.newSubdividedMesh(quadBox(), submeshIndex: 0, subdivisionLevels: 1)! }),
+]
+try write("operation-subdivide", operation: "MDLMesh(meshBySubdividingMesh:submeshIndex:subdivisionLevels:allocator:) and newSubdividedMesh, by label",
+          variants: subdivisionVariants, to: output)
+
+try write("operation-unwrap", operation: "addUnwrappedTextureCoordinates(forAttributeNamed:), by label", variants: [
+    ("box", { () -> MDLMesh in let m = box(); m.addUnwrappedTextureCoordinates(forAttributeNamed: "unwrapped"); return m }),
+    ("sphere", { () -> MDLMesh in let m = sphere(); m.addUnwrappedTextureCoordinates(forAttributeNamed: "unwrapped"); return m }),
+    ("box-replace", { () -> MDLMesh in let m = box(); m.addUnwrappedTextureCoordinates(forAttributeNamed: MDLVertexAttributeTextureCoordinate); return m }),
+    ("obj", { () -> MDLMesh in let m = objCube(topology: false); m.addUnwrappedTextureCoordinates(forAttributeNamed: "unwrapped"); return m }),
+], to: output)
