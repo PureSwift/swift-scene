@@ -78,8 +78,11 @@ public struct VertexFormat: RawRepresentable, Hashable, Sendable {
     public var isValid: Bool { byteCount > 0 }
 
     /// The bytes one value takes; 0 for an invalid format.
+    ///
+    /// Model I/O names formats of one to four components, but makes wider ones too, such as a `uShort` of five for
+    /// joint indices; they hold up to 16 components here.
     public var byteCount: Int {
-        guard let elementType, (1...4).contains(componentCount) else { return 0 }
+        guard let elementType, (1...16).contains(componentCount) else { return 0 }
         if isPacked { return componentCount == 4 && (elementType == .int || elementType == .uInt) ? 4 : 0 }
         return componentCount * elementType.byteCount
     }
@@ -131,7 +134,7 @@ extension VertexFormat {
             }
             return value
         }
-        for index in 0..<componentCount {
+        for index in 0..<Swift.min(componentCount, 4) {
             value[index] = Self.component(elementType, pointer, index)
         }
         return value
@@ -175,8 +178,21 @@ extension VertexFormat {
             pointer.storeBytes(of: word, as: UInt32.self)
             return
         }
-        for index in 0..<componentCount {
+        for index in 0..<Swift.min(componentCount, 4) {
             Self.write(elementType, value[index], pointer, index)
+        }
+    }
+
+    /// Writes `components` at `pointer`, up to `componentCount` of them and zeros after, clamping to what the format
+    /// holds. Unlike `write(_:to:)`, it fills formats wider than four components.
+    public func write(components: [Float], to pointer: UnsafeMutableRawPointer) {
+        guard isValid, let elementType else { return }
+        if isPacked || componentCount <= 4 {
+            write(SIMD4((0..<4).map { $0 < components.count ? components[$0] : 0 }), to: pointer)
+            return
+        }
+        for index in 0..<componentCount {
+            Self.write(elementType, index < components.count ? components[index] : 0, pointer, index)
         }
     }
 
