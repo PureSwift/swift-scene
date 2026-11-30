@@ -45,9 +45,20 @@ Files of several cases record each with a `label`; `main.swift` shows each label
 | `operation-attributes` | Flipping texture coordinates, adding, removing and replacing attributes, setting the descriptor and the vertex count |
 | `operation-subdivide` | Catmull–Clark subdivision of quads and triangles, one and two levels |
 | `operation-unwrap` | `addUnwrappedTextureCoordinates`, into a new attribute and over an existing one |
+| `import-<file>` and `import-<file>-topology` | `MDLAsset(url:)` of each file in `assets`, without and with `preserveTopology` |
+| `import-cube-obj-descriptor` | Loading `cube.obj` with a vertex descriptor of separate buffers and other formats |
+| `model-io` | `canImportFileExtension:`, `canExportFileExtension:`, and every file `export(to:)` writes for boxes, the OBJ cube with and without topology, the PLY pyramid and a moved box |
 
 Every generator uses `geometryType: .triangles`, outward normals unless stated, and no allocator. The exact call is
 in each file's `operation`.
+
+The other assets were written for Phase 3:
+- `shapes.obj` and `shapes.mtl`: objects and groups, faces without normals or texture coordinates, a pentagon,
+  negative indices, vertex colors, a missing material, and texture maps.
+- `bare.obj`: a triangle with nothing else.
+- `pyramid-*.ply`: one square pyramid as ASCII, binary little endian and binary big endian, with normals, colors,
+  texture coordinates and a quad face.
+- `tetrahedron-*.stl`: one tetrahedron as ASCII and binary.
 
 `assets/cube.obj` and `cube.mtl` were written for these tests: a unit cube with shared positions, per-face texture
 coordinates and normals, two groups (`sides`, `caps`) and two materials (`red` and a half-transparent `blue`).
@@ -206,3 +217,55 @@ compared, because float noise decides them:
 
 Unwrapping is checked for validity rather than equality: coordinates in [0, 1], no zero-area triangles, and no
 overlaps.
+
+## Phase 3 behavior the data shows
+
+**Formats.** Model I/O imports `obj`, `ply`, `stl`, `usd`, `usda`, `usdc`, `usdz` and `abc`, in any case. It
+exports the same formats except `usdz`.
+
+**OBJ import.**
+- **One mesh.** The whole file is one mesh, with a submesh for each group and material in the order they first
+  appear. Submeshes are named `<group>_<material>`, or `MDL_OBJ` without a group, and the mesh takes the first
+  submesh's name.
+- **Vertices.** A vertex is each distinct position, texture coordinate and normal, in the order faces meet them,
+  32-bit indexed. Layout: position, normal, a float4 color when positions have colors, and texture coordinate,
+  packed in one buffer. Only the attributes the file has are present.
+- **Defaults.** A face without a normal gets (0, 1, 0), and one without a texture coordinate gets (0, 0).
+- **Polygons.** Quads are cut in two, and larger polygons are silently dropped. With `preserveTopology`, a
+  submesh of triangles or quads only takes that type, and a mixed one becomes variable topology, each with a
+  topology.
+- **Materials.** Physically plausible, with the loader's own property names (`anisotropicMapRotation`,
+  `clearCoat`, `indexOfRefraction`, `ao`). `Kd` is the base color, or `map_Kd`'s path as a string. `Ka` is the
+  emission, `Ks` the specular. `Ns` and `d` add `specularExponent` and `opacity`. `Ke` and bump maps aren't read.
+  A material missing from the libraries takes the last one found, and faces before any `usemtl` get an unnamed
+  default material.
+
+**PLY import.**
+- **Contents.** One mesh named after the file, with positions, then normals and float3 colors when present.
+  Texture coordinates aren't read.
+- **Faces.** One unnamed submesh of 32-bit triangles, with a quad `a b c d` cut as `a b c` and `d a c`, and a
+  `PLY Material`. Topology is never kept.
+
+**STL import.**
+- **Contents.** A vertex per facet corner, with the facet's normal, and one unnamed 16-bit submesh with an
+  `STL material`.
+- **Name.** The mesh is named after the solid, or after a binary file's header.
+- **Path.** Spaces and slashes in that name become underscores in its path.
+
+**Load options.** A vertex descriptor given to the loader lays each mesh out as it says.
+
+**Export.**
+- **OBJ.** `# Apple ModelIO OBJ File: <stem>` and `mtllib <stem>.mtl`. Each submesh gets `g`, its distinct
+  positions, normals and texture coordinates in face order, `usemtl`, its faces, and `s off`.
+- **MTL.** Statements are tab-indented, in a fixed order (`Kd`, `Ka`, `Ks`, `d`, `ao`, `Ns`, then the physically
+  plausible values).
+- **PLY.** ASCII, beginning `ply ` with a trailing space. Each submesh gets a file of all the mesh's vertices
+  (positions, and colors as uchar) and that submesh's triangles.
+- **STL.** Binary, with the name as its header and zero normals.
+- **Transforms.** Every format applies each mesh's global transform to positions, but not to normals.
+- **Colors in OBJ.** When a PLY mesh with colors is exported as OBJ, Model I/O writes the colors out of step with
+  their vertices. `AssetExportTests` compares only the positions there.
+
+`AssetImportTests` and `AssetExportTests` compare SceneModel with all of these. Every import matches, every exported
+file matches line for line or byte for byte, and each exported format reads back. The USD export, `box.usda`, is
+recorded for the next step.
