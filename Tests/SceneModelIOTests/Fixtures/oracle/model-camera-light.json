@@ -1,0 +1,1033 @@
+{
+  "name" : "model-camera-light",
+  "operation" : "MDLCamera, MDLStereoscopicCamera and the light family",
+  "records" : [
+    {
+      "label" : "camera.default.values",
+      "values" : [
+        0,
+        0.10000000149011612,
+        1000,
+        1,
+        0,
+        0,
+        0,
+        0,
+        23.55132484436035,
+        2.5,
+        54,
+        5.599999904632568,
+        0,
+        0.05000000074505806,
+        0,
+        24,
+        1.5
+      ]
+    },
+    {
+      "label" : "camera.default.sensorEnlargement",
+      "values" : [
+        1,
+        1
+      ]
+    },
+    {
+      "label" : "camera.default.sensorShift",
+      "values" : [
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "camera.default.flash",
+      "values" : [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "camera.default.exposureCompression",
+      "values" : [
+        1,
+        1
+      ]
+    },
+    {
+      "label" : "camera.default.exposure",
+      "values" : [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "label" : "camera.default.projectionMatrix",
+      "values" : [
+        1.308406949043274,
+        0,
+        0,
+        0,
+        0,
+        1.9626103639602661,
+        0,
+        0,
+        0,
+        0,
+        -1.0001999139785767,
+        -1,
+        0,
+        0,
+        -0.20002000033855438,
+        0
+      ]
+    },
+    {
+      "label" : "camera.focalLength35.values",
+      "values" : [
+        0,
+        0.10000000149011612,
+        1000,
+        1,
+        0,
+        0,
+        0,
+        0,
+        35,
+        2.5,
+        37.84928512573242,
+        5.599999904632568,
+        0,
+        0.05000000074505806,
+        0,
+        24,
+        1.5
+      ]
+    },
+    {
+      "label" : "camera.focalLength35.sensorEnlargement",
+      "values" : [
+        1,
+        1
+      ]
+    },
+    {
+      "label" : "camera.focalLength35.sensorShift",
+      "values" : [
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "camera.focalLength35.flash",
+      "values" : [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "camera.focalLength35.exposureCompression",
+      "values" : [
+        1,
+        1
+      ]
+    },
+    {
+      "label" : "camera.focalLength35.exposure",
+      "values" : [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "label" : "camera.focalLength35.projectionMatrix",
+      "values" : [
+        1.9444446563720703,
+        0,
+        0,
+        0,
+        0,
+        2.9166669845581055,
+        0,
+        0,
+        0,
+        0,
+        -1.0001999139785767,
+        -1,
+        0,
+        0,
+        -0.20002000033855438,
+        0
+      ]
+    },
+    {
+      "label" : "camera.fieldOfView60.values",
+      "values" : [
+        0,
+        0.10000000149011612,
+        1000,
+        1,
+        0,
+        0,
+        0,
+        0,
+        20.784605026245117,
+        2.5,
+        60,
+        5.599999904632568,
+        0,
+        0.05000000074505806,
+        0,
+        24,
+        1.5
+      ]
+    },
+    {
+      "label" : "camera.fieldOfView60.sensorEnlargement",
+      "values" : [
+        1,
+        1
+      ]
+    },
+    {
+      "label" : "camera.fieldOfView60.sensorShift",
+      "values" : [
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "camera.fieldOfView60.flash",
+      "values" : [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "camera.fieldOfView60.exposureCompression",
+      "values" : [
+        1,
+        1
+      ]
+    },
+    {
+      "label" : "camera.fieldOfView60.exposure",
+      "values" : [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "label" : "camera.fieldOfView60.projectionMatrix",
+      "values" : [
+        1.1547006368637085,
+        0,
+        0,
+        0,
+        0,
+        1.732050895690918,
+        0,
+        0,
+        0,
+        0,
+        -1.0001999139785767,
+        -1,
+        0,
+        0,
+        -0.20002000033855438,
+        0
+      ]
+    },
+    {
+      "label" : "camera.aperture12.values",
+      "values" : [
+        0,
+        0.10000000149011612,
+        1000,
+        1,
+        0,
+        0,
+        0,
+        0,
+        23.55132484436035,
+        2.5,
+        28.585573196411133,
+        5.599999904632568,
+        0,
+        0.05000000074505806,
+        0,
+        12,
+        1.5
+      ]
+    },
+    {
+      "label" : "camera.aperture12.sensorEnlargement",
+      "values" : [
+        1,
+        1
+      ]
+    },
+    {
+      "label" : "camera.aperture12.sensorShift",
+      "values" : [
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "camera.aperture12.flash",
+      "values" : [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "camera.aperture12.exposureCompression",
+      "values" : [
+        1,
+        1
+      ]
+    },
+    {
+      "label" : "camera.aperture12.exposure",
+      "values" : [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "label" : "camera.aperture12.projectionMatrix",
+      "values" : [
+        2.616813898086548,
+        0,
+        0,
+        0,
+        0,
+        3.9252207279205322,
+        0,
+        0,
+        0,
+        0,
+        -1.0001999139785767,
+        -1,
+        0,
+        0,
+        -0.20002000033855438,
+        0
+      ]
+    },
+    {
+      "label" : "camera.aspect2.values",
+      "values" : [
+        0,
+        0.5,
+        50,
+        1,
+        0,
+        0,
+        0,
+        0,
+        23.55132484436035,
+        2.5,
+        54,
+        5.599999904632568,
+        0,
+        0.05000000074505806,
+        0,
+        24,
+        2
+      ]
+    },
+    {
+      "label" : "camera.aspect2.sensorEnlargement",
+      "values" : [
+        1,
+        1
+      ]
+    },
+    {
+      "label" : "camera.aspect2.sensorShift",
+      "values" : [
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "camera.aspect2.flash",
+      "values" : [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "camera.aspect2.exposureCompression",
+      "values" : [
+        1,
+        1
+      ]
+    },
+    {
+      "label" : "camera.aspect2.exposure",
+      "values" : [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "label" : "camera.aspect2.projectionMatrix",
+      "values" : [
+        0.9813051819801331,
+        0,
+        0,
+        0,
+        0,
+        1.9626103639602661,
+        0,
+        0,
+        0,
+        0,
+        -1.0202020406723022,
+        -1,
+        0,
+        0,
+        -1.0101009607315063,
+        0
+      ]
+    },
+    {
+      "label" : "camera.orthographic.values",
+      "values" : [
+        1,
+        0.10000000149011612,
+        1000,
+        1,
+        0,
+        0,
+        0,
+        0,
+        23.55132484436035,
+        2.5,
+        54,
+        5.599999904632568,
+        0,
+        0.05000000074505806,
+        0,
+        24,
+        1.5
+      ]
+    },
+    {
+      "label" : "camera.orthographic.sensorEnlargement",
+      "values" : [
+        1,
+        1
+      ]
+    },
+    {
+      "label" : "camera.orthographic.sensorShift",
+      "values" : [
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "camera.orthographic.flash",
+      "values" : [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "camera.orthographic.exposureCompression",
+      "values" : [
+        1,
+        1
+      ]
+    },
+    {
+      "label" : "camera.orthographic.exposure",
+      "values" : [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "label" : "camera.orthographic.projectionMatrix",
+      "values" : [
+        1.308406949043274,
+        0,
+        0,
+        0,
+        0,
+        1.9626103639602661,
+        0,
+        0,
+        0,
+        0,
+        -1.0001999139785767,
+        -1,
+        0,
+        0,
+        -0.20002000033855438,
+        0
+      ]
+    },
+    {
+      "label" : "camera.lookAt.transform",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0.8944271802902222,
+        -0.4472135901451111,
+        0,
+        0,
+        0.4472135901451111,
+        0.8944271802902222,
+        0,
+        0,
+        5,
+        10,
+        1
+      ]
+    },
+    {
+      "label" : "camera.lookAtTarget.transform",
+      "values" : [
+        -0.9486832618713379,
+        -1.432471918860756e-07,
+        0.3162277936935425,
+        0,
+        -0.16903094947338104,
+        0.8451542854309082,
+        -0.5070924758911133,
+        0,
+        -0.26726120710372925,
+        -0.5345224738121033,
+        -0.8017837405204773,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "camera.ray.0.0",
+      "values" : [
+        -0.5628665685653687,
+        0.3752443790435791,
+        -0.7364585995674133
+      ]
+    },
+    {
+      "label" : "camera.ray.320.240",
+      "values" : [
+        0,
+        0,
+        -1
+      ]
+    },
+    {
+      "label" : "camera.ray.640.480",
+      "values" : [
+        0.5628665685653687,
+        -0.3752443790435791,
+        -0.7364585995674133
+      ]
+    },
+    {
+      "label" : "camera.framed.values",
+      "values" : [
+        0,
+        0.0707106813788414,
+        "-inf",
+        1,
+        0,
+        0,
+        0,
+        0,
+        23.55132484436035,
+        2.5,
+        54,
+        5.599999904632568,
+        0,
+        0.05000000074505806,
+        0,
+        24,
+        1.5
+      ]
+    },
+    {
+      "label" : "camera.framed.sensorEnlargement",
+      "values" : [
+        1,
+        1
+      ]
+    },
+    {
+      "label" : "camera.framed.sensorShift",
+      "values" : [
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "camera.framed.flash",
+      "values" : [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "camera.framed.exposureCompression",
+      "values" : [
+        1,
+        1
+      ]
+    },
+    {
+      "label" : "camera.framed.exposure",
+      "values" : [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "label" : "camera.framed.projectionMatrix",
+      "values" : [
+        1.308406949043274,
+        0,
+        0,
+        0,
+        0,
+        1.9626103639602661,
+        0,
+        0,
+        0,
+        0,
+        "nan",
+        -1,
+        0,
+        0,
+        "nan",
+        0
+      ]
+    },
+    {
+      "label" : "camera.framed.transform",
+      "values" : [
+        "nan",
+        "nan",
+        "nan",
+        0,
+        "nan",
+        "nan",
+        "nan",
+        0,
+        "nan",
+        "nan",
+        "nan",
+        0,
+        "nan",
+        "nan",
+        "nan",
+        1
+      ]
+    },
+    {
+      "label" : "stereo.default",
+      "values" : [
+        63,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "stereo.leftViewMatrix",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        -0.6299999952316284,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "stereo.rightViewMatrix",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0.6299999952316284,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "stereo.leftProjectionMatrix",
+      "values" : [
+        1.308406949043274,
+        0,
+        0,
+        0,
+        0,
+        1.9626103639602661,
+        0,
+        0,
+        0,
+        0,
+        -1.0001999139785767,
+        -1,
+        0,
+        0,
+        -0.20002000033855438,
+        0
+      ]
+    },
+    {
+      "label" : "stereo.rightProjectionMatrix",
+      "values" : [
+        1.308406949043274,
+        0,
+        0,
+        0,
+        0,
+        1.9626103639602661,
+        0,
+        0,
+        0,
+        0,
+        -1.0001999139785767,
+        -1,
+        0,
+        0,
+        -0.20002000033855438,
+        0
+      ]
+    },
+    {
+      "label" : "stereo.changed.leftViewMatrix",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        -0.699999988079071,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "stereo.changed.rightViewMatrix",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0.699999988079071,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "stereo.changed.leftProjectionMatrix",
+      "values" : [
+        1.308406949043274,
+        0,
+        0,
+        0,
+        0,
+        1.9626103639602661,
+        0,
+        0,
+        0,
+        0,
+        -1.0001999139785767,
+        -1,
+        0,
+        0,
+        -0.20002000033855438,
+        0
+      ]
+    },
+    {
+      "label" : "stereo.changed.rightProjectionMatrix",
+      "values" : [
+        1.308406949043274,
+        0,
+        0,
+        0,
+        0,
+        1.9626103639602661,
+        0,
+        0,
+        0,
+        0,
+        -1.0001999139785767,
+        -1,
+        0,
+        0,
+        -0.20002000033855438,
+        0
+      ]
+    },
+    {
+      "label" : "light.default.lightType",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "light.default.colorSpace",
+      "text" : [
+        "kCGColorSpaceSRGB"
+      ]
+    },
+    {
+      "label" : "light.default.irradiance",
+      "values" : [
+        0.7,
+        0.7,
+        0.7,
+        1
+      ]
+    },
+    {
+      "label" : "light.default.irradiance.colorSpace",
+      "text" : [
+        "kCGColorSpaceSRGB"
+      ]
+    },
+    {
+      "label" : "physical.default",
+      "values" : [
+        3,
+        1000,
+        22.5,
+        45,
+        1,
+        200
+      ]
+    },
+    {
+      "label" : "physical.default.color",
+      "values" : [
+        1,
+        0.9750232696533203,
+        0.9894534349441528,
+        1
+      ]
+    },
+    {
+      "label" : "physical.default.color.colorSpace",
+      "text" : [
+        "kCGColorSpaceSRGB"
+      ]
+    },
+    {
+      "label" : "physical.temperature.1000",
+      "values" : [
+        1,
+        0.2431318759918213,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "physical.temperature.1000.colorSpace",
+      "text" : [
+        "kCGColorSpaceSRGB"
+      ]
+    },
+    {
+      "label" : "physical.temperature.2000",
+      "values" : [
+        1,
+        0.5393880009651184,
+        0.09450340270996094,
+        1
+      ]
+    },
+    {
+      "label" : "physical.temperature.2000.colorSpace",
+      "text" : [
+        "kCGColorSpaceSRGB"
+      ]
+    },
+    {
+      "label" : "physical.temperature.3000",
+      "values" : [
+        1,
+        0.7087563872337341,
+        0.41823089122772217,
+        1
+      ]
+    },
+    {
+      "label" : "physical.temperature.3000.colorSpace",
+      "text" : [
+        "kCGColorSpaceSRGB"
+      ]
+    },
+    {
+      "label" : "physical.temperature.4000",
+      "values" : [
+        1,
+        0.8183784484863281,
+        0.6434903144836426,
+        1
+      ]
+    },
+    {
+      "label" : "physical.temperature.4000.colorSpace",
+      "text" : [
+        "kCGColorSpaceSRGB"
+      ]
+    },
+    {
+      "label" : "physical.temperature.5000",
+      "values" : [
+        1,
+        0.8951282501220703,
+        0.8092775344848633,
+        1
+      ]
+    },
+    {
+      "label" : "physical.temperature.5000.colorSpace",
+      "text" : [
+        "kCGColorSpaceSRGB"
+      ]
+    },
+    {
+      "label" : "physical.temperature.6500",
+      "values" : [
+        1,
+        0.9750232696533203,
+        0.9894534349441528,
+        1
+      ]
+    },
+    {
+      "label" : "physical.temperature.6500.colorSpace",
+      "text" : [
+        "kCGColorSpaceSRGB"
+      ]
+    },
+    {
+      "label" : "physical.temperature.10000",
+      "values" : [
+        0.797903835773468,
+        0.8592524528503418,
+        1,
+        1
+      ]
+    },
+    {
+      "label" : "physical.temperature.10000.colorSpace",
+      "text" : [
+        "kCGColorSpaceSRGB"
+      ]
+    },
+    {
+      "label" : "physical.temperature.40000",
+      "values" : [
+        0.6066956520080566,
+        0.7359747290611267,
+        1,
+        1
+      ]
+    },
+    {
+      "label" : "physical.temperature.40000.colorSpace",
+      "text" : [
+        "kCGColorSpaceSRGB"
+      ]
+    },
+    {
+      "label" : "area.default",
+      "values" : [
+        8,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "area.default.color",
+      "values" : [
+        1,
+        0.9750232696533203,
+        0.9894534349441528,
+        1
+      ]
+    },
+    {
+      "label" : "area.default.color.colorSpace",
+      "text" : [
+        "kCGColorSpaceSRGB"
+      ]
+    }
+  ],
+  "source" : {
+    "operatingSystem" : "Version 27.0.1 (Build 26A434)",
+    "schemaVersion" : 2,
+    "tool" : "modelio-oracle"
+  }
+}
