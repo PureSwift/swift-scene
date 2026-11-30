@@ -83,6 +83,10 @@ jobs:
           export PKG_CONFIG_PATH="$HOME/.local/box3d/lib/pkgconfig"
           swift build --build-tests
 
+      # The modules Perry's Model I/O provider links may use FoundationEssentials, never full Foundation.
+      - name: Check Foundation-free modules
+        run: Tools/check-foundation-free.sh SceneCore SceneGraph SceneReality SceneFormats SceneUSD USDKit SceneModelIO SceneModelIOGraph BinaryParsing PNG JPEG
+
       - name: Test
         run: |
           export PKG_CONFIG_PATH="$HOME/.local/box3d/lib/pkgconfig"
