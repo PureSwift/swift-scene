@@ -140,7 +140,13 @@ let package = Package(
         ),
         .testTarget(
             name: "SceneUSDTests",
-            dependencies: ["SceneUSD", "SceneFormats"],
+            dependencies: [
+                "SceneUSD",
+                "SceneFormats",
+                // Renders imported USD through the OpenGL backend, for comparison with SceneKit's own USD import.
+                "SceneSDL",
+                .product(name: "SDL3Swift", package: "SDL"),
+            ],
             resources: [.copy("Fixtures")],
             swiftSettings: swiftSettings
         ),
