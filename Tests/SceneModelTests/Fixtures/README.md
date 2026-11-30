@@ -68,6 +68,14 @@ The other assets were written for Phase 3:
   - a camera and two lights.
 - `zup.usda`: a Z-up layer in centimeters with a Catmull–Clark quad.
 
+Phase 4 added images and textured materials:
+- `rgba.png` (4×3, varying alpha), `rgb.png` (5×4), `gray.png` (3×3) and `height.png` (8×8, a bowl), written as PNG
+  for these tests, and `photo.jpg`, `rgb.png` saved as JPEG by `sips`.
+- `textured.obj` and `textured.mtl`: a triangle whose material maps every texture keyword Model I/O reads, some
+  over a number, one missing file, and keywords it ignores.
+- `textured.usda`: a triangle bound to a Preview Surface whose diffuse color, roughness and normal are UsdUVTexture
+  outputs, one of a missing file.
+
 `assets/cube.obj` and `cube.mtl` were written for these tests: a unit cube with shared positions, per-face texture
 coordinates and normals, two groups (`sides`, `caps`) and two materials (`red` and a half-transparent `blue`).
 
@@ -109,6 +117,7 @@ measures. Numbers JSON can't hold are written as the strings `inf`, `-inf` and `
 | `animated-values` | Scalars, vectors, quaternions, matrices and arrays: keys, sampling and precision |
 | `objects` | Paths, lookup, enumeration, containers, object and asset bounds |
 | `camera-light` | Camera defaults and derived values, projection, look-at, rays, stereo matrices, light defaults and color temperatures |
+| `textures` | Channel encodings; textures of data from both origins, their mip levels and cubes; image files; checkerboards, color and temperature swatches, noise, normal maps and sky cubes; and `textured.obj` and `textured.usda`'s materials before and after `loadTextures` |
 
 
 Attribute values are read from the vertex buffers with each attribute's own offset, stride and format.
@@ -243,8 +252,9 @@ exports the same formats except `usdz`.
   submesh of triangles or quads only takes that type, and a mixed one becomes variable topology, each with a
   topology.
 - **Materials.** Physically plausible, with the loader's own property names (`anisotropicMapRotation`,
-  `clearCoat`, `indexOfRefraction`, `ao`). `Kd` is the base color, or `map_Kd`'s path as a string. `Ka` is the
-  emission, `Ks` the specular. `Ns` and `d` add `specularExponent` and `opacity`. `Ke` and bump maps aren't read.
+  `clearCoat`, `indexOfRefraction`, `ao`). `Kd` is the base color, `Ka` the emission and `Ks` the specular. `Ns`,
+  `d`, `bump` and `disp` add `specularExponent`, `opacity`, `bump` and `displacement`, in the order their keywords
+  first appear. A texture map wins over its number: see Phase 4.
   A material missing from the libraries takes the last one found, and faces before any `usemtl` get an unnamed
   default material.
 
@@ -319,3 +329,56 @@ file matches line for line or byte for byte, and each exported format reads back
 - **Crate.** `.usdc` and `.usd` are Crate 0.8.0.
 - **USDZ.** `convertToUSDZ` saves the layer as Crate `<stem>.usdc` and packages it. Model I/O can't export `usdz`
   itself.
+
+## Phase 4 behavior the data shows
+
+**Textures of data.**
+- **Storage.** Texels are kept from the top left. A texture made with a bottom-left origin turns its rows over, and
+  bottom-left data turns the whole image over, all six faces of a cube together.
+- **Alpha.** `hasAlphaValues` is true for four eight-bit channels when a texel isn't opaque.
+- **Empty.** `MDLTexture()` has no size, channels, encoding or texels.
+
+**Mip levels.** A level is made when asked for with `create`, along with those before it, each half the last,
+down to 1. Each texel of a new level is its parent's texel at `row × 4 × width + 2 × column`, counting through the
+parent with the new level's `width`. That point-samples even widths and drifts across odd ones. A cube's faces are
+made one by one. Only four eight-bit channels are sampled: other layouts get zeros. Making levels of a texture with
+a bottom-left origin crashes Model I/O, so none is recorded.
+
+**Image files.** `MDLURLTexture` loads when its size or texels are first read, always as four eight-bit channels.
+- **Rows.** It takes the file's rows from the bottom up, so its top-left data starts with the image's last row.
+- **Color.** Colors are premultiplied by alpha, rounded. Grey becomes three equal channels.
+- **JPEG.** ImageIO and SceneFormats decode JPEG within 3 steps of each other.
+
+**Made textures.** Each makes its texels when first read, so it has no mip levels before. Colors become eight-bit
+channels by truncation, and none report alpha. A generated texture whose first read is from the bottom left comes
+back unflipped, so the oracle reads from the top left first.
+- **Checkerboard.** Only four eight-bit channels; others raise an exception. The square at the top left is
+  `color2`, and column `x` of `width` is in square `x × divisions / width`.
+- **Swatches.** The top row is the end color, and the row `i` up from the bottom is `(i + 1) / height` of the way.
+  Colors interpolate in hue, lightness and saturation, straight through the hues between, with opaque alpha.
+- **Color temperatures.** Black below 1000 K, then black-body colors that `TextureTests` matches within 14 steps
+  at 1000 K and 5 from 1250 K up, with Planck's law and the CIE 1931 observer.
+- **Noise.** The same each time. Scalar noise is white at smoothness 0 and nearly a linear ramp at 1. Model I/O
+  doesn't describe its noise, so `TextureTests` compares the description and how smoothness changes it, not
+  values.
+- **Normal maps.** Below smoothness 0.2, the normal is `normalize(-contrast × ∂h/∂x, -contrast × ∂h/∂y, 1)` from
+  central differences halved, at the edges as at the opposite edge, stored as `(n + 1) / 2`, exactly. From grey
+  heights that's exact; for color, the channels' mean is within 19 steps. Smoothness from 0.2 makes gradients
+  about 8 times larger, from 0.4 about 100 times, and from 0.6 blurs them, steps SceneModel doesn't copy.
+- **Sky cubes.** Six faces from top to bottom (+X, -X, +Y, -Y, +Z, -Z), one mip level, `highDynamicRangeCompression`
+  of `(1 + 3 × turbidity, 7.499349)` and a `gamma` of 0.298437. With the sun's azimuth at 0, the ±X faces mirror
+  each other.
+
+**Materials that name textures.**
+- **MTL.** `map_Kd`, `map_Ka`, `map_Ks`, `map_Ns`, `map_d`, `map_bump` or `bump`, and `disp` give their property the
+  path as written, as text, over any number. The path is the statement's last word. Each has a sampler that
+  repeats in s and t, filters linearly, and has an identity transform. `map_Bump`, `map_Ke`, `map_Pr`, `map_Pm` and
+  `norm` aren't read.
+- **USD.** An input connected to a `UsdUVTexture` becomes text: the file's absolute path, or empty if the file is
+  missing. Its sampler's filter is there only when the shader sets `wrapS` or `wrapT`. Metallic and roughness
+  stay in place; others are added under their own names.
+- **`loadTextures`.** Each path that resolves becomes a texture property, its sampler holding an `MDLTexture` with
+  no name, four eight-bit channels, premultiplied, rows from the top. Unlike `MDLURLTexture`, the rows aren't
+  turned over. A missing file keeps its path.
+
+`TextureTests` and `MaterialTextureTests` compare SceneModel with all of these.
