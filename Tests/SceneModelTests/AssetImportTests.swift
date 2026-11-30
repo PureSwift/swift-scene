@@ -17,6 +17,8 @@ import Testing
         ("pyramid-binary-big.ply", "import-pyramid-binary-big-ply"),
         ("tetrahedron-ascii.stl", "import-tetrahedron-ascii-stl"),
         ("tetrahedron-binary.stl", "import-tetrahedron-binary-stl"),
+        ("hierarchy.usda", "import-hierarchy-usda"), ("hierarchy.usdc", "import-hierarchy-usdc"),
+        ("hierarchy.usdz", "import-hierarchy-usdz"), ("zup.usda", "import-zup-usda"),
     ]
 
     static var arguments: [String] {
@@ -29,9 +31,16 @@ import Testing
         let topology = parts[1].hasSuffix("-topology")
         let asset = try ModelAsset(url: try Self.fixture(parts[0]), preserveTopology: topology)
         let recorded = try OracleReference.named(parts[1]).objects
-        #expect(asset.count == recorded.count, "\(argument)")
+        #expect(asset.childObjects(of: ModelObject.self).count == recorded.count, "\(argument)")
         for (object, expected) in zip(asset.childObjects(of: ModelObject.self), recorded) {
             #expect(object.path == expected.path, "\(argument)")
+            #expect(Self.className(object) == expected.className, "\(argument) \(expected.path)")
+            if let transform = expected.transform {
+                let ours = object.transform?.matrix ?? .identity
+                #expect(close(ours.columnMajorElements, transform), "\(argument) \(expected.path) transform")
+            } else {
+                #expect(object.transform == nil, "\(argument) \(expected.path) transform")
+            }
             guard let mesh = object as? ModelMesh else { continue }
             try GeneratorTests.compare(mesh, expected, argument)
             for (submesh, expectedSubmesh) in zip(mesh.submeshes, try #require(expected.mesh).submeshes) {
@@ -42,6 +51,14 @@ import Testing
                 }
                 Self.compareMaterial(submesh.material, expectedSubmesh.material, argument)
             }
+        }
+    }
+
+    static func className(_ object: ModelObject) -> String {
+        switch object {
+        case is ModelMesh: "MDLMesh"
+        case is ModelCamera: "MDLCamera"
+        default: "MDLObject"
         }
     }
 
