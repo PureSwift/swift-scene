@@ -1,6 +1,6 @@
 # Plan: a Swift-first Model I/O for swift-scene, under Perry's provider
 
-Status: Phases 0, 1, 2 and 3 done (2026-11-30); Phases 4–7 not started.
+Status: Phases 0 to 4 done (2026-11-30); Phases 5–7 not started.
 
 Phase 0 delivered:
 - **FoundationEssentials port.** SceneFormats, SceneUSD and USDKit import FoundationEssentials on Linux and Foundation
@@ -70,9 +70,32 @@ Phase 3, second part, delivered USD:
 
 Phase 3 gaps:
 - Light prims load as plain objects, as in Model I/O. `ModelLight`s are exported as Scopes.
-- Texture-valued material inputs are written as UsdUVTexture networks from a file name. USD import doesn't read
-  texture networks yet; Phase 4 attaches textures.
 - UsdSkel, sublayer time offsets and value clips aren't read.
+- Textures inside a USDZ package aren't found: their inputs read as empty paths.
+
+Phase 4 delivered textures, against 643 records of Model I/O's:
+- **`ModelTexture`:** a class, with Model I/O's channel encodings, storage from the top left, both origins, cube
+  maps, `imageFromTexture` as an `ImageBuffer`, `write(to:)` as PNG, and mip levels made on request exactly as
+  Model I/O makes them.
+- **`ModelURLTexture`:** PNG and JPEG through SceneFormats, loaded when first read, bottom row first and
+  premultiplied as in Model I/O.
+- **Made textures:**
+  - checkerboards and color gradients, exact;
+  - color temperatures, within 5 steps from 1250 K;
+  - noise, deterministic, of the same kinds;
+  - normal maps, exact below smoothness 0.2;
+  - sky cubes, with Model I/O's layout and properties.
+- **Materials:** MTL maps and USD UsdUVTexture inputs become paths with samplers, as Model I/O names them, and
+  `ModelAsset.loadTextures()` turns them into textures. Each matches Model I/O's before and after loading.
+
+Phase 4 gaps:
+- Noise values aren't Model I/O's, which doesn't describe its algorithm. The kinds, sizes, repeatability and the
+  effect of smoothness match.
+- Normal maps at smoothness 0.2 and above don't follow Model I/O's steps. Heights from color are within 19 steps.
+- The sky is Preetham's analytic model, not Hosek–Wilkie, whose published coefficient tables aren't added yet.
+  The layout, properties and shape of the light match; the values don't.
+- Black-body colors differ by up to 14 steps at 1000 K.
+- Radiance HDR and OpenEXR aren't read, as planned, until something needs them.
 
 Phase 2 gaps:
 - Normals at zero-area triangles, and normals and tangents next to a sphere's nearly degenerate bottom pole, aren't
@@ -228,7 +251,7 @@ I/O's semantics depend on it, and uses values everywhere else.
 | Object graph | `final class ModelAsset`; `class ModelObject` with `ModelMesh`, `ModelCamera`, `ModelLight`, `ModelSkeleton` subclasses; components by protocol | Parent links, shared children and `objectAtPath:` need identity |
 | Mesh data | `ModelSubmesh` and `ModelSubmeshTopology` (classes) holding a `ModelMeshBuffer` | Meshes share submeshes, and apps change a submesh's material in place |
 | Materials | `ModelMaterial`, `ModelMaterialProperty` and the `ScatteringFunction` hierarchy (classes); `MaterialSemantic` and `ModelTextureFilter` (values) | The oracle shows a material lists its scattering function's own property objects, and graph connections join property objects |
-| Textures | `ModelTexture` protocol; URL, checkerboard, color swatch, noise, normal map and sky cube types; `ModelTextureSampler`, `ModelTextureFilter` | Lazy texel generation behind one protocol |
+| Textures | `ModelTexture` class; URL, checkerboard, color swatch, noise, normal map and sky cube types; `ModelTextureSampler`, `ModelTextureFilter` | Lazy texel generation behind one class, as Model I/O subclasses `MDLTexture` |
 | Animation | `AnimatedValue<Value>` generic over scalar, vector, quaternion, matrix and their arrays; `ModelTransform`, `TransformStack` with `TransformOp` cases; `PackedJointAnimation` | One generic replaces 10 Objective-C classes; Perry's peers specialize it |
 | Errors | `ModelIOError` with typed throws | No `NSError` in the engine |
 
@@ -322,7 +345,7 @@ Each phase ends with:
   `scene-convert` can use them for `Scene` export too.
 
 ### Phase 4: Textures (medium)
-- The `ModelTexture` protocol: dimensions, channel encoding, mip levels, cube maps, `texelDataWithTopLeftOrigin`,
+- The `ModelTexture` class: dimensions, channel encoding, mip levels, cube maps, `texelDataWithTopLeftOrigin`,
   `texelDataWithBottomLeftOrigin`, `imageFromTexture` equivalents as `ImageBuffer`.
 - URL textures loaded lazily through the resolver, from PNG and JPEG via SceneFormats. Radiance HDR and OpenEXR
   decoders are added only if a fixture or a Perry app needs them for sky boxes or probes.
