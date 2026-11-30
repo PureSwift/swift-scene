@@ -1,0 +1,1963 @@
+{
+  "name" : "model-materials",
+  "operation" : "MDLMaterial, MDLMaterialProperty, MDLScatteringFunction and the property graph",
+  "records" : [
+    {
+      "label" : "function.name",
+      "text" : [
+        "Base"
+      ]
+    },
+    {
+      "label" : "plain.name",
+      "text" : [
+        "plain"
+      ]
+    },
+    {
+      "label" : "plain.properties",
+      "text" : [
+        "baseColor",
+        "emission",
+        "materialIndexOfRefraction",
+        "interfaceIndexOfRefraction",
+        "ambientOcclusion",
+        "ambientOcclusionScale"
+      ]
+    },
+    {
+      "label" : "plain.property.baseColor.name",
+      "text" : [
+        "baseColor"
+      ]
+    },
+    {
+      "label" : "plain.property.baseColor.kind",
+      "values" : [
+        0,
+        4
+      ]
+    },
+    {
+      "label" : "plain.property.baseColor.numbers",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "plain.property.baseColor.color",
+      "values" : [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "label" : "plain.property.baseColor.color.colorSpace",
+      "text" : [
+        "kCGColorSpaceDeviceRGB"
+      ]
+    },
+    {
+      "label" : "plain.property.emission.name",
+      "text" : [
+        "emission"
+      ]
+    },
+    {
+      "label" : "plain.property.emission.kind",
+      "values" : [
+        13,
+        4
+      ]
+    },
+    {
+      "label" : "plain.property.emission.numbers",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "plain.property.emission.color",
+      "values" : [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "plain.property.emission.color.colorSpace",
+      "text" : [
+        "kCGColorSpaceDeviceRGB"
+      ]
+    },
+    {
+      "label" : "plain.property.materialIndexOfRefraction.name",
+      "text" : [
+        "materialIndexOfRefraction"
+      ]
+    },
+    {
+      "label" : "plain.property.materialIndexOfRefraction.kind",
+      "values" : [
+        17,
+        5
+      ]
+    },
+    {
+      "label" : "plain.property.materialIndexOfRefraction.numbers",
+      "values" : [
+        1,
+        1,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "plain.property.interfaceIndexOfRefraction.name",
+      "text" : [
+        "interfaceIndexOfRefraction"
+      ]
+    },
+    {
+      "label" : "plain.property.interfaceIndexOfRefraction.kind",
+      "values" : [
+        16,
+        5
+      ]
+    },
+    {
+      "label" : "plain.property.interfaceIndexOfRefraction.numbers",
+      "values" : [
+        1,
+        1,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "plain.property.ambientOcclusion.name",
+      "text" : [
+        "ambientOcclusion"
+      ]
+    },
+    {
+      "label" : "plain.property.ambientOcclusion.kind",
+      "values" : [
+        22,
+        5
+      ]
+    },
+    {
+      "label" : "plain.property.ambientOcclusion.numbers",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "plain.property.ambientOcclusionScale.name",
+      "text" : [
+        "ambientOcclusionScale"
+      ]
+    },
+    {
+      "label" : "plain.property.ambientOcclusionScale.kind",
+      "values" : [
+        23,
+        5
+      ]
+    },
+    {
+      "label" : "plain.property.ambientOcclusionScale.numbers",
+      "values" : [
+        1,
+        1,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "function.baseColor.name",
+      "text" : [
+        "baseColor"
+      ]
+    },
+    {
+      "label" : "function.baseColor.kind",
+      "values" : [
+        0,
+        4
+      ]
+    },
+    {
+      "label" : "function.baseColor.numbers",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "function.baseColor.color",
+      "values" : [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "label" : "function.baseColor.color.colorSpace",
+      "text" : [
+        "kCGColorSpaceDeviceRGB"
+      ]
+    },
+    {
+      "label" : "function.emission.name",
+      "text" : [
+        "emission"
+      ]
+    },
+    {
+      "label" : "function.emission.kind",
+      "values" : [
+        13,
+        4
+      ]
+    },
+    {
+      "label" : "function.emission.numbers",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "function.emission.color",
+      "values" : [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "function.emission.color.colorSpace",
+      "text" : [
+        "kCGColorSpaceDeviceRGB"
+      ]
+    },
+    {
+      "label" : "function.specular.name",
+      "text" : [
+        ""
+      ]
+    },
+    {
+      "label" : "function.specular.kind",
+      "values" : [
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "function.specular.numbers",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "function.materialIndexOfRefraction.name",
+      "text" : [
+        "materialIndexOfRefraction"
+      ]
+    },
+    {
+      "label" : "function.materialIndexOfRefraction.kind",
+      "values" : [
+        17,
+        5
+      ]
+    },
+    {
+      "label" : "function.materialIndexOfRefraction.numbers",
+      "values" : [
+        1,
+        1,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "function.interfaceIndexOfRefraction.name",
+      "text" : [
+        "interfaceIndexOfRefraction"
+      ]
+    },
+    {
+      "label" : "function.interfaceIndexOfRefraction.kind",
+      "values" : [
+        16,
+        5
+      ]
+    },
+    {
+      "label" : "function.interfaceIndexOfRefraction.numbers",
+      "values" : [
+        1,
+        1,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "function.normal.name",
+      "text" : [
+        ""
+      ]
+    },
+    {
+      "label" : "function.normal.kind",
+      "values" : [
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "function.normal.numbers",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "function.ambientOcclusion.name",
+      "text" : [
+        "ambientOcclusion"
+      ]
+    },
+    {
+      "label" : "function.ambientOcclusion.kind",
+      "values" : [
+        22,
+        5
+      ]
+    },
+    {
+      "label" : "function.ambientOcclusion.numbers",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "function.ambientOcclusionScale.name",
+      "text" : [
+        "ambientOcclusionScale"
+      ]
+    },
+    {
+      "label" : "function.ambientOcclusionScale.kind",
+      "values" : [
+        23,
+        5
+      ]
+    },
+    {
+      "label" : "function.ambientOcclusionScale.numbers",
+      "values" : [
+        1,
+        1,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "physical.version",
+      "values" : [
+        1
+      ]
+    },
+    {
+      "label" : "physical.name",
+      "text" : [
+        "physical"
+      ]
+    },
+    {
+      "label" : "physical.properties",
+      "text" : [
+        "subsurface",
+        "metallic",
+        "specular",
+        "specularTint",
+        "roughness",
+        "anisotropicRotation",
+        "sheen",
+        "sheenTint",
+        "clearcoat",
+        "clearcoatGloss",
+        "baseColor",
+        "emission",
+        "materialIndexOfRefraction",
+        "interfaceIndexOfRefraction",
+        "ambientOcclusion",
+        "ambientOcclusionScale"
+      ]
+    },
+    {
+      "label" : "physical.property.subsurface.name",
+      "text" : [
+        "subsurface"
+      ]
+    },
+    {
+      "label" : "physical.property.subsurface.kind",
+      "values" : [
+        1,
+        5
+      ]
+    },
+    {
+      "label" : "physical.property.subsurface.numbers",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "physical.property.metallic.name",
+      "text" : [
+        "metallic"
+      ]
+    },
+    {
+      "label" : "physical.property.metallic.kind",
+      "values" : [
+        2,
+        5
+      ]
+    },
+    {
+      "label" : "physical.property.metallic.numbers",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "physical.property.specular.name",
+      "text" : [
+        "specular"
+      ]
+    },
+    {
+      "label" : "physical.property.specular.kind",
+      "values" : [
+        3,
+        5
+      ]
+    },
+    {
+      "label" : "physical.property.specular.numbers",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "physical.property.specularTint.name",
+      "text" : [
+        "specularTint"
+      ]
+    },
+    {
+      "label" : "physical.property.specularTint.kind",
+      "values" : [
+        5,
+        5
+      ]
+    },
+    {
+      "label" : "physical.property.specularTint.numbers",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "physical.property.roughness.name",
+      "text" : [
+        "roughness"
+      ]
+    },
+    {
+      "label" : "physical.property.roughness.kind",
+      "values" : [
+        6,
+        5
+      ]
+    },
+    {
+      "label" : "physical.property.roughness.numbers",
+      "values" : [
+        0.8999999761581421,
+        0.8999999761581421,
+        0,
+        0.8999999761581421,
+        0,
+        0,
+        0.8999999761581421,
+        0,
+        0,
+        0,
+        0.8999999761581421
+      ]
+    },
+    {
+      "label" : "physical.property.anisotropicRotation.name",
+      "text" : [
+        "anisotropicRotation"
+      ]
+    },
+    {
+      "label" : "physical.property.anisotropicRotation.kind",
+      "values" : [
+        8,
+        5
+      ]
+    },
+    {
+      "label" : "physical.property.anisotropicRotation.numbers",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "physical.property.sheen.name",
+      "text" : [
+        "sheen"
+      ]
+    },
+    {
+      "label" : "physical.property.sheen.kind",
+      "values" : [
+        9,
+        5
+      ]
+    },
+    {
+      "label" : "physical.property.sheen.numbers",
+      "values" : [
+        0.05000000074505806,
+        0.05000000074505806,
+        0,
+        0.05000000074505806,
+        0,
+        0,
+        0.05000000074505806,
+        0,
+        0,
+        0,
+        0.05000000074505806
+      ]
+    },
+    {
+      "label" : "physical.property.sheenTint.name",
+      "text" : [
+        "sheenTint"
+      ]
+    },
+    {
+      "label" : "physical.property.sheenTint.kind",
+      "values" : [
+        10,
+        5
+      ]
+    },
+    {
+      "label" : "physical.property.sheenTint.numbers",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "physical.property.clearcoat.name",
+      "text" : [
+        "clearcoat"
+      ]
+    },
+    {
+      "label" : "physical.property.clearcoat.kind",
+      "values" : [
+        11,
+        5
+      ]
+    },
+    {
+      "label" : "physical.property.clearcoat.numbers",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "physical.property.clearcoatGloss.name",
+      "text" : [
+        "clearcoatGloss"
+      ]
+    },
+    {
+      "label" : "physical.property.clearcoatGloss.kind",
+      "values" : [
+        12,
+        5
+      ]
+    },
+    {
+      "label" : "physical.property.clearcoatGloss.numbers",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "physical.property.baseColor.name",
+      "text" : [
+        "baseColor"
+      ]
+    },
+    {
+      "label" : "physical.property.baseColor.kind",
+      "values" : [
+        0,
+        4
+      ]
+    },
+    {
+      "label" : "physical.property.baseColor.numbers",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "physical.property.baseColor.color",
+      "values" : [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "label" : "physical.property.baseColor.color.colorSpace",
+      "text" : [
+        "kCGColorSpaceDeviceRGB"
+      ]
+    },
+    {
+      "label" : "physical.property.emission.name",
+      "text" : [
+        "emission"
+      ]
+    },
+    {
+      "label" : "physical.property.emission.kind",
+      "values" : [
+        13,
+        4
+      ]
+    },
+    {
+      "label" : "physical.property.emission.numbers",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "physical.property.emission.color",
+      "values" : [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "physical.property.emission.color.colorSpace",
+      "text" : [
+        "kCGColorSpaceDeviceRGB"
+      ]
+    },
+    {
+      "label" : "physical.property.materialIndexOfRefraction.name",
+      "text" : [
+        "materialIndexOfRefraction"
+      ]
+    },
+    {
+      "label" : "physical.property.materialIndexOfRefraction.kind",
+      "values" : [
+        17,
+        5
+      ]
+    },
+    {
+      "label" : "physical.property.materialIndexOfRefraction.numbers",
+      "values" : [
+        1,
+        1,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "physical.property.interfaceIndexOfRefraction.name",
+      "text" : [
+        "interfaceIndexOfRefraction"
+      ]
+    },
+    {
+      "label" : "physical.property.interfaceIndexOfRefraction.kind",
+      "values" : [
+        16,
+        5
+      ]
+    },
+    {
+      "label" : "physical.property.interfaceIndexOfRefraction.numbers",
+      "values" : [
+        1,
+        1,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "physical.property.ambientOcclusion.name",
+      "text" : [
+        "ambientOcclusion"
+      ]
+    },
+    {
+      "label" : "physical.property.ambientOcclusion.kind",
+      "values" : [
+        22,
+        5
+      ]
+    },
+    {
+      "label" : "physical.property.ambientOcclusion.numbers",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "physical.property.ambientOcclusionScale.name",
+      "text" : [
+        "ambientOcclusionScale"
+      ]
+    },
+    {
+      "label" : "physical.property.ambientOcclusionScale.kind",
+      "values" : [
+        23,
+        5
+      ]
+    },
+    {
+      "label" : "physical.property.ambientOcclusionScale.numbers",
+      "values" : [
+        1,
+        1,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "physicalFunction.subsurface.name",
+      "text" : [
+        "subsurface"
+      ]
+    },
+    {
+      "label" : "physicalFunction.subsurface.kind",
+      "values" : [
+        1,
+        5
+      ]
+    },
+    {
+      "label" : "physicalFunction.subsurface.numbers",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "physicalFunction.metallic.name",
+      "text" : [
+        "metallic"
+      ]
+    },
+    {
+      "label" : "physicalFunction.metallic.kind",
+      "values" : [
+        2,
+        5
+      ]
+    },
+    {
+      "label" : "physicalFunction.metallic.numbers",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "physicalFunction.specularAmount.name",
+      "text" : [
+        "specular"
+      ]
+    },
+    {
+      "label" : "physicalFunction.specularAmount.kind",
+      "values" : [
+        3,
+        5
+      ]
+    },
+    {
+      "label" : "physicalFunction.specularAmount.numbers",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "physicalFunction.specularTint.name",
+      "text" : [
+        "specularTint"
+      ]
+    },
+    {
+      "label" : "physicalFunction.specularTint.kind",
+      "values" : [
+        5,
+        5
+      ]
+    },
+    {
+      "label" : "physicalFunction.specularTint.numbers",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "physicalFunction.roughness.name",
+      "text" : [
+        "roughness"
+      ]
+    },
+    {
+      "label" : "physicalFunction.roughness.kind",
+      "values" : [
+        6,
+        5
+      ]
+    },
+    {
+      "label" : "physicalFunction.roughness.numbers",
+      "values" : [
+        0.8999999761581421,
+        0.8999999761581421,
+        0,
+        0.8999999761581421,
+        0,
+        0,
+        0.8999999761581421,
+        0,
+        0,
+        0,
+        0.8999999761581421
+      ]
+    },
+    {
+      "label" : "physicalFunction.anisotropic.name",
+      "text" : [
+        "anisotropicRotation"
+      ]
+    },
+    {
+      "label" : "physicalFunction.anisotropic.kind",
+      "values" : [
+        8,
+        5
+      ]
+    },
+    {
+      "label" : "physicalFunction.anisotropic.numbers",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "physicalFunction.anisotropicRotation.name",
+      "text" : [
+        ""
+      ]
+    },
+    {
+      "label" : "physicalFunction.anisotropicRotation.kind",
+      "values" : [
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "physicalFunction.anisotropicRotation.numbers",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "physicalFunction.sheen.name",
+      "text" : [
+        "sheen"
+      ]
+    },
+    {
+      "label" : "physicalFunction.sheen.kind",
+      "values" : [
+        9,
+        5
+      ]
+    },
+    {
+      "label" : "physicalFunction.sheen.numbers",
+      "values" : [
+        0.05000000074505806,
+        0.05000000074505806,
+        0,
+        0.05000000074505806,
+        0,
+        0,
+        0.05000000074505806,
+        0,
+        0,
+        0,
+        0.05000000074505806
+      ]
+    },
+    {
+      "label" : "physicalFunction.sheenTint.name",
+      "text" : [
+        "sheenTint"
+      ]
+    },
+    {
+      "label" : "physicalFunction.sheenTint.kind",
+      "values" : [
+        10,
+        5
+      ]
+    },
+    {
+      "label" : "physicalFunction.sheenTint.numbers",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "physicalFunction.clearcoat.name",
+      "text" : [
+        "clearcoat"
+      ]
+    },
+    {
+      "label" : "physicalFunction.clearcoat.kind",
+      "values" : [
+        11,
+        5
+      ]
+    },
+    {
+      "label" : "physicalFunction.clearcoat.numbers",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "physicalFunction.clearcoatGloss.name",
+      "text" : [
+        "clearcoatGloss"
+      ]
+    },
+    {
+      "label" : "physicalFunction.clearcoatGloss.kind",
+      "values" : [
+        12,
+        5
+      ]
+    },
+    {
+      "label" : "physicalFunction.clearcoatGloss.numbers",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "physical.sharesBaseColor",
+      "values" : [
+        1
+      ]
+    },
+    {
+      "label" : "lookup.semantic.baseColor",
+      "text" : [
+        "baseColor"
+      ]
+    },
+    {
+      "label" : "lookup.semantic.roughness",
+      "text" : [
+        "nil"
+      ]
+    },
+    {
+      "label" : "lookup.name.missing",
+      "text" : [
+        "nil"
+      ]
+    },
+    {
+      "label" : "replace.properties",
+      "text" : [
+        "baseColor",
+        "emission",
+        "materialIndexOfRefraction",
+        "interfaceIndexOfRefraction",
+        "ambientOcclusion",
+        "ambientOcclusionScale"
+      ]
+    },
+    {
+      "label" : "replace.emission.name",
+      "text" : [
+        "emission"
+      ]
+    },
+    {
+      "label" : "replace.emission.kind",
+      "values" : [
+        13,
+        7
+      ]
+    },
+    {
+      "label" : "replace.emission.numbers",
+      "values" : [
+        1,
+        1,
+        2,
+        1,
+        2,
+        3,
+        1,
+        2,
+        3,
+        0,
+        4.715157985687256
+      ]
+    },
+    {
+      "label" : "add.properties",
+      "text" : [
+        "baseColor",
+        "emission",
+        "materialIndexOfRefraction",
+        "interfaceIndexOfRefraction",
+        "ambientOcclusion",
+        "ambientOcclusionScale",
+        "extra"
+      ]
+    },
+    {
+      "label" : "lookup.semantic.duplicate",
+      "text" : [
+        "second"
+      ]
+    },
+    {
+      "label" : "remove.properties",
+      "text" : [
+        "baseColor",
+        "emission",
+        "materialIndexOfRefraction",
+        "interfaceIndexOfRefraction",
+        "ambientOcclusion",
+        "ambientOcclusionScale",
+        "second"
+      ]
+    },
+    {
+      "label" : "base.lookup.name",
+      "text" : [
+        "onlyInBase"
+      ]
+    },
+    {
+      "label" : "removeAll.count",
+      "values" : [
+        6
+      ]
+    },
+    {
+      "label" : "base.lookup.semantic.afterRemoveAll",
+      "text" : [
+        "baseColor"
+      ]
+    },
+    {
+      "label" : "base.lookup.name.afterRemoveAll",
+      "text" : [
+        "baseColor"
+      ]
+    },
+    {
+      "label" : "property.default.name",
+      "text" : [
+        "p"
+      ]
+    },
+    {
+      "label" : "property.default.kind",
+      "values" : [
+        32768,
+        5
+      ]
+    },
+    {
+      "label" : "property.default.numbers",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "property.float.name",
+      "text" : [
+        "f"
+      ]
+    },
+    {
+      "label" : "property.float.kind",
+      "values" : [
+        6,
+        5
+      ]
+    },
+    {
+      "label" : "property.float.numbers",
+      "values" : [
+        0.25,
+        0.25,
+        0,
+        0.25,
+        0,
+        0,
+        0.25,
+        0,
+        0,
+        0,
+        0.25
+      ]
+    },
+    {
+      "label" : "property.float2.name",
+      "text" : [
+        "f2"
+      ]
+    },
+    {
+      "label" : "property.float2.kind",
+      "values" : [
+        32768,
+        6
+      ]
+    },
+    {
+      "label" : "property.float2.numbers",
+      "values" : [
+        1,
+        1,
+        2,
+        1,
+        2,
+        0,
+        1,
+        2,
+        0,
+        0,
+        1.5
+      ]
+    },
+    {
+      "label" : "property.float3.name",
+      "text" : [
+        "f3"
+      ]
+    },
+    {
+      "label" : "property.float3.kind",
+      "values" : [
+        0,
+        7
+      ]
+    },
+    {
+      "label" : "property.float3.numbers",
+      "values" : [
+        0.10000000149011612,
+        0.10000000149011612,
+        0.20000000298023224,
+        0.10000000149011612,
+        0.20000000298023224,
+        0.30000001192092896,
+        0.10000000149011612,
+        0.20000000298023224,
+        0.30000001192092896,
+        0,
+        0.5364841222763062
+      ]
+    },
+    {
+      "label" : "property.float4.name",
+      "text" : [
+        "f4"
+      ]
+    },
+    {
+      "label" : "property.float4.kind",
+      "values" : [
+        32768,
+        8
+      ]
+    },
+    {
+      "label" : "property.float4.numbers",
+      "values" : [
+        1,
+        1,
+        2,
+        1,
+        2,
+        3,
+        1,
+        2,
+        3,
+        4,
+        4.715157985687256
+      ]
+    },
+    {
+      "label" : "property.color.name",
+      "text" : [
+        "c"
+      ]
+    },
+    {
+      "label" : "property.color.kind",
+      "values" : [
+        0,
+        4
+      ]
+    },
+    {
+      "label" : "property.color.numbers",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0.35730400681495667
+      ]
+    },
+    {
+      "label" : "property.color.color",
+      "values" : [
+        0.5,
+        0.25,
+        1,
+        0.75
+      ]
+    },
+    {
+      "label" : "property.color.color.colorSpace",
+      "text" : [
+        "kCGColorSpaceSRGB"
+      ]
+    },
+    {
+      "label" : "property.string.name",
+      "text" : [
+        "s"
+      ]
+    },
+    {
+      "label" : "property.string.kind",
+      "values" : [
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "property.string.numbers",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "property.string.string",
+      "text" : [
+        "albedo.png"
+      ]
+    },
+    {
+      "label" : "property.url.name",
+      "text" : [
+        "u"
+      ]
+    },
+    {
+      "label" : "property.url.kind",
+      "values" : [
+        0,
+        2
+      ]
+    },
+    {
+      "label" : "property.url.numbers",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "property.url.url",
+      "text" : [
+        "file:///textures/albedo.png"
+      ]
+    },
+    {
+      "label" : "property.matrix.kind",
+      "values" : [
+        32768,
+        9
+      ]
+    },
+    {
+      "label" : "property.matrix.value",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        2,
+        0,
+        0,
+        0,
+        0,
+        3,
+        0,
+        0,
+        0,
+        0,
+        4
+      ]
+    },
+    {
+      "label" : "property.float3.setFloat.name",
+      "text" : [
+        "x"
+      ]
+    },
+    {
+      "label" : "property.float3.setFloat.kind",
+      "values" : [
+        32768,
+        5
+      ]
+    },
+    {
+      "label" : "property.float3.setFloat.numbers",
+      "values" : [
+        9,
+        9,
+        2,
+        9,
+        2,
+        3,
+        9,
+        2,
+        3,
+        0,
+        9
+      ]
+    },
+    {
+      "label" : "property.float.setColor.name",
+      "text" : [
+        "x"
+      ]
+    },
+    {
+      "label" : "property.float.setColor.kind",
+      "values" : [
+        32768,
+        5
+      ]
+    },
+    {
+      "label" : "property.float.setColor.numbers",
+      "values" : [
+        1,
+        1,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "property.color.setFloat3.name",
+      "text" : [
+        "x"
+      ]
+    },
+    {
+      "label" : "property.color.setFloat3.kind",
+      "values" : [
+        32768,
+        7
+      ]
+    },
+    {
+      "label" : "property.color.setFloat3.numbers",
+      "values" : [
+        0.10000000149011612,
+        0.10000000149011612,
+        0.20000000298023224,
+        0.10000000149011612,
+        0.20000000298023224,
+        0.30000001192092896,
+        0.10000000149011612,
+        0.20000000298023224,
+        0.30000001192092896,
+        0,
+        0.5364841222763062
+      ]
+    },
+    {
+      "label" : "property.string.setURL.name",
+      "text" : [
+        "x"
+      ]
+    },
+    {
+      "label" : "property.string.setURL.kind",
+      "values" : [
+        32768,
+        2
+      ]
+    },
+    {
+      "label" : "property.string.setURL.numbers",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "property.string.setURL.url",
+      "text" : [
+        "file:///b.png"
+      ]
+    },
+    {
+      "label" : "property.setProperties.name",
+      "text" : [
+        "source"
+      ]
+    },
+    {
+      "label" : "property.setProperties.kind",
+      "values" : [
+        6,
+        5
+      ]
+    },
+    {
+      "label" : "property.setProperties.numbers",
+      "values" : [
+        0.5,
+        0.5,
+        0,
+        0.5,
+        0,
+        0,
+        0.5,
+        0,
+        0,
+        0,
+        0.5
+      ]
+    },
+    {
+      "label" : "filter.default",
+      "values" : [
+        0,
+        0,
+        0,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "label" : "sampler.default.isNil",
+      "values" : [
+        1,
+        1,
+        0
+      ]
+    },
+    {
+      "label" : "property.texture.kind",
+      "values" : [
+        0,
+        3
+      ]
+    },
+    {
+      "label" : "node.counts",
+      "values" : [
+        1,
+        1
+      ]
+    },
+    {
+      "label" : "node.sharesInput",
+      "values" : [
+        1
+      ]
+    },
+    {
+      "label" : "node.evaluated",
+      "values" : [
+        3,
+        6
+      ]
+    },
+    {
+      "label" : "connection.keepsProperties",
+      "values" : [
+        1
+      ]
+    },
+    {
+      "label" : "graph.empty.counts",
+      "values" : [
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  ],
+  "source" : {
+    "operatingSystem" : "Version 27.0.1 (Build 26A434)",
+    "schemaVersion" : 2,
+    "tool" : "modelio-oracle"
+  }
+}
