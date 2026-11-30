@@ -30,7 +30,6 @@ enum GLShaders {
     uniform mat4 u_model;
     uniform mat4 u_viewProjection;
     uniform mat4 u_normalMatrix;
-    uniform mat4 u_textureTransform;
 
     out vec3 v_worldPosition;
     out vec3 v_normal;
@@ -43,7 +42,7 @@ enum GLShaders {
         vec4 world = u_model * vec4(a_position, 1.0);
         v_worldPosition = world.xyz;
         v_normal = mat3(u_normalMatrix) * a_normal;
-        v_textureCoordinate = (u_textureTransform * vec4(a_textureCoordinate, 0.0, 1.0)).xy;
+        v_textureCoordinate = a_textureCoordinate;
         v_textureCoordinate1 = a_textureCoordinate1;
         v_color = a_color;
         v_tangent = vec4(mat3(u_model) * a_tangent.xyz, a_tangent.w * sign(determinant(mat3(u_model))));
@@ -78,23 +77,32 @@ enum GLShaders {
     uniform int u_alphaMode;
     uniform float u_alphaCutoff;
     uniform int u_diffuseChannel;
+    uniform mat4 u_diffuseTransform;
     uniform int u_hasMetallicRoughnessTexture;
     uniform sampler2D u_metallicRoughnessTexture;
     uniform int u_metallicRoughnessChannel;
+    uniform mat4 u_metallicRoughnessTransform;
     uniform int u_hasNormalTexture;
     uniform sampler2D u_normalTexture;
     uniform int u_normalChannel;
+    uniform mat4 u_normalTransform;
     uniform float u_normalScale;
     uniform int u_hasOcclusionTexture;
     uniform sampler2D u_occlusionTexture;
     uniform int u_occlusionChannel;
+    uniform mat4 u_occlusionTransform;
     uniform float u_occlusionStrength;
     uniform int u_hasEmissionTexture;
     uniform sampler2D u_emissionTexture;
     uniform int u_emissionChannel;
+    uniform mat4 u_emissionTransform;
 
     vec2 uv(int channel) {
         return channel == 1 ? v_textureCoordinate1 : v_textureCoordinate;
+    }
+
+    vec2 transformedUV(int channel, mat4 transform) {
+        return (transform * vec4(uv(channel), 0.0, 1.0)).xy;
     }
 
     // 0 ambient, 1 directional, 2 omni, 3 spot.
@@ -114,7 +122,7 @@ enum GLShaders {
     void main() {
         vec4 base = u_diffuse * v_color;
         if (u_hasDiffuseTexture != 0) {
-            vec4 texel = texture(u_diffuseTexture, uv(u_diffuseChannel));
+            vec4 texel = texture(u_diffuseTexture, transformedUV(u_diffuseChannel, u_diffuseTransform));
             base *= vec4(pow(texel.rgb, vec3(2.2)), texel.a);
         }
         float alpha = base.a * u_opacity;
@@ -124,16 +132,16 @@ enum GLShaders {
             alpha = 1.0;
         }
         vec3 emission = u_emission;
-        if (u_hasEmissionTexture != 0) emission *= pow(texture(u_emissionTexture, uv(u_emissionChannel)).rgb, vec3(2.2));
+        if (u_hasEmissionTexture != 0) emission *= pow(texture(u_emissionTexture, transformedUV(u_emissionChannel, u_emissionTransform)).rgb, vec3(2.2));
         float metalness = u_metalness;
         float roughness = u_roughness;
         if (u_hasMetallicRoughnessTexture != 0) {
-            vec4 mr = texture(u_metallicRoughnessTexture, uv(u_metallicRoughnessChannel));
+            vec4 mr = texture(u_metallicRoughnessTexture, transformedUV(u_metallicRoughnessChannel, u_metallicRoughnessTransform));
             metalness *= mr.b;
             roughness *= mr.g;
         }
         float occlusion = 1.0;
-        if (u_hasOcclusionTexture != 0) occlusion = mix(1.0, texture(u_occlusionTexture, uv(u_occlusionChannel)).r, u_occlusionStrength);
+        if (u_hasOcclusionTexture != 0) occlusion = mix(1.0, texture(u_occlusionTexture, transformedUV(u_occlusionChannel, u_occlusionTransform)).r, u_occlusionStrength);
         if (u_lightingModel == 4) {
             o_color = vec4(pow(base.rgb + emission, vec3(1.0 / 2.2)), alpha);
             return;
@@ -141,6 +149,8 @@ enum GLShaders {
 
         vec3 n = normalize(v_normal);
         if (u_hasNormalTexture != 0) {
+            // Texture placement does not change the mesh's tangent frame. Use the
+            // original UVs for both supplied and derivative-based tangent spaces.
             vec2 st = uv(u_normalChannel);
             vec3 q1 = dFdx(v_worldPosition), q2 = dFdy(v_worldPosition);
             vec2 st1 = dFdx(st), st2 = dFdy(st);
@@ -149,8 +159,10 @@ enum GLShaders {
                 bool supplied = dot(v_tangent.xyz, v_tangent.xyz) > 1e-8;
                 vec3 t = supplied ? v_tangent.xyz : (q1 * st2.y - q2 * st1.y) / determinant;
                 t = normalize(t - n * dot(n, t));
-                vec3 b = normalize(cross(n, t)) * (supplied ? v_tangent.w : sign(determinant));
-                vec3 sampleNormal = texture(u_normalTexture, st).xyz * 2.0 - 1.0;
+                // Tangent-space +Y points toward the image's top (decreasing V), as glTF and UsdPreviewSurface
+                // define it: cross(n, t) for unmirrored UVs, whose determinant is negative in window space.
+                vec3 b = normalize(cross(n, t)) * (supplied ? v_tangent.w : -sign(determinant));
+                vec3 sampleNormal = texture(u_normalTexture, transformedUV(u_normalChannel, u_normalTransform)).xyz * 2.0 - 1.0;
                 sampleNormal.xy *= u_normalScale;
                 n = normalize(mat3(t, b, n) * sampleNormal);
             }

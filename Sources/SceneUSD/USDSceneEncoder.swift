@@ -8,11 +8,14 @@ import SceneGraph
 public struct USDSceneEncoder: SceneAssetEncoder {
     public enum Encoding: Hashable, Sendable { case usda, usdz }
     public static let fileExtensions = ["usda", "usd", "usdz"]
+    /// Fixed viewport width/height for cameras without an authored aspect ratio.
+    public var cameraAspectRatio: Float?
     public var encoding: Encoding
     /// Explicitly discard materials, cameras, lights and opacity. Geometry keeps normals and UV0.
     public var geometryOnly: Bool
 
-    public init(encoding: Encoding = .usda, geometryOnly: Bool = false) {
+    public init(encoding: Encoding = .usda, geometryOnly: Bool = false, cameraAspectRatio: Float? = nil) {
+        self.cameraAspectRatio = cameraAspectRatio
         self.encoding = encoding
         self.geometryOnly = geometryOnly
     }
@@ -22,7 +25,7 @@ public struct USDSceneEncoder: SceneAssetEncoder {
     }
 
     public func encodeScene(_ scene: Scene) throws(SceneFormatError) -> [UInt8] {
-        var writer = USDSceneWriter(geometryOnly: geometryOnly, packagesTextures: encoding == .usdz)
+        var writer = USDSceneWriter(geometryOnly: geometryOnly, packagesTextures: encoding == .usdz, cameraAspectRatio: cameraAspectRatio)
         writer.lines = ["#usda 1.0", "(", "    defaultPrim = \"Scene\"", "    metersPerUnit = 1", "    upAxis = \"Y\"", ")", ""]
         // Always author a valid default prim, including for an empty or entirely hidden scene.
         writer.line("def Xform \"Scene\"", depth: 0)
@@ -38,8 +41,8 @@ public struct USDSceneEncoder: SceneAssetEncoder {
 
     /// Per-conversion registrations; .usd deliberately contains USDA text, never Crate bytes.
     public var fileEncoders: [String: SceneAssetConverter.Encoder] {
-        let text = USDSceneEncoder(encoding: .usda, geometryOnly: geometryOnly)
-        let package = USDSceneEncoder(encoding: .usdz, geometryOnly: geometryOnly)
+        let text = USDSceneEncoder(encoding: .usda, geometryOnly: geometryOnly, cameraAspectRatio: cameraAspectRatio)
+        let package = USDSceneEncoder(encoding: .usdz, geometryOnly: geometryOnly, cameraAspectRatio: cameraAspectRatio)
         return ["usda": text.encodeScene, "usd": text.encodeScene, "usdz": package.encodeScene]
     }
 }
@@ -47,6 +50,7 @@ public struct USDSceneEncoder: SceneAssetEncoder {
 private struct USDSceneWriter {
     let geometryOnly: Bool
     let packagesTextures: Bool
+    let cameraAspectRatio: Float?
     var lines: [String] = []
     var textures: [USDZArchive.Entry] = []
     var imagePaths: [ImageBuffer: String] = [:]
@@ -60,9 +64,6 @@ private struct USDSceneWriter {
         guard node.opacity.isFinite, (0...1).contains(node.opacity) else { throw USDRead.invalid("Invalid node opacity") }
         let opacity = geometryOnly ? 1 : parentOpacity * node.opacity
         guard opacity > 0 else { return }
-        if !geometryOnly, node.camera != nil || node.light != nil {
-            throw .unsupported("USD export of cameras or lights; opt into geometryOnly")
-        }
         let path = parentPath + "/" + identifier
         let matrix = node.transform
         guard matrix.columnMajorElements.allSatisfy({ $0.isFinite }),
@@ -77,6 +78,27 @@ private struct USDSceneWriter {
         let rows = (0..<4).map { c in tuple((0..<4).map { matrix[$0,c] }) }
         line("matrix4d xformOp:transform = (\(rows.joined(separator: ", ")))", depth: depth + 1)
         line("uniform token[] xformOpOrder = [\"xformOp:transform\"]", depth: depth + 1)
+        if !geometryOnly, let camera = node.camera {
+            line("def Camera \"Camera\" (", depth: depth + 1)
+            if let name = camera.name { line("displayName = \(try quoted(name))", depth: depth + 2) }
+            line(")", depth: depth + 1)
+            line("{", depth: depth + 1)
+            for attribute in try USDCamera.attributes(camera, aspect: cameraAspectRatio) {
+                line(attribute, depth: depth + 2)
+            }
+            line("}", depth: depth + 1)
+        }
+        if !geometryOnly, let light = node.light {
+            let point = light.kind == .omni
+            let attributes = try USDDistantLight.attributes(light, point: point)
+            line("def \(point ? "SphereLight" : "DistantLight") \"Light\" (", depth: depth + 1)
+            line("apiSchemas = [\"ShadowAPI\"]", depth: depth + 2)
+            if let name = light.name { line("displayName = \(try quoted(name))", depth: depth + 2) }
+            line(")", depth: depth + 1)
+            line("{", depth: depth + 1)
+            for attribute in attributes { line(attribute, depth: depth + 2) }
+            line("}", depth: depth + 1)
+        }
         if let geometry = node.geometry { try mesh(geometry, parentPath: path, depth: depth + 1, opacity: opacity) }
         for (index, child) in node.children.enumerated() {
             // Stable IDs avoid collisions with arbitrary Unicode/user-supplied names and generated meshes.
@@ -136,10 +158,22 @@ private struct USDSceneWriter {
             var texture: USDTextureExport?
             if !geometryOnly, case .texture = material.diffuse.contents {
                 guard packagesTextures else { throw .unsupported("Textured USD export requires .usdz output") }
-                guard material.lightingModel != .unlit else { throw .unsupported("USDZ unlit texture export") }
+                if material.lightingModel == .unlit {
+                    // A single Preview Surface texture cannot add independent emission to sampled base color.
+                    switch material.emission.contents {
+                    case .none: break
+                    case .color(let value) where value.x == 0 && value.y == 0 && value.z == 0: break
+                    case .scalar(let value) where value == 0: break
+                    default: throw .unsupported("USDZ unlit diffuse texture with additional emission")
+                    }
+                }
                 guard mesh.stream(.textureCoordinate(0)) != nil else { throw USDRead.invalid("USDZ textured mesh requires UV0") }
-                texture = try USDTextureExport(material.diffuse)
+                var property = material.diffuse
+                property.intensity = 1
+
+                texture = try USDTextureExport(property)
                 constants.diffuse = .color(SIMD4(repeating: 1))
+                constants.diffuse.intensity = material.diffuse.intensity
             }
             var emissionTexture: USDTextureExport?
             if !geometryOnly, case .texture = material.emission.contents {
@@ -226,12 +260,14 @@ private struct USDSceneWriter {
                 line("{", depth: indent + 1)
                 let shaderDepth = indent + 2
                 line("uniform token info:id = \"UsdPreviewSurface\"", depth: shaderDepth)
-                if texture != nil {
+                if texture != nil, material.lightingModel != .unlit {
                     line("color3f inputs:diffuseColor.connect = <\(materialPath)/DiffuseTexture.outputs:rgb>", depth: shaderDepth)
                 } else {
                     line("color3f inputs:diffuseColor = \(tuple([preview.diffuse.x, preview.diffuse.y, preview.diffuse.z]))", depth: shaderDepth)
                 }
-                if emissionTexture != nil {
+                if texture != nil, material.lightingModel == .unlit {
+                    line("color3f inputs:emissiveColor.connect = <\(materialPath)/DiffuseTexture.outputs:rgb>", depth: shaderDepth)
+                } else if emissionTexture != nil {
                     line("color3f inputs:emissiveColor.connect = <\(materialPath)/EmissionTexture.outputs:rgb>", depth: shaderDepth)
                 } else {
                     line("color3f inputs:emissiveColor = \(tuple([preview.emission.x, preview.emission.y, preview.emission.z]))", depth: shaderDepth)
@@ -259,7 +295,8 @@ private struct USDSceneWriter {
                 line("token outputs:surface", depth: shaderDepth)
                 line("}", depth: indent + 1)
                 if let texture {
-                    try textureShaders(texture, name: "DiffuseTexture", scale: [preview.diffuse.x, preview.diffuse.y, preview.diffuse.z, preview.opacity],
+                    let color = material.lightingModel == .unlit ? preview.emission : preview.diffuse
+                    try textureShaders(texture, name: "DiffuseTexture", scale: [color.x, color.y, color.z, preview.opacity],
                                        writeUVReader: true, materialPath: materialPath, depth: indent + 1)
                 }
                 if let emissionTexture {
@@ -272,11 +309,11 @@ private struct USDSceneWriter {
                                        depth: indent + 1, colorSpace: "raw")
                 }
                 if let normalTexture {
-                    // Flipping mesh V reverses the bitangent: negate tangent-space Y to preserve lighting.
-                    try textureShaders(normalTexture, name: "NormalTexture", scale: [2 * normalStrength, -2 * normalStrength, 2, 1],
+                    // Standard signed decoding: USD, glTF and the engine share +Y toward the image top.
+                    try textureShaders(normalTexture, name: "NormalTexture", scale: [2 * normalStrength, 2 * normalStrength, 2, 1],
                                        writeUVReader: texture == nil && emissionTexture == nil && packedTexture == nil,
                                        materialPath: materialPath, depth: indent + 1, colorSpace: "raw",
-                                       bias: [-normalStrength, normalStrength, -1, 0])
+                                       bias: [-normalStrength, -normalStrength, -1, 0])
                 }
                 if let occlusionTexture {
                     // Match mix(1, red, strength) without altering shared ORM image pixels.
@@ -309,14 +346,27 @@ private struct USDSceneWriter {
             line("float2 outputs:result", depth: depth + 1)
             line("}", depth: depth)
         }
+        var uvSource = "UVReader"
+        if texture.uvScale != SIMD2(repeating: 1) || texture.uvTranslation != .zero {
+            uvSource = name + "Transform"
+            line("def Shader \"\(uvSource)\"", depth: depth)
+            line("{", depth: depth)
+            line("uniform token info:id = \"UsdTransform2d\"", depth: depth + 1)
+            line("float2 inputs:in.connect = <\(materialPath)/UVReader.outputs:result>", depth: depth + 1)
+            line("float2 inputs:scale = \(tuple([texture.uvScale.x, texture.uvScale.y]))", depth: depth + 1)
+            line("float2 inputs:translation = \(tuple([texture.uvTranslation.x, texture.uvTranslation.y]))", depth: depth + 1)
+            line("float2 outputs:result", depth: depth + 1)
+            line("}", depth: depth)
+        }
         line("def Shader \"\(name)\"", depth: depth)
         line("{", depth: depth)
         line("uniform token info:id = \"UsdUVTexture\"", depth: depth + 1)
         line("asset inputs:file = @\(path)@", depth: depth + 1)
         line("token inputs:sourceColorSpace = \"\(colorSpace)\"", depth: depth + 1)
-        line("float2 inputs:st.connect = <\(materialPath)/UVReader.outputs:result>", depth: depth + 1)
+        line("float2 inputs:st.connect = <\(materialPath)/\(uvSource).outputs:result>", depth: depth + 1)
         line("token inputs:wrapS = \"\(texture.wrapS)\"", depth: depth + 1)
         line("token inputs:wrapT = \"\(texture.wrapT)\"", depth: depth + 1)
+        if let minFilter = texture.minFilter { line("token inputs:minFilter = \"\(minFilter)\"", depth: depth + 1) }
         line("float4 inputs:scale = \(tuple(scale))", depth: depth + 1)
         if let bias { line("float4 inputs:bias = \(tuple(bias))", depth: depth + 1) }
         line("float3 outputs:rgb", depth: depth + 1)

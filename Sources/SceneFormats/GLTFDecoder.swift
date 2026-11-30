@@ -218,8 +218,18 @@ private struct GLTFSceneBuilder {
     func material(_ source: GLTFDocument.Material) throws(SceneFormatError) -> Material {
         let pbr = source.pbrMetallicRoughness
         let base = pbr?.baseColorFactor ?? [1, 1, 1, 1]
-        let emission = source.emissiveFactor ?? [0, 0, 0]
+        var emission = source.emissiveFactor ?? [0, 0, 0]
         guard base.count == 4, emission.count == 3 else { throw .malformed("Invalid material color", offset: nil) }
+        let strength = source.extensions?.KHR_materials_emissive_strength?.emissiveStrength ?? 1
+        guard strength.isFinite, strength >= 0,
+              emission.allSatisfy({ $0.isFinite && (0...1).contains($0) }) else {
+            throw .malformed("Invalid glTF emissive factor or strength", offset: nil)
+        }
+        if source.extensions?.KHR_materials_emissive_strength != nil, source.extensions?.KHR_materials_unlit != nil {
+            throw .unsupported("glTF emissive strength cannot be combined with unlit")
+        }
+        emission = emission.map { $0 * strength }
+        guard emission.allSatisfy(\.isFinite) else { throw .malformed("glTF emissive strength overflow", offset: nil) }
         var material = MaterialDescriptor.physicallyBased(baseColor: SIMD4(base[0], base[1], base[2], base[3]),
                                                          metalness: pbr?.metallicFactor ?? 1, roughness: pbr?.roughnessFactor ?? 1)
         if source.extensions?.KHR_materials_unlit != nil { material.lightingModel = .unlit }
@@ -248,11 +258,28 @@ private struct GLTFSceneBuilder {
         case "BLEND": material.alphaMode = .blend
         default: throw .malformed("Unknown alpha mode", offset: nil)
         }
+
         return Material(material)
     }
 
     func textureProperty(_ info: GLTFDocument.TextureInfo) throws(SceneFormatError) -> MaterialProperty {
-        guard (0...1).contains(info.texCoord ?? 0) else { throw .unsupported("Texture coordinate channels beyond 1") }
+        let extensionTransform = info.extensions?.KHR_texture_transform
+        let channel = extensionTransform?.texCoord ?? info.texCoord ?? 0
+        var transform = Matrix4x4.identity
+        if let extensionTransform {
+            let scale = extensionTransform.scale ?? [1,1], offset = extensionTransform.offset ?? [0,0]
+            guard scale.count == 2, offset.count == 2, (scale + offset).allSatisfy(\.isFinite) else {
+                throw .malformed("Invalid glTF texture scale or offset", offset: nil)
+            }
+            let rotation = extensionTransform.rotation ?? 0
+            guard rotation.isFinite else { throw .malformed("Invalid glTF texture rotation", offset: nil) }
+            // KHR_texture_transform applies scale, then rotation in radians, then offset.
+            let cosine = cos(rotation), sine = sin(rotation)
+            transform[0,0] = cosine * scale[0]; transform[1,0] = sine * scale[0]
+            transform[0,1] = -sine * scale[1]; transform[1,1] = cosine * scale[1]
+            transform[0,3] = offset[0]; transform[1,3] = offset[1]
+        }
+        guard (0...1).contains(channel) else { throw .unsupported("Texture coordinate channels beyond 1") }
         let textures = document.textures ?? []
         let images = document.images ?? []
         guard textures.indices.contains(info.index), let imageIndex = textures[info.index].source,
@@ -294,6 +321,6 @@ private struct GLTFSceneBuilder {
                 : [9984, 9985].contains(source.minFilter ?? 9987) ? .nearest : .linear
         }
         return MaterialProperty(.texture(.image(image)), intensity: info.scale ?? info.strength ?? 1,
-                                sampler: sampler, mappingChannel: info.texCoord ?? 0)
+                                sampler: sampler, mappingChannel: channel, contentsTransform: transform)
     }
 }

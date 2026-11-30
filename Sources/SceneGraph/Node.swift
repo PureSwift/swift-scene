@@ -32,6 +32,9 @@ public final class Node {
     /// The actions running on the node.
     var runningActions: [RunningAction] = []
 
+    /// Backing storage for `constraints`.
+    var constraintList: [Constraint] = []
+
     /// A paused node's actions, and those of the nodes below it, wait.
     public var isPaused = false
 

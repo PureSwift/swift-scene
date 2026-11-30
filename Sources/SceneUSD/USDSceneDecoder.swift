@@ -9,8 +9,13 @@ public struct USDSceneDecoder: SceneAssetDecoder {
 
     /// Explicitly discard material bindings and shading prims, using a default surface material.
     public var geometryOnly: Bool
+    /// Optional resolver for relative image assets in standalone layers. Never used for USDZ.
+    public var resourceLoader: SceneResourceLoader?
 
-    public init(geometryOnly: Bool = false) { self.geometryOnly = geometryOnly }
+    public init(geometryOnly: Bool = false, resourceLoader: SceneResourceLoader? = nil) {
+        self.geometryOnly = geometryOnly
+        self.resourceLoader = resourceLoader
+    }
 
     public func decode(_ data: [UInt8]) async throws(SceneFormatError) -> Scene {
         try decodeScene(data)
@@ -21,8 +26,7 @@ public struct USDSceneDecoder: SceneAssetDecoder {
             let archive = try USDZArchive(data)
             return try decodeScene(USDStage(archive: archive), archive: archive)
         }
-        if data.prefix(8).elementsEqual(Array("PXR-USDC".utf8)) { throw .unsupported("USDC Crate layers") }
-        return try decodeScene(USDStage(usda: data))
+        return try decodeScene(USDStage(bytes: data, resourceLoader: resourceLoader))
     }
 
     public func decodeScene(_ stage: USDStage) throws(SceneFormatError) -> Scene {
@@ -39,7 +43,7 @@ public struct USDSceneDecoder: SceneAssetDecoder {
         scene.rootNode.orientation = rotation
         scene.rootNode.scale = SIMD3(repeating: units)
         for prim in stage.rootPrims {
-            if let node = try node(prim, parentWorld: .identity, materials: USDMaterialReader(stage: stage, archive: archive), inheritedMaterial: nil) { scene.rootNode.addChild(node) }
+            if let node = try node(prim, parentWorld: .identity, materials: USDMaterialReader(stage: stage, archive: archive, resourceLoader: resourceLoader), inheritedMaterial: nil) { scene.rootNode.addChild(node) }
         }
         return scene
     }
@@ -52,7 +56,7 @@ public struct USDSceneDecoder: SceneAssetDecoder {
         if ["Material", "Shader", "NodeGraph"].contains(prim.typeName ?? "") {
             return nil
         }
-        guard prim.typeName == nil || ["Xform", "Scope", "Mesh"].contains(prim.typeName ?? "") else {
+        guard prim.typeName == nil || ["Xform", "Scope", "Mesh", "Camera", "DistantLight", "SphereLight"].contains(prim.typeName ?? "") else {
             throw .unsupported("USD prim type \(prim.typeName ?? "") at \(prim.path)")
         }
         for property in prim.properties {
@@ -60,13 +64,13 @@ public struct USDSceneDecoder: SceneAssetDecoder {
             if property.name.hasPrefix("skel:") || property.name.hasPrefix("primvars:skel:") {
                 throw .unsupported("USD skeletal deformation")
             }
-            if property.name.hasPrefix("primvars:"), !["primvars:st", "primvars:st:indices"].contains(property.name) {
+            if property.name.hasPrefix("primvars:"), !["primvars:st", "primvars:st:indices", "primvars:tangents", "primvars:tangents:indices"].contains(property.name) {
                 throw .unsupported("USD primvar \(property.name)")
             }
             if property.name.hasPrefix("primvars:"), prim.typeName != "Mesh" {
                 throw .unsupported("Inherited USD primvars")
             }
-            if property.name.hasPrefix("xformOp"), prim.typeName != "Xform" && prim.typeName != "Mesh" {
+            if property.name.hasPrefix("xformOp"), !["Xform", "Mesh", "Camera", "DistantLight", "SphereLight"].contains(prim.typeName ?? "") {
                 throw .unsupported("USD transform on a non-Xformable prim")
             }
         }
@@ -87,6 +91,9 @@ public struct USDSceneDecoder: SceneAssetDecoder {
         if let purpose = try USDRead.attribute(prim, "purpose", types: ["token"]), try USDRead.string(purpose) != "default" {
             throw .unsupported("USD non-default purpose")
         }
+        if prim.typeName == "SphereLight", !geometryOnly { result.light = try USDDistantLight.decode(prim, point: true) }
+        if prim.typeName == "DistantLight", !geometryOnly { result.light = try USDDistantLight.decode(prim) }
+        if prim.typeName == "Camera", !geometryOnly { result.camera = try USDCamera.decode(prim) }
         if prim.typeName == "Mesh" {
             let material = Material(boundMaterial ?? .default)
             if let value = try USDRead.attribute(prim, "doubleSided", types: ["bool"]) { material.isDoubleSided = try USDRead.boolean(value) }

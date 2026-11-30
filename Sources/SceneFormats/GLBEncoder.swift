@@ -40,7 +40,9 @@ private struct GLBWriter {
     var images: [[String: Any]] = []
     var textures: [[String: Any]] = []
     var samplers: [[String: Any]] = []
+    var usesTextureTransform = false
     var usesUnlit = false
+    var usesEmissiveStrength = false
 
     mutating func encode(_ scene: Scene) throws(SceneFormatError) -> [UInt8] {
         let root = try node(scene.rootNode, opacity: 1, depth: 0)
@@ -53,6 +55,11 @@ private struct GLBWriter {
             document[key] = values
         }
         var extensionsUsed: [String] = []
+        if usesTextureTransform {
+            extensionsUsed.append("KHR_texture_transform")
+            document["extensionsRequired"] = ["KHR_texture_transform"]
+        }
+        if usesEmissiveStrength { extensionsUsed.append("KHR_materials_emissive_strength") }
         if usesUnlit { extensionsUsed.append("KHR_materials_unlit") }
         if !lights.isEmpty {
             extensionsUsed.append("KHR_lights_punctual")
@@ -209,6 +216,7 @@ private struct GLBWriter {
         let color = [base.x, base.y, base.z, base.w]
         guard color.allSatisfy({ $0.isFinite && (0...1).contains($0) }) else { throw .malformed("Invalid base color", offset: nil) }
         var pbr: [String: Any] = ["baseColorFactor": color]
+
         pbr["baseColorTexture"] = try texture(m.diffuse, attributes: attributes)
         let metallic = m.lightingModel == .physicallyBased ? (m.metalness.color?.x ?? 1) * m.metalnessFactor : 0
         let roughness = m.lightingModel == .physicallyBased ? (m.roughness.color?.x ?? 1) * m.roughnessFactor : 1
@@ -229,8 +237,14 @@ private struct GLBWriter {
         else { emissionBase = m.emission.color?.xyz ?? .zero }
         let emission = emissionBase * m.emissionFactor * m.emission.intensity
         let emissive = [emission.x, emission.y, emission.z]
-        guard emissive.allSatisfy({ $0.isFinite && (0...1).contains($0) }) else { throw .unsupported("HDR emissive export") }
-        result["emissiveFactor"] = emissive
+        guard emissive.allSatisfy({ $0.isFinite && $0 >= 0 }) else { throw .malformed("Invalid emissive export", offset: nil) }
+        let strength = max(1, emission.x, emission.y, emission.z)
+        if strength > 1 {
+            guard m.lightingModel != .unlit else { throw .unsupported("HDR emission cannot be combined with glTF unlit") }
+            usesEmissiveStrength = true
+            result["extensions"] = ["KHR_materials_emissive_strength": ["emissiveStrength": strength]]
+        }
+        result["emissiveFactor"] = emissive.map { $0 / strength }
         result["emissiveTexture"] = try texture(m.emission, attributes: attributes)
         var normal = m.normal
         normal.intensity = 1
@@ -268,9 +282,44 @@ private struct GLBWriter {
 
     mutating func texture(_ property: MaterialProperty, attributes: [String: Int]) throws(SceneFormatError) -> [String: Any]? {
         guard case .texture(let source) = property.contents else { return nil }
-        guard property.contentsTransform == .identity, property.intensity == 1,
+        guard property.intensity == 1,
               attributes["TEXCOORD_\(property.mappingChannel)"] != nil else {
             throw .unsupported("GLB texture transform/intensity or missing UV channel")
+        }
+        let transform = property.contentsTransform
+        var expected = Matrix4x4.identity
+        expected[0,0] = transform[0,0]; expected[1,1] = transform[1,1]
+        expected[0,1] = transform[0,1]; expected[1,0] = transform[1,0]
+        expected[0,3] = transform[0,3]; expected[1,3] = transform[1,3]
+        guard transform.columnMajorElements.allSatisfy(\.isFinite), transform == expected else {
+            throw .unsupported("GLB texture transform requires an affine 2D transform")
+        }
+        var scale = [transform[0,0], transform[1,1]]
+        var rotation: Float = 0
+        if transform[0,1] != 0 || transform[1,0] != 0 {
+            // Decompose T * R * S. A reflection is carried by the second scale.
+            // Use the second column if the first scale collapses to zero.
+            let a = Double(transform[0,0]), b = Double(transform[1,0])
+            let c = Double(transform[0,1]), d = Double(transform[1,1])
+            let firstLength = hypot(a, b), secondLength = hypot(c, d)
+            let angle = firstLength > 0 ? atan2(b, a) : atan2(-c, d)
+            rotation = Float(angle)
+            scale = [Float(firstLength), Float(-sin(angle) * c + cos(angle) * d)]
+            guard scale.allSatisfy(\.isFinite) else {
+                throw .unsupported("GLB texture scale exceeds Float range")
+            }
+            // Check what the reader will reconstruct, allowing floating-point rounding
+            // independently per column so a large scale cannot hide shear on the other axis.
+            let cosine = cos(rotation), sine = sin(rotation)
+            let rebuilt = [cosine * scale[0], sine * scale[0], -sine * scale[1], cosine * scale[1]]
+            let original = [a, b, c, d]
+            for index in 0..<4 {
+                let tolerance = (index < 2 ? firstLength : secondLength) * 0.00001
+                    + Double(Float.leastNonzeroMagnitude)
+                guard abs(Double(rebuilt[index]) - original[index]) <= tolerance else {
+                    throw .unsupported("GLB texture shear")
+                }
+            }
         }
         guard let image = TextureImageLoader.load(source) else { throw .unsupported("Cannot resolve GLB texture \(source)") }
         let bufferView = view(try PNGEncoder.encode(image))
@@ -297,7 +346,16 @@ private struct GLBWriter {
                          "minFilter": minFilter, "magFilter": sampler.magnificationFilter == .linear ? 9729 : 9728])
         let index = textures.count
         textures.append(["source": imageIndex, "sampler": samplerIndex])
-        return ["index": index, "texCoord": property.mappingChannel]
+        var result: [String: Any] = ["index": index, "texCoord": property.mappingChannel]
+        if transform != .identity {
+            usesTextureTransform = true
+            result["extensions"] = ["KHR_texture_transform": [
+                "scale": scale,
+                "rotation": rotation,
+                "offset": [transform[0,3], transform[1,3]]
+            ]]
+        }
+        return result
     }
 
     func words(_ values: [UInt32]) -> [UInt8] {

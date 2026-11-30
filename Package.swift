@@ -24,6 +24,7 @@ let package = Package(
         .library(name: "SceneReality", targets: ["SceneReality"]),
         .library(name: "SceneFormats", targets: ["SceneFormats"]),
         .library(name: "SceneUSD", targets: ["SceneUSD"]),
+        .library(name: "USDKit", targets: ["USDKit"]),
         .library(name: "ScenePhysics", targets: ["ScenePhysics"]),
         .library(name: "SceneSDL", targets: ["SceneSDL"]),
         .executable(name: "scene-convert", targets: ["scene-convert"]),
@@ -71,16 +72,25 @@ let package = Package(
         // OpenUSD: .usda, .usdc and .usdz.
         .target(
             name: "SceneUSD",
-            dependencies: ["SceneCore", "SceneGraph", "SceneReality", "SceneFormats"],
+            dependencies: [
+                "SceneCore", "SceneGraph", "SceneReality", "SceneFormats",
+                .product(name: "BinaryParsing", package: "swift-binary-parsing"),
+            ],
             swiftSettings: swiftSettings
         ),
-        // Rigid body physics over Box3D, on Linux for now.
+        // A stand-in for Apple's USDKit framework (USDLayer, USDStage, USDPrim) on platforms without it: a stub API
+        // surface. The target is empty on Apple platforms, where `import USDKit` is Apple's framework.
+        .target(
+            name: "USDKit",
+            swiftSettings: swiftSettings
+        ),
+        // Rigid body physics over Box3D, on Linux and macOS.
         .target(
             name: "ScenePhysics",
             dependencies: [
                 "SceneCore",
                 "SceneGraph",
-                .target(name: "CBox3D", condition: .when(platforms: [.linux])),
+                .target(name: "CBox3D", condition: .when(platforms: [.linux, .macOS])),
             ],
             swiftSettings: swiftSettings
         ),
@@ -130,8 +140,19 @@ let package = Package(
         ),
         .testTarget(
             name: "SceneUSDTests",
-            dependencies: ["SceneUSD", "SceneFormats"],
+            dependencies: [
+                "SceneUSD",
+                "SceneFormats",
+                // Renders imported USD through the OpenGL backend, for comparison with SceneKit's own USD import.
+                "SceneSDL",
+                .product(name: "SDL3Swift", package: "SDL"),
+            ],
             resources: [.copy("Fixtures")],
+            swiftSettings: swiftSettings
+        ),
+        .testTarget(
+            name: "USDKitTests",
+            dependencies: ["USDKit"],
             swiftSettings: swiftSettings
         ),
         .testTarget(

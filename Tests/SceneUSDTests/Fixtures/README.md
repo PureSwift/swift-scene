@@ -22,3 +22,103 @@ triangle and a bound constant Preview Surface shader with diffuse color (0.25, 0
 0.75), metallic 0.5 and roughness 0.25. `UsdShade.MaterialBindingAPI.Apply` authors
 the usual `prepend apiSchemas` metadata. Tests load it and round-trip through USDZ;
 running tests does not require OpenUSD.
+
+# Cyber Warrior Buster
+
+`Cyber_Warrior_Buster_.usdz` was supplied by the repository owner on 2026-11-29,
+who stated that they own the asset and requested its inclusion for testing.
+The original file is retained unchanged (33,327,115 bytes).
+SHA-256: `deb936cdb3195e29b966e3734a89288a74a77f320272400b88a22911823b090f`.
+
+The package contains `model.6_exhfyx.usdc` (29,093,504 bytes) and
+`extracted_image_0.png` (4,233,301 bytes). Independent inspection with OpenUSD
+26.11 found one mesh, 505,270 points, 841,998 faces, a diffuse texture and a
+Preview Surface material, with Y-up and metres as the stage conventions.
+
+Tests verify exact extracted payload preservation, entry order and alignment after
+repackaging. On macOS, SceneKit renders the original and repackaged archives and
+compares pixels under the same camera and lighting. ZIP metadata is normalized;
+whole-archive byte identity is not required. No external OpenUSD runtime is used
+by the tests.
+
+The pure-Swift import (`USDSceneDecoder`, reading the Crate layer natively) is checked
+against values printed by `cyber-warrior-reference.py`, which uses OpenUSD's Python
+bindings: the `UsdGeom.BBoxCache` world bound, double-precision sums of every
+face-vertex corner's position and `st`, and the exact point, normal, `st` (stored as
+1 − v, since USD's `st` is bottom-origin) and tangent at five corners spread through
+the mesh. The test also checks identity stage and mesh transforms, one submesh, and
+the Preview Surface material: a decoded 2048×2048 diffuse texture with repeat wrapping
+and linear filtering, metallic 0, roughness 1, no emission, double-sided.
+
+On macOS, `CyberWarriorRenderTests` renders the asset with SceneKit, which reads the
+original USDZ with Apple's own USD importer, and with the pure-Swift import through the
+SDL/OpenGL backend, under the same camera, directional light (800) and ambient light
+(200), at 600×800 with four-sample antialiasing:
+
+- **Geometry:** unlit white silhouettes in both renderers must overlap with
+  intersection-over-union above 0.98 (measured 0.992).
+- **Texture, UVs, normals and colour space:** with both renderers shading the imported
+  texture as Lambert, mean absolute RGB error over the shared silhouette must be below
+  6 on a 0–255 scale (measured 2.58), as in the SCN comparison fixtures. Replacing the
+  texture with white, or flipping its v coordinate, must exceed that threshold.
+- **Preview Surface:** the material as imported must stay below 15 (measured 12.7).
+  The OpenGL backend approximates physically based shading and renders dark values
+  brighter than SceneKit, mostly in red on the blue armour, so this bound guards
+  against regressions; it does not establish physically based shading parity.
+
+The SceneKit references are rendered at test time, not committed. The render tests skip
+without a display unless `SCENE_REQUIRE_RENDER_TESTS=1`.
+
+# Arcade cruiser (GLB and USDZ)
+
+`arcade-cruiser.glb` and `arcade-cruiser.usdz` are the same model, exported by Meshy AI
+(image-to-3D with texture) in both formats and supplied by the repository owner on
+2026-11-30 as test assets. They are the original files, renamed from
+`Meshy_AI_arcade_cruiser_20261130_image-to-3d-texture.{glb,usdz}`.
+
+| File | Bytes | SHA-256 |
+| --- | --- | --- |
+| `arcade-cruiser.glb` | 8,388,824 | `0de3ae3f149198ce76bd104155c5f0fa6639096ffbc6bea51a95ebbc78caeef7` |
+| `arcade-cruiser.usdz` | 8,046,857 | `1fb4d787548f2fa2f895378e8b1e565ab4af5b462faaa0779f5c97f25092e058` |
+
+`arcade-cruiser-compare.py` reads the GLB accessors directly and the USD stage through
+OpenUSD 26.11 (`pxr`). Both are Y-up in metres with identity transforms and 19,840
+triangles. All 59,520 face-vertex corners, in authored order, have bit-identical positions
+and normals, and UVs equal once glTF's top-origin v is flipped. The GLB indexes 16,126
+vertices and the USD mesh 16,130 points; both hold 10,643 distinct positions. The USD mesh
+also authors `primvars:tangents`; the GLB has none. The base colour JPEG and the normal
+map PNG are byte-identical in both packages, the normal map decoded with standard
+positive-Y scale (2, 2, 2, 1) and bias (−1, −1, −1, 1). The GLB packs metallic (blue) and
+roughness (green) into one RGB PNG; the USDZ has separate 8-bit grayscale metallic and
+roughness PNGs, connected through `outputs:r` with no authored color space. The GLB samples
+every texture with `LINEAR_MIPMAP_LINEAR`; the USDZ authors `linearMipmapLinear` for base
+colour and normal, and plain `linear` for metallic and roughness.
+
+`ArcadeCruiserTests` imports each file with this package's own decoders and requires the
+same object: identical corner positions, normals and bounds, UVs within 1e-6, one
+physically based, double-sided material with equal factors, equal base colour and normal
+map properties (image, sampler, intensity, placement), and a USD metallic-roughness image
+whose green and blue channels equal the GLB's on every pixel. The only difference allowed is
+the mip filter the files themselves author for metallic and roughness.
+
+`USDNormalConventionRenderTests` renders two quads with normal maps tilted toward
+tangent-space +Y and −Y, lit from above, with SceneKit (reading the USDZ with Apple's own
+importer) and with the OpenGL backend, with and without authored tangents and after GLB
+conversion. All must light the +Y quad, which faces the image's top.
+
+# Crate scalar values
+
+`scalar-values.usdc` is an original small fixture generated by OpenUSD 26.11 using
+`generate-crate-values.py`, with Crate version 0.8.0 requested explicitly. It covers
+scalar metadata, strings, tokens, asset paths, full-width signed/unsigned 64-bit
+integers, floating-point numbers, inline/out-of-line vectors and matrices, and
+half/float/double quaternions with distinct real and imaginary components. It also
+contains compressed signed/unsigned indices, small integer arrays, point vectors,
+token arrays and empty arrays, plus compressed half/float/double arrays in both
+integer and lookup-table modes, and compressed 64-bit integer arrays.
+`structure-values.usdc` covers metadata dictionaries, connections and relationship targets, and
+`variants-values.usdc` a variant set. `variant-model.usdc` and `variant-root.usdc` (packaged side by
+side) cover a referenced variant set whose selection is overridden by the referencing prim. The `compose-*.usdc` files
+are packaged by the tests as `compose-root.usdc`, `lib/compose-model.usdc` and `over/compose-over.usdc`; they
+cover a sublayer override, a reference, a payload, a class prim, and prepended and explicit targets. Tests decode its
+field values with the pure-Swift reader; no OpenUSD installation is needed to run them.

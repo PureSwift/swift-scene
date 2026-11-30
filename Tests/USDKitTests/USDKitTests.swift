@@ -1,0 +1,137 @@
+#if !canImport(Darwin)
+
+import Foundation
+import Testing
+import USDKit
+
+@Suite struct USDKitTests {
+    // MARK: Vocabulary types work
+
+    @Test func tokensSplitNamespaces() {
+        let token: USDToken = "xformOp:translate"
+        #expect(token.namespaceComponents == ["xformOp", "translate"])
+        #expect(token.strippingLeadingNamespace() == "translate")
+        #expect(token.strippingNamespacePrefix("xformOp") == "translate")
+        #expect(token.strippingNamespacePrefix("primvars") == token)
+        #expect(USDToken("Mesh").strippingLeadingNamespace() == "Mesh")
+        #expect(USDToken.isValidIdentifier("myPrim", namespaced: false))
+        #expect(USDToken.isValidIdentifier("xformOp:translate", namespaced: true))
+        #expect(!USDToken.isValidIdentifier("xformOp:translate", namespaced: false))
+        #expect(!USDToken.isValidIdentifier("1a", namespaced: false))
+        #expect(!USDToken.isValidIdentifier("", namespaced: true))
+    }
+
+    @Test func pathsAddressPrimsPropertiesAndVariants() throws {
+        let prim: USDLayer.Path = "/World/Character"
+        let property = prim.appending(property: "visibility")
+        let variant = prim.appending(variantSet: "costume", variant: "armor")
+        #expect(property.description == "/World/Character.visibility")
+        #expect(property.kind == .property)
+        #expect(property.primPath == prim)
+        #expect(property.parent == prim)
+        #expect(prim.kind == .prim)
+        #expect(prim.parent == "/World")
+        #expect(USDLayer.Path("/World").parent == .absoluteRoot)
+        #expect(USDLayer.Path.absoluteRoot.parent == nil)
+        #expect(USDLayer.Path.absoluteRoot.kind == .absoluteRoot)
+        #expect(USDLayer.Path.empty.kind == .empty)
+        #expect(variant.kind == .primVariantSelection)
+        #expect(variant.parent == prim)
+        #expect(variant.appending(child: "Hat").strippingAllVariantSelections() == "/World/Character/Hat")
+        #expect(USDLayer.Path.absoluteRoot.appending(child: "World") == "/World")
+        #expect(prim.ancestors == ["/World", .absoluteRoot])
+        #expect(prim.isRootPrim == false && USDLayer.Path("/World").isRootPrim)
+        #expect(prim.appending(property: "xformOp:translate").isNamespacedProperty)
+        #expect(!property.isNamespacedProperty)
+        #expect(property.hasPrefix(prim) && prim.hasPrefix("/World") && !prim.hasPrefix("/Wor"))
+        #expect(prim.commonPrefix(with: "/World/Prop") == "/World")
+        #expect(prim.commonPrefix(with: "/Other") == .absoluteRoot)
+        #expect(USDLayer.Path(validating: "World") == nil)
+        #expect(USDLayer.Path(validating: "/has space") == nil)
+        #expect(USDLayer.Path(validating: "/World/Prop")?.description == "/World/Prop")
+    }
+
+    @Test func valuesWrapAndUnwrapTypes() {
+        let float = USDValue(Float(3.5))
+        #expect(float.value(as: Float.self) == 3.5)
+        #expect(float.value(as: Double.self) == nil)
+        #expect(float.isHolding(Float.self) && !float.isHolding(String.self))
+        #expect(!float.isArray && !float.isEmpty)
+        #expect(USDValue().isEmpty)
+        #expect(USDValue([Int32(1), 2]).isArray)
+        let vector = USDValue.Vec3d(1, 2, 3)
+        #expect(USDValue(vector).value(as: USDValue.Vec3d.self) == vector)
+        #expect(vector[2] == 3)
+        #expect(USDValue.Matrix4d()[3, 3] == 1 && USDValue.Matrix4d()[0, 1] == 0)
+    }
+
+    @Test func timeCodesOrderDefaultFirst() {
+        let codes: [USDStage.TimeCode] = [24, .default, USDStage.TimeCode(preTime: Double(24)), 0]
+        #expect(codes.sorted() == [.default, 0, USDStage.TimeCode(preTime: Double(24)), 24])
+        #expect(USDStage.TimeCode.default.value == nil)
+        #expect(USDStage.TimeCode(preTime: Double(1)).isPreTime)
+        #expect(USDStage.TimeCode(USDLayer.TimeCode(2)) == 2)
+        #expect(USDLayer.TimeCode.default.value == 0)
+    }
+
+    @Test func valueTypesKnowArraysAndRoles() {
+        typealias Type = USDPrim.Attribute.ValueType
+        #expect(Type.float3.array.name == "float3[]")
+        #expect(Type.float3.array.scalar == .float3)
+        #expect(Type.float3.scalar == .float3)
+        #expect(Type.point3f.role == "Point")
+        #expect(Type.color3f.array.role == "Color")
+        #expect(Type.float3.role == "")
+        #expect(Type.type(named: "token") == .token)
+        #expect(Type.int32.name == "int" && Type.invalid.name == "")
+    }
+
+    @Test func optionSetsComposeByArrayLiteral() {
+        let layerOptions: USDLayer.OpenOptions = [.createNew]
+        #expect(layerOptions.contains(.createNew))
+        let stageOptions: USDStage.OpenOptions = [.createNew, .loadRule(.none)]
+        #expect(stageOptions.createsNew && stageOptions.loadRule == USDStage.InitialLoadRule.none)
+        let export: USDStage.ExportOptions = [.preferSmallMeshFiles, .preferSmallTextureFiles(quality: .medium)]
+        #expect(export.prefersSmallMeshFiles && export.textureQuality == .medium)
+    }
+
+    // MARK: Everything else is a stub
+
+    @Test func openingAndAuthoringThrowUnimplemented() {
+        let url = URL(fileURLWithPath: "/tmp/none.usda")
+        #expect(throws: USDKitError.unimplemented("USDStage.open(_:loadingPayloads:)")) { try USDStage.open(url) }
+        #expect(throws: USDKitError.self) { try USDStage(string: "#usda 1.0") }
+        #expect(throws: USDKitError.self) { try USDLayer.open("/tmp/none.usda") }
+        #expect(throws: USDKitError.self) { try USDLayer(displayName: "Scratch") }
+        let stage = USDStage(displayName: "Memory")
+        #expect(throws: USDKitError.self) { try stage.save() }
+        #expect(throws: USDKitError.self) { try stage.exportFlattened(to: url) }
+        #expect(throws: USDKitError.self) { try stage.exportPackage(options: []) }
+        #expect(throws: USDKitError.self) { try stage.pseudoRoot.references.clear() }
+        #expect(throws: USDKitError.self) { try stage.pseudoRoot.variantSets.add("look") }
+    }
+
+    @Test func handlesAreInvalidAndQueriesAreEmpty() {
+        let stage = USDStage(displayName: "Memory")
+        let prim = stage.definePrim(at: "/World/Box", type: "Mesh")
+        #expect(!prim.isValid && prim.path == "/World/Box" && prim.primPath == prim.path)
+        #expect(!stage.prim(at: "/World").isValid)
+        #expect(stage.pseudoRoot.path == .absoluteRoot)
+        #expect(stage.descendants.isEmpty && stage.allDescendants.isEmpty)
+        #expect(stage.defaultPrim == nil && !stage.hasDefaultPrim)
+        #expect(prim.children.isEmpty && prim.attributes.isEmpty && prim.properties.isEmpty)
+        #expect(prim.descendants(where: [.isModel, !.isActive]).isEmpty)
+        let attribute = prim.makeAttribute(named: "size", as: .float3)
+        #expect(!attribute.isValid && attribute.name == "size" && attribute.path == "/World/Box.size")
+        #expect(attribute.typeName == .invalid && attribute.value(at: .default) as Float? == nil)
+        #expect(!attribute.setValue(Float(1), at: .default))
+        #expect(prim["size", as: Float.self] == nil)
+        #expect(!prim.relationship(named: "look").isValid && prim.relationship(named: "look").targets.isEmpty)
+        #expect(prim.attribute(named: "size").prim.path == prim.path)
+        #expect(prim.transformOperations.isEmpty && prim.transform(at: .default) == nil)
+        #expect(USDLayer.find(identifier: "x") == nil)
+        #expect(USDPrim.Spec(parentLayer: stage.rootLayer, name: "World", specifier: .def) == nil)
+    }
+}
+
+#endif

@@ -2,10 +2,11 @@ import SceneCore
 import SceneFormats
 
 /// Resolves direct bindings to Preview Surface constants and packaged color textures.
-/// No arbitrary shader evaluation, external asset loading or composition is performed.
+/// External image assets use an explicit resolver; no arbitrary shader evaluation or composition is performed.
 struct USDMaterialReader {
     let stage: USDStage
     let archive: USDZArchive?
+    var resourceLoader: SceneResourceLoader? = nil
 
     func binding(on prim: USDPrim, inherited: MaterialDescriptor?) throws(SceneFormatError) -> MaterialDescriptor? {
         for property in prim.properties where property.name.hasPrefix("material:binding") {
@@ -111,16 +112,23 @@ struct USDMaterialReader {
             result.emission = .color(SIMD4(0,0,0,1))
         } else if ior != 1.5 { throw .unsupported("USD nondefault index of refraction") }
         result.alphaMode = threshold > 0 ? .mask(cutoff: threshold) : (opacity < 1 ? .blend : .opaque)
+        let unlitTexture = result.lightingModel == .unlit && shader[property: "inputs:emissiveColor.connect"] != nil
+        if unlitTexture {
+            let texture = try self.texture(shader, slot: .unlit, opacity: opacity)
+            result.diffuse = texture.property
+            result.diffuseFactor = texture.factor
+            if texture.usesAlpha, threshold == 0 { result.alphaMode = .blend }
+        }
         if shader[property: "inputs:diffuseColor.connect"] != nil {
             guard ior == 1.5 else { throw .unsupported("USD textured material IOR") }
             let texture = try self.texture(shader, slot: .diffuse, opacity: opacity)
             result.diffuse = texture.property
             result.diffuseFactor = texture.factor
             if texture.usesAlpha, threshold == 0 { result.alphaMode = .blend }
-        } else if shader[property: "inputs:opacity.connect"] != nil {
+        } else if !unlitTexture, shader[property: "inputs:opacity.connect"] != nil {
             throw .unsupported("USD opacity texture requires a shared diffuse texture")
         }
-        if shader[property: "inputs:emissiveColor.connect"] != nil {
+        if !unlitTexture, shader[property: "inputs:emissiveColor.connect"] != nil {
             guard ior == 1.5 else { throw .unsupported("USD textured material IOR") }
             let texture = try self.texture(shader, slot: .emission)
             result.emission = texture.property
@@ -128,11 +136,24 @@ struct USDMaterialReader {
         }
         if shader[property: "inputs:metallic.connect"] != nil || shader[property: "inputs:roughness.connect"] != nil {
             guard ior == 1.5 else { throw .unsupported("USD textured material IOR") }
-            let packed = try self.texture(shader, slot: .metallicRoughness)
-            result.metalness = packed.property
-            result.roughness = packed.property
-            result.metalnessFactor = packed.factor.z
-            result.roughnessFactor = packed.factor.y
+            guard let metallic = try USDRead.attribute(shader, "inputs:metallic.connect", types: ["float"]),
+                  shader[property: "inputs:roughness.connect"] != nil else {
+                throw .unsupported("USD metallic and roughness textures must both be connected")
+            }
+            if try target(metallic).hasSuffix(".outputs:b") {
+                let packed = try self.texture(shader, slot: .metallicRoughness)
+                result.metalness = packed.property
+                result.roughness = packed.property
+                result.metalnessFactor = packed.factor.z
+                result.roughnessFactor = packed.factor.y
+            } else {
+                let metal = try self.texture(shader, slot: .metallic), rough = try self.texture(shader, slot: .roughness)
+                let packed = try packMetallicRoughness(metallic: metal.property, roughness: rough.property)
+                result.metalness = packed
+                result.roughness = packed
+                result.metalnessFactor = metal.factor.x
+                result.roughnessFactor = rough.factor.x
+            }
         }
         if shader[property: "inputs:normal.connect"] != nil {
             guard ior == 1.5 else { throw .unsupported("USD textured material IOR") }
@@ -142,6 +163,7 @@ struct USDMaterialReader {
             guard ior == 1.5 else { throw .unsupported("USD textured material IOR") }
             result.ambientOcclusion = try self.texture(shader, slot: .occlusion).property
         }
+
         return result
     }
 }

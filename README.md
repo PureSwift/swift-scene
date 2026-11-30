@@ -32,8 +32,9 @@ side by side. Codecs read files into scenes, physics moves `EntityStore` transfo
 | `SceneGraph` | `Scene`, `Node`, `Geometry` and the built-in primitives, `QuadricSurface` (QuickDraw 3D's ellipsoids, cones, cylinders, disks and tori), `NURBSPatch` and `NURBSCurve`, `Material`, `Light`, `Camera`, `Action`, `Transaction`, `SceneRenderer`, `@NodeBuilder` |
 | `SceneReality` | The ECS surface: `World`, `Entity`, `Component`, `System` *(planned)* |
 | `SceneFormats` | `ThreeDMFDecoder`: QuickDraw 3D metafiles, binary (either byte order, parsed with [apple/swift-binary-parsing](https://github.com/apple/swift-binary-parsing)) and text, ported from Quesa — geometry, attributes, textures, lights, cameras, view hints and styles; `WavefrontOBJDecoder` and `MTLDecoder`: Wavefront OBJ and material libraries; `PNGDecoder` (over [PureSwift/swift-png](https://github.com/PureSwift/swift-png)) and `TextureImageLoader` for PNG/JPEG textures via [PureSwift/swift-jpeg](https://github.com/PureSwift/swift-jpeg); `GLTFDecoder` for glTF/GLB with animation and CPU skinning, `ColladaDecoder`, `SCNArchiveDecoder`, and `SceneAssetFile` for local resources and dependency tracking |
-| `SceneUSD` | Pure-Swift USDZ I/O, static USDA parsing, polygon mesh/transform import and static triangle export; USDC and composition remain planned |
-| `ScenePhysics` | `PhysicsWorld`, `PhysicsBody`, `PhysicsShape` (spheres, capsules, boxes, convex hulls, triangle meshes) and joints (hinge, slider, ball and socket, distance, weld) over [Box3D](https://github.com/erincatto/box3d); `PhysicsBodyComponent` keeps `EntityStore` transforms in step, and `Scene.physicsWorld` and `Node.makePhysicsBody` give SceneGraph SceneKit's physics; on Linux for now |
+| `SceneUSD` | Pure-Swift USDZ I/O, static USDA parsing, polygon mesh/transform import and static triangle export; USDC import, and composition of sublayers, variants, references and payloads; inherits, specializes and time samples remain planned |
+| `USDKit` | A stub of Apple's USDKit (`USDLayer`, `USDStage`, `USDPrim`, `USDToken`, `USDValue`) for platforms without it; empty on Apple platforms, where `import USDKit` is Apple's framework |
+| `ScenePhysics` | `PhysicsWorld`, `PhysicsBody`, `PhysicsShape` (spheres, capsules, boxes, convex hulls, triangle meshes) and joints (hinge, slider, ball and socket, distance, weld) over [Box3D](https://github.com/erincatto/box3d); `PhysicsBodyComponent` keeps `EntityStore` transforms in step, and `Scene.physicsWorld` and `Node.makePhysicsBody` give SceneGraph SceneKit's physics; on Linux and macOS |
 | `SceneSDL` | `SDLRenderBackend`: an SDL3 window with an OpenGL 3.3 Core / ES 3.0 context, and `OpenGLRenderer`, which draws `SceneCore` frames in any current GL context |
 
 ## Building
@@ -52,7 +53,7 @@ Swift 6 on Linux (developed on Debian 13) or macOS 15 and later. System librarie
   export PKG_CONFIG_PATH=$HOME/.local/lib/pkgconfig
   ```
 
-  On Apple platforms `ScenePhysics` doesn't link Box3D yet, and builds empty.
+  On macOS the same CMake build works (`brew install cmake pkg-config`); on other Apple platforms `ScenePhysics` doesn't link Box3D yet, and builds empty.
 
 ```sh
 swift build
@@ -142,7 +143,7 @@ pose while skinning continues; `scene.isPaused` pauses updates. CPU skinning pri
 throughput. The GL renderer uses approximate metallic-roughness lighting; environment IBL belongs to Phase 5.
 
 The readers are bounded implementations, not complete replacements for every vendor extension: required glTF
-extensions other than `KHR_materials_unlit` and `KHR_lights_punctual` (including compressed geometry), additional joint sets and texture channels beyond UV1 are rejected.
+extensions other than `KHR_materials_unlit`, `KHR_materials_emissive_strength`, `KHR_texture_transform` and `KHR_lights_punctual` (including compressed geometry), additional joint sets and texture channels beyond UV1 are rejected.
 Collada controllers, polygon holes and skew transforms are rejected; Collada animation is not imported. SCN
 skinners/morphers, custom geometry classes, embedded platform image objects, constraints, actions and effects are
 not reconstructed. SCN procedural tessellation uses SceneGraph defaults. The retained transform representation
@@ -178,6 +179,17 @@ GLB export captures the current visible pose, hierarchy (including pivots), name
 submeshes, opacity and materials. PNG/JPEG textures are embedded as lossless PNG images using
 PureSwift/swift-png. Supported inputs include UV0/UV1, normal/occlusion/emissive maps, packed shared
 metallic-roughness maps, samplers, alpha modes, PBR factors and `KHR_materials_unlit`.
+Independent scale/rotation/offset on UV0 or UV1 uses `KHR_texture_transform` for diffuse, emission, normal,
+occlusion and packed metallic/roughness maps, including negative and zero scales.
+GLB output declares the extension required, since no fallback UV set is authored. Import honors
+the extension's coordinate override and rotation in radians, applied after scale and before offset.
+GLB export preserves rotations and reflections, including zero scales; shear and projective transforms are rejected.
+
+HDR emission uses `KHR_materials_emissive_strength`: export normalizes the core emissive RGB
+factor and stores its peak as strength; import restores HDR constants or texture multipliers.
+This preserves HDR emission during USDZ-to-GLB conversion. Strength defaults to 1 and must be
+finite and nonnegative; the extension cannot be combined with `KHR_materials_unlit`.
+
 Legacy Phong/Blinn/Lambert materials are approximated as fully rough, nonmetallic PBR surfaces;
 their ambient and specular terms are not retained. Sampler anisotropy is not serialized.
 
@@ -198,7 +210,7 @@ mapping and produce errors. `--geometry-only` explicitly omits all cameras and l
 necessary for 3DMF export of scenes containing them.
 
 Animation tracks, physics and GLB backgrounds are not exported. Unsupported vertex streams, separate transparency maps,
-independent metallic/roughness textures, texture transforms/intensities, HDR emissive colors,
+independent metallic/roughness textures, unsupported texture transforms/intensities,
 front-face culling, custom blend/depth state and unresolved textures produce errors.
 Hidden branches are omitted. Skin/morph meshes are exported at their current evaluated pose.
 Binary 3DMF output uses the stricter color-material subset
@@ -309,14 +321,14 @@ let points = world?[property: "points"]?.value
 The stage retains prim and property order, declared type names, custom/variability qualifiers,
 metadata, typed dictionaries, arrays, tuples, relationship targets, asset paths and value blocks.
 `USDValue.number` preserves numeric spelling rather than converting integers through floating point.
-One explicit, prepend or append `apiSchemas` list per prim is accepted and normalized to its
-authored token order for the standalone layer; this does not implement composition across layers.
+`apiSchemas` lists (explicit, prepend or append) are normalized to their authored token order, and lists
+from several layers or arcs are united, strongest first.
 This is a syntax model: it does not validate schema-specific attribute types, apply schema defaults,
 resolve assets or evaluate transforms. Traversal includes inactive authored definitions.
 
 The current subset requires ASCII prim/property identifiers, supports UTF-8 strings and asset paths,
-and limits combined hierarchy/value nesting to 32 levels. Composition arcs, overrides/classes,
-variants, general list operations, non-shading connections, time samples, triple-delimited asset paths and uncommon
+and limits combined hierarchy/value nesting to 32 levels. Inherits, specializes, general list
+operations other than prepend/append/add on `apiSchemas`, `references` and `payload`, non-shading connections, time samples, triple-delimited asset paths and uncommon
 string escapes throw errors. A mesh fixture serialized by OpenUSD 26.11, malformed input tests,
 truncation tests and byte-mutation tests exercise the parser without a native USD dependency.
 
@@ -328,7 +340,7 @@ let glb = try GLBEncoder().encodeScene(scene)
 // decodeScene(bytes) also detects USDA or a USDZ package containing USDA.
 ```
 
-Import supports Xform/Scope hierarchies and polygon meshes with `subdivisionScheme = "none"`,
+Import supports Xform/Scope hierarchies, static cameras and polygon meshes with `subdivisionScheme = "none"`,
 including concave faces, hole indices, handedness, double-sided surfaces, normals and `primvars:st`.
 Vertex streams are expanded across triangle corners to preserve normal/UV seams. Constant, uniform,
 vertex, varying and face-varying interpolation are supported, along with indexed UVs. Missing normals
@@ -350,8 +362,94 @@ inputs throw; `geometryOnly: true` discards shading in favor of default material
 Subdivision, other primvars, inherited primvars, skeletal deformation,
 non-default purposes and unsupported prim types throw. Both tools register the USD decoder and retain
 their import options across reloads. Viewer cameras and lights remain outside the USD unit/axis transform.
-Only the source file/package is watched; external USD references and external texture loading are unsupported.
-USDC, composition and general shading network evaluation remain unimplemented.
+Standalone USD image dependencies are watched for changes; USDZ watches its package. Layers composed from files are tracked as dependencies too.
+`USDCFile` provides pure-Swift structural inspection of Crate versions 0.4–0.8:
+bootstrap/version checks, bounded section-directory reads, LZ4 token decoding and
+string-table resolution. Token decompression defaults to a 64 MiB limit. The reader
+uses Apple’s `swift-binary-parsing` (`ParserSpan` and checked little-endian integer
+initializers), without native struct casts or OpenUSD dependencies.
+The Cyber Warrior fixture exercises its 0.8.0 section directory and 79-token table.
+The binary layout is referenced against [OpenUSD v26.11](https://github.com/PixarAnimationStudios/OpenUSD/blob/v26.11/pxr/usd/sdf/crateFile.cpp).
+
+`USDCFieldTables` decodes compressed 32-bit integer streams, field token indices,
+64-bit encoded value references and terminated field-set index streams. The Cyber
+Warrior fixture contains 58 field records and 119 field-set indices. Limits bound
+decompression and table sizes; malformed indices and unterminated sets are rejected.
+
+`USDCSpecTables` reconstructs ordinary prim and namespaced property paths, validates
+path jumps and duplicate records, and resolves spec kinds and field-set references.
+Cyber Warrior’s 37 paths and 37 specs are covered by the fixture test. Variant,
+target and mapper paths remain unsupported.
+
+`USDCValueReader` decodes scalar booleans, integers, half/float/double values,
+strings, tokens, asset paths, 2–4 component vectors, enum metadata and value blocks.
+Inline and out-of-line values are tested against an independent OpenUSD fixture,
+including exact 64-bit integer values. Nonfinite numbers, invalid offsets and
+unsupported flags produce errors. Matrix2d/3d/4d values preserve USD row order,
+including compact inline diagonals. Quatd/quatf/quath values are reordered from
+Crate storage into USD’s real-first tuple convention. Uncompressed numeric, vector,
+matrix, quaternion, string, token and asset arrays are supported, as are compressed
+32/64-bit integer arrays and compressed half/float/double arrays (integer and lookup-table modes). Array decoding defaults to a four-million-element limit and
+checks payload bounds before constructing values. Cyber Warrior’s 841,998 triangle
+face counts exercise the compressed path.
+
+Token/path vectors and token/path list operations are decoded as if applied to an empty
+weaker list, and metadata dictionaries (`customData`, `assetInfo`) keep their entries' declared
+types. Variant-selection and relationship-target path syntax is read. `USDStage(crate:)` assembles prims, properties, relationships, shading
+connections and metadata from a single Crate layer, and `USDSceneDecoder` imports it,
+including USDZ packages whose default layer is Crate. Inherits, specializes and time
+samples are rejected, as are fields whose value type is not decoded.
+
+### USDKit
+
+The `USDKit` module declares the API surface of Apple's USDKit framework (documented for macOS) for
+platforms that don't ship it, so code written against USDKit can compile elsewhere. It is a **stub**:
+- Working: `USDToken` (namespaces and identifier checks), `USDLayer.Path` (building, parents, prefixes, variant
+  stripping), `USDLayer.AssetPath`, both `TimeCode` types, `USDValue` and the vector and matrix value types,
+  `USDPrim.Attribute.ValueType` (names, arrays, roles), `USDPrim.Predicate`, and the option sets.
+- Throwing `USDKitError.unimplemented`: everything that would open, parse, compose, author, save or export: `USDStage.open`,
+  `USDStage(string:)`, `USDLayer.open`, `save`, `exportFlattened`, `exportPackage`, and the reference, payload and
+  variant authoring calls.
+- Invalid or empty: handles and queries that can't throw return invalid handles (`isValid == false`) and empty collections, as
+  USDKit does for a missing object. A stage can be created in memory, but holds no prims.
+
+Not yet declared: `FilePath` overloads (they need swift-system), `USDPrim.Spec`'s property surface beyond names and
+children, change notices, `USDStage.Object`, `USDPlayer` and `USDStageComponent` (RealityKit), and relative path
+conversion. The `SpecType`, `ListPosition` and `PathExpression` cases follow USD, not Apple's documentation, and are
+unverified. The module defines `USDStage`, `USDPrim` and `USDLayer` types of its own, so a file that imports both
+`USDKit` and `SceneUSD` must qualify the names. `SceneUSD` holds the pure-Swift reader and composer a real
+implementation would sit on.
+
+### Composition
+
+`USDStage` composes a root layer with its sublayers, variants, references and payloads (LIVRPS's L, V, R and P)
+into a static stage. Layers are USDA or Crate and are found through the package (USDZ) or the resource
+loader (files), by asset paths relative to the layer that authors them; absolute paths, URLs and paths that
+leave the package are rejected, as are cycles and fan-out beyond 2,000,000 prims or 256 layers.
+Stronger opinions win per field: the layer stack (root layer, then its sublayers in order), then
+variants, then references, then payloads, applied at each prim and recursively inside what it brings in. Children merge by name, properties by name with their metadata merged key by key,
+`customData` and other dictionaries entry by entry. `over` specs apply but do not create prims, and
+`class` prims are left out. References take a prim path or the layer's `defaultPrim`, or point into the same
+layer; relationship and connection targets are mapped into the referencing prim's namespace, and a target
+outside the referenced prim is rejected. Asset paths are rewritten relative to the root layer.
+Variant sets (USDA `variantSet` blocks and Crate variant specs) apply the variant their `variants`
+selection names; the strongest selection among the prim's sites wins, wherever its set is defined, so a
+referencing prim, or an `over` of a child prim, can choose a variant of a referenced layer's set. A selection
+that names no variant selects nothing. Variants may nest, and may carry their own references. Paths in a
+variant's content may be written with or without the variant selection.
+Layer offsets are ignored, since they only retime animation. Where several specs author
+references, payloads or `apiSchemas`, the lists are united, strongest first; an explicit list does not
+hide weaker ones. A connection or relationship list that prepends or appends cannot be combined with a
+weaker opinion and is rejected; an explicit one replaces it.
+Authored `primvars:tangents` (float4) are imported as tangent streams. `UsdUVTexture`
+min/mag filter tokens map to the sampler: `nearest`/`linear` magnification, and all six
+minification tokens as a minification filter plus a mip filter (`linearMipmapLinear` is linear with
+linear mipmapping, as glTF's `LINEAR_MIPMAP_LINEAR`); unauthored filters are linear without
+mipmapping. Export writes `linearMipmapLinear` for linear mipmapping and leaves the default otherwise. An unauthored or `auto` source color space resolves as OpenUSD does: sRGB for 8-bit
+images with three or four channels, raw otherwise (8-bit grayscale PNG data maps are raw; JPEG is
+treated as color). Color slots require sRGB and data slots raw. Composition and general
+shading network evaluation remain unimplemented. Cyber Warrior imports natively;
+renderer parity with Apple's USD renderer is not verified.
 Apple SwiftUsd is not a dependency.
 
 `USDSceneEncoder` exports the current visible pose to deterministic USDA or a USDZ with a
@@ -381,26 +479,48 @@ Independent linear color/alpha factors are applied through texture scale; emissi
 PNG rows retain their original orientation while mesh UV V is flipped for USD. Clamp, repeat,
 mirror and transparent-black border wrapping are supported. Linear min/mag filters and unit
 anisotropy are required; mip filtering is left to the consuming renderer. Standalone USDA
-texture output, unlit textures, secondary UVs and texture transforms remain unsupported.
+texture output and secondary UVs remain unsupported.
 USDZ import accepts these diffuse RGB/alpha and emissive RGB graphs, including PNG/JPEG package members, explicit
 sRGB color space, texture scale, zero bias, wrap modes and a direct `st` primvar reader. Image
-paths resolve relative to the default layer inside the package; no external files are opened.
+paths resolve relative to the default layer inside the package; USDZ never opens external files.
 Shared diffuse/opacity sampling is supported; emissive image alpha never controls surface opacity.
 Images shared between diffuse and emissive slots are deduplicated, while samplers and factors remain independent. Constant opacity ignores image alpha, and missing
 UVs, missing/corrupt images, unsupported color spaces or other graph structures produce errors.
-Standalone USDA texture loading and additional texture slots remain unsupported.
+Standalone USDA image loading is available through an explicit resource loader or the file registrations described below.
+
+Independent UV0 texture scale and offset round-trip through `UsdTransform2d` for diffuse, emission,
+normal, occlusion and packed metallic/roughness maps. Negative and zero
+scales are supported; the exporter conjugates the transform by the UV V flip so sampling stays
+consistent. Import restores `MaterialProperty.contentsTransform`. Rotation, shear, projective
+transforms remain unsupported. GLB preserves these transforms with `KHR_texture_transform`, including its UV-origin convention.
+The OpenGL renderer applies independent texture transforms to diffuse, emission, normal, occlusion,
+and packed metallic/roughness maps on UV0 or UV1. Normal-map placement preserves the mesh tangent frame.
+
+Unlit diffuse textures round-trip through USDZ using the emission-only Preview Surface
+approximation (zero diffuse, IOR 1). RGB connects to emission; blended and masked materials
+connect the same texture alpha to opacity. Color factors, diffuse intensity and inherited
+node opacity are preserved without modifying source pixels. Opaque import clears unused
+image alpha. Additional emission, normal/occlusion maps and other unlit texture combinations
+remain unsupported. Import recognizes this restricted graph and restores an unlit material,
+including `KHR_materials_unlit` when subsequently exported to GLB.
 
 Packed metallic/roughness maps also round-trip through USDZ: roughness uses green, metallic
 uses blue, and both connections share one `UsdUVTexture` in raw color space. Their independent
 factors are stored in the corresponding scale channels. Export requires a physically based
 material with identical metalness/roughness texture properties, including sampler and UV settings.
-Separate maps, single connected channels, different channel packing and sRGB data maps are rejected.
+Import also accepts separate metallic and roughness maps, each connected through `outputs:r`:
+it packs them into one image (roughness in green, metallic in blue), which requires equal sizes and
+identical sampling and UVs; export writes the packed form. Single connected channels, other channel
+packing and sRGB data maps are rejected.
 The packed image may share storage with color textures while each shader retains its own color space.
 
 Tangent-space normal maps also round-trip through USDZ using raw RGB, signed scale/bias and
-uniform nonnegative XY strength. Export negates tangent-space Y to compensate for the mesh UV V
-flip. Import accepts that encoding or standard positive-Y USD normal decoding, converting the
-green channel for the latter. Image alpha is ignored. Normal maps require UV0; custom tangent
+uniform nonnegative XY strength. UsdPreviewSurface, glTF and the engine share one convention,
+tangent-space +Y toward the image's top, so images pass between them unchanged: export writes
+standard positive-Y decoding, and import converts the green channel only for negative-Y decoding
+(which earlier versions of this exporter wrote). The OpenGL backend uses the same convention whether
+tangents are authored or derived from UVs; a SceneKit-referenced render test checks both and GLB.
+Alpha's scale and bias are ignored, since only RGB is read. Normal maps require UV0; custom tangent
 streams, anisotropic XY strength, object-space normals and unlit normal maps remain unsupported.
 GLB conversion preserves normal strength through `normalTexture.scale`.
 
@@ -410,11 +530,52 @@ unoccluded to sampled occlusion. Packed ORM images are shared without changing t
 GLB conversion retains this value through `occlusionTexture.strength`. Unlit occlusion maps
 and nonstandard occlusion shader graphs remain unsupported.
 
-Transparency maps, property intensities other than normal/occlusion strength, custom culling/blending/depth
-state, cameras and lights remain unsupported. Explicit `geometryOnly: true` drops
+Diffuse property intensity is baked into RGB constants or texture scale, leaving alpha unchanged.
+Constant emission intensity is likewise baked into emission RGB, including HDR values. Import
+normalizes these multipliers into colors/factors with unit property intensity. Intensities must
+be finite and nonnegative; the final diffuse RGB must remain in 0...1. Emissive textures continue
+to use `emissionFactor`; non-unit emissive texture intensity is rejected.
+
+Transparency maps, other unsupported property intensities, custom culling/blending/depth
+state and unsupported light types remain unsupported. Explicit `geometryOnly: true` drops
 material shading and those node properties. Exported constant materials can be imported without
 `geometryOnly`; arbitrary shader graphs remain unsupported. Transparent Preview Surface materials
 use the renderer's alpha blending approximation rather than full optical transmission.
+Static perspective and orthographic cameras round-trip through USDA/USDZ, preserving their
+projection and transforms. Export requires a fixed `CameraDescriptor.aspectRatio` or
+`USDSceneEncoder(cameraAspectRatio:)`; the conversion CLI forwards `--aspect-ratio`.
+Both vertical and horizontal field-of-view inputs are supported; import normalizes to vertical.
+Apertures and focal lengths follow [USD camera units](https://openusd.org/release/api/class_usd_geom_camera.html).
+Stage unit and axis conversion stays in the imported root transform, so local lens distances
+are not converted twice. Camera names use `displayName`. A node carrying both geometry and
+a camera exports a separate Camera child.
+
+Only symmetric lenses with finite clipping planes are supported. Aperture offsets, depth of
+field, motion blur, stereo roles and custom clipping planes are rejected. Infinite far planes
+require an explicit finite distance before export. Geometry-only mode discards camera lenses
+while retaining their child geometry and transforms.
+
+Directional lights round-trip as zero-angle `DistantLight` prims, preserving color, direction,
+names and normalized strength (`LightDescriptor.intensity / 1000`). Export enables light
+normalization and explicitly disables shadows through `ShadowAPI`. Import folds exposure
+into intensity using `2^exposure`. This follows the zero-angle distant-light subset of
+[USD LightAPI](https://openusd.org/release/user_guides/schemas/usdLux/LightAPI.html).
+Legacy directional strength uses the same numerical mapping as GLB export.
+
+Import requires zero angle and explicitly disabled shadows. Nonzero angular extent, temperature
+controls, custom diffuse/specular contributions, filters, light linking and connected inputs
+are rejected. Ambient, spot and area lights remain unsupported. Geometry-only mode
+discards directional lights while retaining their transforms and child geometry.
+
+Inverse-square point lights without a range cutoff round-trip as normalized `SphereLight`
+prims with `treatAsPoint = true`, zero radius and disabled shadows. Intensity maps numerically
+as `LightDescriptor.intensity / 1000`, following
+[OpenUSD Storm's point-source approximation](https://raw.githubusercontent.com/PixarAnimationStudios/OpenUSD/release/pxr/imaging/hdSt/light.cpp).
+This is a documented brightness approximation, not a guarantee of photometric equivalence
+across USD renderers. Import folds exposure into intensity and preserves position and color.
+Legacy distance falloff, range cutoffs, nonzero radii, shaping, shadows and unnormalized sphere
+lights are rejected. Geometry-only mode omits these lights.
+
 Inherited node opacity is baked into each exported material's constant opacity or diffuse texture
 alpha scale. Shared source materials remain unchanged. Legacy/blended surfaces multiply node
 opacity by material alpha and transparency; masked surfaces apply their cutoff after that
@@ -426,13 +587,22 @@ Animation tracks, skin bindings, physics and backgrounds are not serialized; def
 and transforms capture the current pose. Round-trip tests cover transforms, escaped names,
 submeshes, malformed geometry, deterministic bytes and safe file replacement.
 
+Standalone USDA may reference relative PNG/JPEG image paths when a resource resolver is supplied.
+Use `USDSceneDecoder(resourceLoader:)` for library-owned resources, or
+`resourceFileDecoders` with `SceneAssetFile`/`SceneAssetConverter` for local file resolution and
+dependency tracking. The CLI and viewer use these registrations. Paths are resolved relative
+to the layer file, including parent-directory references; literal spaces, percent signs and
+hash characters are encoded for the resource loader. Absolute paths, URL schemes and nested
+package references are unsupported. Missing or corrupt images fail conversion before output
+is written. Byte-only decoding without a resolver still performs no external I/O.
+
 Library clients opt into USD file loading with per-instance registrations, without global mutable state:
 
 ```swift
-let decoders = USDSceneDecoder(geometryOnly: true).fileDecoders
-let asset = SceneAssetFile(url: inputURL, decoders: decoders)
+let decoders = USDSceneDecoder(geometryOnly: true).resourceFileDecoders
+let asset = SceneAssetFile(url: inputURL, resourceDecoders: decoders)
 let loadedScene = try asset.load()
 let encoders = USDSceneEncoder(geometryOnly: true).fileEncoders
 try SceneAssetConverter.convert(from: inputURL, to: outputURL,
-                                decoders: decoders, encoders: encoders)
+                                encoders: encoders, resourceDecoders: decoders)
 ```

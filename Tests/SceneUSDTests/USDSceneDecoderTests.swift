@@ -132,6 +132,33 @@ import SceneGraph
         #expect(mesh.stream(.normal)?.data.enumerated().allSatisfy { $0.offset % 3 == 2 ? $0.element == -1 : $0.element == 0 } == true)
     }
 
+    @Test func authoredTangentsAreImportedWithIndices() throws {
+        let scene = try decode("""
+        def Mesh "Mesh" {
+            point3f[] points = [(0,0,0), (1,0,0), (0,1,0)]
+            int[] faceVertexCounts = [3]
+            int[] faceVertexIndices = [0,1,2]
+            uniform token subdivisionScheme = "none"
+            float4[] primvars:tangents = [(1,0,0,1), (0,1,0,-1)] (interpolation = "vertex")
+            int[] primvars:tangents:indices = [0,1,0]
+        }
+        """)
+        let tangents = try #require(scene.rootNode.children.first?.geometry?.mesh.stream(.tangent))
+        #expect(tangents.componentCount == 4)
+        #expect(tangents.data == [1,0,0,1, 0,1,0,-1, 1,0,0,1])
+        #expect(throws: SceneFormatError.self) {
+            try decode("""
+            def Mesh "Mesh" {
+                point3f[] points = [(0,0,0), (1,0,0), (0,1,0)]
+                int[] faceVertexCounts = [3]
+                int[] faceVertexIndices = [0,1,2]
+                uniform token subdivisionScheme = "none"
+                float4[] primvars:tangents = [(1,0,0,1)] (interpolation = "vertex")
+            }
+            """)
+        }
+    }
+
     @Test func normalInterpolationModes() throws {
         for (mode, values) in [("constant", "[(0,0,1)]"), ("uniform", "[(0,0,1)]"),
                                ("vertex", "[(0,0,1),(0,0,1),(0,0,1)]"),
@@ -178,7 +205,7 @@ import SceneGraph
             #expect(throws: SceneFormatError.self) { try decode("def Mesh \"Mesh\" {\(mesh)}") }
         }
         for body in [
-            "def Camera \"Camera\" {}", "def Xform \"X\" (instanceable = true) {}",
+            "def Sphere \"Sphere\" {}", "def Xform \"X\" (instanceable = true) {}",
             "def Xform \"X\" { token[] xformOpOrder = [\"xformOp:translate\"] }",
             "def Xform \"X\" { float3 xformOp:scale = (0,1,1) token[] xformOpOrder = [\"!invert!xformOp:scale\"] }",
             "def Xform \"X\" { float3[] primvars:color = [(1,1,1)] }",

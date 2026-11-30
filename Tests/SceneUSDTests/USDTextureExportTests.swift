@@ -96,13 +96,13 @@ import SceneUSD
         var variants: [MaterialDescriptor] = []
         var invalid = original
         invalid.diffuse.mappingChannel = 1; variants.append(invalid)
-        invalid = original; invalid.diffuse.intensity = 0.5; variants.append(invalid)
-        invalid = original; invalid.diffuse.contentsTransform[0,0] = 2; variants.append(invalid)
+        invalid = original; invalid.diffuse.intensity = -0.5; variants.append(invalid)
+        invalid = original; invalid.diffuse.contentsTransform[0,1] = 2; variants.append(invalid)
         invalid = original; invalid.diffuse.sampler.magnificationFilter = .nearest; variants.append(invalid)
         invalid = original; invalid.diffuse.sampler.maxAnisotropy = 4; variants.append(invalid)
         invalid = original; invalid.diffuse.sampler.mipFilter = .nearest; variants.append(invalid)
         invalid = original; invalid.diffuse = .texture(.path("missing.png")); variants.append(invalid)
-        invalid = original; invalid.lightingModel = .unlit; variants.append(invalid)
+        invalid = original; invalid.lightingModel = .unlit; invalid.emission = .color(SIMD4(1,0,0,1)); variants.append(invalid)
         invalid = original; invalid.transparent = .texture(.image(image)); variants.append(invalid)
         var malformed = image
         malformed.bytesPerRow = 1

@@ -37,12 +37,12 @@ import SceneFormats
         }
     }
 
-    @Test func opensPackagedUSDAAndRejectsCrate() throws {
+    @Test func opensPackagedUSDAAndRejectsTruncatedCrate() throws {
         let url = try #require(Bundle.module.url(forResource: "reference", withExtension: "usdz", subdirectory: "Fixtures"))
         let stage = try USDStage(archive: USDZArchive(Array(Data(contentsOf: url))))
         #expect(stage.defaultPrim?.name == "World")
         let crate = try USDZArchive(entries: [.init(path: "root.usdc", data: Array("PXR-USDC".utf8))])
-        #expect(throws: SceneFormatError.unsupported("USDC Crate layers")) { try USDStage(archive: crate) }
+        #expect(throws: SceneFormatError.self) { try USDStage(archive: crate) }
         let empty = try USDZArchive(entries: [])
         #expect(throws: SceneFormatError.self) { try USDStage(archive: empty) }
     }
@@ -110,20 +110,27 @@ import SceneFormats
         }
         for metadata in [
             "prepend apiSchemas = [1]", "apiSchemas = \"MaterialBindingAPI\"",
-            "prepend apiSchemas = [] append apiSchemas = []",
             "delete apiSchemas = [\"MaterialBindingAPI\"]"
         ] {
             #expect(throws: SceneFormatError.self) { try parse("def Mesh \"M\" (\(metadata)) {}") }
         }
     }
 
+    @Test func prependedAndAppendedSchemasCombine() throws {
+        let stage = try parse("def Mesh \"M\" (append apiSchemas = [\"B\"] prepend apiSchemas = [\"A\"]) {}")
+        #expect(stage.prim(at: "/M")?.metadata["apiSchemas"] == .array([.string("A"), .string("B")]))
+    }
+
     @Test func rejectsCompositionAndAnimationInsteadOfDroppingThem() throws {
         for text in [
-            "(subLayers = [@other.usda@])", "over \"World\" {}", "class \"Base\" {}",
+            // Layers that cannot be loaded without a resource loader.
+            "(subLayers = [@other.usda@])",
             "def \"World\" (references = @other.usda@) {}",
             "def \"World\" (prepend references = @other.usda@) {}",
-            "def \"World\" (variants = { string model = \"a\" }) {}",
-            "def \"World\" { variantSet \"model\" = {} }",
+            "def \"World\" (payload = @other.usda@</P>) {}",
+            "def \"World\" (inherits = </Base>) {}",
+            "def \"World\" (specializes = </Base>) {}",
+            "def \"World\" (delete references = @other.usda@) {}",
             "def \"World\" { float x.timeSamples = { 0: 1 } }",
             "def \"World\" { float x.connect = </Other.x> }",
             "def \"World\" { prepend rel target = </Other> }"
