@@ -1,4 +1,8 @@
+#if canImport(FoundationEssentials)
+import FoundationEssentials
+#else
 import Foundation
+#endif
 
 /// Small bounded XML DOM for asset documents. External entities and DTDs are not evaluated.
 final class AssetXML {
@@ -48,7 +52,7 @@ final class AssetXML {
             return true
         }
         func through(_ delimiter: String) throws(SceneFormatError) -> String {
-            guard let range = input.range(of: delimiter) else { throw .malformed("Unterminated XML token", offset: nil) }
+            guard let range = input.firstRange(ofText: delimiter) else { throw .malformed("Unterminated XML token", offset: nil) }
             let value = String(input[..<range.lowerBound])
             input = input[range.upperBound...]
             return value
