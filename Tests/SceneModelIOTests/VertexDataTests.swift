@@ -240,8 +240,9 @@ import Testing
         #expect(empty.vertexDescriptor.attributes.count == Int(try reference.value("empty.descriptorAttributeCount")))
     }
 
-    /// Rebuilds a recorded mesh from its values: the buffers must hash as Model I/O's did, and the bounds agree.
-    @Test(arguments: OracleReferenceTests.expectedCases.sorted())
+    /// Rebuilds a recorded mesh from its values: the buffers must hash as Model I/O's did, and the bounds agree. The
+    /// attribute operations are left out: some leave a vertex count the buffers don't hold, or empty buffers.
+    @Test(arguments: OracleReferenceTests.expectedCases.filter { $0 != "operation-attributes" }.sorted())
     func recordedMeshesRebuildToTheSameBytes(_ name: String) throws {
         for recorded in try OracleReference.named(name).objects.compactMap(\.mesh) {
             let mesh = try Self.rebuild(recorded)
