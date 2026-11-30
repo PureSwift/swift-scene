@@ -1,0 +1,362 @@
+#if canImport(FoundationEssentials)
+import FoundationEssentials
+#else
+import Foundation
+#endif
+import SceneCore
+import SceneFormats
+import SceneUSD
+
+/// Model I/O's USD loading, over SceneUSD's composed stage and its schema readers.
+///
+/// - Every prim but shading prims becomes an object, its children sorted by name. Meshes become `ModelMesh` and
+///   cameras `ModelCamera`; everything else, lights included, a plain `ModelObject`.
+/// - Xforms, meshes and cameras get a `ModelTransformStack` of their operations, timed in seconds (time code over
+///   time codes per second); a static operation is one key at time 0. Other prims have no transform.
+/// - Units and the up axis are left as authored; the asset reports the up axis.
+/// - A mesh keeps each point at its own index the first time a corner uses it, and adds a vertex for each corner
+///   whose interpolated values come from elsewhere. Quads are cut `0 1 2`, `0 2 3` and larger polygons ear-clipped.
+///   With `preserveTopology` it's one variable-topology submesh with vertices in corner order. Attributes go in a
+///   buffer each: position, normal, texture coordinate, and the display color as a float4.
+/// - A bound Preview Surface becomes a physically plausible material with Preview Surface's defaults, its
+///   metallic, roughness and clearcoat inputs in place, and its other authored inputs added under their own names.
+///   An unbound mesh gets a basic material named `material`.
+struct USDImport {
+    let stage: USDStage
+    let allocator: any ModelMeshBufferAllocator
+    let preserveTopology: Bool
+    private var materials: [String: ModelMaterial] = [:]
+    private let timeCodesPerSecond: Double
+
+    init(stage: USDStage, allocator: any ModelMeshBufferAllocator, preserveTopology: Bool) {
+        self.stage = stage
+        self.allocator = allocator
+        self.preserveTopology = preserveTopology
+        timeCodesPerSecond = Self.number(stage.metadata["timeCodesPerSecond"]) ?? 24
+    }
+
+    static func number(_ value: USDValue?) -> Double? {
+        guard case .number(let spelling) = value else { return nil }
+        return Double(spelling)
+    }
+
+    /// Fills `asset` with the stage's objects and timing.
+    mutating func load(into asset: ModelAsset) throws(ModelIOError) {
+        asset.startTime = (Self.number(stage.metadata["startTimeCode"]) ?? 0) / timeCodesPerSecond
+        asset.endTime = (Self.number(stage.metadata["endTimeCode"]) ?? 0) / timeCodesPerSecond
+        asset.frameInterval = 1 / timeCodesPerSecond
+        if case .string("Z") = stage.metadata["upAxis"] { asset.upAxis = SIMD3(0, 0, 1) }
+        for prim in stage.rootPrims.sorted(by: { $0.name < $1.name }) {
+            if let object = try object(prim) { asset.add(object) }
+        }
+    }
+
+    private mutating func object(_ prim: USDPrim) throws(ModelIOError) -> ModelObject? {
+        if case .boolean(false) = prim.metadata["active"] { return nil }
+        let type = prim.typeName ?? ""
+        if ["Material", "Shader", "NodeGraph", "GeomSubset"].contains(type) { return nil }
+        let object: ModelObject
+        do {
+            switch type {
+            case "Mesh": object = try mesh(prim)
+            case "Camera": object = try camera(prim)
+            default: object = ModelObject(name: prim.name)
+            }
+            if ["Xform", "Mesh", "Camera"].contains(type) { object.transform = try transformStack(prim) }
+            if case .string("invisible") = prim[property: "visibility"]?.value { object.isHidden = true }
+        } catch {
+            throw .malformed("\(prim.path): \(error)")
+        }
+        for child in prim.children.sorted(by: { $0.name < $1.name }) {
+            if let made = try self.object(child) { object.addChild(made) }
+        }
+        return object
+    }
+
+    // MARK: Transforms
+
+    private func transformStack(_ prim: USDPrim) throws(SceneFormatError) -> ModelTransformStack {
+        let stack = ModelTransformStack()
+        let (operations, resets) = try USDTransformOperation.operations(prim)
+        stack.resetsTransform = resets
+        for operation in operations {
+            var keys: [(Double, [Float])] = operation.samples.map { ($0.time / timeCodesPerSecond, $0.value) }
+            if keys.isEmpty, let value = operation.value { keys = [(0, value)] }
+            let kind: ModelTransformOp.Kind
+            let values: ModelTransformOp.Values
+            func vectors(_ scale: Float = 1) -> AnimatedValue<SIMD3<Float>> {
+                var animated = AnimatedValue<SIMD3<Float>>()
+                for (time, v) in keys { animated.set(SIMD3(v[0], v[1], v[2]) * scale, at: time) }
+                return animated
+            }
+            func scalars() -> AnimatedValue<Float> {
+                var animated = AnimatedValue<Float>()
+                for (time, v) in keys { animated.set(radians(degrees: v[0]), at: time) }
+                return animated
+            }
+            switch operation.kind {
+            case .translate: (kind, values) = (.translate, .vector(vectors()))
+            case .scale: (kind, values) = (.scale, .vector(vectors()))
+            case .rotateX: (kind, values) = (.rotateX, .scalar(scalars()))
+            case .rotateY: (kind, values) = (.rotateY, .scalar(scalars()))
+            case .rotateZ: (kind, values) = (.rotateZ, .scalar(scalars()))
+            case .rotate(let order): (kind, values) = (.rotate(order: order), .vector(vectors(.pi / 180)))
+            case .orient:
+                var animated = AnimatedValue<Quaternion>()
+                for (time, v) in keys { animated.set(Quaternion(real: v[0], imag: SIMD3(v[1], v[2], v[3])), at: time) }
+                (kind, values) = (.orient, .quaternion(animated))
+            case .transform:
+                var animated = AnimatedValue<Matrix4x4>()
+                for (time, v) in keys { animated.set(Matrix4x4(columnMajor: v), at: time) }
+                (kind, values) = (.matrix, .matrix(animated))
+            }
+            stack.add(ModelTransformOp(name: operation.name, kind: kind, isInverse: operation.isInverted, values: values))
+        }
+        return stack
+    }
+
+    // MARK: Cameras
+
+    private func camera(_ prim: USDPrim) throws(SceneFormatError) -> ModelCamera {
+        let camera = ModelCamera(name: prim.name)
+        func scalar(_ name: String) throws(SceneFormatError) -> Float? {
+            try USDRead.attribute(prim, name, types: ["float", "double", "half"]).map { (value) throws(SceneFormatError) in try USDRead.scalar(value) }
+        }
+        let focal = try scalar("focalLength") ?? 50
+        let horizontal = try scalar("horizontalAperture") ?? 20.955
+        let vertical = try scalar("verticalAperture") ?? 15.2908
+        camera.sensorVerticalAperture = vertical
+        camera.focalLength = focal
+        camera.sensorAspect = vertical > 0 ? horizontal / vertical : 1
+        camera.focusDistance = try scalar("focusDistance") ?? 0
+        camera.fStop = try scalar("fStop") ?? 0
+        camera.worldToMetersConversionScale = 0.01
+        if let range = try USDRead.attribute(prim, "clippingRange", types: ["float2"]) {
+            let values = try USDRead.tuple(range, count: 2)
+            camera.nearVisibilityDistance = values[0]
+            camera.farVisibilityDistance = values[1]
+        } else {
+            camera.nearVisibilityDistance = 1
+            camera.farVisibilityDistance = 1_000_000
+        }
+        if case .string("orthographic") = prim[property: "projection"]?.value { camera.projection = .orthographic }
+        return camera
+    }
+
+    // MARK: Meshes
+
+    private mutating func mesh(_ prim: USDPrim) throws(SceneFormatError) -> ModelMesh {
+        let topology = try USDMeshTopology(prim)
+        let normals = try USDPrimvar(prim, name: "normals", types: ["normal3f[]"], width: 3, fallback: "vertex", topology: topology)
+        let coordinates = try USDPrimvar(prim, name: "primvars:st", types: ["texCoord2f[]", "float2[]"], width: 2,
+                                         fallback: "vertex", topology: topology)
+        let colors = try USDPrimvar(prim, name: "primvars:displayColor", types: ["color3f[]"], width: 3, fallback: "constant",
+                                    topology: topology)
+        let primvars = [normals, coordinates, colors]
+
+        /// What a corner takes: its point and where each primvar's value comes from.
+        struct Corner: Hashable { var point: Int; var sources: [Int] }
+        func corner(_ offset: Int, face: Int) -> Corner {
+            let point = topology.faceVertexIndices[offset]
+            return Corner(point: point, sources: primvars.map { $0?.valueIndex(point: point, face: face, corner: offset) ?? 0 })
+        }
+
+        var vertices: [Corner] = []
+        var faces: [[UInt32]] = []
+        if preserveTopology {
+            var index: [Corner: UInt32] = [:]
+            var offset = 0
+            for (face, count) in topology.faceVertexCounts.enumerated() {
+                defer { offset += count }
+                guard !topology.holes.contains(face) else { continue }
+                faces.append((0..<count).map { k in
+                    let key = corner(offset + k, face: face)
+                    if let known = index[key] { return known }
+                    index[key] = UInt32(vertices.count)
+                    vertices.append(key)
+                    return UInt32(vertices.count - 1)
+                })
+            }
+        } else {
+            // Each point keeps its index for the first corner that uses it; other corners get vertices after them.
+            var owner = [Corner?](repeating: nil, count: topology.points.count)
+            vertices = topology.points.indices.map { point in Corner(point: point, sources: primvars.map { _ in point }) }
+            var extra: [Corner: UInt32] = [:]
+            func vertex(_ key: Corner) -> UInt32 {
+                if owner[key.point] == nil {
+                    owner[key.point] = key
+                    vertices[key.point] = key
+                    return UInt32(key.point)
+                }
+                if owner[key.point] == key { return UInt32(key.point) }
+                if let known = extra[key] { return known }
+                extra[key] = UInt32(vertices.count)
+                vertices.append(key)
+                return UInt32(vertices.count - 1)
+            }
+            var offset = 0
+            for (face, count) in topology.faceVertexCounts.enumerated() {
+                defer { offset += count }
+                guard !topology.holes.contains(face) else { continue }
+                for triangle in Self.triangles(count: count, points: (0..<count).map { topology.points[topology.faceVertexIndices[offset + $0]] }) {
+                    faces.append(triangle.map { vertex(corner(offset + $0, face: face)) })
+                }
+            }
+        }
+
+        var attributes: [(VertexAttribute, (Corner) -> SIMD4<Float>)] = [
+            (VertexAttribute(name: VertexAttributeName.position, format: .float3, offset: 0, bufferIndex: 0),
+             { SIMD4(topology.points[$0.point], 1) }),
+        ]
+        func value(_ primvar: USDPrimvar, _ key: Corner, _ slot: Int) -> [Float] {
+            primvar.values.indices.contains(key.sources[slot]) ? primvar.values[key.sources[slot]] : primvar.values.first ?? []
+        }
+        if let normals {
+            attributes.append((VertexAttribute(name: VertexAttributeName.normal, format: .float3, offset: 0, bufferIndex: 0),
+                               { let v = value(normals, $0, 0); return SIMD4(v[0], v[1], v[2], 0) }))
+        }
+        if let coordinates {
+            attributes.append((VertexAttribute(name: VertexAttributeName.textureCoordinate, format: .float2, offset: 0, bufferIndex: 0),
+                               { let v = value(coordinates, $0, 1); return SIMD4(v[0], v[1], 0, 1) }))
+        }
+        if let colors {
+            attributes.append((VertexAttribute(name: VertexAttributeName.color, format: .float4, offset: 0, bufferIndex: 0),
+                               { let v = value(colors, $0, 2); return SIMD4(v[0], v[1], v[2], 1) }))
+        }
+
+        let material = try material(for: prim)
+        let submesh: ModelSubmesh
+        if preserveTopology {
+            submesh = ModelSubmesh(name: "submesh", indices: faces.flatMap { $0 }, indexType: .uInt32, geometryType: .variableTopology,
+                                   material: material, allocator: allocator)
+            let faceTopology = ModelSubmeshTopology()
+            faceTopology.faceCount = faces.count
+            faceTopology.faceTopology = allocator.makeBuffer(bytes: faces.map { UInt8(clamping: $0.count) }, type: .index)
+            submesh.topology = faceTopology
+        } else {
+            submesh = ModelSubmesh(name: "submesh", indices: faces.flatMap { $0 }, indexType: .uInt32, geometryType: .triangles,
+                                   material: material, allocator: allocator)
+        }
+
+        // A buffer per attribute.
+        var descriptor = VertexDescriptor()
+        var buffers: [any ModelMeshBuffer] = []
+        for (index, attribute) in attributes.enumerated() {
+            var placed = attribute.0
+            placed.bufferIndex = index
+            descriptor.attributes[index] = placed
+            let stride = placed.format.byteCount
+            descriptor.layouts[index] = VertexBufferLayout(stride: stride)
+            var bytes = [UInt8](repeating: 0, count: vertices.count * stride)
+            bytes.withUnsafeMutableBytes { buffer in
+                for (vertex, key) in vertices.enumerated() {
+                    placed.format.write(attribute.1(key), to: buffer.baseAddress! + vertex * stride)
+                }
+            }
+            buffers.append(allocator.makeBuffer(bytes: bytes, type: .vertex))
+        }
+        return ModelMesh(vertexBuffers: buffers, vertexCount: vertices.count, descriptor: descriptor, submeshes: [submesh],
+                         name: prim.name)
+    }
+
+    /// A face's triangles as corner numbers: as is, a quad `0 1 2` and `0 2 3`, and larger polygons by ear clipping
+    /// from the first corner, each ear written previous, current, next, as Model I/O does.
+    static func triangles(count: Int, points: [SIMD3<Float>]) -> [[Int]] {
+        switch count {
+        case 3: return [[0, 1, 2]]
+        case 4: return [[0, 1, 2], [0, 2, 3]]
+        default: break
+        }
+        let normal = Triangulation.newellNormal(points)
+        var remaining = Array(0..<count)
+        var result: [[Int]] = []
+        func isEar(_ i: Int) -> Bool {
+            let n = remaining.count
+            let (a, b, c) = (remaining[(i + n - 1) % n], remaining[i], remaining[(i + 1) % n])
+            let (pa, pb, pc) = (points[a], points[b], points[c])
+            guard (pb - pa).cross(pc - pb).dot(normal) > 0 else { return false }
+            for other in remaining where other != a && other != b && other != c {
+                let p = points[other]
+                let inside = (pb - pa).cross(p - pa).dot(normal) >= 0 && (pc - pb).cross(p - pb).dot(normal) >= 0
+                    && (pa - pc).cross(p - pc).dot(normal) >= 0
+                if inside { return false }
+            }
+            return true
+        }
+        while remaining.count >= 3 {
+            let n = remaining.count
+            let ear = (0..<n).first(where: isEar) ?? 0
+            result.append([remaining[(ear + n - 1) % n], remaining[ear], remaining[(ear + 1) % n]])
+            remaining.remove(at: ear)
+        }
+        return result
+    }
+
+    // MARK: Materials
+
+    private mutating func material(for prim: USDPrim) throws(SceneFormatError) -> ModelMaterial {
+        guard let path = Self.binding(prim, stage), let materialPrim = stage.prim(at: path) else {
+            return ModelMaterial(name: "material", scatteringFunction: ScatteringFunction())
+        }
+        if let made = materials[path] { return made }
+        let function = PhysicallyPlausibleScatteringFunction()
+        let material = ModelMaterial(name: materialPrim.name, scatteringFunction: function)
+        var inputs: [USDProperty] = []
+        if case .array(let targets) = materialPrim[property: "outputs:surface.connect"]?.value,
+           case .path(let target) = targets.first, let shader = stage.prim(at: String(target.split(separator: ".")[0])) {
+            inputs = shader.properties.filter { $0.name.hasPrefix("inputs:") && !$0.name.hasSuffix(".connect") && $0.value != nil }
+        } else if case .path(let target) = materialPrim[property: "outputs:surface.connect"]?.value,
+                  let shader = stage.prim(at: String(target.split(separator: ".")[0])) {
+            inputs = shader.properties.filter { $0.name.hasPrefix("inputs:") && !$0.name.hasSuffix(".connect") && $0.value != nil }
+        }
+        func number(_ name: String) throws(SceneFormatError) -> Float? {
+            guard let input = inputs.first(where: { $0.name == "inputs:" + name }), let value = input.value else { return nil }
+            return try USDRead.scalar(value)
+        }
+        // Preview Surface's defaults, with the inputs that have a place among the physically plausible properties.
+        function.baseColor.float3Value = SIMD3(repeating: 0.18)
+        function.emission.float3Value = .zero
+        function.metallic.floatValue = try number("metallic") ?? 0
+        function.roughness.floatValue = try number("roughness") ?? 0.5
+        function.clearcoat.floatValue = try number("clearcoat") ?? 0
+        function.clearcoatGloss.floatValue = 1 - (try number("clearcoatRoughness") ?? 0.01)
+        let semantics: [String: MaterialSemantic] = [
+            "diffuseColor": .baseColor, "emissiveColor": .emission, "ior": .materialIndexOfRefraction, "opacity": .opacity,
+            "specularColor": .specular, "normal": .tangentSpaceNormal, "occlusion": .ambientOcclusion,
+            "displacement": .displacement,
+        ]
+        let placed: Set<String> = ["metallic", "roughness", "clearcoat", "clearcoatRoughness"]
+        for input in inputs.sorted(by: { $0.name < $1.name }) {
+            let name = String(input.name.dropFirst("inputs:".count))
+            guard !placed.contains(name), let value = input.value else { continue }
+            let semantic = semantics[name] ?? .userDefined
+            if case .tuple(let parts) = value, parts.count >= 3 {
+                let v = try USDRead.tuple(value, count: parts.count)
+                material.setProperty(ModelMaterialProperty(name: name, semantic: semantic, float3: SIMD3(v[0], v[1], v[2])))
+            } else if case .number = value {
+                material.setProperty(ModelMaterialProperty(name: name, semantic: semantic, float: try USDRead.scalar(value)))
+            } else if case .asset(let asset) = value {
+                material.setProperty(ModelMaterialProperty(name: name, semantic: semantic, string: asset))
+            }
+        }
+        materials[path] = material
+        return material
+    }
+
+    /// The material a prim binds, or the nearest ancestor's.
+    static func binding(_ prim: USDPrim, _ stage: USDStage) -> String? {
+        var path = prim.path
+        while !path.isEmpty {
+            if let target = stage.prim(at: path)?[property: "material:binding"]?.value {
+                switch target {
+                case .path(let path): return path
+                case .array(let targets): if case .path(let path) = targets.first { return path }
+                default: break
+                }
+            }
+            guard let slash = path.lastIndex(of: "/"), slash != path.startIndex else { break }
+            path = String(path[..<slash])
+        }
+        return nil
+    }
+}
