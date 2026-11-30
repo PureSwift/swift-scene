@@ -13,6 +13,11 @@ import SceneModel
         "generators-plane", "generators-icosahedron", "generators-class-methods",
         "operation-normals", "operation-tangents", "operation-unique", "operation-attributes", "operation-subdivide",
         "operation-unwrap",
+        "import-shapes-obj", "import-shapes-obj-topology", "import-bare-obj",
+        "import-bare-obj-topology", "import-pyramid-ascii-ply", "import-pyramid-ascii-ply-topology",
+        "import-pyramid-binary-little-ply", "import-pyramid-binary-little-ply-topology", "import-pyramid-binary-big-ply",
+        "import-pyramid-binary-big-ply-topology", "import-tetrahedron-ascii-stl", "import-tetrahedron-ascii-stl-topology",
+        "import-tetrahedron-binary-stl", "import-tetrahedron-binary-stl-topology", "import-cube-obj-descriptor",
     ]
 
     @Test func everyCaseIsRecordedWithTheCurrentSchema() throws {
