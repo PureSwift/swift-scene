@@ -25,13 +25,16 @@ struct USDImport {
     let stage: USDStage
     let allocator: any ModelMeshBufferAllocator
     let preserveTopology: Bool
+    /// Finds the image files texture shaders name.
+    let resolver: (any ModelAssetResolver)?
     private var materials: [String: ModelMaterial] = [:]
     private let timeCodesPerSecond: Double
 
-    init(stage: USDStage, allocator: any ModelMeshBufferAllocator, preserveTopology: Bool) {
+    init(stage: USDStage, allocator: any ModelMeshBufferAllocator, preserveTopology: Bool, resolver: (any ModelAssetResolver)? = nil) {
         self.stage = stage
         self.allocator = allocator
         self.preserveTopology = preserveTopology
+        self.resolver = resolver
         timeCodesPerSecond = Self.number(stage.metadata["timeCodesPerSecond"]) ?? 24
     }
 
@@ -302,12 +305,16 @@ struct USDImport {
         let function = PhysicallyPlausibleScatteringFunction()
         let material = ModelMaterial(name: materialPrim.name, scatteringFunction: function)
         var inputs: [USDProperty] = []
-        if case .array(let targets) = materialPrim[property: "outputs:surface.connect"]?.value,
-           case .path(let target) = targets.first, let shader = stage.prim(at: String(target.split(separator: ".")[0])) {
+        var textures: [String: ModelMaterialProperty] = [:]
+        if let shader = connected(materialPrim[property: "outputs:surface.connect"]?.value) {
             inputs = shader.properties.filter { $0.name.hasPrefix("inputs:") && !$0.name.hasSuffix(".connect") && $0.value != nil }
-        } else if case .path(let target) = materialPrim[property: "outputs:surface.connect"]?.value,
-                  let shader = stage.prim(at: String(target.split(separator: ".")[0])) {
-            inputs = shader.properties.filter { $0.name.hasPrefix("inputs:") && !$0.name.hasSuffix(".connect") && $0.value != nil }
+            for property in shader.properties where property.name.hasPrefix("inputs:") && property.name.hasSuffix(".connect") {
+                let name = String(property.name.dropFirst("inputs:".count).dropLast(".connect".count))
+                guard let texture = connected(property.value), texture[property: "info:id"]?.value == .string("UsdUVTexture") else {
+                    continue
+                }
+                textures[name] = self.texture(texture)
+            }
         }
         func number(_ name: String) throws(SceneFormatError) -> Float? {
             guard let input = inputs.first(where: { $0.name == "inputs:" + name }), let value = input.value else { return nil }
@@ -325,10 +332,25 @@ struct USDImport {
             "specularColor": .specular, "normal": .tangentSpaceNormal, "occlusion": .ambientOcclusion,
             "displacement": .displacement,
         ]
-        let placed: Set<String> = ["metallic", "roughness", "clearcoat", "clearcoatRoughness"]
-        for input in inputs.sorted(by: { $0.name < $1.name }) {
-            let name = String(input.name.dropFirst("inputs:".count))
-            guard !placed.contains(name), let value = input.value else { continue }
+        let placed: [String: ModelMaterialProperty] = ["metallic": function.metallic, "roughness": function.roughness,
+                                                       "clearcoat": function.clearcoat]
+        // A texture's path goes in place of a placed input's value, or is added under the input's name.
+        for (name, texture) in textures {
+            guard let property = placed[name] else { continue }
+            property.textureSamplerValue = texture.textureSamplerValue
+            property.stringValue = texture.stringValue
+        }
+        let added = inputs.map { String($0.name.dropFirst("inputs:".count)) } + textures.keys.filter { placed[$0] == nil }
+        for name in Set(added).sorted() {
+            if let texture = textures[name] {
+                guard placed[name] == nil else { continue }
+                texture.name = name
+                texture.semantic = semantics[name] ?? .userDefined
+                material.setProperty(texture)
+                continue
+            }
+            guard placed[name] == nil, name != "clearcoatRoughness",
+                  let value = inputs.first(where: { $0.name == "inputs:" + name })?.value else { continue }
             let semantic = semantics[name] ?? .userDefined
             if case .tuple(let parts) = value, parts.count >= 3 {
                 let v = try USDRead.tuple(value, count: parts.count)
@@ -341,6 +363,48 @@ struct USDImport {
         }
         materials[path] = material
         return material
+    }
+
+    /// The prim a connection's first target names.
+    private func connected(_ value: USDValue?) -> USDPrim? {
+        let target: String
+        switch value {
+        case .path(let path)?: target = path
+        case .array(let targets)?: guard case .path(let path) = targets.first else { return nil }; target = path
+        default: return nil
+        }
+        return stage.prim(at: String(target.split(separator: ".")[0]))
+    }
+
+    /// A `UsdUVTexture`'s file as Model I/O names it: its absolute path, or empty text if it can't be found, with a
+    /// sampler whose filter is there only when the shader sets `wrapS` or `wrapT`.
+    private func texture(_ shader: USDPrim) -> ModelMaterialProperty {
+        var path = ""
+        if case .asset(let file)? = shader[property: "inputs:file"]?.value, !file.isEmpty {
+            let url = file.hasPrefix("/") ? (FileManager.default.fileExists(atPath: file) ? URL(fileURLWithPath: file) : nil)
+                : resolver?.resolve(name: file)
+            path = url?.path ?? ""
+        }
+        let sampler = ModelTextureSampler()
+        func wrap(_ name: String) -> ModelTextureWrapMode? {
+            guard case .string(let mode)? = shader[property: "inputs:" + name]?.value else { return nil }
+            switch mode {
+            case "repeat": return .repeat
+            case "mirror": return .mirror
+            default: return .clamp
+            }
+        }
+        let s = wrap("wrapS"), t = wrap("wrapT")
+        if !path.isEmpty, s != nil || t != nil {
+            var filter = ModelTextureFilter()
+            filter.sWrapMode = s ?? .clamp
+            filter.tWrapMode = t ?? .clamp
+            sampler.hardwareFilter = filter
+        }
+        let property = ModelMaterialProperty(name: "", semantic: .userDefined, string: path)
+        property.textureSamplerValue = sampler
+        property.stringValue = path
+        return property
     }
 
     /// The material a prim binds, or the nearest ancestor's.
