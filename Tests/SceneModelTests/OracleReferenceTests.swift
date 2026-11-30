@@ -18,6 +18,8 @@ import SceneModel
         "import-pyramid-binary-little-ply", "import-pyramid-binary-little-ply-topology", "import-pyramid-binary-big-ply",
         "import-pyramid-binary-big-ply-topology", "import-tetrahedron-ascii-stl", "import-tetrahedron-ascii-stl-topology",
         "import-tetrahedron-binary-stl", "import-tetrahedron-binary-stl-topology", "import-cube-obj-descriptor",
+        "import-hierarchy-usda", "import-hierarchy-usda-topology", "import-hierarchy-usdc", "import-hierarchy-usdc-topology",
+        "import-hierarchy-usdz", "import-hierarchy-usdz-topology", "import-zup-usda", "import-zup-usda-topology",
     ]
 
     @Test func everyCaseIsRecordedWithTheCurrentSchema() throws {
