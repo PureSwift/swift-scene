@@ -1115,3 +1115,203 @@ try write("textures", "MDLTexture, MDLURLTexture and the procedural textures; te
         }
     }
 }
+
+// MARK: Skeletons, joint animation and transform stacks
+
+extension SIMD where Scalar == Float {
+    func map(_ transform: (Float) -> Double) -> [Double] { indices.map { transform(self[$0]) } }
+}
+
+func matrices(_ array: [simd_float4x4]) -> [Double] {
+    array.flatMap { m in [m.columns.0, m.columns.1, m.columns.2, m.columns.3].flatMap { [$0.x, $0.y, $0.z, $0.w].map(Double.init) } }
+}
+
+func doubleMatrix(_ m: simd_double4x4) -> [Double] {
+    [m.columns.0, m.columns.1, m.columns.2, m.columns.3].flatMap { [$0.x, $0.y, $0.z, $0.w] }
+}
+
+func record(_ array: MDLMatrix4x4Array, as label: String, in r: Recorder) {
+    r.values(label + ".count", [Double(array.elementCount), Double(array.precision.rawValue)])
+    r.values(label, matrices(array.float4x4Array))
+}
+
+func record(_ op: MDLTransformOp, as label: String, in r: Recorder) {
+    r.text(label + ".op", [String(describing: type(of: op)), op.name])
+    r.flag(label + ".inverse", op.isInverseOp())
+    var keyTimes: [Double] = []
+    var value: [Double] = []
+    switch op {
+    case let op as MDLTransformTranslateOp: keyTimes = op.animatedValue.keyTimes.map(\.doubleValue); value = op.animatedValue.keyTimes.isEmpty ? [] : op.animatedValue.float3Value(atTime: 0).map(Double.init)
+    case let op as MDLTransformScaleOp: keyTimes = op.animatedValue.keyTimes.map(\.doubleValue); value = op.animatedValue.float3Value(atTime: 0).map(Double.init)
+    case let op as MDLTransformRotateOp: keyTimes = op.animatedValue.keyTimes.map(\.doubleValue); value = op.animatedValue.float3Value(atTime: 0).map(Double.init)
+    case let op as MDLTransformRotateXOp: keyTimes = op.animatedValue.keyTimes.map(\.doubleValue); value = [Double(op.animatedValue.floatValue(atTime: 0))]
+    case let op as MDLTransformRotateYOp: keyTimes = op.animatedValue.keyTimes.map(\.doubleValue); value = [Double(op.animatedValue.floatValue(atTime: 0))]
+    case let op as MDLTransformRotateZOp: keyTimes = op.animatedValue.keyTimes.map(\.doubleValue); value = [Double(op.animatedValue.floatValue(atTime: 0))]
+    case let op as MDLTransformOrientOp: keyTimes = op.animatedValue.keyTimes.map(\.doubleValue); value = op.animatedValue.floatQuaternionValue(atTime: 0).vector.map(Double.init)
+    case let op as MDLTransformMatrixOp: keyTimes = op.animatedValue.keyTimes.map(\.doubleValue); value = matrices([op.animatedValue.float4x4Value(atTime: 0)])
+    default: break
+    }
+    r.values(label + ".keyTimes", keyTimes)
+    r.values(label + ".value", value)
+    for time: TimeInterval in [0, 1, 2] { r.matrix(label + ".matrix.\(time)", op.float4x4(atTime: time)) }
+}
+
+func record(_ stack: MDLTransformStack, as label: String, in r: Recorder) {
+    r.values(label + ".stack", [Double(stack.count()), stack.minimumTime, stack.maximumTime, stack.resetsTransform ? 1 : 0])
+    r.values(label + ".keyTimes", stack.keyTimes.map(\.doubleValue))
+    for (index, op) in stack.transformOps.enumerated() { record(op, as: "\(label).op.\(index)", in: r) }
+    for time: TimeInterval in [0, 1.0 / 24, 1.0 / 16, 2.0 / 24] { r.matrix("\(label).local.\(time)", stack.float4x4(atTime: time)) }
+    r.matrix(label + ".matrix", stack.matrix)
+}
+
+try write("skeletons", "MDLMatrix4x4Array, MDLSkeleton, MDLPackedJointAnimation, MDLAnimationBindComponent, MDLTransformStack; USD skeletons") { r in
+    let array = MDLMatrix4x4Array(elementCount: 2)
+    record(array, as: "matrixArray.new", in: r)
+    var a = matrix_identity_float4x4
+    a.columns.3 = [1, 2, 3, 1]
+    let b = simd_float4x4(diagonal: [2, 3, 4, 1])
+    array.float4x4Array = [a, b]
+    record(array, as: "matrixArray.float", in: r)
+    array.float4x4Array = [a]
+    record(array, as: "matrixArray.short", in: r)
+    var d = matrix_identity_double4x4
+    d.columns.3 = [0.1, 0.2, 0.3, 1]
+    array.double4x4Array = [d, matrix_identity_double4x4]
+    record(array, as: "matrixArray.double", in: r)
+    r.values("matrixArray.double.read", array.double4x4Array.flatMap(doubleMatrix))
+    array.clear()
+    record(array, as: "matrixArray.cleared", in: r)
+
+    let skeleton = MDLSkeleton(name: "skeleton", jointPaths: ["a", "a/b", "a/b/c"])
+    r.text("skeleton.new.name", [skeleton.name, skeleton.path])
+    r.text("skeleton.new.jointPaths", skeleton.jointPaths)
+    r.value("skeleton.new.components", skeleton.components.count)
+    record(skeleton.jointBindTransforms, as: "skeleton.new.bind", in: r)
+    record(skeleton.jointRestTransforms, as: "skeleton.new.rest", in: r)
+
+    let animation = MDLPackedJointAnimation(name: "walk", jointPaths: ["a", "a/b"])
+    r.text("packed.new.name", [animation.name, animation.path])
+    r.text("packed.new.jointPaths", animation.jointPaths)
+    for (name, value) in [("translations", animation.translations as MDLAnimatedValue), ("rotations", animation.rotations), ("scales", animation.scales)] {
+        r.values("packed.new.\(name)", [Double(value.timeSampleCount), Double(value.precision.rawValue), Double(value.interpolation.rawValue)])
+    }
+    r.values("packed.new.translations.at.0", animation.translations.float3Array(atTime: 0).flatMap { [$0.x, $0.y, $0.z] }.map(Double.init))
+    r.values("packed.new.rotations.at.0", animation.rotations.floatQuaternionArray(atTime: 0).flatMap { $0.vector.map(Double.init) })
+    r.values("packed.new.elementCounts", [animation.translations.elementCount, animation.rotations.elementCount, animation.scales.elementCount].map(Double.init))
+
+    let bind = MDLAnimationBindComponent()
+    r.text("bind.new", [bind.skeleton.map { $0.name } ?? "nil", (bind.jointAnimation as? MDLObject)?.name ?? "nil", bind.jointPaths.map { $0.joined(separator: ",") } ?? "nil"])
+    r.values("bind.new.geometryBindTransform", doubleMatrix(bind.geometryBindTransform))
+    bind.skeleton = skeleton
+    r.text("bind.skeleton.jointPaths", bind.jointPaths.map { $0.joined(separator: ",") } ?? "nil")
+
+    // Transform stacks built by hand.
+    let empty = MDLTransformStack()
+    record(empty, as: "stack.empty", in: r)
+    let stack = MDLTransformStack()
+    let translate = stack.addTranslateOp("move", inverse: false)
+    translate.animatedValue.setFloat3([1, 2, 3], atTime: 0)
+    translate.animatedValue.setFloat3([3, 2, 1], atTime: 2)
+    stack.addRotateXOp("tilt", inverse: false).animatedValue.setFloat(30, atTime: 1)
+    stack.addRotateYOp("turn", inverse: false).animatedValue.setFloat(45, atTime: 0)
+    stack.addRotateZOp("roll", inverse: true).animatedValue.setFloat(60, atTime: 0)
+    stack.addRotateOp("spin", order: .XYZ, inverse: false).animatedValue.setFloat3([10, 20, 30], atTime: 0)
+    stack.addScaleOp("grow", inverse: true).animatedValue.setFloat3([2, 4, 8], atTime: 0)
+    stack.addOrientOp("aim", inverse: false).animatedValue.setFloatQuaternion(simd_quatf(angle: 1, axis: simd_normalize([1, 1, 0])), atTime: 0)
+    var shift = matrix_identity_float4x4
+    shift.columns.3 = [0, 0, 5, 1]
+    stack.addMatrixOp("shift", inverse: false).animatedValue.setFloat4x4(shift, atTime: 0)
+    record(stack, as: "stack.built", in: r)
+    r.flag("stack.built.animatedValue.move", stack.animatedValue(withName: "move") === translate.animatedValue)
+    r.text("stack.built.animatedValue.classes", ["move", "tilt", "spin", "aim", "shift"].map { String(describing: type(of: stack.animatedValue(withName: $0))) })
+
+    let orders: [(String, MDLTransformOpRotationOrder)] = [("XYZ", .XYZ), ("XZY", .XZY), ("YXZ", .YXZ), ("YZX", .YZX), ("ZXY", .ZXY), ("ZYX", .ZYX)]
+    for (name, order) in orders {
+        let single = MDLTransformStack()
+        single.addRotateOp("r", order: order, inverse: false).animatedValue.setFloat3([30, 50, 70], atTime: 0)
+        r.value("order.\(name).raw", order.rawValue)
+        r.matrix("order.\(name)", single.float4x4(atTime: 0))
+    }
+
+    let replaced = MDLTransformStack()
+    replaced.addTranslateOp("t", inverse: false).animatedValue.setFloat3([1, 0, 0], atTime: 1)
+    var replacement = simd_float4x4(diagonal: [2, 2, 2, 1])
+    replacement.columns.3 = [4, 5, 6, 1]
+    replaced.setLocalTransform(replacement)
+    record(replaced, as: "stack.setLocalTransform", in: r)
+
+    // A stack as another object's transform.
+    let parent = MDLObject()
+    parent.name = "parent"
+    let parentStack = MDLTransformStack()
+    parentStack.addTranslateOp("t", inverse: false).animatedValue.setFloat3([0, 10, 0], atTime: 0)
+    parent.transform = parentStack
+    let child = MDLObject()
+    child.name = "child"
+    child.transform = stack
+    parent.addChild(child)
+    r.matrix("stack.global.0", MDLTransform.globalTransform(with: child, atTime: 0))
+
+    // USD.
+    for file in ["skinned.usda", "hierarchy.usda"] {
+        let asset = MDLAsset(url: fixtures.appendingPathComponent("assets/" + file))
+        r.values("\(file).asset", [asset.startTime, asset.endTime, asset.frameInterval, Double(asset.count)])
+        let objects = allObjects(asset)
+        r.text("\(file).objects", objects.map { "\($0.path) \(String(describing: type(of: $0)))" })
+        for object in objects {
+            let label = "\(file).\(object.path)"
+            r.text(label + ".components", object.components.map { String(describing: type(of: $0)) })
+            if let stack = object.transform as? MDLTransformStack { record(stack, as: label, in: r) }
+            if let skeleton = object as? MDLSkeleton {
+                r.text(label + ".jointPaths", skeleton.jointPaths)
+                record(skeleton.jointBindTransforms, as: label + ".bind", in: r)
+                record(skeleton.jointRestTransforms, as: label + ".rest", in: r)
+            }
+            for case let bind as MDLAnimationBindComponent in object.components {
+                r.text(label + ".bindComponent", [bind.skeleton?.path ?? "nil", (bind.jointAnimation as? MDLObject)?.path ?? "nil",
+                                                  bind.jointPaths.map { $0.joined(separator: ",") } ?? "nil"])
+                r.values(label + ".bindComponent.geometryBindTransform", doubleMatrix(bind.geometryBindTransform))
+            }
+            if let mesh = object as? MDLMesh {
+                r.value(label + ".vertexCount", mesh.vertexCount)
+                r.text(label + ".attributes", names(mesh.vertexDescriptor))
+                for case let attribute as MDLVertexAttribute in mesh.vertexDescriptor.attributes where attribute.format != .invalid {
+                    r.values("\(label).attribute.\(attribute.name)", describe(attribute))
+                    if let data = mesh.vertexAttributeData(forAttributeNamed: attribute.name) {
+                        r.value("\(label).attribute.\(attribute.name).stride", data.stride)
+                        r.values("\(label).attribute.\(attribute.name).bytes",
+                                 Data(bytes: data.dataStart, count: data.stride * mesh.vertexCount).map(Double.init))
+                    }
+                }
+            }
+        }
+        r.text("\(file).animations", asset.animations.objects.map { "\($0.path) \(String(describing: type(of: $0)))" })
+        for case let animation as MDLPackedJointAnimation in asset.animations.objects {
+            let label = "\(file).animation.\(animation.path)"
+            r.text(label + ".name", animation.name)
+            r.flag(label + ".hasParent", animation.parent != nil)
+            r.value(label + ".components", animation.components.count)
+            r.text(label + ".jointPaths", animation.jointPaths)
+            for (name, value) in [("translations", animation.translations as MDLAnimatedValue), ("rotations", animation.rotations), ("scales", animation.scales)] {
+                r.values("\(label).\(name)", [Double(value.precision.rawValue), Double(value.interpolation.rawValue)] + value.keyTimes.map(\.doubleValue))
+            }
+            for time: TimeInterval in [0, 1.0 / 48, 1.0 / 24, 1.0 / 16, 2.0 / 24, 1] {
+                r.values("\(label).translations.at.\(time)", animation.translations.float3Array(atTime: time).flatMap { [$0.x, $0.y, $0.z] }.map(Double.init))
+                r.values("\(label).rotations.at.\(time)", animation.rotations.floatQuaternionArray(atTime: time).flatMap { $0.vector.map(Double.init) })
+                r.values("\(label).scales.at.\(time)", animation.scales.float3Array(atTime: time).flatMap { [$0.x, $0.y, $0.z] }.map(Double.init))
+            }
+        }
+    }
+
+    // Export: skeletons are written as Xforms, and joint attributes aren't written.
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent("modelio-oracle-skeletons")
+    try? FileManager.default.removeItem(at: directory)
+    try! FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    let url = directory.appendingPathComponent("skinned.usda")
+    do {
+        try MDLAsset(url: fixtures.appendingPathComponent("assets/skinned.usda")).export(to: url)
+        r.text("export.skinned.usda", try String(contentsOf: url, encoding: .utf8).components(separatedBy: "\n"))
+    } catch {
+        r.text("export.skinned.usda.error", "\(error)")
+    }
+}
