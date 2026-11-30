@@ -33,6 +33,19 @@ Each file records the operating system it came from. The current files come from
 | `asset-cube-obj` | `MDLAsset(url: assets/cube.obj, preserveTopology: false)` |
 | `asset-cube-obj-topology` | The same with `preserveTopology: true` |
 
+Files of several cases record each with a `label`; `main.swift` shows each label's call.
+
+| File | Cases |
+| --- | --- |
+| `generators-box`, `-sphere`, `-cylinder`, `-capsule`, `-cone`, `-plane`, `-icosahedron` | Each generator's segment counts, elliptical extents, inward normals, caps, and the lines and quads geometry types |
+| `generators-class-methods` | `newBox`, `newEllipsoid`, `newCylinder`, `newCapsule`, `newEllipticalCone`, `newPlane`, `newIcosahedron` |
+| `operation-normals` | `addNormals(withAttributeNamed:creaseThreshold:)` on spheres, boxes, the OBJ cube and an icosahedron |
+| `operation-tangents` | The two `addTangentBasis` calls and `addOrthTanBasis` on a box and a sphere |
+| `operation-unique` | `makeVerticesUnique` on triangles, quads and lines |
+| `operation-attributes` | Flipping texture coordinates, adding, removing and replacing attributes, setting the descriptor and the vertex count |
+| `operation-subdivide` | Catmull–Clark subdivision of quads and triangles, one and two levels |
+| `operation-unwrap` | `addUnwrappedTextureCoordinates`, into a new attribute and over an existing one |
+
 Every generator uses `geometryType: .triangles`, outward normals unless stated, and no allocator. The exact call is
 in each file's `operation`.
 
@@ -43,13 +56,15 @@ coordinates and normals, two groups (`sides`, `caps`) and two materials (`red` a
 
 - `source`: `tool`, `schemaVersion` and `operatingSystem`.
 - `name` and `operation`: the case and the Model I/O call it records.
-- `objects`: every object, depth first. Each has `path`, `className`, `name`, an optional column-major `transform`
+- `objects`: every object, depth first. Each has an optional `label` (in files of several cases), `path`,
+  `className`, `name`, an optional column-major `transform`
   and an optional `mesh`.
 - `mesh`:
   - `vertexCount`, and `layouts` (strides, trailing unused slots dropped).
   - `vertexBuffers`: `length` and an FNV-1a 64-bit hash `fnv1a64` of the bytes.
   - `attributes`: `name`, raw `format` (`MDLVertexFormat`), `offset`, `bufferIndex`, `componentCount`, and every
-    vertex's components as floats in `values`. Normalized integers map to [0, 1] or [-1, 1].
+    vertex's components as floats in `values`, for as many vertices as the buffer holds. Normalized integers map to
+    [0, 1] or [-1, 1].
   - `submeshes`: `name`, raw `geometryType` and `indexType`, `indexCount`, every index, the `material`, and the
     `topology` when there is one: `faceCount`, each face's corner count in `faceTopology`, and the crease and hole
     counts.
@@ -134,3 +149,60 @@ data that isn't (u, v, 0, 1).
 counts, index ranges, buffer lengths and the referenced-vertex bounding box. `VertexDataTests`, `MaterialTests`,
 `TransformTests` and `ObjectTests` compare SceneModelIO with all of it, including rebuilding each recorded mesh from
 its values and matching the buffer hashes.
+
+## Phase 2 behavior the data shows
+
+**Generators.** Model I/O raises an exception for a box of any geometry type but lines, triangles and quads, and an
+ellipsoid of any but triangles and lines.
+
+- **Inward normals.** Only the box rewinds its faces; quads become `a, b, d, c`. Every other shape just negates its
+  normals.
+- **Ellipsoid.** A hemisphere is the full sphere's rows, plus one past the pole when the row count is odd, with only
+  the upper half indexed. `cap` changes nothing. Lines outline each quad of the grid.
+- **Cylinder.** Side normals point away from the axis, `normalize(x, 0, z)`, which isn't the ellipse's normal. With a
+  bottom cap and no top, the bottom fan's center index is the second-to-last vertex, which is the wrong one. Lines
+  draw the side's quads and each cap's spokes.
+- **Capsule.** The ring's x radius is `extent.z` and its z radius `extent.x`, and the ends are `extent.z` tall. The
+  cylinder between them can be negative, in which case its rows run downward. Normals point away from each end's
+  center, and texture v runs linearly from the top. When `extent.y` is no more than `extent.z`, the result is an
+  ellipsoid of radii `(extent.x, extent.y / 2, extent.z)` with `hemisphereSegments` rows, named as an ellipsoid.
+- **Cone.** Always has its base. Side normals are `normalize(x, -extent.x / (4 extent.y), z)`, so they point down at
+  the tip. Side texture u is `(1 + cos θ) / 4`, and each row's v is 3 ÷ radial segments below the last.
+- **Plane.** Lies flat along the smallest dimension, ties going to the first axis. Its normal is −(u × v). Lines
+  draw each cell's two edges from its first corner, then the far row and column.
+- **Icosahedron.** Normals point along the position, and lines draw each of the 30 edges once.
+- **Class methods.** Each is one of the extent generators with its parameters rearranged. `newEllipticalCone` takes
+  its radii as diameters.
+
+**Operations.**
+
+- **Unique vertices.** `makeVerticesUnique` gives each index its own vertex, numbering on across submeshes, and
+  keeps index types and topology.
+- **Normals.** `addNormals` makes vertices unique and turns quads into triangles. Each corner then gets the mean, not
+  renormalized, of its face's normal and those of the faces at the same position whose dot product with it exceeds
+  the threshold. Positions match within a small tolerance, since generated seams differ in the last bits.
+  Zero-area triangles take neighboring normals by a rule not yet identified.
+- **Tangents.** The tangent and bitangent are each triangle's directions of increasing u and v. The last triangle to
+  touch a vertex sets them rather than an average, and a zero tangent becomes (1, 0, 0). The normal-aware form
+  removes the normal's part. The orthogonal form stores handedness in w as the sign of (n × t) · b.
+- **Attributes.** Adding one puts it in a buffer of its own, with a stride of the format's packed size, so the
+  normalized 8-bit formats get an empty buffer. Adding data names the attribute after its `type` argument. Removing
+  only empties the slot.
+- **Replace and update.** Both copy values from another mesh's attribute data, but not from a hand-built
+  `MDLVertexAttributeData`.
+- **Descriptor and vertex count.** Setting the descriptor lays the data out anew. Setting the vertex count resizes
+  nothing.
+- **Bounds.** `boundingBox` is computed whenever it's read.
+- **Subdivision.** Catmull–Clark over index connectivity, positions only, into triangles with 32-bit indices, named
+  `<name>_subd<levels>`. Each level lists all input vertices first, then face points, then edge points. Level 1
+  numbers edges in first-seen order; deeper levels use the order the previous step built them in: face edges, then
+  each old edge's halves. Boundaries use the smooth rules, corners included.
+- **Unwrapping.** Makes vertices unique, and overwrites an existing attribute of that name in place.
+
+`GeneratorTests` and `MeshOperationTests` compare SceneModelIO's results with every case. Two kinds of corner aren't
+compared, because float noise decides them:
+- the zero-area triangles at a sphere's top pole;
+- the nearly degenerate ones at its bottom pole, along with the band whose smoothing takes those in.
+
+Unwrapping is checked for validity rather than equality: coordinates in [0, 1], no zero-area triangles, and no
+overlaps.
