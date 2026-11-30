@@ -4,6 +4,7 @@ import FoundationEssentials
 import Foundation
 #endif
 import SceneCore
+import SceneUSD
 
 /// The top-level objects of a scene and its timing (`MDLAsset`). Loading and saving files is Phase 3 of the plan.
 public final class ModelAsset: Sequence {
@@ -19,6 +20,8 @@ public final class ModelAsset: Sequence {
     public var upAxis = SIMD3<Float>(0, 1, 0)
     /// Animations that aren't part of the hierarchy, such as the joint animations a USD file's skeletons play.
     public var animations: any ModelObjectContainerComponent = ModelObjectContainer()
+    /// The USDZ packages the asset was loaded from, by path, where `loadTextures` finds the textures they hold.
+    var packages: [String: USDZArchive] = [:]
     /// Makes the buffers of meshes the asset loads.
     public let bufferAllocator: any ModelMeshBufferAllocator
 
