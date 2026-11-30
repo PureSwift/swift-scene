@@ -5,11 +5,12 @@
 //
 // Reads assets from <fixtures>/assets and writes one JSON file per case to <fixtures>/oracle. The schema is
 // described in Tests/SceneModelIOTests/Fixtures/README.md; bump `schemaVersion` when it changes.
+import CoreGraphics
 import Foundation
 import ModelIO
 import simd
 
-let schemaVersion = 1
+let schemaVersion = 2
 
 struct Oracle: Encodable {
     struct Source: Encodable {
@@ -57,6 +58,15 @@ struct Mesh: Encodable {
         var indexCount: Int
         var indices: [UInt32]
         var material: Material?
+        var topology: Topology?
+    }
+    struct Topology: Encodable {
+        var faceCount: Int
+        /// Corners per face.
+        var faceTopology: [UInt8]
+        var vertexCreaseCount: Int
+        var edgeCreaseCount: Int
+        var holeCount: Int
     }
     var vertexCount: Int
     var attributes: [Attribute]
@@ -78,6 +88,8 @@ struct Material: Encodable {
         var float4: [Float]?
         var string: String?
         var url: String?
+        /// A color's components in sRGB, red, green, blue and alpha.
+        var color: [Float]?
     }
     var name: String
     var properties: [Property]
@@ -154,9 +166,18 @@ func record(_ mesh: MDLMesh) -> Mesh {
             default: indices.append(map.bytes.load(fromByteOffset: index * 4, as: UInt32.self))
             }
         }
+        let topology = submesh.topology.map { topology in
+            Mesh.Topology(faceCount: topology.faceCount,
+                          faceTopology: topology.faceTopology.map { buffer in
+                              let map = buffer.map()
+                              return (0..<topology.faceCount).map { map.bytes.load(fromByteOffset: $0, as: UInt8.self) }
+                          } ?? [],
+                          vertexCreaseCount: topology.vertexCreaseCount, edgeCreaseCount: topology.edgeCreaseCount,
+                          holeCount: topology.holeCount)
+        }
         submeshes.append(.init(name: submesh.name, geometryType: submesh.geometryType.rawValue,
                                indexType: submesh.indexType.rawValue, indexCount: submesh.indexCount,
-                               indices: indices, material: submesh.material.map(record)))
+                               indices: indices, material: submesh.material.map(record), topology: topology))
     }
     let box = mesh.boundingBox
     return Mesh(vertexCount: mesh.vertexCount, attributes: attributes, layouts: layouts, vertexBuffers: buffers,
@@ -172,9 +193,15 @@ func record(_ material: MDLMaterial) -> Material {
         switch property.type {
         case .float: entry.float = property.floatValue
         case .float2: entry.float2 = [property.float2Value.x, property.float2Value.y]
-        case .float3, .color:
+        case .float3:
             let value = property.float3Value
             entry.float3 = [value.x, value.y, value.z]
+        case .color:
+            // float3Value is zero for a color; its value is the CGColor.
+            if let color = property.color {
+                let srgb = color.converted(to: CGColorSpace(name: CGColorSpace.sRGB)!, intent: .defaultIntent, options: nil) ?? color
+                entry.color = (srgb.components ?? []).map(Float.init)
+            }
         case .float4:
             let value = property.float4Value
             entry.float4 = [value.x, value.y, value.z, value.w]
