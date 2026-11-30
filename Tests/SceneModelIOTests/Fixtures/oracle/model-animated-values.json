@@ -1,0 +1,234 @@
+{
+  "name" : "model-animated-values",
+  "operation" : "MDLAnimatedValue and its subclasses",
+  "records" : [
+    {
+      "label" : "scalar.empty",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "scalar.one",
+      "values" : [
+        1,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "scalar.keyTimes",
+      "values" : [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "label" : "scalar.counts",
+      "values" : [
+        3,
+        0,
+        2,
+        1
+      ]
+    },
+    {
+      "label" : "scalar.linear",
+      "values" : [
+        0,
+        0,
+        3,
+        6,
+        8,
+        10,
+        10
+      ]
+    },
+    {
+      "label" : "scalar.constant",
+      "values" : [
+        0,
+        0,
+        0,
+        6,
+        6,
+        6,
+        10,
+        10
+      ]
+    },
+    {
+      "label" : "scalar.getFloatArray",
+      "values" : [
+        3,
+        0,
+        6,
+        10,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "scalar.getTimes",
+      "values" : [
+        3,
+        0,
+        1,
+        2,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "scalar.cleared",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "scalar.double.precision",
+      "values" : [
+        2
+      ]
+    },
+    {
+      "label" : "scalar.mixed.precision",
+      "values" : [
+        2
+      ]
+    },
+    {
+      "label" : "scalar.reset.keyTimes",
+      "values" : [
+        2,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "scalar.reset.at",
+      "values" : [
+        5,
+        5,
+        3,
+        3
+      ]
+    },
+    {
+      "label" : "vector3.at.0.25",
+      "values" : [
+        0.5,
+        1,
+        2
+      ]
+    },
+    {
+      "label" : "vector3.precision",
+      "values" : [
+        1
+      ]
+    },
+    {
+      "label" : "quaternion.at.0.25",
+      "values" : [
+        0,
+        0.36627256870269775,
+        0,
+        0.9305076003074646
+      ]
+    },
+    {
+      "label" : "quaternion.at.0.5",
+      "values" : [
+        0,
+        0.681638777256012,
+        0,
+        0.7316888570785522
+      ]
+    },
+    {
+      "label" : "quaternion.flipped.at.0.5",
+      "values" : [
+        0,
+        0.3826834559440613,
+        0,
+        0.9238795638084412
+      ]
+    },
+    {
+      "label" : "matrix.at.0.5",
+      "values" : [
+        0.005003750324249268,
+        0.07056000083684921,
+        0,
+        0,
+        -0.07056000083684921,
+        0.005003750324249268,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        5,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "array.elementCount",
+      "values" : [
+        3
+      ]
+    },
+    {
+      "label" : "array.at.0.5",
+      "values" : [
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "label" : "array.short.at.0",
+      "values" : [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "vector3Array.at.0.5",
+      "values" : [
+        1,
+        1,
+        1,
+        2,
+        2,
+        2
+      ]
+    },
+    {
+      "label" : "quaternionArray.at.0.5",
+      "values" : [
+        0.4207354784011841,
+        0,
+        0,
+        0.7701511383056641
+      ]
+    }
+  ],
+  "source" : {
+    "operatingSystem" : "Version 27.0.1 (Build 26A434)",
+    "schemaVersion" : 2,
+    "tool" : "modelio-oracle"
+  }
+}
