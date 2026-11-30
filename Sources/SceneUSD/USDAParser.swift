@@ -4,18 +4,30 @@ import SceneFormats
 struct USDAParser {
     private var lexer: USDALexer
     private var token: USDALexer.Token
-    private static let compositionKeys: Set<String> = [
-        "payloads", "inherits", "specializes", "relocates", "clips"
-    ]
-    /// The reference and payload arcs a prim's metadata block authored, taken by the prim that owns the block.
-    private var arcs: (references: [USDReference], payloads: [USDReference]) = ([], [])
+    private static let compositionKeys: Set<String> = ["payloads", "relocates"]
+    /// The arcs a prim's metadata block authored, taken by the prim that owns the block.
+    private struct Arcs {
+        var references: [USDReference] = []
+        var payloads: [USDReference] = []
+        var inherits: [String] = []
+        var specializes: [String] = []
 
-    /// One key's reference statements: a plain list replaces weaker opinions, prepends and appends add to them.
+        func apply(to prim: inout USDPrim) {
+            prim.references = references
+            prim.payloads = payloads
+            prim.inherits = inherits
+            prim.specializes = specializes
+        }
+    }
+    private var arcs = Arcs()
+
+    /// One key's arc statements: a plain list replaces weaker opinions, prepends and appends add to them.
     private struct ArcOps {
         var explicit: [USDReference]?
         var prepended: [USDReference] = []
         var appended: [USDReference] = []
     }
+    private static let arcKeys: Set<String> = ["references", "payload", "inherits", "specializes"]
     private static let listOperations: Set<String> = ["add", "append", "prepend", "delete", "reorder"]
 
     init(bytes: [UInt8]) throws(SceneFormatError) {
@@ -90,15 +102,14 @@ struct USDAParser {
         guard USDALexer.isIdentifier(name) else { throw .unsupported("USDA prim names must be ASCII identifiers") }
         try advance()
         let path = parent + "/" + name
-        arcs = ([], [])
+        arcs = Arcs()
         let metadata = try metadata(depth: depth + 1)
         let primArcs = arcs
-        arcs = ([], [])
+        arcs = Arcs()
         try require(123)
         var result = try primBody(path: path, name: name, typeName: type, metadata: metadata, depth: depth)
         result.specifier = specifier
-        result.references = primArcs.references
-        result.payloads = primArcs.payloads
+        primArcs.apply(to: &result)
         return result
     }
 
@@ -171,15 +182,14 @@ struct USDAParser {
             guard seen.insert(variantName).inserted else { throw malformed("Duplicate variant") }
             try advance()
             let path = parent + "{" + name + "=" + variantName + "}"
-            arcs = ([], [])
+            arcs = Arcs()
             let metadata = try metadata(depth: depth + 1)
             let variantArcs = arcs
-            arcs = ([], [])
+            arcs = Arcs()
             try require(123)
             var content = try primBody(path: path, name: path.split(separator: "/").last.map(String.init) ?? path,
                                        typeName: nil, metadata: metadata, depth: depth + 1)
-            content.references = variantArcs.references
-            content.payloads = variantArcs.payloads
+            variantArcs.apply(to: &content)
             variants.append(USDVariantSet.Variant(name: variantName, content: content))
         }
         try advance()
@@ -279,7 +289,7 @@ struct USDAParser {
                 }
                 operation = name
                 name = try identifier()
-                guard ["apiSchemas", "references", "payload", "variantSets"].contains(name) else {
+                guard ["apiSchemas", "variantSets"].contains(name) || Self.arcKeys.contains(name) else {
                     throw .unsupported("USDA metadata list operations")
                 }
             }
@@ -287,9 +297,9 @@ struct USDAParser {
                 throw .unsupported("USDA composition metadata: \(name)")
             }
             try require(61)
-            if name == "references" || name == "payload" {
+            if Self.arcKeys.contains(name) {
                 guard !layer else { throw malformed("\(name) is not layer metadata") }
-                let list = try referenceList()
+                let list = name == "inherits" || name == "specializes" ? try pathList() : try referenceList()
                 var ops = arcOps[name] ?? ArcOps()
                 switch operation {
                 case "prepend": ops.prepended += list
@@ -307,6 +317,11 @@ struct USDAParser {
                 let list = try referenceList(allowPrimPaths: false)
                 guard result.updateValue(.array(list.map { .asset($0.assetPath) }), forKey: name) == nil else {
                     throw malformed("Duplicate metadata key")
+                }
+                if list.contains(where: { !$0.timeOffset.isIdentity }) {
+                    result["subLayerOffsets"] = .array(list.map {
+                        .tuple([.number(String($0.timeOffset.offset)), .number(String($0.timeOffset.scale))])
+                    })
                 }
                 _ = try accept(59)
                 continue
@@ -326,7 +341,12 @@ struct USDAParser {
         try advance()
         for (name, ops) in arcOps {
             let list = ops.explicit.map { $0 + ops.prepended + ops.appended } ?? ops.prepended + ops.appended
-            if name == "references" { arcs.references = list } else { arcs.payloads = list }
+            switch name {
+            case "references": arcs.references = list
+            case "payload": arcs.payloads = list
+            case "inherits": arcs.inherits = list.compactMap(\.primPath)
+            default: arcs.specializes = list.compactMap(\.primPath)
+            }
         }
         for name in Set(prepended.keys).union(appended.keys) {
             guard result[name] == nil else { throw malformed("Duplicate metadata key") }
@@ -335,8 +355,29 @@ struct USDAParser {
         return result
     }
 
+    /// `</Prim>` or a list of them, as arcs into this layer stack.
+    private mutating func pathList() throws(SceneFormatError) -> [USDReference] {
+        var result: [USDReference] = []
+        func item(_ parser: inout USDAParser) throws(SceneFormatError) {
+            guard case .path(let path) = parser.token.kind else { throw parser.malformed("Expected a prim path") }
+            try parser.advance()
+            result.append(USDReference(assetPath: "", primPath: path))
+        }
+        if token.kind == .identifier("None") { try advance(); return [] }
+        if try accept(91) {
+            while !(try accept(93)) {
+                try item(&self)
+                if try accept(93) { break }
+                try require(44)
+            }
+        } else {
+            try item(&self)
+        }
+        return result
+    }
+
     /// `@asset@</Prim>`, `</Prim>` (in this layer) or a list of them, each optionally followed by a layer
-    /// offset block, which is skipped: offsets only retime animation, and animation is not read.
+    /// offset block, `(offset = 10; scale = 2)`.
     private mutating func referenceList(allowPrimPaths: Bool = true) throws(SceneFormatError) -> [USDReference] {
         var result: [USDReference] = []
         func item(_ parser: inout USDAParser) throws(SceneFormatError) {
@@ -353,16 +394,23 @@ struct USDAParser {
                 throw parser.malformed("Expected an asset reference")
             }
             if try parser.accept(40) {
-                var depth = 1
-                while depth > 0 {
-                    switch parser.token.kind {
-                    case .punctuation(40): depth += 1
-                    case .punctuation(41): depth -= 1
-                    case .end: throw .unexpectedEndOfData(offset: parser.token.offset)
-                    default: break
+                var offset = USDTimeOffset()
+                while !(try parser.accept(41)) {
+                    let key = try parser.identifier()
+                    try parser.require(61)
+                    guard case .number(let spelling) = parser.token.kind, let number = Double(spelling), number.isFinite else {
+                        throw parser.malformed("Expected a layer offset number")
                     }
                     try parser.advance()
+                    switch key {
+                    case "offset": offset.offset = number
+                    case "scale": offset.scale = number
+                    default: throw .unsupported("USDA arc metadata \(key)")
+                    }
+                    _ = try parser.accept(59)
                 }
+                let last = result.removeLast()
+                result.append(USDReference(assetPath: last.assetPath, primPath: last.primPath, timeOffset: offset))
             }
         }
         if token.kind == .identifier("None") { try advance(); return [] }
