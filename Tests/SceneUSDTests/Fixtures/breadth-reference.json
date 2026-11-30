@@ -1,0 +1,443 @@
+{
+ "lights": {
+  "/World/Bulb": {
+   "inputs": {
+    "inputs:color": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "inputs:colorTemperature": [
+     6500.0
+    ],
+    "inputs:diffuse": [
+     1.0
+    ],
+    "inputs:enableColorTemperature": [
+     0.0
+    ],
+    "inputs:exposure": [
+     0.0
+    ],
+    "inputs:intensity": [
+     20.0
+    ],
+    "inputs:normalize": [
+     0.0
+    ],
+    "inputs:radius": [
+     0.5
+    ],
+    "inputs:specular": [
+     1.0
+    ],
+    "treatAsPoint": [
+     1.0
+    ]
+   },
+   "type": "SphereLight"
+  },
+  "/World/Disk": {
+   "inputs": {
+    "inputs:color": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "inputs:colorTemperature": [
+     6500.0
+    ],
+    "inputs:diffuse": [
+     1.0
+    ],
+    "inputs:enableColorTemperature": [
+     0.0
+    ],
+    "inputs:exposure": [
+     0.0
+    ],
+    "inputs:intensity": [
+     6.0
+    ],
+    "inputs:normalize": [
+     1.0
+    ],
+    "inputs:radius": [
+     0.30000001192092896
+    ],
+    "inputs:specular": [
+     1.0
+    ]
+   },
+   "type": "DiskLight"
+  },
+  "/World/Panel": {
+   "inputs": {
+    "inputs:color": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "inputs:colorTemperature": [
+     6500.0
+    ],
+    "inputs:diffuse": [
+     1.0
+    ],
+    "inputs:enableColorTemperature": [
+     0.0
+    ],
+    "inputs:exposure": [
+     0.0
+    ],
+    "inputs:height": [
+     0.5
+    ],
+    "inputs:intensity": [
+     4.0
+    ],
+    "inputs:normalize": [
+     0.0
+    ],
+    "inputs:specular": [
+     1.0
+    ],
+    "inputs:width": [
+     2.0
+    ]
+   },
+   "type": "RectLight"
+  },
+  "/World/Sky": {
+   "inputs": {
+    "inputs:color": [
+     0.5,
+     0.699999988079071,
+     1.0
+    ],
+    "inputs:colorTemperature": [
+     6500.0
+    ],
+    "inputs:diffuse": [
+     1.0
+    ],
+    "inputs:enableColorTemperature": [
+     0.0
+    ],
+    "inputs:exposure": [
+     0.0
+    ],
+    "inputs:intensity": [
+     0.5
+    ],
+    "inputs:normalize": [
+     0.0
+    ],
+    "inputs:specular": [
+     1.0
+    ]
+   },
+   "type": "DomeLight"
+  },
+  "/World/Spot": {
+   "inputs": {
+    "inputs:color": [
+     1.0,
+     0.5,
+     0.25
+    ],
+    "inputs:colorTemperature": [
+     3000.0
+    ],
+    "inputs:diffuse": [
+     1.0
+    ],
+    "inputs:enableColorTemperature": [
+     1.0
+    ],
+    "inputs:exposure": [
+     1.0
+    ],
+    "inputs:intensity": [
+     1.0
+    ],
+    "inputs:normalize": [
+     0.0
+    ],
+    "inputs:radius": [
+     0.25
+    ],
+    "inputs:shadow:color": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "inputs:shadow:distance": [
+     -1.0
+    ],
+    "inputs:shadow:enable": [
+     0.0
+    ],
+    "inputs:shadow:falloff": [
+     -1.0
+    ],
+    "inputs:shadow:falloffGamma": [
+     1.0
+    ],
+    "inputs:shaping:cone:angle": [
+     30.0
+    ],
+    "inputs:shaping:cone:softness": [
+     0.5
+    ],
+    "inputs:shaping:focus": [
+     0.0
+    ],
+    "inputs:shaping:focusTint": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "inputs:shaping:ies:angleScale": [
+     0.0
+    ],
+    "inputs:shaping:ies:normalize": [
+     0.0
+    ],
+    "inputs:specular": [
+     1.0
+    ],
+    "treatAsPoint": [
+     0.0
+    ]
+   },
+   "type": "SphereLight"
+  },
+  "/World/Sun": {
+   "inputs": {
+    "inputs:angle": [
+     2.0
+    ],
+    "inputs:color": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "inputs:colorTemperature": [
+     6500.0
+    ],
+    "inputs:diffuse": [
+     1.0
+    ],
+    "inputs:enableColorTemperature": [
+     0.0
+    ],
+    "inputs:exposure": [
+     0.0
+    ],
+    "inputs:intensity": [
+     3.0
+    ],
+    "inputs:normalize": [
+     0.0
+    ],
+    "inputs:shadow:color": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "inputs:shadow:distance": [
+     -1.0
+    ],
+    "inputs:shadow:enable": [
+     1.0
+    ],
+    "inputs:shadow:falloff": [
+     -1.0
+    ],
+    "inputs:shadow:falloffGamma": [
+     1.0
+    ],
+    "inputs:specular": [
+     1.0
+    ]
+   },
+   "type": "DistantLight"
+  },
+  "/World/Tube": {
+   "inputs": {
+    "inputs:color": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "inputs:colorTemperature": [
+     6500.0
+    ],
+    "inputs:diffuse": [
+     1.0
+    ],
+    "inputs:enableColorTemperature": [
+     0.0
+    ],
+    "inputs:exposure": [
+     0.0
+    ],
+    "inputs:intensity": [
+     1.0
+    ],
+    "inputs:length": [
+     3.0
+    ],
+    "inputs:normalize": [
+     0.0
+    ],
+    "inputs:radius": [
+     0.10000000149011612
+    ],
+    "inputs:specular": [
+     1.0
+    ],
+    "treatAsLine": [
+     0.0
+    ]
+   },
+   "type": "CylinderLight"
+  }
+ },
+ "meshes": {
+  "/World/Cube": {
+   "displayColor": {
+    "interpolation": "vertex",
+    "values": [
+     [
+      0.0,
+      1.0,
+      0.5
+     ],
+     [
+      0.1428571492433548,
+      0.8571428656578064,
+      0.5
+     ],
+     [
+      0.2857142984867096,
+      0.7142857313156128,
+      0.5
+     ],
+     [
+      0.4285714328289032,
+      0.5714285969734192,
+      0.5
+     ],
+     [
+      0.5714285969734192,
+      0.4285714328289032,
+      0.5
+     ],
+     [
+      0.7142857313156128,
+      0.2857142984867096,
+      0.5
+     ],
+     [
+      0.8571428656578064,
+      0.1428571492433548,
+      0.5
+     ],
+     [
+      1.0,
+      0.0,
+      0.5
+     ]
+    ]
+   },
+   "displayOpacity": {
+    "interpolation": "constant",
+    "values": [
+     [
+      0.75
+     ]
+    ]
+   },
+   "points": [
+    [
+     -1.0,
+     -1.0,
+     -1.0
+    ],
+    [
+     1.0,
+     -1.0,
+     -1.0
+    ],
+    [
+     1.0,
+     1.0,
+     -1.0
+    ],
+    [
+     -1.0,
+     1.0,
+     -1.0
+    ],
+    [
+     -1.0,
+     -1.0,
+     1.0
+    ],
+    [
+     1.0,
+     -1.0,
+     1.0
+    ],
+    [
+     1.0,
+     1.0,
+     1.0
+    ],
+    [
+     -1.0,
+     1.0,
+     1.0
+    ]
+   ],
+   "subdivisionScheme": "catmullClark"
+  },
+  "/World/Group/Tile": {
+   "displayColor": {
+    "interpolation": "constant",
+    "values": [
+     [
+      0.20000000298023224,
+      0.4000000059604645,
+      0.6000000238418579
+     ]
+    ]
+   },
+   "points": [
+    [
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     1.0,
+     0.0,
+     0.0
+    ],
+    [
+     1.0,
+     0.0,
+     1.0
+    ],
+    [
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "subdivisionScheme": "none"
+  }
+ }
+}
