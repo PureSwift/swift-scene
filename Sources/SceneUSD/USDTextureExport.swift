@@ -9,6 +9,8 @@ struct USDTextureExport {
     let image: ImageBuffer
     let wrapS: String
     let wrapT: String
+    /// `linearMipmapLinear` for linear mipmapping; nil for UsdUVTexture's default, linear without mipmaps.
+    let minFilter: String?
 
     init(_ property: MaterialProperty) throws(SceneFormatError) {
         guard case .texture(let source) = property.contents else {
@@ -30,7 +32,6 @@ struct USDTextureExport {
               sampler.maxAnisotropy == 1 else {
             throw .unsupported("USDZ texture filtering requires linear filters and unit anisotropy")
         }
-        // USD Preview Surface leaves mip filtering to the consuming renderer.
         guard sampler.mipFilter == .none || sampler.mipFilter == .linear else {
             throw .unsupported("USDZ nearest-mip texture filtering")
         }
@@ -40,6 +41,7 @@ struct USDTextureExport {
         self.image = image
         wrapS = Self.wrap(sampler.wrapS)
         wrapT = Self.wrap(sampler.wrapT)
+        minFilter = sampler.mipFilter == .linear ? "linearMipmapLinear" : nil
     }
 
     private static func wrap(_ mode: TextureWrapMode) -> String {
