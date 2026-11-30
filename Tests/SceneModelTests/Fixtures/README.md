@@ -47,6 +47,7 @@ Files of several cases record each with a `label`; `main.swift` shows each label
 | `operation-unwrap` | `addUnwrappedTextureCoordinates`, into a new attribute and over an existing one |
 | `import-<file>` and `import-<file>-topology` | `MDLAsset(url:)` of each file in `assets`, without and with `preserveTopology` |
 | `import-cube-obj-descriptor` | Loading `cube.obj` with a vertex descriptor of separate buffers and other formats |
+| `model-usd` | Each USD file's asset times, up axis, objects, transform stacks sampled at 0, 1 and 2 seconds, global transforms and camera; the files `export(to:)` writes for `hierarchy.usda` (as `usda`, `usdc` and `usd`), the OBJ cube with and without topology, and `shapes.obj`; and `MDLUtility.convertToUSDZ` of `hierarchy.usda` |
 | `model-io` | `canImportFileExtension:`, `canExportFileExtension:`, and every file `export(to:)` writes for boxes, the OBJ cube with and without topology, the PLY pyramid and a moved box |
 
 Every generator uses `geometryType: .triangles`, outward normals unless stated, and no allocator. The exact call is
@@ -59,6 +60,13 @@ The other assets were written for Phase 3:
 - `pyramid-*.ply`: one square pyramid as ASCII, binary little endian and binary big endian, with normals, colors,
   texture coordinates and a quad face.
 - `tetrahedron-*.stl`: one tetrahedron as ASCII and binary.
+- `hierarchy.usda`, and `hierarchy.usdc` and `hierarchy.usdz` made from it with `usdcat` and `usdzip`:
+  - Xforms with translate, rotateXYZ and scale, and one with translate time samples;
+  - a mesh of a quad, a triangle and a pentagon, with face-varying normals, indexed texture coordinates and a
+    constant display color, bound to a Preview Surface material;
+  - a triangle with vertex normals;
+  - a camera and two lights.
+- `zup.usda`: a Z-up layer in centimeters with a Catmull–Clark quad.
 
 `assets/cube.obj` and `cube.mtl` were written for these tests: a unit cube with shared positions, per-face texture
 coordinates and normals, two groups (`sides`, `caps`) and two materials (`red` and a half-transparent `blue`).
@@ -267,5 +275,47 @@ exports the same formats except `usdz`.
   their vertices. `AssetExportTests` compares only the positions there.
 
 `AssetImportTests` and `AssetExportTests` compare SceneModel with all of these. Every import matches, every exported
-file matches line for line or byte for byte, and each exported format reads back. The USD export, `box.usda`, is
-recorded for the next step.
+file matches line for line or byte for byte, and each exported format reads back.
+
+**USD import.**
+- **Objects.** Every prim but materials and shaders is an object, children sorted by name. Meshes are `MDLMesh`
+  and cameras `MDLCamera`. Xforms, scopes and lights are plain `MDLObject`s.
+- **Transforms.** Xforms, meshes and cameras get an `MDLTransformStack`, with no key times when nothing is
+  authored. A static op has one key at 0, and sampled ops are keyed at time code ÷ time codes per second. The
+  stack composes its ops in order, the first outermost. Other prims have no transform.
+- **Asset.** Start and end times are the time codes in seconds, and the frame interval is 1 ÷ time codes per
+  second. The up axis follows `upAxis`. Positions are left in their authored units and axis, and subdivision
+  schemes are ignored.
+- **Vertices.** Each point keeps its index the first time a corner uses it. A corner whose normal, texture
+  coordinate or color comes from another element of that primvar gets a new vertex after the points.
+- **Faces.** Quads are cut `0 1 2`, `0 2 3`. Larger polygons are ear-clipped from the first corner, each ear
+  written previous, current, next.
+- **Topology.** With `preserveTopology` a mesh is one variable-topology submesh, its vertices in corner order.
+- **Layout.** A buffer per attribute: position, normal (only when authored), texture coordinate from `st`, and the
+  display color as a float4 with alpha 1. One submesh named `submesh`.
+- **Materials.** A bound Preview Surface becomes a physically plausible material named after its prim, with Preview
+  Surface's defaults. Metallic and roughness are set in place. Other authored inputs are added under their own
+  names with a semantic: `diffuseColor` base color, `emissiveColor` emission, `ior` index of refraction,
+  `opacity`. An unbound mesh gets a basic material named `material`.
+- **Cameras.** Clipping range, focal length and vertical aperture are read, and the aspect is horizontal ÷
+  vertical aperture. Focus distance and f-stop are 0.
+- **Formats.** USDC and USDZ load exactly as USDA does.
+
+**USD export.**
+- **Layer.** A default prim `def Xform "<stem>"` with asset info naming it and kind `component`, holding
+  `Scope "Geom"` with the objects and `Scope "Materials"`. The header has Model I/O's `creator`, the up axis, and
+  the time codes when the asset has a time range.
+- **Objects.** Objects with a transform are Xforms and the rest Scopes. A transform is written as
+  `xformOp:transform`, sampled at its key times.
+- **Meshes.** A mesh with one submesh is a Mesh with its extent, bound to its material. One with several submeshes
+  is an Xform, bound to the last submesh's material, holding a Mesh per submesh. Every submesh's material is
+  written.
+- **Vertices.** Each Mesh holds the vertices its faces use, or all of them when the submesh keeps its topology.
+  Normals are written, and texture coordinates and colors are `vertex` primvars. The vertices come in a hash
+  table's order, so `USDExportTests` compares each face's corners rather than indices.
+- **Materials.** Preview Surfaces with the diffuse and emissive colors in their own types (`float3` or `color4f`).
+  Physically plausible materials add clearcoat, metallic, roughness and any opacity. A texture path becomes a
+  UsdUVTexture reading `st`.
+- **Crate.** `.usdc` and `.usd` are Crate 0.8.0.
+- **USDZ.** `convertToUSDZ` saves the layer as Crate `<stem>.usdc` and packages it. Model I/O can't export `usdz`
+  itself.
