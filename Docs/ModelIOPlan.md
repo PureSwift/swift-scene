@@ -1,6 +1,6 @@
 # Plan: a Swift-first Model I/O for swift-scene, under Perry's provider
 
-Status: Phases 0 to 4 done (2026-11-30); Phases 5–7 not started.
+Status: Phases 0 to 5 done (2026-11-30); Phases 6 and 7 not started.
 
 Phase 0 delivered:
 - **FoundationEssentials port.** SceneFormats, SceneUSD and USDKit import FoundationEssentials on Linux and Foundation
@@ -70,7 +70,7 @@ Phase 3, second part, delivered USD:
 
 Phase 3 gaps:
 - Light prims load as plain objects, as in Model I/O. `ModelLight`s are exported as Scopes.
-- UsdSkel, sublayer time offsets and value clips aren't read.
+- Sublayer time offsets and value clips aren't read. UsdSkel arrived in Phase 5.
 - Textures inside a USDZ package aren't found: their inputs read as empty paths.
 
 Phase 4 delivered textures, against 643 records of Model I/O's:
@@ -96,6 +96,28 @@ Phase 4 gaps:
   The layout, properties and shape of the light match; the values don't.
 - Black-body colors differ by up to 14 steps at 1000 K.
 - Radiance HDR and OpenEXR aren't read, as planned, until something needs them.
+
+Phase 5 delivered skeletons, joint animation and transform stacks, against 369 records of Model I/O's:
+- **Transform stacks:** `ModelTransformStack` builds op by op as Model I/O does (`addTranslateOp`, the rotations
+  with `TransformRotationOrder`, scale, orient and matrix, each optionally inverse). Rotations are in degrees, as
+  in Model I/O and USD. Every rotation order, inverse op, op name and `setLocalTransform` matches.
+- **Data:** `Matrix4x4Array` in double precision, `ModelSkeleton`, `ModelPackedJointAnimation` (with
+  `ModelJointAnimation`) and `ModelAnimationBindComponent`, with Model I/O's defaults. The asset has
+  `animations`.
+- **SceneUSD:** `USDSkeleton`, `USDSkelAnimation` and `USDSkinBinding` read UsdSkel as values. `USDPrimvar` reads
+  primvars grouped by `elementSize`.
+- **USD import:** skeletons, their animations and bindings, and joint indices and weights load as Model I/O loads
+  them, and export as it exports them.
+
+Phase 5 gaps:
+- The `Scene` mapper still rejects UsdSkel. SceneGraph's CPU skinning, written for glTF, would take the shared
+  readers' values.
+- Skinned meshes bind only through their own `skel:skeleton`, not one inherited from an ancestor. Joint influences
+  of more than four joints aren't supported.
+- A skeleton without `skel:animationSource`, and joint animations no skeleton plays, follow the recorded case
+  but aren't recorded themselves.
+- `setLocalTransform(_:at:)` keys a stack's matrix op; Model I/O raises an exception.
+- Bind components keep the geometry bind transform in single precision.
 
 Phase 2 gaps:
 - Normals at zero-area triangles, and normals and tangents next to a sphere's nearly degenerate bottom pole, aren't
@@ -252,7 +274,7 @@ I/O's semantics depend on it, and uses values everywhere else.
 | Mesh data | `ModelSubmesh` and `ModelSubmeshTopology` (classes) holding a `ModelMeshBuffer` | Meshes share submeshes, and apps change a submesh's material in place |
 | Materials | `ModelMaterial`, `ModelMaterialProperty` and the `ScatteringFunction` hierarchy (classes); `MaterialSemantic` and `ModelTextureFilter` (values) | The oracle shows a material lists its scattering function's own property objects, and graph connections join property objects |
 | Textures | `ModelTexture` class; URL, checkerboard, color swatch, noise, normal map and sky cube types; `ModelTextureSampler`, `ModelTextureFilter` | Lazy texel generation behind one class, as Model I/O subclasses `MDLTexture` |
-| Animation | `AnimatedValue<Value>` generic over scalar, vector, quaternion, matrix and their arrays; `ModelTransform`, `TransformStack` with `TransformOp` cases; `PackedJointAnimation` | One generic replaces 10 Objective-C classes; Perry's peers specialize it |
+| Animation | `AnimatedValue<Value>` generic over scalar, vector, quaternion, matrix and their arrays; `ModelTransform`, `ModelTransformStack` of `ModelTransformOp`s; `Matrix4x4Array`, `ModelPackedJointAnimation` | One generic replaces 10 Objective-C classes; Perry's peers specialize it |
 | Errors | `ModelIOError` with typed throws | No `NSError` in the engine |
 
 **Conventions follow Model I/O, not SceneCore.** Texture coordinates stay as the file stores them, indices stay
