@@ -1,0 +1,68 @@
+#usda 1.0
+(
+    defaultPrim = "World"
+)
+
+def Xform "World"
+{
+    def Mesh "Triangle" (
+        prepend apiSchemas = ["MaterialBindingAPI"]
+    )
+    {
+        int[] faceVertexCounts = [3]
+        int[] faceVertexIndices = [0, 1, 2]
+        point3f[] points = [(0, 0, 0), (1, 0, 0), (0, 1, 0)]
+        texCoord2f[] primvars:st = [(0, 0), (1, 0), (0, 1)] (
+            interpolation = "vertex"
+        )
+        rel material:binding = </World/Skin>
+    }
+
+    def Material "Skin"
+    {
+        token outputs:surface.connect = </World/Skin/Surface.outputs:surface>
+
+        def Shader "Surface"
+        {
+            uniform token info:id = "UsdPreviewSurface"
+            color3f inputs:diffuseColor.connect = </World/Skin/Diffuse.outputs:rgb>
+            float inputs:roughness.connect = </World/Skin/Rough.outputs:r>
+            normal3f inputs:normal.connect = </World/Skin/Normal.outputs:rgb>
+            float inputs:metallic = 0.25
+            token outputs:surface
+        }
+
+        def Shader "Reader"
+        {
+            uniform token info:id = "UsdPrimvarReader_float2"
+            token inputs:varname = "st"
+            float2 outputs:result
+        }
+
+        def Shader "Diffuse"
+        {
+            uniform token info:id = "UsdUVTexture"
+            asset inputs:file = @rgba.png@
+            float2 inputs:st.connect = </World/Skin/Reader.outputs:result>
+            token inputs:wrapS = "repeat"
+            token inputs:wrapT = "mirror"
+            float3 outputs:rgb
+        }
+
+        def Shader "Rough"
+        {
+            uniform token info:id = "UsdUVTexture"
+            asset inputs:file = @gray.png@
+            float2 inputs:st.connect = </World/Skin/Reader.outputs:result>
+            float outputs:r
+        }
+
+        def Shader "Normal"
+        {
+            uniform token info:id = "UsdUVTexture"
+            asset inputs:file = @missing.png@
+            float2 inputs:st.connect = </World/Skin/Reader.outputs:result>
+            float3 outputs:rgb
+        }
+    }
+}
