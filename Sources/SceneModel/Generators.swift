@@ -228,8 +228,9 @@ extension Shape {
             (SIMD3(-h.x, h.y, -h.z), SIMD3(0, 0, extent.z), SIMD3(0, -extent.y, 0), s.z, s.y, SIMD3(-1, 0, 0)),
             (SIMD3(-h.x, h.y, -h.z), SIMD3(extent.x, 0, 0), SIMD3(0, 0, extent.z), s.x, s.z, SIMD3(0, 1, 0)),
             (SIMD3(-h.x, -h.y, h.z), SIMD3(extent.x, 0, 0), SIMD3(0, 0, -extent.z), s.x, s.z, SIMD3(0, -1, 0)),
-            (SIMD3(-h.x, h.y, h.z), SIMD3(extent.x, 0, 0), SIMD3(0, -extent.y, 0), s.x, s.y, SIMD3(0, 0, 1)),
-            (SIMD3(h.x, h.y, -h.z), SIMD3(-extent.x, 0, 0), SIMD3(0, -extent.y, 0), s.x, s.y, SIMD3(0, 0, -1)),
+            // Model I/O's z faces have negative zeros, which its OBJ export writes as -0.
+            (SIMD3(-h.x, h.y, h.z), SIMD3(extent.x, 0, 0), SIMD3(0, -extent.y, 0), s.x, s.y, SIMD3(-0.0, 0, 1)),
+            (SIMD3(h.x, h.y, -h.z), SIMD3(-extent.x, 0, 0), SIMD3(0, -extent.y, 0), s.x, s.y, SIMD3(-0.0, -0.0, -1)),
         ]
         for (origin, u, v, su, sv, normal) in faces {
             let base = UInt32(shape.positions.count)
