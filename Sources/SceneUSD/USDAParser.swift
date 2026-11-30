@@ -123,8 +123,24 @@ struct USDAParser {
                 children.append(child)
             } else {
                 let property = try property(depth: depth + 1)
-                guard propertyNames.insert(property.name).inserted else { throw malformed("Duplicate property") }
-                properties.append(property)
+                if propertyNames.insert(property.name).inserted {
+                    properties.append(property)
+                } else if let index = properties.firstIndex(where: { $0.name == property.name }),
+                          properties[index].kind == .attribute, property.kind == .attribute,
+                          properties[index].timeSamples.isEmpty != property.timeSamples.isEmpty,
+                          properties[index].value == nil || property.value == nil {
+                    // A default and its time samples are authored as two statements of one attribute.
+                    var merged = properties[index]
+                    let other = property
+                    merged = USDProperty(name: merged.name, kind: merged.kind, typeName: merged.typeName ?? other.typeName,
+                                         isCustom: merged.isCustom || other.isCustom,
+                                         variability: merged.variability == .uniform || other.variability == .uniform ? .uniform : .varying,
+                                         value: merged.value ?? other.value, metadata: merged.metadata.merging(other.metadata) { a, _ in a },
+                                         timeSamples: merged.timeSamples.isEmpty ? other.timeSamples : merged.timeSamples)
+                    properties[index] = merged
+                } else {
+                    throw malformed("Duplicate property")
+                }
             }
         }
         try advance()
@@ -188,14 +204,24 @@ struct USDAParser {
             try advance()
         }
         let relationship = token.kind == .identifier("rel")
+        // A relationship is uniform unless declared `varying`.
+        if relationship, !sawVariability { variability = .uniform }
         let type: String?
         if relationship { try advance(); type = nil } else { type = try typeName() }
         var name = try identifier(namespaced: true)
         var connection = false
         if try accept(46) {
             let suffix = try identifier()
+            if suffix == "timeSamples", !relationship {
+                try require(61)
+                let samples = try timeSamples(depth: depth)
+                let metadata = try metadata(depth: depth)
+                _ = try accept(59)
+                return USDProperty(name: name, kind: .attribute, typeName: type, isCustom: custom, variability: variability,
+                                   value: nil, metadata: metadata, timeSamples: samples)
+            }
             guard !relationship, suffix == "connect", name.hasPrefix("inputs:") || name.hasPrefix("outputs:") else {
-                throw .unsupported("USDA non-shading connections and time samples")
+                throw .unsupported("USDA non-shading connections")
             }
             name += ".connect"
             connection = true
@@ -216,6 +242,24 @@ struct USDAParser {
         _ = try accept(59)
         return USDProperty(name: name, kind: relationship ? .relationship : .attribute,
                            typeName: type, isCustom: custom, variability: variability, value: value, metadata: metadata)
+    }
+
+    /// `{ time: value, ... }`, in time order.
+    private mutating func timeSamples(depth: Int) throws(SceneFormatError) -> [USDTimeSample] {
+        try require(123)
+        try checkDepth(depth + 1)
+        var samples: [USDTimeSample] = []
+        while token.kind != .punctuation(125) {
+            guard case .number(let spelling) = token.kind, let time = Double(spelling) else {
+                throw malformed("Expected a time code")
+            }
+            try advance()
+            try require(58)
+            samples.append(USDTimeSample(time: time, value: try value(depth: depth + 1)))
+            guard try accept(44) || token.kind == .punctuation(125) else { throw malformed("Expected , or } in time samples") }
+        }
+        try advance()
+        return samples.sorted { $0.time < $1.time }
     }
 
     private mutating func metadata(depth: Int, layer: Bool = false) throws(SceneFormatError) -> [String: USDValue] {
