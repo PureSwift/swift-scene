@@ -11,6 +11,8 @@ public final class ModelAsset: Sequence {
     public private(set) var objects: [ModelObject] = []
     /// The file it was loaded from.
     public var url: URL?
+    /// Finds the files the asset refers to.
+    public var resolver: (any ModelAssetResolver)?
     public var startTime: Double = 0
     public var endTime: Double = 0
     public var frameInterval: Double = 0
