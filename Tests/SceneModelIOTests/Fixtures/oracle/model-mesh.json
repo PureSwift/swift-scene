@@ -1,0 +1,508 @@
+{
+  "name" : "model-mesh",
+  "operation" : "MDLMesh, MDLSubmesh and MDLSubmeshTopology",
+  "records" : [
+    {
+      "label" : "quads.geometryType",
+      "values" : [
+        4
+      ]
+    },
+    {
+      "label" : "quads.topology.counts",
+      "values" : [
+        4,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "quads.topology.faceTopology",
+      "values" : [
+        4,
+        4,
+        4,
+        4
+      ]
+    },
+    {
+      "label" : "quadsToTriangles.isNil",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "quadsToTriangles.indices",
+      "values" : [
+        0,
+        1,
+        2,
+        0,
+        2,
+        3,
+        4,
+        5,
+        6,
+        4,
+        6,
+        7,
+        8,
+        9,
+        10,
+        8,
+        10,
+        11,
+        12,
+        13,
+        14,
+        12,
+        14,
+        15
+      ]
+    },
+    {
+      "label" : "quadsToTriangles.types",
+      "values" : [
+        16,
+        2
+      ]
+    },
+    {
+      "label" : "quadsToTriangles.name",
+      "text" : [
+        "sides_red"
+      ]
+    },
+    {
+      "label" : "quadsToTriangles.material",
+      "text" : [
+        "red"
+      ]
+    },
+    {
+      "label" : "quadsToTriangles.topology.counts",
+      "values" : [
+        4,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "quadsToTriangles.topology.faceTopology",
+      "values" : [
+        4,
+        4,
+        4,
+        4
+      ]
+    },
+    {
+      "label" : "quads.indices",
+      "values" : [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ]
+    },
+    {
+      "label" : "quadsToLines.isNil",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "quadsToLines.indices",
+      "values" : [
+
+      ]
+    },
+    {
+      "label" : "triangles.topology",
+      "text" : [
+        "nil"
+      ]
+    },
+    {
+      "label" : "triangles.madeTopology.counts",
+      "values" : [
+        8,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "triangles.madeTopology.faceTopology",
+      "values" : [
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3
+      ]
+    },
+    {
+      "label" : "quads.madeTopology.counts",
+      "values" : [
+        4,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "quads.madeTopology.faceTopology",
+      "values" : [
+        4,
+        4,
+        4,
+        4
+      ]
+    },
+    {
+      "label" : "indexBufferAs8",
+      "values" : [
+        192,
+        0,
+        1,
+        2,
+        0,
+        2,
+        3
+      ]
+    },
+    {
+      "label" : "indexBufferAs32.length",
+      "values" : [
+        96
+      ]
+    },
+    {
+      "label" : "triangles.indexType",
+      "values" : [
+        32
+      ]
+    },
+    {
+      "label" : "made.boundingBox.min",
+      "values" : [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "made.boundingBox.max",
+      "values" : [
+        1,
+        2,
+        0
+      ]
+    },
+    {
+      "label" : "made.submeshName",
+      "text" : [
+        ""
+      ]
+    },
+    {
+      "label" : "made.descriptorAttributeCount",
+      "values" : [
+        31
+      ]
+    },
+    {
+      "label" : "made.vertexBufferCount",
+      "values" : [
+        1
+      ]
+    },
+    {
+      "label" : "noSubmeshes.boundingBox.min",
+      "values" : [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "noSubmeshes.boundingBox.max",
+      "values" : [
+        -1,
+        -1,
+        -1
+      ]
+    },
+    {
+      "label" : "empty.boundingBox.min",
+      "values" : [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "empty.boundingBox.max",
+      "values" : [
+        -1,
+        -1,
+        -1
+      ]
+    },
+    {
+      "label" : "empty.vertexCount",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "empty.vertexBufferCount",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "empty.descriptorAttributeCount",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "attributeData.position",
+      "values" : [
+        786435,
+        32,
+        768
+      ]
+    },
+    {
+      "label" : "attributeData.position.as.float4",
+      "values" : [
+        786436,
+        16,
+        384,
+        0,
+        0,
+        0,
+        63,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        192,
+        63,
+        0,
+        0,
+        0,
+        63,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        192,
+        191,
+        0,
+        0,
+        0,
+        63,
+        0,
+        0,
+        128,
+        191,
+        0,
+        0,
+        192,
+        63,
+        0,
+        0,
+        0,
+        63,
+        0,
+        0,
+        128,
+        191,
+        0,
+        0,
+        192,
+        191
+      ]
+    },
+    {
+      "label" : "attributeData.position.as.half2",
+      "values" : [
+        720898,
+        4,
+        96,
+        0,
+        56,
+        0,
+        60,
+        0,
+        56,
+        0,
+        60,
+        0,
+        56,
+        0,
+        188
+      ]
+    },
+    {
+      "label" : "attributeData.position.as.float",
+      "values" : [
+        786433,
+        4,
+        96,
+        0,
+        0,
+        0,
+        63,
+        0,
+        0,
+        0,
+        63,
+        0,
+        0,
+        0,
+        63
+      ]
+    },
+    {
+      "label" : "attributeData.textureCoordinate",
+      "values" : [
+        786434,
+        32,
+        768
+      ]
+    },
+    {
+      "label" : "attributeData.textureCoordinate.as.float4",
+      "values" : [
+        786436,
+        16,
+        384,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "attributeData.textureCoordinate.as.half2",
+      "values" : [
+        720898,
+        4,
+        96,
+        0,
+        0,
+        0,
+        0,
+        0,
+        60,
+        0,
+        0,
+        0,
+        0,
+        0,
+        60
+      ]
+    },
+    {
+      "label" : "attributeData.textureCoordinate.as.float",
+      "values" : [
+        786433,
+        4,
+        96,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "attributeData.missing.isNil",
+      "values" : [
+        1
+      ]
+    }
+  ],
+  "source" : {
+    "operatingSystem" : "Version 27.0.1 (Build 26A434)",
+    "schemaVersion" : 2,
+    "tool" : "modelio-oracle"
+  }
+}
