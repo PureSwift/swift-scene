@@ -1,4 +1,8 @@
+#if canImport(FoundationEssentials)
+import FoundationEssentials
+#else
 import Foundation
+#endif
 import SceneGraph
 
 /// Local asset loading with dependency tracking for editors and hot-reloading viewers.
@@ -36,7 +40,7 @@ public final class SceneAssetFile {
         case "dae": return try ColladaDecoder(resourceLoader: loader).decodeScene(bytes)
         case "scn":
             var decoder = SCNArchiveDecoder(resourceLoader: loader)
-            decoder.sourcePath = url.lastPathComponent.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? url.lastPathComponent
+            decoder.sourcePath = url.lastPathComponent.percentEncoded(allowing: .urlPath)
             return try decoder.decodeScene(bytes)
         case "obj":
             return try WavefrontOBJDecoder(baseDirectory: url.deletingLastPathComponent().path,
@@ -51,6 +55,6 @@ public final class SceneAssetFile {
     private func read(_ url: URL) throws(SceneFormatError) -> [UInt8] {
         dependencies.insert(url.standardizedFileURL)
         do { return [UInt8](try Data(contentsOf: url)) }
-        catch { throw .malformed("Cannot read \(url.path): \(error.localizedDescription)", offset: nil) }
+        catch { throw .malformed("Cannot read \(url.path): \(error)", offset: nil) }
     }
 }
