@@ -1,4 +1,8 @@
+#if canImport(FoundationEssentials)
+import FoundationEssentials
+#else
 import Foundation
+#endif
 
 indirect enum AssetPlistValue {
     case null, boolean(Bool), integer(Int64), real(Double), string(String), data([UInt8]), uid(Int)
