@@ -60,8 +60,7 @@ import SceneUSD
 
     @Test func rejectsUnsupportedLightFeatures() throws {
         for attribute in [
-            "float inputs:angle = 1", "bool inputs:shadow:enable = true",
-            "bool inputs:enableColorTemperature = true", "float inputs:diffuse = 0.5",
+            "float inputs:shaping:focus = 1", "float inputs:angle = -1", "float inputs:diffuse = 0.5",
             "float inputs:specular = 0", "float inputs:intensity = -1",
             "float inputs:exposure = 10000", "color3f inputs:color = (2,1,1)",
             "rel light:filters = </Filter>"
