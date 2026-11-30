@@ -91,3 +91,34 @@ def SkelRoot "Root"
         uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateX", "!invert!xformOp:translate", "xformOp:rotateZYX"]
     }
 }
+
+def SkelRoot "Body" (
+    prepend apiSchemas = ["SkelBindingAPI"]
+)
+{
+    rel skel:skeleton = </Body/Rig>
+
+    def Skeleton "Rig"
+    {
+        uniform token[] joints = ["a", "a/b", "a/b/c", "a/b/c/d", "a/b/c/d/e"]
+        uniform matrix4d[] bindTransforms = [((1,0,0,0),(0,1,0,0),(0,0,1,0),(0,0,0,1)), ((1,0,0,0),(0,1,0,0),(0,0,1,0),(0,1,0,1)), ((1,0,0,0),(0,1,0,0),(0,0,1,0),(0,2,0,1)), ((1,0,0,0),(0,1,0,0),(0,0,1,0),(0,3,0,1)), ((1,0,0,0),(0,1,0,0),(0,0,1,0),(0,4,0,1))]
+        uniform matrix4d[] restTransforms = [((1,0,0,0),(0,1,0,0),(0,0,1,0),(0,0,0,1)), ((1,0,0,0),(0,1,0,0),(0,0,1,0),(0,1,0,1)), ((1,0,0,0),(0,1,0,0),(0,0,1,0),(0,1,0,1)), ((1,0,0,0),(0,1,0,0),(0,0,1,0),(0,1,0,1)), ((1,0,0,0),(0,1,0,0),(0,0,1,0),(0,1,0,1))]
+    }
+
+    def Mesh "Tail" (
+        prepend apiSchemas = ["SkelBindingAPI"]
+    )
+    {
+        int[] faceVertexCounts = [3]
+        int[] faceVertexIndices = [0, 1, 2]
+        point3f[] points = [(0, 0, 0), (1, 0, 0), (0, 4, 0)]
+        int[] primvars:skel:jointIndices = [0, 1, 2, 3, 4, 0, 1, 2, 3, 4, 4, 3, 2, 1, 0] (
+            elementSize = 5
+            interpolation = "vertex"
+        )
+        float[] primvars:skel:jointWeights = [0.5, 0.2, 0.1, 0.1, 0.1, 1, 0, 0, 0, 0, 0.3, 0.3, 0.2, 0.1, 0.1] (
+            elementSize = 5
+            interpolation = "vertex"
+        )
+    }
+}
