@@ -349,10 +349,11 @@
                   "type" : 7
                 },
                 {
-                  "float3" : [
+                  "color" : [
                     0,
                     0,
-                    0
+                    0,
+                    1
                   ],
                   "name" : "emission",
                   "semantic" : 13,
@@ -494,10 +495,11 @@
                   "type" : 7
                 },
                 {
-                  "float3" : [
+                  "color" : [
                     0,
                     0,
-                    0
+                    0,
+                    1
                   ],
                   "name" : "emission",
                   "semantic" : 13,
@@ -559,7 +561,7 @@
   "operation" : "MDLAsset(url: cube.obj, vertexDescriptor: nil, bufferAllocator: nil, preserveTopology: false, error: nil)",
   "source" : {
     "operatingSystem" : "Version 27.0.1 (Build 26A434)",
-    "schemaVersion" : 1,
+    "schemaVersion" : 2,
     "tool" : "modelio-oracle"
   }
 }
