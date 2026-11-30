@@ -938,3 +938,180 @@ try write("usd", "USD assets' objects, transforms over time, cameras and lights;
     MDLUtility.convert(toUSDZ: fixtures.appendingPathComponent("assets/hierarchy.usda"), writeTo: zipped)
     if let data = try? Data(contentsOf: zipped) { r.values("convertToUSDZ.hierarchy.usda.bytes", data.map(Double.init)) }
 }
+
+// MARK: Textures
+
+func texels(_ data: Data?) -> [Double] { data.map { $0.map(Double.init) } ?? [] }
+func texelBytes(_ data: Data?) -> [Double] { texels(data) }
+
+/// A texture's description, then its texels from the top-left (read first: a generated texture whose first read is
+/// from the bottom left comes back unflipped) and from the bottom left.
+func record(_ texture: MDLTexture, as label: String, in r: Recorder, texels: Bool = true) {
+    r.values(label, [Double(texture.dimensions.x), Double(texture.dimensions.y), Double(texture.rowStride),
+                     Double(texture.channelCount), Double(texture.channelEncoding.rawValue), Double(texture.mipLevelCount)])
+    r.flag(label + ".isCube", texture.isCube)
+    r.flag(label + ".hasAlphaValues", texture.hasAlphaValues)
+    r.text(label + ".name", texture.name)
+    r.text(label + ".class", String(describing: type(of: texture)))
+    guard texels else { return }
+    r.values(label + ".topLeft", texelBytes(texture.texelDataWithTopLeftOrigin()))
+    r.values(label + ".bottomLeft", texelBytes(texture.texelDataWithBottomLeftOrigin()))
+}
+
+
+func record(sampler: MDLTextureSampler?, as label: String, in r: Recorder) {
+    guard let sampler else { return r.text(label, "nil") }
+    if let filter = sampler.hardwareFilter {
+        r.values(label + ".filter", [filter.sWrapMode, filter.tWrapMode, filter.rWrapMode].map { Double($0.rawValue) }
+                 + [Double(filter.minFilter.rawValue), Double(filter.magFilter.rawValue), Double(filter.mipFilter.rawValue)])
+    } else {
+        r.text(label + ".filter", "nil")
+    }
+    if let transform = sampler.transform { r.matrix(label + ".transform", transform.matrix) } else { r.text(label + ".transform", "nil") }
+    if let texture = sampler.texture { record(texture, as: label + ".texture", in: r) } else { r.text(label + ".texture", "nil") }
+}
+
+try write("textures", "MDLTexture, MDLURLTexture and the procedural textures; textures from MTL and USD materials") { r in
+    let encodings: [MDLTextureChannelEncoding] = [.uInt8, .uInt16, .uInt24, .uInt32, .float16, .float16SR, .float32]
+    r.values("encodings", encodings.map { Double($0.rawValue) })
+    record(MDLTexture(), as: "empty", in: r)
+
+    // Texels given as data, from either origin.
+    let raw = Data((0..<24).map { UInt8($0 * 10) })
+    for top in [true, false] {
+        let texture = MDLTexture(data: raw, topLeftOrigin: top, name: "raw", dimensions: SIMD2(3, 2), rowStride: 12,
+                                 channelCount: 4, channelEncoding: .uInt8, isCube: false)
+        record(texture, as: "data.\(top ? "topLeft" : "bottomLeft")", in: r)
+    }
+    let opaque = MDLTexture(data: Data(repeating: 255, count: 16), topLeftOrigin: true, name: "opaque", dimensions: SIMD2(2, 2),
+                            rowStride: 8, channelCount: 4, channelEncoding: .uInt8, isCube: false)
+    record(opaque, as: "data.opaque", in: r)
+    let rgb = MDLTexture(data: Data((0..<12).map { UInt8($0 * 20) }), topLeftOrigin: true, name: "rgb", dimensions: SIMD2(2, 2),
+                         rowStride: 6, channelCount: 3, channelEncoding: .uInt8, isCube: false)
+    record(rgb, as: "data.rgb", in: r)
+
+    // Mip levels, made on request. Each texel holds its own index, in red and green. Textures with a bottom-left
+    // origin are left out: making their mip levels crashes Model I/O.
+    for (width, height) in [(8, 8), (5, 4), (7, 3), (3, 7), (6, 5), (16, 4)] {
+        var bytes: [UInt8] = []
+        for index in 0..<(width * height) { bytes += [UInt8(index & 255), UInt8(index >> 8), 0, 255] }
+        let texture = MDLTexture(data: Data(bytes), topLeftOrigin: true, name: "mips", dimensions: SIMD2(Int32(width), Int32(height)),
+                                 rowStride: width * 4, channelCount: 4, channelEncoding: .uInt8, isCube: false)
+        let label = "mips.\(width)x\(height)"
+        r.value(label + ".before", texture.mipLevelCount)
+        for level in 1...4 {
+            r.values(label + ".\(level)", texels(texture.texelDataWithTopLeftOrigin(atMipLevel: level, create: true)))
+            r.value(label + ".\(level).count", texture.mipLevelCount)
+        }
+        r.text(label + ".uncreated", texture.texelDataWithTopLeftOrigin(atMipLevel: 6, create: false) == nil ? "nil" : "data")
+    }
+    let gray = MDLTexture(data: Data((0..<16).map { UInt8($0 * 10) }), topLeftOrigin: true, name: "gray", dimensions: SIMD2(4, 4),
+                          rowStride: 4, channelCount: 1, channelEncoding: .uInt8, isCube: false)
+    r.values("mips.gray.1", texels(gray.texelDataWithTopLeftOrigin(atMipLevel: 1, create: true)))
+    let cube = MDLTexture(data: Data((0..<24).flatMap { [UInt8($0), 0, 0, 255] }), topLeftOrigin: true, name: "cube",
+                          dimensions: SIMD2(2, 12), rowStride: 8, channelCount: 4, channelEncoding: .uInt8, isCube: true)
+    record(cube, as: "cube", in: r)
+    r.values("cube.1", texels(cube.texelDataWithTopLeftOrigin(atMipLevel: 1, create: true)))
+
+    // Image files.
+    for file in ["rgba.png", "rgb.png", "gray.png", "height.png", "photo.jpg"] {
+        let texture = MDLURLTexture(url: fixtures.appendingPathComponent("assets/" + file), name: "image")
+        record(texture, as: "url.\(file)", in: r)
+        r.values("url.\(file).1", texels(texture.texelDataWithTopLeftOrigin(atMipLevel: 1, create: true)))
+    }
+    r.text("named", MDLTexture(named: "missing-texture") == nil ? "nil" : "texture")
+
+    // Procedural textures. Colors are sRGB; the checkerboard makes only four-channel, eight-bit texels.
+    let red = CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1), blue = CGColor(srgbRed: 0, green: 0, blue: 1, alpha: 0.5)
+    let dark = CGColor(srgbRed: 0.25, green: 0.25, blue: 0.25, alpha: 1), sky = CGColor(srgbRed: 0.2, green: 0.6, blue: 0.9, alpha: 1)
+    let brown = CGColor(srgbRed: 0.5, green: 0.25, blue: 0.1, alpha: 1), clear = CGColor(srgbRed: 0.2, green: 0.4, blue: 0.9, alpha: 0.5)
+    withExtendedLifetime((red, blue, dark, sky, brown, clear)) {
+        record(MDLCheckerboardTexture(divisions: 2, name: "checker", dimensions: SIMD2(4, 4), channelCount: 4, channelEncoding: .uInt8,
+                                      color1: red, color2: blue), as: "checkerboard.4x4", in: r)
+        record(MDLCheckerboardTexture(divisions: 3, name: "checker", dimensions: SIMD2(7, 5), channelCount: 4, channelEncoding: .uInt8,
+                                      color1: dark, color2: sky), as: "checkerboard.7x5", in: r)
+        for (from, to, width, height) in [(2000, 9000, 2, 8), (9000, 2000, 1, 4), (1000, 16000, 3, 3), (4000, 4000, 1, 1)] {
+            record(MDLColorSwatchTexture(colorTemperatureGradientFrom: Float(from), toColorTemperature: Float(to), name: "swatch",
+                                         textureDimensions: SIMD2(Int32(width), Int32(height))),
+                   as: "temperature.\(from).\(to).\(width)x\(height)", in: r)
+        }
+        var temperatures: [Double] = []
+        for kelvin in stride(from: 500, through: 20000, by: 250) {
+            let swatch = MDLColorSwatchTexture(colorTemperatureGradientFrom: Float(kelvin), toColorTemperature: Float(kelvin), name: nil,
+                                               textureDimensions: SIMD2(1, 1))
+            temperatures += [Double(kelvin)] + texels(swatch.texelDataWithTopLeftOrigin())
+        }
+        r.values("temperatures", temperatures)
+        record(MDLColorSwatchTexture(colorGradientFrom: red, to: blue, name: "swatch", textureDimensions: SIMD2(2, 5)),
+               as: "gradient.red.blue.2x5", in: r)
+        record(MDLColorSwatchTexture(colorGradientFrom: brown, to: clear, name: "swatch", textureDimensions: SIMD2(1, 6)),
+               as: "gradient.brown.clear.1x6", in: r)
+        record(MDLColorSwatchTexture(colorGradientFrom: blue, to: red, name: "swatch", textureDimensions: SIMD2(1, 4)),
+               as: "gradient.blue.red.1x4", in: r)
+    }
+
+    // Noise, which Model I/O makes the same way each time.
+    for smoothness: Float in [0, 0.5, 1] {
+        record(MDLNoiseTexture(scalarNoiseWithSmoothness: smoothness, name: "noise", textureDimensions: SIMD2(16, 16), channelCount: 1,
+                               channelEncoding: .uInt8, grayscale: true), as: "noise.scalar.\(smoothness)", in: r)
+    }
+    record(MDLNoiseTexture(scalarNoiseWithSmoothness: 0.5, name: "noise", textureDimensions: SIMD2(16, 16), channelCount: 4,
+                           channelEncoding: .uInt8, grayscale: false), as: "noise.scalar.color", in: r)
+    record(MDLNoiseTexture(vectorNoiseWithSmoothness: 0.5, name: "noise", textureDimensions: SIMD2(16, 16), channelEncoding: .uInt8),
+           as: "noise.vector", in: r)
+    for frequency: Float in [0.1, 0.3] {
+        record(MDLNoiseTexture(cellularNoiseWithFrequency: frequency, name: "noise", textureDimensions: SIMD2(16, 16), channelEncoding: .uInt8),
+               as: "noise.cellular.\(frequency)", in: r)
+    }
+
+    // Normal maps from a height field.
+    let height = MDLURLTexture(url: fixtures.appendingPathComponent("assets/height.png"), name: "height")
+    for smoothness: Float in [0, 0.1, 0.25, 0.5, 1] {
+        for contrast: Float in [0.5, 1, 2] {
+            record(MDLNormalMapTexture(byGeneratingNormalMapWith: height, name: "normals", smoothness: smoothness, contrast: contrast),
+                   as: "normalMap.\(smoothness).\(contrast)", in: r)
+        }
+    }
+    let colors = MDLURLTexture(url: fixtures.appendingPathComponent("assets/rgb.png"), name: "colors")
+    record(MDLNormalMapTexture(byGeneratingNormalMapWith: colors, name: "normals", smoothness: 0, contrast: 1), as: "normalMap.rgb", in: r)
+
+    // Sky cubes.
+    for (label, turbidity, elevation, scattering, albedo) in [("clear", Float(0.5), Float(0.6), Float(0.3), Float(0.2)),
+                                                              ("hazy", 1, 0.2, 0.8, 0.5)] {
+        let sky = MDLSkyCubeTexture(name: "sky", channelEncoding: .uInt8, textureDimensions: SIMD2(16, 16), turbidity: turbidity,
+                                    sunElevation: elevation, upperAtmosphereScattering: scattering, groundAlbedo: albedo)
+        record(sky, as: "sky.\(label)", in: r)
+        r.values("sky.\(label).properties", [sky.turbidity, sky.sunElevation, sky.sunAzimuth, sky.upperAtmosphereScattering,
+                                             sky.groundAlbedo, sky.horizonElevation, sky.gamma, sky.exposure, sky.brightness,
+                                             sky.contrast, sky.saturation, sky.highDynamicRangeCompression.x,
+                                             sky.highDynamicRangeCompression.y].map(Double.init))
+    }
+
+    // Materials that name textures, before and after loadTextures.
+    for file in ["textured.obj", "textured.usda"] {
+        for load in [false, true] {
+            let asset = MDLAsset(url: fixtures.appendingPathComponent("assets/" + file))
+            if load { asset.loadTextures() }
+            var materials: [MDLMaterial] = []
+            for object in allObjects(asset) {
+                guard let mesh = object as? MDLMesh else { continue }
+                for case let submesh as MDLSubmesh in mesh.submeshes ?? [] { if let material = submesh.material { materials.append(material) } }
+            }
+            for material in materials {
+                let label = "\(file).\(load ? "loaded" : "named").\(material.name)"
+                r.text(label + ".properties", (0..<material.count).map { material[$0]!.name })
+                for index in 0..<material.count {
+                    let property = material[index]!
+                    let name = "\(label).\(property.name)"
+                    r.values(name, [Double(property.semantic.rawValue), Double(property.type.rawValue)])
+                    // Paths made absolute are kept relative to the fixtures, which the tests resolve.
+                    if property.type == .string {
+                        r.text(name + ".string", (property.stringValue ?? "nil").replacingOccurrences(of: fixtures.path + "/", with: "<fixtures>/"))
+                    }
+                    if property.type == .URL { r.text(name + ".url", property.urlValue?.lastPathComponent ?? "nil") }
+                    record(sampler: property.textureSamplerValue, as: name + ".sampler", in: r)
+                }
+            }
+        }
+    }
+}
