@@ -123,7 +123,7 @@ extension ModelAsset {
                         return [UInt8](bytes)
                     }
                 }
-                var reader = USDImport(stage: stage, allocator: allocator, preserveTopology: preserveTopology)
+                var reader = USDImport(stage: stage, allocator: allocator, preserveTopology: preserveTopology, resolver: resolver)
                 try reader.load(into: self)
                 if let vertexDescriptor {
                     for mesh in childObjects(of: ModelMesh.self) { mesh.vertexDescriptor = vertexDescriptor }
@@ -291,7 +291,12 @@ struct OBJImport {
     }
 
     /// An MTL material as Model I/O's loader makes it: physically plausible, with properties named as its loader
-    /// names them, from `Kd` (or `map_Kd`, as the path's text), `Ka` (as the emission), `Ks`, `Ni`, `Ns` and `d`.
+    /// names them, from `Kd`, `Ka` (as the emission), `Ks`, `Ni`, `Ns`, `d`, `bump` and `disp`.
+    ///
+    /// A texture map (`map_Kd`, `map_Ka`, `map_Ks`, `map_Ns`, `map_d`, `map_bump` or `bump`, `disp`) wins over its
+    /// number, as the path's text with a sampler that repeats; the path is the statement's last word, after any
+    /// options. `Ns`, `d`, bump and `disp` add properties after the others, in the order their keywords first appear.
+    /// Keywords are matched by case, and others, such as `map_Ke` or `norm`, aren't read.
     static func material(_ definition: MTLDocument.Material) -> ModelMaterial {
         let material = ModelMaterial(name: definition.name, scatteringFunction: PhysicallyPlausibleScatteringFunction())
         func color(_ keyword: String) -> SIMD3<Float>? {
@@ -299,17 +304,21 @@ struct OBJImport {
             return values.count >= 3 ? SIMD3(values[0], values[1], values[2]) : SIMD3(repeating: values[0])
         }
         func number(_ keyword: String) -> Float? { definition.statement(keyword)?.numbers(upTo: 1).first }
-        let specular = color("Ks").map { ModelMaterialProperty(name: "specular", semantic: .specular, float3: $0) }
-            ?? ModelMaterialProperty(name: "specular", semantic: .specular, float: 0)
-        let baseColor: ModelMaterialProperty
-        if let map = definition.statement("map_Kd")?.arguments.split(separator: " ").last.map(String.init) {
-            baseColor = ModelMaterialProperty(name: "baseColor", semantic: .baseColor, string: map)
-        } else if let kd = color("Kd") {
-            baseColor = ModelMaterialProperty(name: "baseColor", semantic: .baseColor, float3: kd)
-        } else {
-            baseColor = ModelMaterialProperty(name: "baseColor", semantic: .baseColor, color: SIMD4(1, 1, 1, 1))
+        func map(_ keywords: [String], _ name: String, _ semantic: MaterialSemantic) -> ModelMaterialProperty? {
+            for keyword in keywords {
+                guard let path = definition.statement(keyword)?.arguments.split(separator: " ").last.map(String.init) else { continue }
+                return texture(name: name, semantic: semantic, path: path)
+            }
+            return nil
         }
-        let emission = color("Ka").map { ModelMaterialProperty(name: "emission", semantic: .emission, float3: $0) }
+        let specular = map(["map_Ks"], "specular", .specular)
+            ?? color("Ks").map { ModelMaterialProperty(name: "specular", semantic: .specular, float3: $0) }
+            ?? ModelMaterialProperty(name: "specular", semantic: .specular, float: 0)
+        let baseColor = map(["map_Kd"], "baseColor", .baseColor)
+            ?? color("Kd").map { ModelMaterialProperty(name: "baseColor", semantic: .baseColor, float3: $0) }
+            ?? ModelMaterialProperty(name: "baseColor", semantic: .baseColor, color: SIMD4(1, 1, 1, 1))
+        let emission = map(["map_Ka"], "emission", .emission)
+            ?? color("Ka").map { ModelMaterialProperty(name: "emission", semantic: .emission, float3: $0) }
             ?? ModelMaterialProperty(name: "emission", semantic: .emission, color: SIMD4(0, 0, 0, 1))
         var properties = [
             ModelMaterialProperty(name: "subsurface", semantic: .subsurface, float: 0),
@@ -329,10 +338,37 @@ struct OBJImport {
             ModelMaterialProperty(name: "ao", semantic: .ambientOcclusion, float: 0),
             ModelMaterialProperty(name: "ambientOcclusionScale", semantic: .ambientOcclusionScale, float: 1),
         ]
-        if let ns = number("Ns") { properties.append(ModelMaterialProperty(name: "specularExponent", semantic: .specularExponent, float: ns)) }
-        if let d = number("d") { properties.append(ModelMaterialProperty(name: "opacity", semantic: .opacity, float: d)) }
+        // The added properties, each from its texture map or its number, ordered by their first keyword.
+        let added: [(keywords: Set<String>, make: () -> ModelMaterialProperty?)] = [
+            (["Ns", "map_Ns"], {
+                map(["map_Ns"], "specularExponent", .specularExponent)
+                    ?? number("Ns").map { ModelMaterialProperty(name: "specularExponent", semantic: .specularExponent, float: $0) }
+            }),
+            (["d", "map_d"], {
+                map(["map_d"], "opacity", .opacity) ?? number("d").map { ModelMaterialProperty(name: "opacity", semantic: .opacity, float: $0) }
+            }),
+            (["bump", "map_bump"], { map(["map_bump", "bump"], "bump", .tangentSpaceNormal) }),
+            (["disp"], { map(["disp"], "displacement", .displacement) }),
+        ]
+        let ordered = added.compactMap { entry -> (Int, ModelMaterialProperty)? in
+            guard let first = definition.statements.firstIndex(where: { entry.keywords.contains($0.keyword) }),
+                  let property = entry.make() else { return nil }
+            return (first, property)
+        }
+        properties += ordered.sorted { $0.0 < $1.0 }.map(\.1)
         material.setProperties(properties)
         return material
+    }
+
+    /// A property naming a texture file, with the repeating sampler Model I/O's MTL loader gives it.
+    static func texture(name: String, semantic: MaterialSemantic, path: String) -> ModelMaterialProperty {
+        let property = ModelMaterialProperty(name: name, semantic: semantic, string: path)
+        var filter = ModelTextureFilter()
+        filter.sWrapMode = .repeat
+        filter.tWrapMode = .repeat
+        property.textureSamplerValue = ModelTextureSampler(hardwareFilter: filter)
+        property.type = .string
+        return property
     }
 }
 
