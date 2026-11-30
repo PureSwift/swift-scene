@@ -1,4 +1,3 @@
-import Foundation
 import SceneCore
 import SceneGraph
 
@@ -68,7 +67,7 @@ private struct GLBWriter {
         if !extensionsUsed.isEmpty { document["extensionsUsed"] = extensionsUsed }
         if !binary.isEmpty { document["buffers"] = [["byteLength": binary.count]] }
         var json: [UInt8]
-        do { json = Array(try JSONSerialization.data(withJSONObject: document, options: [.sortedKeys])) }
+        do { json = try JSONWriter.serialize(document) }
         catch { throw .malformed("Cannot serialize glTF JSON: \(error)", offset: nil) }
         while json.count % 4 != 0 { json.append(32) }
         while binary.count % 4 != 0 { binary.append(0) }
@@ -301,16 +300,16 @@ private struct GLBWriter {
             // Use the second column if the first scale collapses to zero.
             let a = Double(transform[0,0]), b = Double(transform[1,0])
             let c = Double(transform[0,1]), d = Double(transform[1,1])
-            let firstLength = hypot(a, b), secondLength = hypot(c, d)
-            let angle = firstLength > 0 ? atan2(b, a) : atan2(-c, d)
+            let firstLength = Elementary.hypot(a, b), secondLength = Elementary.hypot(c, d)
+            let angle = firstLength > 0 ? Elementary.atan2(b, a) : Elementary.atan2(-c, d)
             rotation = Float(angle)
-            scale = [Float(firstLength), Float(-sin(angle) * c + cos(angle) * d)]
+            scale = [Float(firstLength), Float(-Elementary.sin(angle) * c + Elementary.cos(angle) * d)]
             guard scale.allSatisfy(\.isFinite) else {
                 throw .unsupported("GLB texture scale exceeds Float range")
             }
             // Check what the reader will reconstruct, allowing floating-point rounding
             // independently per column so a large scale cannot hide shear on the other axis.
-            let cosine = cos(rotation), sine = sin(rotation)
+            let cosine = Elementary.cos(rotation), sine = Elementary.sin(rotation)
             let rebuilt = [cosine * scale[0], sine * scale[0], -sine * scale[1], cosine * scale[1]]
             let original = [a, b, c, d]
             for index in 0..<4 {
