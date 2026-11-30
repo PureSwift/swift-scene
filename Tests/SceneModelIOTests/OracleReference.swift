@@ -36,6 +36,14 @@ struct OracleReference: Decodable {
             var indexCount: Int
             var indices: [UInt32]
             var material: Material?
+            var topology: Topology?
+        }
+        struct Topology: Decodable {
+            var faceCount: Int
+            var faceTopology: [UInt8]
+            var vertexCreaseCount: Int
+            var edgeCreaseCount: Int
+            var holeCount: Int
         }
         var vertexCount: Int
         var attributes: [Attribute]
@@ -58,12 +66,13 @@ struct OracleReference: Decodable {
             var float4: [Float]?
             var string: String?
             var url: String?
+            var color: [Float]?
         }
         var name: String
         var properties: [Property]
     }
 
-    static let schemaVersion = 1
+    static let schemaVersion = 2
 
     var source: Source
     var name: String
@@ -75,7 +84,7 @@ struct OracleReference: Decodable {
         let directory = try #require(Bundle.module.url(forResource: "oracle", withExtension: nil, subdirectory: "Fixtures"))
         var result: [String: OracleReference] = [:]
         for url in try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
-            where url.pathExtension == "json" {
+            where url.pathExtension == "json" && !url.lastPathComponent.hasPrefix("model-") {
             let reference = try JSONDecoder().decode(OracleReference.self, from: Data(contentsOf: url))
             result[reference.name] = reference
         }
