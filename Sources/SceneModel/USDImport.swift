@@ -11,8 +11,18 @@ import SceneUSD
 ///
 /// - Every prim but shading prims becomes an object, its children sorted by name. Meshes become `ModelMesh` and
 ///   cameras `ModelCamera`; everything else, lights included, a plain `ModelObject`.
-/// - Xforms, meshes and cameras get a `ModelTransformStack` of their operations, timed in seconds (time code over
-///   time codes per second); a static operation is one key at time 0. Other prims have no transform.
+/// - Xforms, skeleton roots, skeletons, meshes and cameras get a `ModelTransformStack` of their operations, timed in
+///   seconds (time code over time codes per second); a static operation is one key at time 0. Operations are named
+///   without the `xformOp:` prefix, and rotations stay in degrees. Other prims have no transform.
+/// - A `Skeleton` becomes a `ModelSkeleton` with its joints and its bind and rest transforms, in double precision,
+///   and an animation bind component naming the animation it plays, with an identity bind transform.
+/// - A `SkelAnimation` isn't part of the hierarchy: it becomes a `ModelPackedJointAnimation` in the asset's
+///   animations, named by its prim's path. A channel's samples are its keys; a channel without samples is keyed at
+///   time 0. Rotations come as x, y, z, w.
+/// - A mesh bound to a skeleton gets an animation bind component naming the skeleton, with its
+///   `geomBindTransform` or identity, and its joint influences as `jointIndices` (`uShort` times the element size)
+///   and `jointWeights` (`float` times the element size), each in its own buffer after the others. Constant
+///   influences are repeated for every vertex.
 /// - Units and the up axis are left as authored; the asset reports the up axis.
 /// - A mesh keeps each point at its own index the first time a corner uses it, and adds a vertex for each corner
 ///   whose interpolated values come from elsewhere. Quads are cut `0 1 2`, `0 2 3` and larger polygons ear-clipped.
@@ -29,6 +39,11 @@ struct USDImport {
     let resolver: (any ModelAssetResolver)?
     private var materials: [String: ModelMaterial] = [:]
     private let timeCodesPerSecond: Double
+    /// Skeletons by prim path, and the objects that name a skeleton or an animation, wired up once all are made.
+    private var skeletons: [String: ModelSkeleton] = [:]
+    private var skeletonBindings: [(component: ModelAnimationBindComponent, skeleton: String)] = []
+    private var animationBindings: [(component: ModelAnimationBindComponent, animation: String)] = []
+    private var animationPrims: [USDPrim] = []
 
     init(stage: USDStage, allocator: any ModelMeshBufferAllocator, preserveTopology: Bool, resolver: (any ModelAssetResolver)? = nil) {
         self.stage = stage
@@ -52,20 +67,42 @@ struct USDImport {
         for prim in stage.rootPrims.sorted(by: { $0.name < $1.name }) {
             if let object = try object(prim) { asset.add(object) }
         }
+        var animations: [String: ModelPackedJointAnimation] = [:]
+        for prim in animationPrims {
+            do {
+                let animation = try jointAnimation(prim)
+                animations[prim.path] = animation
+                asset.animations.add(animation)
+            } catch {
+                throw .malformed("\(prim.path): \(error)")
+            }
+        }
+        for (component, path) in skeletonBindings { component.skeleton = skeletons[path] }
+        for (component, path) in animationBindings { component.jointAnimation = animations[path] }
     }
 
     private mutating func object(_ prim: USDPrim) throws(ModelIOError) -> ModelObject? {
         if case .boolean(false) = prim.metadata["active"] { return nil }
         let type = prim.typeName ?? ""
         if ["Material", "Shader", "NodeGraph", "GeomSubset"].contains(type) { return nil }
+        if type == "SkelAnimation" {
+            animationPrims.append(prim)
+            return nil
+        }
         let object: ModelObject
         do {
             switch type {
             case "Mesh": object = try mesh(prim)
             case "Camera": object = try camera(prim)
+            case "Skeleton": object = try skeleton(prim)
             default: object = ModelObject(name: prim.name)
             }
-            if ["Xform", "Mesh", "Camera"].contains(type) { object.transform = try transformStack(prim) }
+            if ["Xform", "SkelRoot", "Skeleton", "Mesh", "Camera"].contains(type) { object.transform = try transformStack(prim) }
+            // Model I/O lists the bind component after the transform.
+            if let bind = object.animationBind {
+                object.animationBind = nil
+                object.animationBind = bind
+            }
             if case .string("invisible") = prim[property: "visibility"]?.value { object.isHidden = true }
         } catch {
             throw .malformed("\(prim.path): \(error)")
@@ -87,14 +124,14 @@ struct USDImport {
             if keys.isEmpty, let value = operation.value { keys = [(0, value)] }
             let kind: ModelTransformOp.Kind
             let values: ModelTransformOp.Values
-            func vectors(_ scale: Float = 1) -> AnimatedValue<SIMD3<Float>> {
+            func vectors() -> AnimatedValue<SIMD3<Float>> {
                 var animated = AnimatedValue<SIMD3<Float>>()
-                for (time, v) in keys { animated.set(SIMD3(v[0], v[1], v[2]) * scale, at: time) }
+                for (time, v) in keys { animated.set(SIMD3(v[0], v[1], v[2]), at: time) }
                 return animated
             }
             func scalars() -> AnimatedValue<Float> {
                 var animated = AnimatedValue<Float>()
-                for (time, v) in keys { animated.set(radians(degrees: v[0]), at: time) }
+                for (time, v) in keys { animated.set(v[0], at: time) }
                 return animated
             }
             switch operation.kind {
@@ -103,7 +140,9 @@ struct USDImport {
             case .rotateX: (kind, values) = (.rotateX, .scalar(scalars()))
             case .rotateY: (kind, values) = (.rotateY, .scalar(scalars()))
             case .rotateZ: (kind, values) = (.rotateZ, .scalar(scalars()))
-            case .rotate(let order): (kind, values) = (.rotate(order: order), .vector(vectors(.pi / 180)))
+            case .rotate(let axes):
+                guard let order = TransformRotationOrder(axes: axes) else { throw .unsupported("USD rotation order \(axes)") }
+                (kind, values) = (.rotate(order: order), .vector(vectors()))
             case .orient:
                 var animated = AnimatedValue<Quaternion>()
                 for (time, v) in keys { animated.set(Quaternion(real: v[0], imag: SIMD3(v[1], v[2], v[3])), at: time) }
@@ -113,9 +152,41 @@ struct USDImport {
                 for (time, v) in keys { animated.set(Matrix4x4(columnMajor: v), at: time) }
                 (kind, values) = (.matrix, .matrix(animated))
             }
-            stack.add(ModelTransformOp(name: operation.name, kind: kind, isInverse: operation.isInverted, values: values))
+            let name = operation.name.hasPrefix("xformOp:") ? String(operation.name.dropFirst(8)) : operation.name
+            stack.add(ModelTransformOp(name: name, kind: kind, isInverse: operation.isInverted, values: values))
         }
         return stack
+    }
+
+    // MARK: Skeletons
+
+    private mutating func skeleton(_ prim: USDPrim) throws(SceneFormatError) -> ModelSkeleton {
+        let read = try USDSkeleton(prim)
+        let skeleton = ModelSkeleton(name: prim.name, jointPaths: read.joints)
+        if !read.bindTransforms.isEmpty { skeleton.jointBindTransforms.double4x4Array = read.bindTransforms }
+        if !read.restTransforms.isEmpty { skeleton.jointRestTransforms.double4x4Array = read.restTransforms }
+        let bind = ModelAnimationBindComponent()
+        bind.geometryBindTransform = .identity
+        if let source = read.animationSource { animationBindings.append((bind, source)) }
+        skeleton.animationBind = bind
+        skeletons[prim.path] = skeleton
+        return skeleton
+    }
+
+    private func jointAnimation(_ prim: USDPrim) throws(SceneFormatError) -> ModelPackedJointAnimation {
+        let read = try USDSkelAnimation(prim)
+        let animation = ModelPackedJointAnimation(name: prim.path, jointPaths: read.joints)
+        for key in read.translations.keys {
+            animation.translations.set(key.value.map { SIMD3($0[0], $0[1], $0[2]) }, at: key.time / timeCodesPerSecond)
+        }
+        for key in read.rotations.keys {
+            animation.rotations.set(key.value.map { Quaternion(vector: SIMD4($0[0], $0[1], $0[2], $0[3])) },
+                                    at: key.time / timeCodesPerSecond)
+        }
+        for key in read.scales.keys {
+            animation.scales.set(key.value.map { SIMD3($0[0], $0[1], $0[2]) }, at: key.time / timeCodesPerSecond)
+        }
+        return animation
     }
 
     // MARK: Cameras
@@ -156,6 +227,8 @@ struct USDImport {
         let colors = try USDPrimvar(prim, name: "primvars:displayColor", types: ["color3f[]"], width: 3, fallback: "constant",
                                     topology: topology)
         let primvars = [normals, coordinates, colors]
+        let binding = prim.properties.contains { $0.name.hasPrefix("skel:") || $0.name.hasPrefix("primvars:skel:") }
+            ? try USDSkinBinding(prim, topology: topology) : nil
 
         /// What a corner takes: its point and where each primvar's value comes from.
         struct Corner: Hashable { var point: Int; var sources: [Int] }
@@ -226,6 +299,15 @@ struct USDImport {
             attributes.append((VertexAttribute(name: VertexAttributeName.color, format: .float4, offset: 0, bufferIndex: 0),
                                { let v = value(colors, $0, 2); return SIMD4(v[0], v[1], v[2], 1) }))
         }
+        for (name, primvar, formats) in [(VertexAttributeName.jointIndices, binding?.jointIndices, [VertexFormat.uShort, .uShort2, .uShort3, .uShort4]),
+                                         (VertexAttributeName.jointWeights, binding?.jointWeights, [VertexFormat.float, .float2, .float3, .float4])] {
+            guard let primvar else { continue }
+            guard primvar.elementSize <= 4 else { throw .unsupported("USD joint influences of more than 4 joints") }
+            attributes.append((VertexAttribute(name: name, format: formats[primvar.elementSize - 1], offset: 0, bufferIndex: 0), { key in
+                let v = primvar.sample(point: key.point, face: 0, corner: 0)
+                return SIMD4((0..<4).map { $0 < v.count ? v[$0] : 0 })
+            }))
+        }
 
         let material = try material(for: prim)
         let submesh: ModelSubmesh
@@ -258,8 +340,15 @@ struct USDImport {
             }
             buffers.append(allocator.makeBuffer(bytes: bytes, type: .vertex))
         }
-        return ModelMesh(vertexBuffers: buffers, vertexCount: vertices.count, descriptor: descriptor, submeshes: [submesh],
-                         name: prim.name)
+        let mesh = ModelMesh(vertexBuffers: buffers, vertexCount: vertices.count, descriptor: descriptor, submeshes: [submesh],
+                             name: prim.name)
+        if let binding, let skeleton = binding.skeleton {
+            let bind = ModelAnimationBindComponent()
+            bind.geometryBindTransform = binding.geometryBindTransform.map { Matrix4x4(columnMajor: $0.map(Float.init)) } ?? .identity
+            skeletonBindings.append((bind, skeleton))
+            mesh.animationBind = bind
+        }
+        return mesh
     }
 
     /// A face's triangles as corner numbers: as is, a quad `0 1 2` and `0 2 3`, and larger polygons by ear clipping
