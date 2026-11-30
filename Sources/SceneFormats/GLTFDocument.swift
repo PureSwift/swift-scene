@@ -1,4 +1,3 @@
-import Foundation
 
 // Core glTF 2.0 schema. Optional arrays follow the specification's empty-array defaults.
 struct GLTFDocument: Decodable {

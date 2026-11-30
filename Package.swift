@@ -25,6 +25,8 @@ let package = Package(
         .library(name: "SceneFormats", targets: ["SceneFormats"]),
         .library(name: "SceneUSD", targets: ["SceneUSD"]),
         .library(name: "USDKit", targets: ["USDKit"]),
+        .library(name: "SceneModelIO", targets: ["SceneModelIO"]),
+        .library(name: "SceneModelIOGraph", targets: ["SceneModelIOGraph"]),
         .library(name: "ScenePhysics", targets: ["ScenePhysics"]),
         .library(name: "SceneSDL", targets: ["SceneSDL"]),
         .executable(name: "scene-convert", targets: ["scene-convert"]),
@@ -82,6 +84,19 @@ let package = Package(
         // surface. The target is empty on Apple platforms, where `import USDKit` is Apple's framework.
         .target(
             name: "USDKit",
+            swiftSettings: swiftSettings
+        ),
+        // Model I/O, Swift-first: assets, meshes, materials, textures and animation with Model I/O's conventions. Perry's
+        // Model I/O provider is built on it, so it and everything it links use FoundationEssentials at most.
+        .target(
+            name: "SceneModelIO",
+            dependencies: ["SceneCore", "SceneFormats", "SceneUSD"],
+            swiftSettings: swiftSettings
+        ),
+        // Conversions between SceneModelIO's assets and SceneGraph's scenes.
+        .target(
+            name: "SceneModelIOGraph",
+            dependencies: ["SceneModelIO", "SceneGraph"],
             swiftSettings: swiftSettings
         ),
         // Rigid body physics over Box3D, on Linux and macOS.
@@ -147,6 +162,12 @@ let package = Package(
                 "SceneSDL",
                 .product(name: "SDL3Swift", package: "SDL"),
             ],
+            resources: [.copy("Fixtures")],
+            swiftSettings: swiftSettings
+        ),
+        .testTarget(
+            name: "SceneModelIOTests",
+            dependencies: ["SceneModelIO", "SceneModelIOGraph"],
             resources: [.copy("Fixtures")],
             swiftSettings: swiftSettings
         ),

@@ -1,4 +1,3 @@
-import Foundation
 import SceneCore
 import SceneFormats
 
@@ -145,10 +144,7 @@ extension USDMaterialReader {
                 throw .unsupported("USD external texture requires a relative file path")
             }
             // USD asset paths are literal paths, whereas SceneResourceLoader consumes URI references.
-            let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "/-._~"))
-            guard let uri = assetPath.addingPercentEncoding(withAllowedCharacters: allowed) else {
-                throw USDRead.invalid("Invalid USD texture path")
-            }
+            let uri = assetPath.percentEncoded(allowing: .unreservedAndSlash)
             do { bytes = try resourceLoader(uri) }
             catch let error as SceneFormatError { throw error }
             catch { throw USDRead.invalid("Cannot load USD texture \(assetPath): \(error)") }

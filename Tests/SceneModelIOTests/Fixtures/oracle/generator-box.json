@@ -1,0 +1,416 @@
+{
+  "name" : "generator-box",
+  "objects" : [
+    {
+      "className" : "MDLMesh",
+      "mesh" : {
+        "attributes" : [
+          {
+            "bufferIndex" : 0,
+            "componentCount" : 3,
+            "format" : 786435,
+            "name" : "position",
+            "offset" : 0,
+            "values" : [
+              0.5,
+              1,
+              1.5,
+              0.5,
+              1,
+              -1.5,
+              0.5,
+              -1,
+              1.5,
+              0.5,
+              -1,
+              -1.5,
+              -0.5,
+              1,
+              -1.5,
+              -0.5,
+              1,
+              1.5,
+              -0.5,
+              -1,
+              -1.5,
+              -0.5,
+              -1,
+              1.5,
+              -0.5,
+              1,
+              -1.5,
+              0.5,
+              1,
+              -1.5,
+              -0.5,
+              1,
+              1.5,
+              0.5,
+              1,
+              1.5,
+              -0.5,
+              -1,
+              1.5,
+              0.5,
+              -1,
+              1.5,
+              -0.5,
+              -1,
+              -1.5,
+              0.5,
+              -1,
+              -1.5,
+              -0.5,
+              1,
+              1.5,
+              0.5,
+              1,
+              1.5,
+              -0.5,
+              -1,
+              1.5,
+              0.5,
+              -1,
+              1.5,
+              0.5,
+              1,
+              -1.5,
+              -0.5,
+              1,
+              -1.5,
+              0.5,
+              -1,
+              -1.5,
+              -0.5,
+              -1,
+              -1.5
+            ]
+          },
+          {
+            "bufferIndex" : 0,
+            "componentCount" : 3,
+            "format" : 786435,
+            "name" : "normal",
+            "offset" : 12,
+            "values" : [
+              1,
+              0,
+              0,
+              1,
+              0,
+              0,
+              1,
+              0,
+              0,
+              1,
+              0,
+              0,
+              -1,
+              0,
+              0,
+              -1,
+              0,
+              0,
+              -1,
+              0,
+              0,
+              -1,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              1,
+              0,
+              0,
+              1,
+              0,
+              0,
+              1,
+              0,
+              0,
+              -1,
+              0,
+              0,
+              -1,
+              0,
+              0,
+              -1,
+              0,
+              0,
+              -1,
+              0,
+              -0,
+              0,
+              1,
+              -0,
+              0,
+              1,
+              -0,
+              0,
+              1,
+              -0,
+              0,
+              1,
+              -0,
+              -0,
+              -1,
+              -0,
+              -0,
+              -1,
+              -0,
+              -0,
+              -1,
+              -0,
+              -0,
+              -1
+            ]
+          },
+          {
+            "bufferIndex" : 0,
+            "componentCount" : 2,
+            "format" : 786434,
+            "name" : "textureCoordinate",
+            "offset" : 24,
+            "values" : [
+              0,
+              0,
+              1,
+              0,
+              0,
+              1,
+              1,
+              1,
+              0,
+              0,
+              1,
+              0,
+              0,
+              1,
+              1,
+              1,
+              0,
+              0,
+              1,
+              0,
+              0,
+              1,
+              1,
+              1,
+              0,
+              0,
+              1,
+              0,
+              0,
+              1,
+              1,
+              1,
+              0,
+              0,
+              1,
+              0,
+              0,
+              1,
+              1,
+              1,
+              0,
+              0,
+              1,
+              0,
+              0,
+              1,
+              1,
+              1
+            ]
+          }
+        ],
+        "boundingBoxMax" : [
+          0.5,
+          1,
+          1.5
+        ],
+        "boundingBoxMin" : [
+          -0.5,
+          -1,
+          -1.5
+        ],
+        "layouts" : [
+          {
+            "stride" : 32
+          }
+        ],
+        "submeshes" : [
+          {
+            "geometryType" : 2,
+            "indexCount" : 36,
+            "indexType" : 16,
+            "indices" : [
+              0,
+              3,
+              1,
+              0,
+              2,
+              3,
+              4,
+              7,
+              5,
+              4,
+              6,
+              7,
+              8,
+              11,
+              9,
+              8,
+              10,
+              11,
+              12,
+              15,
+              13,
+              12,
+              14,
+              15,
+              16,
+              19,
+              17,
+              16,
+              18,
+              19,
+              20,
+              23,
+              21,
+              20,
+              22,
+              23
+            ],
+            "material" : {
+              "name" : "box-Material",
+              "properties" : [
+                {
+                  "float" : 0,
+                  "name" : "subsurface",
+                  "semantic" : 1,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "metallic",
+                  "semantic" : 2,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "specular",
+                  "semantic" : 3,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "specularTint",
+                  "semantic" : 5,
+                  "type" : 5
+                },
+                {
+                  "float" : 0.9,
+                  "name" : "roughness",
+                  "semantic" : 6,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "anisotropicRotation",
+                  "semantic" : 8,
+                  "type" : 5
+                },
+                {
+                  "float" : 0.05,
+                  "name" : "sheen",
+                  "semantic" : 9,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "sheenTint",
+                  "semantic" : 10,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "clearcoat",
+                  "semantic" : 11,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "clearcoatGloss",
+                  "semantic" : 12,
+                  "type" : 5
+                },
+                {
+                  "float3" : [
+                    0,
+                    0,
+                    0
+                  ],
+                  "name" : "baseColor",
+                  "semantic" : 0,
+                  "type" : 4
+                },
+                {
+                  "float3" : [
+                    0,
+                    0,
+                    0
+                  ],
+                  "name" : "emission",
+                  "semantic" : 13,
+                  "type" : 4
+                },
+                {
+                  "float" : 1,
+                  "name" : "materialIndexOfRefraction",
+                  "semantic" : 17,
+                  "type" : 5
+                },
+                {
+                  "float" : 1,
+                  "name" : "interfaceIndexOfRefraction",
+                  "semantic" : 16,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "ambientOcclusion",
+                  "semantic" : 22,
+                  "type" : 5
+                },
+                {
+                  "float" : 1,
+                  "name" : "ambientOcclusionScale",
+                  "semantic" : 23,
+                  "type" : 5
+                }
+              ]
+            },
+            "name" : "box-0"
+          }
+        ],
+        "vertexBuffers" : [
+          {
+            "fnv1a64" : "91112df793af0c25",
+            "length" : 768
+          }
+        ],
+        "vertexCount" : 24
+      },
+      "name" : "box",
+      "path" : "/box"
+    }
+  ],
+  "operation" : "MDLMesh(boxWithExtent: [1, 2, 3], segments: [1, 1, 1], inwardNormals: false, geometryType: .triangles, allocator: nil)",
+  "source" : {
+    "operatingSystem" : "Version 27.0.1 (Build 26A434)",
+    "schemaVersion" : 1,
+    "tool" : "modelio-oracle"
+  }
+}
