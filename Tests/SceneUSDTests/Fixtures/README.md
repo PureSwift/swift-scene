@@ -41,10 +41,33 @@ compares pixels under the same camera and lighting. ZIP metadata is normalized;
 whole-archive byte identity is not required. No external OpenUSD runtime is used
 by the tests.
 
-Pure-Swift scene import currently reports a known issue because the default layer
-is binary USDC. Repackaging/rendering via SceneKit does **not** establish that our
-scene decoder, scene encoder or OpenGL renderer reproduces this asset. That
-acceptance test remains pending Crate support.
+The pure-Swift import (`USDSceneDecoder`, reading the Crate layer natively) is checked
+against values printed by `cyber-warrior-reference.py`, which uses OpenUSD's Python
+bindings: the `UsdGeom.BBoxCache` world bound, double-precision sums of every
+face-vertex corner's position and `st`, and the exact point, normal, `st` (stored as
+1 − v, since USD's `st` is bottom-origin) and tangent at five corners spread through
+the mesh. The test also checks identity stage and mesh transforms, one submesh, and
+the Preview Surface material: a decoded 2048×2048 diffuse texture with repeat wrapping
+and linear filtering, metallic 0, roughness 1, no emission, double-sided.
+
+On macOS, `CyberWarriorRenderTests` renders the asset with SceneKit, which reads the
+original USDZ with Apple's own USD importer, and with the pure-Swift import through the
+SDL/OpenGL backend, under the same camera, directional light (800) and ambient light
+(200), at 600×800 with four-sample antialiasing:
+
+- **Geometry:** unlit white silhouettes in both renderers must overlap with
+  intersection-over-union above 0.98 (measured 0.992).
+- **Texture, UVs, normals and colour space:** with both renderers shading the imported
+  texture as Lambert, mean absolute RGB error over the shared silhouette must be below
+  6 on a 0–255 scale (measured 2.58), as in the SCN comparison fixtures. Replacing the
+  texture with white, or flipping its v coordinate, must exceed that threshold.
+- **Preview Surface:** the material as imported must stay below 15 (measured 12.7).
+  The OpenGL backend approximates physically based shading and renders dark values
+  brighter than SceneKit, mostly in red on the blue armour, so this bound guards
+  against regressions; it does not establish physically based shading parity.
+
+The SceneKit references are rendered at test time, not committed. The render tests skip
+without a display unless `SCENE_REQUIRE_RENDER_TESTS=1`.
 
 # Crate scalar values
 
