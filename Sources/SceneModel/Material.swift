@@ -344,6 +344,11 @@ public final class ModelMaterial: Sequence {
         properties.removeAll { $0 === property }
     }
 
+    /// Replaces every property, as loaders that name them their own way do.
+    func setProperties(_ list: [ModelMaterialProperty]) {
+        properties = list
+    }
+
     /// Back to the scattering function's properties: Model I/O removes only those added since.
     public func removeAllProperties() {
         properties = scatteringFunction.materialProperties
