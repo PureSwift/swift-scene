@@ -37,6 +37,12 @@ struct USDImport {
     let preserveTopology: Bool
     /// Finds the image files texture shaders name.
     let resolver: (any ModelAssetResolver)?
+    /// The USDZ package the stage came from, and the path Model I/O names its textures by: `<path>[<member>]`.
+    struct Package {
+        var path: String
+        var archive: USDZArchive
+    }
+    let package: Package?
     private var materials: [String: ModelMaterial] = [:]
     private let timeCodesPerSecond: Double
     /// Skeletons by prim path, and the objects that name a skeleton or an animation, wired up once all are made.
@@ -45,8 +51,10 @@ struct USDImport {
     private var animationBindings: [(component: ModelAnimationBindComponent, animation: String)] = []
     private var animationPrims: [USDPrim] = []
 
-    init(stage: USDStage, allocator: any ModelMeshBufferAllocator, preserveTopology: Bool, resolver: (any ModelAssetResolver)? = nil) {
+    init(stage: USDStage, allocator: any ModelMeshBufferAllocator, preserveTopology: Bool, resolver: (any ModelAssetResolver)? = nil,
+         package: Package? = nil) {
         self.stage = stage
+        self.package = package
         self.allocator = allocator
         self.preserveTopology = preserveTopology
         self.resolver = resolver
@@ -160,15 +168,29 @@ struct USDImport {
 
     // MARK: Skeletons
 
+    /// The skeleton the nearest ancestor binds (`skel:skeleton` is inherited down the namespace).
+    private func inheritedSkeleton(_ prim: USDPrim) -> String? {
+        var path = prim.path
+        while let slash = path.lastIndex(of: "/"), slash != path.startIndex {
+            path = String(path[..<slash])
+            guard let ancestor = stage.prim(at: path) else { return nil }
+            if let target = try? USDSkinBinding.skeleton(of: ancestor) { return target }
+        }
+        return nil
+    }
+
     private mutating func skeleton(_ prim: USDPrim) throws(SceneFormatError) -> ModelSkeleton {
         let read = try USDSkeleton(prim)
         let skeleton = ModelSkeleton(name: prim.name, jointPaths: read.joints)
         if !read.bindTransforms.isEmpty { skeleton.jointBindTransforms.double4x4Array = read.bindTransforms }
         if !read.restTransforms.isEmpty { skeleton.jointRestTransforms.double4x4Array = read.restTransforms }
-        let bind = ModelAnimationBindComponent()
-        bind.geometryBindTransform = .identity
-        if let source = read.animationSource { animationBindings.append((bind, source)) }
-        skeleton.animationBind = bind
+        // Model I/O binds a skeleton to its animation only when it has one.
+        if let source = read.animationSource {
+            let bind = ModelAnimationBindComponent()
+            bind.geometryBindTransform = .identity
+            animationBindings.append((bind, source))
+            skeleton.animationBind = bind
+        }
         skeletons[prim.path] = skeleton
         return skeleton
     }
@@ -299,13 +321,15 @@ struct USDImport {
             attributes.append((VertexAttribute(name: VertexAttributeName.color, format: .float4, offset: 0, bufferIndex: 0),
                                { let v = value(colors, $0, 2); return SIMD4(v[0], v[1], v[2], 1) }))
         }
-        for (name, primvar, formats) in [(VertexAttributeName.jointIndices, binding?.jointIndices, [VertexFormat.uShort, .uShort2, .uShort3, .uShort4]),
-                                         (VertexAttributeName.jointWeights, binding?.jointWeights, [VertexFormat.float, .float2, .float3, .float4])] {
+        // Joint influences are as wide as the primvar's element size, as Model I/O makes them.
+        var wide: [(VertexAttribute, (Corner) -> [Float])] = []
+        for (name, primvar, type) in [(VertexAttributeName.jointIndices, binding?.jointIndices, VertexFormat.ElementType.uShort),
+                                      (VertexAttributeName.jointWeights, binding?.jointWeights, VertexFormat.ElementType.float)] {
             guard let primvar else { continue }
-            guard primvar.elementSize <= 4 else { throw .unsupported("USD joint influences of more than 4 joints") }
-            attributes.append((VertexAttribute(name: name, format: formats[primvar.elementSize - 1], offset: 0, bufferIndex: 0), { key in
-                let v = primvar.sample(point: key.point, face: 0, corner: 0)
-                return SIMD4((0..<4).map { $0 < v.count ? v[$0] : 0 })
+            guard primvar.elementSize <= 16 else { throw .unsupported("USD joint influences of more than 16 joints") }
+            let format = VertexFormat(rawValue: type.rawValue << 16 | UInt(primvar.elementSize))
+            wide.append((VertexAttribute(name: name, format: format, offset: 0, bufferIndex: 0), { key in
+                primvar.sample(point: key.point, face: 0, corner: 0)
             }))
         }
 
@@ -326,7 +350,10 @@ struct USDImport {
         // A buffer per attribute.
         var descriptor = VertexDescriptor()
         var buffers: [any ModelMeshBuffer] = []
-        for (index, attribute) in attributes.enumerated() {
+        let all = attributes.map { attribute in
+            (attribute.0, { (key: Corner) -> [Float] in let v = attribute.1(key); return [v.x, v.y, v.z, v.w] })
+        } + wide
+        for (index, attribute) in all.enumerated() {
             var placed = attribute.0
             placed.bufferIndex = index
             descriptor.attributes[index] = placed
@@ -335,14 +362,14 @@ struct USDImport {
             var bytes = [UInt8](repeating: 0, count: vertices.count * stride)
             bytes.withUnsafeMutableBytes { buffer in
                 for (vertex, key) in vertices.enumerated() {
-                    placed.format.write(attribute.1(key), to: buffer.baseAddress! + vertex * stride)
+                    placed.format.write(components: attribute.1(key), to: buffer.baseAddress! + vertex * stride)
                 }
             }
             buffers.append(allocator.makeBuffer(bytes: bytes, type: .vertex))
         }
         let mesh = ModelMesh(vertexBuffers: buffers, vertexCount: vertices.count, descriptor: descriptor, submeshes: [submesh],
                              name: prim.name)
-        if let binding, let skeleton = binding.skeleton {
+        if let binding, let skeleton = binding.skeleton ?? inheritedSkeleton(prim) {
             let bind = ModelAnimationBindComponent()
             bind.geometryBindTransform = binding.geometryBindTransform.map { Matrix4x4(columnMajor: $0.map(Float.init)) } ?? .identity
             skeletonBindings.append((bind, skeleton))
@@ -469,7 +496,11 @@ struct USDImport {
     /// sampler whose filter is there only when the shader sets `wrapS` or `wrapT`.
     private func texture(_ shader: USDPrim) -> ModelMaterialProperty {
         var path = ""
-        if case .asset(let file)? = shader[property: "inputs:file"]?.value, !file.isEmpty {
+        if case .asset(let file)? = shader[property: "inputs:file"]?.value, !file.isEmpty, let package {
+            // Inside a package, a texture is the package's member: Model I/O names it `<package>[<member>]`.
+            let member = file.hasPrefix("./") ? String(file.dropFirst(2)) : file
+            if package.archive[member] != nil { path = "\(package.path)[\(member)]" }
+        } else if case .asset(let file)? = shader[property: "inputs:file"]?.value, !file.isEmpty {
             let url = file.hasPrefix("/") ? (FileManager.default.fileExists(atPath: file) ? URL(fileURLWithPath: file) : nil)
                 : resolver?.resolve(name: file)
             path = url?.path ?? ""
