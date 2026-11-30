@@ -1,0 +1,20 @@
+#usda 1.0
+(
+    defaultPrim = "Animated"
+    endTimeCode = 2
+    startTimeCode = 0
+    timeCodesPerSecond = 24
+)
+
+def Xform "Animated"
+{
+    double3 xformOp:translate = (9, 9, 9)
+    double3 xformOp:translate.timeSamples = {
+        0: (0, 0, 0),
+        2: (4, 0, 0),
+    }
+    float3 xformOp:scale.timeSamples = {
+        1: (2, 2, 2),
+    }
+    uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+}
