@@ -347,20 +347,22 @@
                   "type" : 5
                 },
                 {
-                  "float3" : [
-                    0,
-                    0,
-                    0
+                  "color" : [
+                    1,
+                    1,
+                    1,
+                    1
                   ],
                   "name" : "baseColor",
                   "semantic" : 0,
                   "type" : 4
                 },
                 {
-                  "float3" : [
+                  "color" : [
                     0,
                     0,
-                    0
+                    0,
+                    1
                   ],
                   "name" : "emission",
                   "semantic" : 13,
@@ -410,7 +412,7 @@
   "operation" : "MDLMesh(boxWithExtent: [1, 2, 3], segments: [1, 1, 1], inwardNormals: false, geometryType: .triangles, allocator: nil)",
   "source" : {
     "operatingSystem" : "Version 27.0.1 (Build 26A434)",
-    "schemaVersion" : 1,
+    "schemaVersion" : 2,
     "tool" : "modelio-oracle"
   }
 }
