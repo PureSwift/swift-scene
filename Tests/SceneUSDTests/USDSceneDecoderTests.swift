@@ -194,7 +194,7 @@ import SceneGraph
             triangle.replacingOccurrences(of: "[0,1,2]", with: "[0,1,3]"),
             triangle.replacingOccurrences(of: "[3]", with: "[9223372036854775807]"),
             triangle.replacingOccurrences(of: "[3]", with: "[2]"),
-            triangle.replacingOccurrences(of: "\"none\"", with: "\"catmullClark\""),
+            triangle.replacingOccurrences(of: "\"none\"", with: "\"sqrt3\""),
             triangle + "\nint[] holeIndices = [-1]",
             triangle + "\nnormal3f[] normals = [(0,0,1)]",
             triangle + "\ntexCoord2f[] primvars:st = [(0,0)] int[] primvars:st:indices = [-1]",
@@ -205,11 +205,12 @@ import SceneGraph
             #expect(throws: SceneFormatError.self) { try decode("def Mesh \"Mesh\" {\(mesh)}") }
         }
         for body in [
-            "def Sphere \"Sphere\" {}", "def Xform \"X\" (instanceable = true) {}",
+            "def Sphere \"Sphere\" {}",
             "def Xform \"X\" { token[] xformOpOrder = [\"xformOp:translate\"] }",
             "def Xform \"X\" { float3 xformOp:scale = (0,1,1) token[] xformOpOrder = [\"!invert!xformOp:scale\"] }",
-            "def Xform \"X\" { float3[] primvars:color = [(1,1,1)] }",
-            "def Xform \"X\" { rel skel:skeleton = </Skeleton> }"
+            "def DomeLight \"Sky\" { asset inputs:texture:file = @sky.exr@ }",
+            "def Mesh \"X\" { rel skel:blendShapeTargets = </Shapes> }",
+            "def Xform \"X\" { int[] primvars:skel:jointIndices = [0] }"
         ] { #expect(throws: SceneFormatError.self) { try decode(body) } }
         #expect(throws: SceneFormatError.self) { try decode("", metadata: "metersPerUnit = -1") }
         #expect(throws: SceneFormatError.self) { try decode("", metadata: "upAxis = \"X\"") }
