@@ -1,6 +1,6 @@
 # Plan: a Swift-first Model I/O for swift-scene, under Perry's provider
 
-Status: Phases 0 and 1 done (2026-11-30); Phases 2–7 not started.
+Status: Phases 0, 1 and 2 done (2026-11-30); Phases 3–7 not started.
 
 Phase 0 delivered:
 - **FoundationEssentials port.** SceneFormats, SceneUSD and USDKit import FoundationEssentials on Linux and Foundation
@@ -27,7 +27,26 @@ Phase 1 delivered the data model, in `Sources/SceneModelIO`:
 - **Oracle:** a second script, `Tools/modelio-oracle/data-model.swift`, records eight families of data-model behavior,
   and four test suites compare against them. Mesh oracle schema 2 adds topology and real color values.
 
-Known gaps, documented where they apply:
+Phase 2 delivered mesh operations, checked against 88 new recorded cases:
+- **Generators:** all eight, plus the seven `new…` class methods, matching Model I/O vertex for vertex and index for
+  index, its slips included (cone normals, capsule axes, the bottom-only cylinder's center).
+- **Operations:**
+  - adding, removing, replacing and updating attributes;
+  - relayout through the descriptor;
+  - unique vertices;
+  - normals with a crease threshold;
+  - the three tangent bases;
+  - flipped texture coordinates;
+  - Catmull–Clark subdivision to any level, matching Model I/O's points and indices.
+- **UV unwrapping:** a chart-and-pack implementation of its own, checked for validity, as planned.
+
+Phase 2 gaps:
+- Normals at zero-area triangles, and normals and tangents next to a sphere's nearly degenerate bottom pole, aren't
+  reproduced, since float noise decides them.
+- Replace and update with a hand-built attribute data object, which changes nothing in Model I/O, copy the values
+  here.
+
+Phase 1 known gaps, documented where they apply:
 - Model I/O's luminance of float3 and float4 properties follows a formula not yet identified.
 - Color temperatures match within 0.015 from 2,000 K up.
 - `frameBoundingBox` doesn't copy Model I/O, whose result isn't finite.
