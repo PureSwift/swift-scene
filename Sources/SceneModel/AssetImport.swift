@@ -5,6 +5,7 @@ import Foundation
 #endif
 import SceneCore
 import SceneFormats
+import SceneUSD
 
 // Loading assets (`MDLAsset(url:vertexDescriptor:bufferAllocator:preserveTopology:error:)`). Each format is read by
 // SceneFormats' parser into a document, the same one SceneGraph's decoders map, and mapped here to Model I/O's
@@ -111,7 +112,23 @@ extension ModelAsset {
             case "ply": mesh = try PLYImport.mesh(PLYDocument(data), name: name, allocator: allocator)
             case "stl": mesh = try STLImport.mesh(STLDocument(data), name: name, allocator: allocator)
             case "usd", "usda", "usdc", "usdz":
-                throw ModelIOError.unsupported("USD import, the next step of Phase 3")
+                let stage: USDStage
+                if data.starts(with: [0x50, 0x4b, 3, 4]) {
+                    stage = try USDStage(archive: USDZArchive(data))
+                } else {
+                    stage = try USDStage(bytes: data) { path throws(SceneFormatError) in
+                        guard let url = resolver?.resolve(name: path), let bytes = try? Data(contentsOf: url) else {
+                            throw SceneFormatError.malformed("Cannot resolve \(path)", offset: nil)
+                        }
+                        return [UInt8](bytes)
+                    }
+                }
+                var reader = USDImport(stage: stage, allocator: allocator, preserveTopology: preserveTopology)
+                try reader.load(into: self)
+                if let vertexDescriptor {
+                    for mesh in childObjects(of: ModelMesh.self) { mesh.vertexDescriptor = vertexDescriptor }
+                }
+                return
             case "abc": throw ModelIOError.unsupported("Alembic")
             default: throw ModelIOError.unsupported("Importing .\(fileExtension)")
             }
