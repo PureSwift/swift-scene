@@ -1,6 +1,10 @@
 #if !canImport(Darwin)
-
+#if canImport(FoundationEssentials)
+import FoundationEssentials
+#else
 import Foundation
+#endif
+
 
 /// A single USD document that stores scene description in a file or in memory.
 ///
