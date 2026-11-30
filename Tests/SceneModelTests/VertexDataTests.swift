@@ -57,8 +57,9 @@ import Testing
         #expect(VertexFormat.int1010102Normalized.elementType == .int)
         #expect(!VertexFormat.invalid.isValid && VertexFormat.invalid.elementType == nil)
         #expect(VertexFormat.shortNormalized.isNormalized && !VertexFormat.short.isNormalized)
-        // A format nobody defined, with a known element type but five components.
-        #expect(!VertexFormat(rawValue: 0xC0005).isValid)
+        // Five components aren't named, but Model I/O makes them for five joint influences.
+        #expect(VertexFormat(rawValue: 0xC0005).byteCount == 20)
+        #expect(!VertexFormat(rawValue: 0xC0000).isValid && !VertexFormat(rawValue: 0xC0011).isValid)
     }
 
     static let roundTripCases: [(VertexFormat, SIMD4<Float>)] = [
