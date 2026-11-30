@@ -522,3 +522,16 @@ loadDescriptor.layouts[1] = MDLVertexBufferLayout(stride: 16)
 let described = MDLAsset(url: cube, vertexDescriptor: loadDescriptor, bufferAllocator: nil, preserveTopology: false, error: nil)
 try write("import-cube-obj-descriptor", operation: "MDLAsset(url: cube.obj, vertexDescriptor: <position float3 buffer 0; normal half4 and texture coordinate float2 buffer 1>, bufferAllocator: nil, preserveTopology: false, error: nil)",
           objects: objects(in: described), to: output)
+
+// MARK: Phase 3: importing USD
+
+for (file, name) in [("hierarchy.usda", "import-hierarchy-usda"), ("hierarchy.usdc", "import-hierarchy-usdc"),
+                     ("hierarchy.usdz", "import-hierarchy-usdz"), ("zup.usda", "import-zup-usda")] {
+    let url = fixtures.appendingPathComponent("assets/" + file)
+    for topology in [false, true] {
+        let asset = MDLAsset(url: url, vertexDescriptor: nil, bufferAllocator: nil, preserveTopology: topology, error: nil)
+        try write(name + (topology ? "-topology" : ""),
+                  operation: "MDLAsset(url: \(file), vertexDescriptor: nil, bufferAllocator: nil, preserveTopology: \(topology), error: nil)",
+                  objects: objects(in: asset), to: output)
+    }
+}
