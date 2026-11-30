@@ -3,7 +3,13 @@ import SceneCore
 import SceneFormats
 
 extension USDMaterialReader {
-    enum TextureSlot { case diffuse, unlit, emission, metallicRoughness, normal, occlusion }
+    enum TextureSlot {
+        case diffuse, unlit, emission, normal, occlusion
+        /// Metallic in blue and roughness in green of one texture, as glTF packs them.
+        case metallicRoughness
+        /// Separate single-channel textures, read from red.
+        case metallic, roughness
+    }
 
     /// Reads supported UV0 graphs from package members or an explicit standalone resolver.
     func texture(_ surface: USDPrim, slot: TextureSlot, opacity: Float = 1) throws(SceneFormatError)
@@ -12,15 +18,17 @@ extension USDMaterialReader {
         switch slot {
         case .diffuse: input = "inputs:diffuseColor.connect"
         case .emission, .unlit: input = "inputs:emissiveColor.connect"
-        case .metallicRoughness: input = "inputs:metallic.connect"
+        case .metallicRoughness, .metallic: input = "inputs:metallic.connect"
+        case .roughness: input = "inputs:roughness.connect"
         case .normal: input = "inputs:normal.connect"
         case .occlusion: input = "inputs:occlusion.connect"
         }
-        guard let colorConnection = try USDRead.attribute(surface, input, types: [(slot == .metallicRoughness || slot == .occlusion) ? "float" : (slot == .normal ? "normal3f" : "color3f")]) else {
+        guard let colorConnection = try USDRead.attribute(surface, input, types: [[.metallicRoughness, .metallic, .roughness, .occlusion].contains(slot) ? "float" : (slot == .normal ? "normal3f" : "color3f")]) else {
             throw USDRead.invalid("Missing USD color texture connection")
         }
         let path = try target(colorConnection)
-        let suffix = slot == .metallicRoughness ? ".outputs:b" : (slot == .occlusion ? ".outputs:r" : ".outputs:rgb")
+        let suffix = slot == .metallicRoughness ? ".outputs:b"
+            : ([.occlusion, .metallic, .roughness].contains(slot) ? ".outputs:r" : ".outputs:rgb")
         guard path.hasSuffix(suffix) else { throw .unsupported("Unsupported USD texture output channel") }
         let texturePath = String(path.dropLast(suffix.count))
         if slot == .metallicRoughness {
@@ -35,22 +43,29 @@ extension USDMaterialReader {
         }
         let allowed: Set<String> = ["info:id", "inputs:file", "inputs:st.connect", "inputs:sourceColorSpace",
             "inputs:wrapS", "inputs:wrapT", "inputs:scale", "inputs:bias", "outputs:rgb", "outputs:a", "outputs:g", "outputs:b", "outputs:r"]
-        // Linear filtering is the UsdUVTexture default; other filter modes cannot be represented.
-        for filter in ["inputs:minFilter", "inputs:magFilter"] {
-            if let value = try USDRead.attribute(texture, filter, types: ["token"]), value != .string("linear") {
-                throw .unsupported("USD texture filter \(filter)")
-            }
+        // Unauthored filters are UsdUVTexture's default, linear without mipmapping.
+        var sampler = TextureSampler()
+        switch try USDRead.attribute(texture, "inputs:magFilter", types: ["token"]).map(USDRead.string) ?? "linear" {
+        case "nearest": sampler.magnificationFilter = .nearest
+        case "linear": sampler.magnificationFilter = .linear
+        default: throw .unsupported("USD texture filter inputs:magFilter")
+        }
+        switch try USDRead.attribute(texture, "inputs:minFilter", types: ["token"]).map(USDRead.string) ?? "linear" {
+        case "nearest": (sampler.minificationFilter, sampler.mipFilter) = (.nearest, .none)
+        case "linear": (sampler.minificationFilter, sampler.mipFilter) = (.linear, .none)
+        case "nearestMipmapNearest": (sampler.minificationFilter, sampler.mipFilter) = (.nearest, .nearest)
+        case "nearestMipmapLinear": (sampler.minificationFilter, sampler.mipFilter) = (.nearest, .linear)
+        case "linearMipmapNearest": (sampler.minificationFilter, sampler.mipFilter) = (.linear, .nearest)
+        case "linearMipmapLinear": (sampler.minificationFilter, sampler.mipFilter) = (.linear, .linear)
+        default: throw .unsupported("USD texture filter inputs:minFilter")
         }
         guard texture.properties.allSatisfy({ allowed.contains($0.name) || $0.name == "inputs:minFilter" || $0.name == "inputs:magFilter" }) else {
             throw .unsupported("USD texture graph has unsupported inputs")
         }
-        let isDataSlot = slot == .metallicRoughness || slot == .normal || slot == .occlusion
-        // Unauthored color space is "auto", which USD resolves to sRGB for 8-bit color images.
+        let isDataSlot = [.metallicRoughness, .metallic, .roughness, .normal, .occlusion].contains(slot)
         let colorSpace = try USDRead.attribute(texture, "inputs:sourceColorSpace", types: ["token"])
-            ?? (isDataSlot ? nil : .string("sRGB"))
-        guard colorSpace == .string(isDataSlot ? "raw" : "sRGB") else {
-            throw .unsupported("USD color textures require sRGB and packed data textures require raw color space")
-        }
+            .map(USDRead.string) ?? "auto"
+        guard ["auto", "raw", "sRGB"].contains(colorSpace) else { throw USDRead.invalid("Invalid USD source color space") }
         let biasValues: [Float]
         if let bias = try USDRead.attribute(texture, "inputs:bias", types: ["float4"]) {
             biasValues = try USDRead.tuple(bias, count: 4)
@@ -63,8 +78,9 @@ extension USDMaterialReader {
         let normalStrength: Float
         if slot == .normal {
             normalStrength = scaleValues[0] / 2
+            // The normal input reads outputs:rgb, so alpha's scale and bias have no effect.
             guard normalStrength >= 0, abs(scaleValues[1]) == scaleValues[0], scaleValues[2] == 2,
-                  scaleValues[3] == 1, biasValues == [-normalStrength, -scaleValues[1] / 2, -1, 0] else {
+                  Array(biasValues.prefix(3)) == [-normalStrength, -scaleValues[1] / 2, -1] else {
                 throw .unsupported("USD normal map requires signed RGB decoding with uniform XY strength")
             }
         } else {
@@ -137,6 +153,11 @@ extension USDMaterialReader {
             catch let error as SceneFormatError { throw error }
             catch { throw USDRead.invalid("Cannot load USD texture \(assetPath): \(error)") }
         }
+        // "auto" is sRGB for 8-bit images with three or four channels and linear otherwise, as OpenUSD resolves it.
+        let resolvedColorSpace = colorSpace == "auto" ? (Self.isEightBitColor(bytes) ? "sRGB" : "raw") : colorSpace
+        guard resolvedColorSpace == (isDataSlot ? "raw" : "sRGB") else {
+            throw .unsupported("USD color textures require sRGB and data textures require raw color space")
+        }
         var image = try TextureImageLoader.decodeImage(bytes)
         // Constant opacity is independent of image alpha. Clear it before ordinary material blending.
         if slot == .diffuse || slot == .unlit, alphaConnection == nil {
@@ -144,8 +165,9 @@ extension USDMaterialReader {
                 for x in 0..<image.width { image.pixels[y * image.bytesPerRow + x * 4 + 3] = 255 }
             }
         }
-        if slot == .normal, scaleValues[1] > 0 {
-            // Standard USD +Y tangent normals become -Y when UV V is converted for the engine.
+        if slot == .normal, scaleValues[1] < 0 {
+            // Standard USD normals, like glTF's and the engine's, have +Y toward the image's top. A negative Y
+            // scale decodes the opposite convention, so invert green to restore the standard one.
             for y in 0..<image.height {
                 for x in 0..<image.width {
                     let offset = y * image.bytesPerRow + x * 4 + 1
@@ -157,9 +179,44 @@ extension USDMaterialReader {
         property.contentsTransform = uvTransform
         if slot == .normal { property.intensity = normalStrength }
         if slot == .occlusion { property.intensity = scaleValues[0] }
+        property.sampler = sampler
         property.sampler.wrapS = try wrap(texture, name: "inputs:wrapS")
         property.sampler.wrapT = try wrap(texture, name: "inputs:wrapT")
         return (property, SIMD4(scaleValues[0], scaleValues[1], scaleValues[2], alphaConnection == nil ? opacity : scaleValues[3]), alphaConnection != nil)
+    }
+
+    /// Whether an image is 8 bits per channel with three or four channels. PNG headers say; JPEG files are
+    /// assumed to be colour, since grayscale JPEG is not distinguished from colour here.
+    private static func isEightBitColor(_ bytes: [UInt8]) -> Bool {
+        guard PNGDecoder.isPNG(bytes) else { return true }
+        // IHDR: bit depth at byte 24, colour type at 25 (2 RGB, 3 palette, 6 RGBA; 0 and 4 are grayscale).
+        guard bytes.count > 25 else { return false }
+        return bytes[24] == 8 && [2, 3, 6].contains(bytes[25])
+    }
+
+    /// Packs separate metallic and roughness textures into one image, metallic in blue and roughness in green,
+    /// the layout the material descriptor shares between its metalness and roughness properties.
+    func packMetallicRoughness(metallic: MaterialProperty, roughness: MaterialProperty) throws(SceneFormatError) -> MaterialProperty {
+        guard case .texture(.image(let metal)) = metallic.contents, case .texture(.image(let rough)) = roughness.contents,
+              metal.width == rough.width, metal.height == rough.height else {
+            throw .unsupported("USD metallic and roughness textures must have the same size")
+        }
+        guard metallic.sampler == roughness.sampler, metallic.contentsTransform == roughness.contentsTransform,
+              metallic.mappingChannel == roughness.mappingChannel else {
+            throw .unsupported("USD metallic and roughness textures must share sampling and coordinates")
+        }
+        var pixels = [UInt8](repeating: 0, count: metal.width * metal.height * 4)
+        for y in 0..<metal.height {
+            for x in 0..<metal.width {
+                let target = (y * metal.width + x) * 4
+                pixels[target + 1] = rough.pixels[y * rough.bytesPerRow + x * 4]
+                pixels[target + 2] = metal.pixels[y * metal.bytesPerRow + x * 4]
+                pixels[target + 3] = 255
+            }
+        }
+        var packed = metallic
+        packed.contents = .texture(.image(ImageBuffer(width: metal.width, height: metal.height, format: .rgba8, pixels: pixels)))
+        return packed
     }
 
     private func wrap(_ texture: USDPrim, name: String) throws(SceneFormatError) -> TextureWrapMode {
