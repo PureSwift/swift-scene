@@ -251,10 +251,10 @@ public struct USDCValueReader: Sendable {
                 guard allowEmpty else { throw .malformed("Invalid USDC path index", offset: nil) }
                 return ""
             }
-            func layerOffset() throws(SceneFormatError) {
-                for _ in 0..<2 where !Double(bitPattern: try reader.uint64()).isFinite {
-                    throw .malformed("Nonfinite USDC layer offset", offset: nil)
-                }
+            func layerOffset() throws(SceneFormatError) -> [USDValue] {
+                let offset = Double(bitPattern: try reader.uint64()), scale = Double(bitPattern: try reader.uint64())
+                guard offset.isFinite, scale.isFinite else { throw .malformed("Nonfinite USDC layer offset", offset: nil) }
+                return [.number(String(offset)), .number(String(scale))]
             }
             switch type {
             case 32, 41: return .string(try tableString(file.tokens))
@@ -269,13 +269,14 @@ public struct USDCValueReader: Sendable {
                 // data, and before Crate 0.8 without the layer offset either.
                 let asset = try tableString(file.strings)
                 let prim = try path(allowEmpty: true)
+                var offset: [USDValue] = []
                 if type == 35 {
-                    try layerOffset()
+                    offset = try layerOffset()
                     _ = try decodeDictionary(reader: &reader, depth: depth)
                 } else if file.version.minor >= 8 {
-                    try layerOffset()
+                    offset = try layerOffset()
                 }
-                return .tuple([.asset(asset), .path(prim)])
+                return .tuple([.asset(asset), .path(prim)] + offset)
             }
         }
         func items(_ reader: inout USDCBinaryReader) throws(SceneFormatError) -> [USDValue] {
@@ -431,7 +432,12 @@ public struct USDCValueReader: Sendable {
                 value = try decode(0x4000_0000_0000_0000 | UInt64(type) << 48 | UInt64(reader.uint8()))
             case 7:
                 value = try decode(0x4000_0000_0000_0000 | UInt64(type) << 48 | UInt64(reader.uint16()))
-            case 3, 4, 8, 10, 11, 12:
+            case 12:
+                // A lone asset path is a token index, but an array's elements index the string table.
+                let index = Int(try reader.uint32())
+                guard file.strings.indices.contains(index) else { throw .malformed("Invalid USDC asset string index", offset: elementOffset) }
+                value = .asset(file.strings[index])
+            case 3, 4, 8, 10, 11:
                 value = try decode(0x4000_0000_0000_0000 | UInt64(type) << 48 | UInt64(reader.uint32()))
             default:
                 value = try decode(UInt64(type) << 48 | UInt64(elementOffset))
