@@ -9,6 +9,8 @@ struct OracleReference: Decodable {
         var operatingSystem: String
     }
     struct Object: Decodable {
+        /// Which variant of the case this is, in files that record several.
+        var label: String?
         var path: String
         var className: String
         var name: String
