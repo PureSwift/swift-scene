@@ -70,8 +70,10 @@ Phase 3, second part, delivered USD:
 
 Phase 3 gaps:
 - Light prims load as plain objects, as in Model I/O. `ModelLight`s are exported as Scopes.
-- Sublayer time offsets and value clips aren't read. UsdSkel arrived in Phase 5.
-- Textures inside a USDZ package aren't found: their inputs read as empty paths.
+- UsdSkel arrived in Phase 5. Layer offsets, value clips, inherits, specializes and instancing arrived with the USD
+  wrap-up, in SceneUSD's composer.
+- Textures inside a USDZ package are named `<package>[<member>]`, as Model I/O names them, and `loadTextures`
+  reads them from the package.
 
 Phase 4 delivered textures, against 643 records of Model I/O's:
 - **`ModelTexture`:** a class, with Model I/O's channel encodings, storage from the top left, both origins, cube
@@ -110,12 +112,8 @@ Phase 5 delivered skeletons, joint animation and transform stacks, against 369 r
   them, and export as it exports them.
 
 Phase 5 gaps:
-- The `Scene` mapper still rejects UsdSkel. SceneGraph's CPU skinning, written for glTF, would take the shared
-  readers' values.
-- Skinned meshes bind only through their own `skel:skeleton`, not one inherited from an ancestor. Joint influences
-  of more than four joints aren't supported.
-- A skeleton without `skel:animationSource`, and joint animations no skeleton plays, follow the recorded case
-  but aren't recorded themselves.
+- Joint animations no skeleton plays follow the recorded case but aren't recorded themselves. A skeleton without
+  `skel:animationSource` has no bind component, as recorded.
 - `setLocalTransform(_:at:)` keys a stack's matrix op; Model I/O raises an exception.
 - Bind components keep the geometry bind transform in single precision.
 
