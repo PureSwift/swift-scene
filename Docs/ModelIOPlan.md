@@ -1,6 +1,6 @@
 # Plan: a Swift-first Model I/O for swift-scene, under Perry's provider
 
-Status: Phases 0, 1 and 2 done (2026-11-30); Phases 3–7 not started.
+Status: Phases 0, 1 and 2 done, and Phase 3's OBJ, PLY and STL part (2026-11-30); Phase 3's USD part and Phases 4–7 not started.
 
 Phase 0 delivered:
 - **FoundationEssentials port.** SceneFormats, SceneUSD and USDKit import FoundationEssentials on Linux and Foundation
@@ -39,6 +39,24 @@ Phase 2 delivered mesh operations, checked against 88 new recorded cases:
   - flipped texture coordinates;
   - Catmull–Clark subdivision to any level, matching Model I/O's points and indices.
 - **UV unwrapping:** a chart-and-pack implementation of its own, checked for validity, as planned.
+
+Phase 3, first part, delivered OBJ, PLY and STL, each read once into a SceneFormats document:
+- **Documents:** `OBJDocument` and `MTLDocument`, which `WavefrontOBJDecoder` and `MTLDecoder` now map; and the new
+  `PLYDocument` and `STLDocument`, ASCII and binary.
+- **Scene loading:** new `PLYDecoder` and `STLDecoder`, registered in `SceneAssetFile`, so the scene viewer and
+  `scene-convert` read them.
+- **Import:** `ModelAsset(url:vertexDescriptor:bufferAllocator:preserveTopology:resolver:)` and `canImport` and
+  `canExport`, with Model I/O's lists. OBJ, PLY and STL map exactly as Model I/O loads them, across 17 recorded
+  imports.
+- **Resolvers:** relative, path and bundle.
+- **Export:** OBJ with MTL, PLY and STL, written through the same documents; every recorded file matches Model I/O's.
+
+Phase 3's second part:
+- USD: the `ModelAsset` mapper over `USDStage`, with the shared schema readers.
+- The USDA layer writer and the Crate writer for USDC.
+- USDZ, and `MDLUtility.convertToUSDZ`.
+
+Until then, USD import and export report `unsupported`.
 
 Phase 2 gaps:
 - Normals at zero-area triangles, and normals and tangents next to a sphere's nearly degenerate bottom pole, aren't
