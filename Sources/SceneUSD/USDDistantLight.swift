@@ -1,4 +1,3 @@
-import Foundation
 import SceneCore
 import SceneFormats
 import SceneGraph
@@ -65,7 +64,7 @@ enum USDDistantLight {
             .tuple([.number("1"), .number("1"), .number("1")]), count: 3)
         let intensity = try scalar("inputs:intensity", point ? 1 : 50000)
         let exposure = try scalar("inputs:exposure", 0)
-        let strength = Double(intensity) * pow(2, Double(exposure)) * 1000
+        let strength = Double(intensity) * Elementary.pow(2, Double(exposure)) * 1000
         guard intensity >= 0, strength.isFinite, strength <= Double(Float.greatestFiniteMagnitude),
               values.allSatisfy({ (0...1).contains($0) }) else { throw USDRead.invalid("Invalid USD light strength or color") }
         let light = Light(LightDescriptor(kind: point ? .omni : .directional, color: SIMD3(values[0],values[1],values[2]),
