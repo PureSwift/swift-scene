@@ -85,6 +85,11 @@ public struct USDSkinBinding: Sendable {
     /// Each point's weights for those joints.
     public let jointWeights: USDPrimvar?
 
+    /// The skeleton a prim binds itself, not inheriting one.
+    public static func skeleton(of prim: USDPrim) throws(SceneFormatError) -> String? {
+        try USDSkelRead.target(prim, "skel:skeleton")
+    }
+
     public init(_ prim: USDPrim, topology: USDMeshTopology) throws(SceneFormatError) {
         skeleton = try USDSkelRead.target(prim, "skel:skeleton")
         if let value = try USDRead.attribute(prim, "primvars:skel:geomBindTransform", types: ["matrix4d"]) {
