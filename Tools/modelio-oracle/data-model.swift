@@ -1,0 +1,799 @@
+// Records how Apple's Model I/O data model behaves, as reference data for SceneModelIO's Phase 1 tests: vertex
+// formats and descriptors, submeshes, materials, transforms, animated values, the object graph, cameras and lights.
+// macOS only; never part of a build or test. It produces data only.
+//
+//   xcrun swift Tools/modelio-oracle/data-model.swift Tests/SceneModelIOTests/Fixtures
+//
+// Writes one JSON file per family to <fixtures>/oracle/model-<family>.json. Each holds labelled records of numbers
+// and text; the labels are what the tests look up. The schema is in Tests/SceneModelIOTests/Fixtures/README.md.
+import CoreGraphics
+import Foundation
+import ModelIO
+import simd
+
+let schemaVersion = 2
+
+struct Record: Encodable {
+    var label: String
+    var values: [Double]?
+    var text: [String]?
+}
+
+struct Family: Encodable {
+    struct Source: Encodable {
+        var tool = "modelio-oracle"
+        var schemaVersion: Int
+        var operatingSystem: String
+    }
+    var source: Source
+    var name: String
+    var operation: String
+    var records: [Record]
+}
+
+final class Recorder {
+    var records: [Record] = []
+    func values(_ label: String, _ values: [Double]) { records.append(Record(label: label, values: values)) }
+    func values(_ label: String, _ values: [Float]) { self.values(label, values.map(Double.init)) }
+    func value(_ label: String, _ value: Double) { values(label, [value] as [Double]) }
+    func value(_ label: String, _ value: Float) { values(label, [Double(value)]) }
+    func value(_ label: String, _ value: Int) { values(label, [Double(value)] as [Double]) }
+    func value(_ label: String, _ value: UInt) { values(label, [Double(value)] as [Double]) }
+    func flag(_ label: String, _ value: Bool) { values(label, [value ? 1 : 0] as [Double]) }
+    func text(_ label: String, _ text: [String]) { records.append(Record(label: label, text: text)) }
+    func text(_ label: String, _ text: String) { self.text(label, [text]) }
+    func vector(_ label: String, _ v: SIMD2<Float>) { values(label, [v.x, v.y]) }
+    func vector(_ label: String, _ v: SIMD3<Float>) { values(label, [v.x, v.y, v.z]) }
+    func vector(_ label: String, _ v: SIMD4<Float>) { values(label, [v.x, v.y, v.z, v.w]) }
+    func vector(_ label: String, _ v: SIMD3<Double>) { values(label, [v.x, v.y, v.z]) }
+    /// Column-major.
+    func matrix(_ label: String, _ m: simd_float4x4) {
+        values(label, [m.columns.0, m.columns.1, m.columns.2, m.columns.3].flatMap { [$0.x, $0.y, $0.z, $0.w] })
+    }
+    func color(_ label: String, _ color: CGColor?) {
+        guard let color else { return text(label, "nil") }
+        let srgb = color.converted(to: CGColorSpace(name: CGColorSpace.sRGB)!, intent: .defaultIntent, options: nil) ?? color
+        values(label, (srgb.components ?? []).map(Double.init))
+        text(label + ".colorSpace", (color.colorSpace?.name as String?) ?? "unknown")
+    }
+}
+
+let fixtures = URL(fileURLWithPath: CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "Tests/SceneModelIOTests/Fixtures")
+let output = fixtures.appendingPathComponent("oracle")
+try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+
+func write(_ family: String, _ operation: String, _ body: (Recorder) -> Void) throws {
+    let recorder = Recorder()
+    body(recorder)
+    let name = "model-" + family
+    let result = Family(source: .init(schemaVersion: schemaVersion,
+                                      operatingSystem: ProcessInfo.processInfo.operatingSystemVersionString),
+                        name: name, operation: operation, records: recorder.records)
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = [.sortedKeys, .prettyPrinted, .withoutEscapingSlashes]
+    encoder.nonConformingFloatEncodingStrategy = .convertToString(positiveInfinity: "inf", negativeInfinity: "-inf", nan: "nan")
+    try encoder.encode(result).write(to: output.appendingPathComponent(name + ".json"))
+    print("wrote \(name) (\(recorder.records.count) records)")
+}
+
+// MARK: Vertex formats
+
+let formats: [(String, MDLVertexFormat)] = [
+    ("invalid", .invalid),
+    ("uChar", .uChar), ("uChar2", .uChar2), ("uChar3", .uChar3), ("uChar4", .uChar4),
+    ("char", .char), ("char2", .char2), ("char3", .char3), ("char4", .char4),
+    ("uCharNormalized", .uCharNormalized), ("uChar2Normalized", .uChar2Normalized),
+    ("uChar3Normalized", .uChar3Normalized), ("uChar4Normalized", .uChar4Normalized),
+    ("charNormalized", .charNormalized), ("char2Normalized", .char2Normalized),
+    ("char3Normalized", .char3Normalized), ("char4Normalized", .char4Normalized),
+    ("uShort", .uShort), ("uShort2", .uShort2), ("uShort3", .uShort3), ("uShort4", .uShort4),
+    ("short", .short), ("short2", .short2), ("short3", .short3), ("short4", .short4),
+    ("uShortNormalized", .uShortNormalized), ("uShort2Normalized", .uShort2Normalized),
+    ("uShort3Normalized", .uShort3Normalized), ("uShort4Normalized", .uShort4Normalized),
+    ("shortNormalized", .shortNormalized), ("short2Normalized", .short2Normalized),
+    ("short3Normalized", .short3Normalized), ("short4Normalized", .short4Normalized),
+    ("uInt", .uInt), ("uInt2", .uInt2), ("uInt3", .uInt3), ("uInt4", .uInt4),
+    ("int", .int), ("int2", .int2), ("int3", .int3), ("int4", .int4),
+    ("half", .half), ("half2", .half2), ("half3", .half3), ("half4", .half4),
+    ("float", .float), ("float2", .float2), ("float3", .float3), ("float4", .float4),
+    ("int1010102Normalized", .int1010102Normalized), ("uInt1010102Normalized", .uInt1010102Normalized),
+]
+
+try write("vertex-formats", "MDLVertexFormat raw values; sizes from setPackedOffsets and setPackedStrides") { r in
+    for (name, format) in formats {
+        // The size Model I/O packs a format to: the offset of a float that follows it, and the stride of the two.
+        let descriptor = MDLVertexDescriptor()
+        descriptor.attributes[0] = MDLVertexAttribute(name: "a", format: format, offset: 0, bufferIndex: 0)
+        descriptor.attributes[1] = MDLVertexAttribute(name: "b", format: .float, offset: 0, bufferIndex: 0)
+        descriptor.setPackedOffsets()
+        descriptor.setPackedStrides()
+        let next = (descriptor.attributes[1] as! MDLVertexAttribute).offset
+        let stride = (descriptor.layouts[0] as! MDLVertexBufferLayout).stride
+        r.values("format." + name, [Double(format.rawValue), Double(next), Double(stride)])
+    }
+}
+
+// MARK: Vertex descriptors
+
+func describe(_ attribute: MDLVertexAttribute) -> [Double] {
+    [Double(attribute.format.rawValue), Double(attribute.offset), Double(attribute.bufferIndex), attribute.time]
+        + [attribute.initializationValue.x, attribute.initializationValue.y, attribute.initializationValue.z,
+           attribute.initializationValue.w].map(Double.init)
+}
+
+func names(_ descriptor: MDLVertexDescriptor) -> [String] {
+    descriptor.attributes.map { ($0 as! MDLVertexAttribute).name }
+}
+
+try write("vertex-descriptor", "MDLVertexDescriptor and MDLVertexAttribute") { r in
+    let fresh = MDLVertexDescriptor()
+    r.value("default.attributeCount", fresh.attributes.count)
+    r.value("default.layoutCount", fresh.layouts.count)
+    r.values("default.attribute0", describe(fresh.attributes[0] as! MDLVertexAttribute))
+    r.text("default.attribute0.name", (fresh.attributes[0] as! MDLVertexAttribute).name)
+    r.value("default.layout0.stride", (fresh.layouts[0] as! MDLVertexBufferLayout).stride)
+
+    let attribute = MDLVertexAttribute()
+    r.values("attribute.default", describe(attribute))
+    r.text("attribute.default.name", attribute.name)
+    let named = MDLVertexAttribute(name: "position", format: .float3, offset: 4, bufferIndex: 1)
+    r.values("attribute.named", describe(named))
+
+    let added = MDLVertexDescriptor()
+    added.addOrReplaceAttribute(MDLVertexAttribute(name: "position", format: .float3, offset: 0, bufferIndex: 0))
+    r.value("addOrReplace.first.count", added.attributes.count)
+    r.text("addOrReplace.first.names", names(added))
+    added.addOrReplaceAttribute(MDLVertexAttribute(name: "normal", format: .float3, offset: 12, bufferIndex: 0))
+    added.addOrReplaceAttribute(MDLVertexAttribute(name: "position", format: .half4, offset: 0, bufferIndex: 0))
+    r.value("addOrReplace.replace.count", added.attributes.count)
+    r.text("addOrReplace.replace.names", names(added))
+    r.values("addOrReplace.replace.position", describe(added.attributeNamed("position")!))
+    let timed = MDLVertexAttribute(name: "position", format: .float2, offset: 0, bufferIndex: 0)
+    timed.time = 1
+    added.addOrReplaceAttribute(timed)
+    r.value("addOrReplace.timed.count", added.attributes.count)
+    r.text("addOrReplace.timed.names", names(added))
+    r.values("addOrReplace.timed.position", describe(added.attributeNamed("position")!))
+
+    added.removeAttributeNamed("normal")
+    r.value("remove.count", added.attributes.count)
+    r.text("remove.names", names(added))
+    r.flag("remove.lookup.isNil", added.attributeNamed("normal") == nil)
+    r.flag("lookup.missing.isNil", added.attributeNamed("missing") == nil)
+
+    // Packing across two buffers, with the attributes out of buffer order.
+    let packed = MDLVertexDescriptor()
+    packed.attributes[0] = MDLVertexAttribute(name: "position", format: .float3, offset: 99, bufferIndex: 0)
+    packed.attributes[1] = MDLVertexAttribute(name: "color", format: .uChar4Normalized, offset: 99, bufferIndex: 1)
+    packed.attributes[2] = MDLVertexAttribute(name: "normal", format: .half3, offset: 99, bufferIndex: 0)
+    packed.attributes[3] = MDLVertexAttribute(name: "textureCoordinate", format: .float2, offset: 99, bufferIndex: 1)
+    packed.attributes[4] = MDLVertexAttribute(name: "unused", format: .invalid, offset: 99, bufferIndex: 0)
+    packed.setPackedOffsets()
+    r.values("packed.offsets", (0..<5).map { Double((packed.attributes[$0] as! MDLVertexAttribute).offset) })
+    packed.setPackedStrides()
+    r.values("packed.strides", (0..<3).map { Double((packed.layouts[$0] as! MDLVertexBufferLayout).stride) })
+
+    // Strides from offsets the app set, not packed ones.
+    let manual = MDLVertexDescriptor()
+    manual.attributes[0] = MDLVertexAttribute(name: "position", format: .float3, offset: 16, bufferIndex: 0)
+    manual.attributes[1] = MDLVertexAttribute(name: "normal", format: .float3, offset: 0, bufferIndex: 0)
+    manual.setPackedStrides()
+    r.value("manual.stride", (manual.layouts[0] as! MDLVertexBufferLayout).stride)
+
+    let copy = MDLVertexDescriptor(vertexDescriptor: packed)
+    r.value("copy.attributeCount", copy.attributes.count)
+    r.text("copy.names", names(copy))
+    r.flag("copy.distinctAttributes", copy.attributes[0] as AnyObject !== packed.attributes[0] as AnyObject)
+
+    packed.reset()
+    r.value("reset.attributeCount", packed.attributes.count)
+    r.value("reset.layoutCount", packed.layouts.count)
+    r.text("reset.names", names(packed))
+}
+
+// MARK: Meshes and submeshes
+
+func indices(_ submesh: MDLSubmesh) -> [Double] {
+    let map = submesh.indexBuffer.map()
+    return (0..<submesh.indexCount).map { index in
+        switch submesh.indexType {
+        case .uInt8: Double(map.bytes.load(fromByteOffset: index, as: UInt8.self))
+        case .uInt16: Double(map.bytes.load(fromByteOffset: index * 2, as: UInt16.self))
+        default: Double(map.bytes.load(fromByteOffset: index * 4, as: UInt32.self))
+        }
+    }
+}
+
+func bytes(_ buffer: MDLMeshBuffer?) -> [Double] {
+    guard let buffer else { return [] }
+    let map = buffer.map()
+    return (0..<buffer.length).map { Double(map.bytes.load(fromByteOffset: $0, as: UInt8.self)) }
+}
+
+func record(topology: MDLSubmeshTopology?, as label: String, in r: Recorder) {
+    guard let topology else { return r.text(label, "nil") }
+    r.values(label + ".counts", [topology.faceCount, topology.vertexCreaseCount, topology.edgeCreaseCount,
+                                 topology.holeCount].map(Double.init))
+    r.values(label + ".faceTopology", bytes(topology.faceTopology))
+}
+
+try write("mesh", "MDLMesh, MDLSubmesh and MDLSubmeshTopology") { r in
+    let cube = fixtures.appendingPathComponent("assets/cube.obj")
+    let asset = MDLAsset(url: cube, vertexDescriptor: nil, bufferAllocator: nil, preserveTopology: true, error: nil)
+    let mesh = asset.object(at: 0) as! MDLMesh
+    let quads = mesh.submeshes![0] as! MDLSubmesh
+    r.value("quads.geometryType", quads.geometryType.rawValue)
+    record(topology: quads.topology, as: "quads.topology", in: r)
+
+    let triangles = MDLSubmesh(mdlSubmesh: quads, indexType: .uInt16, geometryType: .triangles)
+    r.flag("quadsToTriangles.isNil", triangles == nil)
+    if let triangles {
+        r.values("quadsToTriangles.indices", indices(triangles))
+        r.values("quadsToTriangles.types", [Double(triangles.indexType.rawValue), Double(triangles.geometryType.rawValue)])
+        r.text("quadsToTriangles.name", triangles.name)
+        r.text("quadsToTriangles.material", triangles.material?.name ?? "nil")
+        record(topology: triangles.topology, as: "quadsToTriangles.topology", in: r)
+    }
+    r.values("quads.indices", indices(quads))
+    let toLines = MDLSubmesh(mdlSubmesh: quads, indexType: .uInt32, geometryType: .lines)
+    r.flag("quadsToLines.isNil", toLines == nil)
+    if let toLines { r.values("quadsToLines.indices", indices(toLines)) }
+
+    let flat = MDLAsset(url: cube, vertexDescriptor: nil, bufferAllocator: nil, preserveTopology: false, error: nil)
+    let flatMesh = flat.object(at: 0) as! MDLMesh
+    let flatSubmesh = flatMesh.submeshes![0] as! MDLSubmesh
+    record(topology: flatSubmesh.topology, as: "triangles.topology", in: r)
+    record(topology: MDLSubmeshTopology(submesh: flatSubmesh), as: "triangles.madeTopology", in: r)
+    record(topology: MDLSubmeshTopology(submesh: quads), as: "quads.madeTopology", in: r)
+
+    let as8 = flatSubmesh.indexBuffer(asIndexType: .uInt8)
+    r.values("indexBufferAs8", [Double(as8.length)] + bytes(as8).prefix(6))
+    let as32 = flatSubmesh.indexBuffer(asIndexType: .uInt32)
+    r.value("indexBufferAs32.length", as32.length)
+    r.value("triangles.indexType", flatSubmesh.indexType.rawValue)
+
+    // A mesh made from buffers: its bounding box, vertex count and allocator.
+    var positions: [Float] = [0, 0, 0, 1, 0, 0, 0, 2, 0, 9, 9, 9]
+    let data = Data(bytes: &positions, count: positions.count * 4)
+    let allocator = MDLMeshBufferDataAllocator()
+    let vertexBuffer = allocator.newBuffer(with: data, type: .vertex)
+    var triangle: [UInt16] = [0, 1, 2]
+    let indexBuffer = allocator.newBuffer(with: Data(bytes: &triangle, count: 6), type: .index)
+    let descriptor = MDLVertexDescriptor()
+    descriptor.attributes[0] = MDLVertexAttribute(name: MDLVertexAttributePosition, format: .float3, offset: 0, bufferIndex: 0)
+    descriptor.layouts[0] = MDLVertexBufferLayout(stride: 12)
+    let submesh = MDLSubmesh(indexBuffer: indexBuffer, indexCount: 3, indexType: .uInt16, geometryType: .triangles, material: nil)
+    let made = MDLMesh(vertexBuffer: vertexBuffer, vertexCount: 4, descriptor: descriptor, submeshes: [submesh])
+    r.vector("made.boundingBox.min", made.boundingBox.minBounds)
+    r.vector("made.boundingBox.max", made.boundingBox.maxBounds)
+    r.text("made.submeshName", submesh.name)
+    r.value("made.descriptorAttributeCount", made.vertexDescriptor.attributes.count)
+    r.value("made.vertexBufferCount", made.vertexBuffers.count)
+    let empty = MDLMesh(vertexBuffer: vertexBuffer, vertexCount: 4, descriptor: descriptor, submeshes: [])
+    r.vector("noSubmeshes.boundingBox.min", empty.boundingBox.minBounds)
+    r.vector("noSubmeshes.boundingBox.max", empty.boundingBox.maxBounds)
+    let empty2 = MDLMesh()
+    r.vector("empty.boundingBox.min", empty2.boundingBox.minBounds)
+    r.vector("empty.boundingBox.max", empty2.boundingBox.maxBounds)
+    r.value("empty.vertexCount", empty2.vertexCount)
+    r.value("empty.vertexBufferCount", empty2.vertexBuffers.count)
+    r.value("empty.descriptorAttributeCount", empty2.vertexDescriptor.attributes.count)
+
+    // Attribute data in the stored format and converted.
+    let box = MDLMesh(boxWithExtent: [1, 2, 3], segments: [1, 1, 1], inwardNormals: false, geometryType: .triangles, allocator: nil)
+    for name in [MDLVertexAttributePosition, MDLVertexAttributeTextureCoordinate] {
+        if let data = box.vertexAttributeData(forAttributeNamed: name) {
+            r.values("attributeData.\(name)", [Double(data.format.rawValue), Double(data.stride), Double(data.bufferSize)])
+        }
+        for (formatName, format) in [("float4", MDLVertexFormat.float4), ("half2", .half2), ("float", .float)] {
+            guard let data = box.vertexAttributeData(forAttributeNamed: name, as: format) else {
+                r.text("attributeData.\(name).as.\(formatName)", "nil")
+                continue
+            }
+            let count = min(data.bufferSize, 3 * data.stride)
+            r.values("attributeData.\(name).as.\(formatName)",
+                     [Double(data.format.rawValue), Double(data.stride), Double(data.bufferSize)]
+                        + (0..<count).map { Double(data.dataStart.load(fromByteOffset: $0, as: UInt8.self)) })
+        }
+    }
+    r.flag("attributeData.missing.isNil", box.vertexAttributeData(forAttributeNamed: "missing") == nil)
+}
+
+// MARK: Materials
+
+func record(_ property: MDLMaterialProperty, as label: String, in r: Recorder) {
+    r.text(label + ".name", property.name)
+    r.values(label + ".kind", [Double(property.semantic.rawValue), Double(property.type.rawValue)])
+    r.values(label + ".numbers", [property.floatValue] + [property.float2Value.x, property.float2Value.y]
+                + [property.float3Value.x, property.float3Value.y, property.float3Value.z]
+                + [property.float4Value.x, property.float4Value.y, property.float4Value.z, property.float4Value.w]
+                + [property.luminance])
+    if property.type == .color { r.color(label + ".color", property.color) }
+    if property.type == .string { r.text(label + ".string", property.stringValue ?? "nil") }
+    if property.type == .URL { r.text(label + ".url", property.urlValue?.absoluteString ?? "nil") }
+}
+
+func record(_ material: MDLMaterial, as label: String, in r: Recorder) {
+    r.text(label + ".name", material.name)
+    r.text(label + ".properties", (0..<material.count).map { material[$0]!.name })
+    for index in 0..<material.count { record(material[index]!, as: "\(label).property.\(material[index]!.name)", in: r) }
+}
+
+try write("materials", "MDLMaterial, MDLMaterialProperty, MDLScatteringFunction and the property graph") { r in
+    let plain = MDLScatteringFunction()
+    r.text("function.name", plain.name)
+    record(MDLMaterial(name: "plain", scatteringFunction: plain), as: "plain", in: r)
+    for (name, property) in [("baseColor", plain.baseColor), ("emission", plain.emission), ("specular", plain.specular),
+                             ("materialIndexOfRefraction", plain.materialIndexOfRefraction),
+                             ("interfaceIndexOfRefraction", plain.interfaceIndexOfRefraction), ("normal", plain.normal),
+                             ("ambientOcclusion", plain.ambientOcclusion),
+                             ("ambientOcclusionScale", plain.ambientOcclusionScale)] {
+        record(property, as: "function.\(name)", in: r)
+    }
+    let physical = MDLPhysicallyPlausibleScatteringFunction()
+    r.value("physical.version", physical.version)
+    let physicalMaterial = MDLMaterial(name: "physical", scatteringFunction: physical)
+    record(physicalMaterial, as: "physical", in: r)
+    for (name, property) in [("subsurface", physical.subsurface), ("metallic", physical.metallic),
+                             ("specularAmount", physical.specularAmount), ("specularTint", physical.specularTint),
+                             ("roughness", physical.roughness), ("anisotropic", physical.anisotropic),
+                             ("anisotropicRotation", physical.anisotropicRotation), ("sheen", physical.sheen),
+                             ("sheenTint", physical.sheenTint), ("clearcoat", physical.clearcoat),
+                             ("clearcoatGloss", physical.clearcoatGloss)] {
+        record(property, as: "physicalFunction.\(name)", in: r)
+    }
+    // Whether the material lists the function's own property objects.
+    r.flag("physical.sharesBaseColor", physicalMaterial.property(with: .baseColor) === physical.baseColor)
+
+    // Lookup, replacement and removal.
+    let material = MDLMaterial(name: "m", scatteringFunction: MDLScatteringFunction())
+    r.text("lookup.semantic.baseColor", material.property(with: .baseColor)?.name ?? "nil")
+    r.text("lookup.semantic.roughness", material.property(with: .roughness)?.name ?? "nil")
+    r.text("lookup.name.missing", material.propertyNamed("missing")?.name ?? "nil")
+    material.setProperty(MDLMaterialProperty(name: "emission", semantic: .emission, float3: [1, 2, 3]))
+    r.text("replace.properties", (0..<material.count).map { material[$0]!.name })
+    record(material.propertyNamed("emission")!, as: "replace.emission", in: r)
+    material.setProperty(MDLMaterialProperty(name: "extra", semantic: .userDefined, float: 7))
+    r.text("add.properties", (0..<material.count).map { material[$0]!.name })
+    material.setProperty(MDLMaterialProperty(name: "second", semantic: .baseColor, float: 1))
+    r.text("lookup.semantic.duplicate", material.property(with: .baseColor)?.name ?? "nil")
+    material.remove(material.propertyNamed("extra")!)
+    r.text("remove.properties", (0..<material.count).map { material[$0]!.name })
+
+    let base = MDLMaterial(name: "base", scatteringFunction: MDLScatteringFunction())
+    base.setProperty(MDLMaterialProperty(name: "onlyInBase", semantic: .userDefined, float: 3))
+    let derived = MDLMaterial(name: "derived", scatteringFunction: MDLScatteringFunction())
+    derived.base = base
+    r.text("base.lookup.name", derived.propertyNamed("onlyInBase")?.name ?? "nil")
+    derived.removeAllProperties()
+    r.value("removeAll.count", derived.count)
+    r.text("base.lookup.semantic.afterRemoveAll", derived.property(with: .baseColor)?.name ?? "nil")
+    r.text("base.lookup.name.afterRemoveAll", derived.propertyNamed("baseColor")?.name ?? "nil")
+
+    // Properties and their conversions.
+    record(MDLMaterialProperty(name: "p", semantic: .none), as: "property.default", in: r)
+    record(MDLMaterialProperty(name: "f", semantic: .roughness, float: 0.25), as: "property.float", in: r)
+    record(MDLMaterialProperty(name: "f2", semantic: .none, float2: [1, 2]), as: "property.float2", in: r)
+    record(MDLMaterialProperty(name: "f3", semantic: .baseColor, float3: [0.1, 0.2, 0.3]), as: "property.float3", in: r)
+    record(MDLMaterialProperty(name: "f4", semantic: .none, float4: [1, 2, 3, 4]), as: "property.float4", in: r)
+    let srgb = CGColor(srgbRed: 0.5, green: 0.25, blue: 1, alpha: 0.75)
+    record(MDLMaterialProperty(name: "c", semantic: .baseColor, color: srgb), as: "property.color", in: r)
+    record(MDLMaterialProperty(name: "s", semantic: .baseColor, string: "albedo.png"), as: "property.string", in: r)
+    record(MDLMaterialProperty(name: "u", semantic: .baseColor, url: URL(fileURLWithPath: "/textures/albedo.png")),
+           as: "property.url", in: r)
+    let matrix = MDLMaterialProperty(name: "m", semantic: .none, matrix4x4: matrix_float4x4(diagonal: [1, 2, 3, 4]))
+    r.values("property.matrix.kind", [Double(matrix.semantic.rawValue), Double(matrix.type.rawValue)])
+    r.matrix("property.matrix.value", matrix.matrix4x4)
+
+    let changed = MDLMaterialProperty(name: "x", semantic: .none, float3: [1, 2, 3])
+    changed.floatValue = 9
+    record(changed, as: "property.float3.setFloat", in: r)
+    let toColor = MDLMaterialProperty(name: "x", semantic: .none, float: 1)
+    toColor.color = srgb
+    record(toColor, as: "property.float.setColor", in: r)
+    let colorToFloat3 = MDLMaterialProperty(name: "x", semantic: .none, color: srgb)
+    colorToFloat3.float3Value = [0.1, 0.2, 0.3]
+    record(colorToFloat3, as: "property.color.setFloat3", in: r)
+    let stringToURL = MDLMaterialProperty(name: "x", semantic: .none, string: "a.png")
+    stringToURL.urlValue = URL(fileURLWithPath: "/b.png")
+    record(stringToURL, as: "property.string.setURL", in: r)
+    let copied = MDLMaterialProperty(name: "copy", semantic: .metallic)
+    copied.setProperties(MDLMaterialProperty(name: "source", semantic: .roughness, float: 0.5))
+    record(copied, as: "property.setProperties", in: r)
+
+    // Texture sampler and filter defaults.
+    let filter = MDLTextureFilter()
+    r.values("filter.default", [filter.sWrapMode.rawValue, filter.tWrapMode.rawValue, filter.rWrapMode.rawValue,
+                                filter.minFilter.rawValue, filter.magFilter.rawValue, filter.mipFilter.rawValue].map(Double.init))
+    let sampler = MDLTextureSampler()
+    r.values("sampler.default.isNil", [sampler.texture == nil, sampler.hardwareFilter == nil, sampler.transform == nil].map { $0 ? 1.0 : 0.0 })
+    let texture = MDLMaterialProperty(name: "t", semantic: .baseColor, textureSampler: sampler)
+    r.values("property.texture.kind", [Double(texture.semantic.rawValue), Double(texture.type.rawValue)])
+
+    // The property graph. A node evaluates its function; a graph of nodes can't be made on macOS 27:
+    // MDLMaterialPropertyGraph(nodes:connections:) raises "input cannot be assigned to multiple nodes" for any node,
+    // so only the empty graph and a node on its own are recorded.
+    let aIn = MDLMaterialProperty(name: "a", semantic: .userDefined, float: 3)
+    let aOut = MDLMaterialProperty(name: "o", semantic: .userDefined, float: 0)
+    let a = MDLMaterialPropertyNode(inputs: [aIn], outputs: [aOut]) { node in
+        node.outputs[0].floatValue = node.inputs[0].floatValue * 2
+    }
+    r.values("node.counts", [Double(a.inputs.count), Double(a.outputs.count)])
+    r.flag("node.sharesInput", a.inputs[0] === aIn)
+    a.evaluationFunction(a)
+    r.values("node.evaluated", [aIn.floatValue, aOut.floatValue].map(Double.init))
+    let connection = MDLMaterialPropertyConnection(output: aOut, input: aIn)
+    r.flag("connection.keepsProperties", connection.output === aOut && connection.input === aIn)
+    let empty = MDLMaterialPropertyGraph(nodes: [], connections: [])
+    r.values("graph.empty.counts", [Double(empty.nodes.count), Double(empty.connections.count),
+                                    Double(empty.inputs.count), Double(empty.outputs.count)])
+    empty.evaluate()
+}
+
+// MARK: Transforms
+
+func record(_ transform: MDLTransform, as label: String, in r: Recorder) {
+    r.vector(label + ".translation", transform.translation)
+    r.vector(label + ".rotation", transform.rotation)
+    r.vector(label + ".shear", transform.shear)
+    r.vector(label + ".scale", transform.scale)
+    r.matrix(label + ".matrix", transform.matrix)
+}
+
+try write("transform", "MDLTransform") { r in
+    let identity = MDLTransform()
+    record(identity, as: "default", in: r)
+    r.values("default.times", [identity.minimumTime, identity.maximumTime])
+    r.values("default.keyTimes", identity.keyTimes.map { $0.doubleValue })
+    r.flag("default.resetsTransform", identity.resetsTransform)
+
+    for (name, set) in [
+        ("translation", { (t: MDLTransform) in t.translation = [1, 2, 3] }),
+        ("rotation", { $0.rotation = [0.1, 0.2, 0.3] }),
+        ("rotationX", { $0.rotation = [0.5, 0, 0] }),
+        ("shear", { $0.shear = [0.1, 0.2, 0.3] }),
+        ("scale", { $0.scale = [2, 3, 4] }),
+        ("all", { $0.translation = [1, 2, 3]; $0.rotation = [0.1, 0.2, 0.3]; $0.shear = [0.1, 0.2, 0.3]; $0.scale = [2, 3, 4] }),
+    ] as [(String, (MDLTransform) -> Void)] {
+        let transform = MDLTransform()
+        set(transform)
+        record(transform, as: "set.\(name)", in: r)
+        r.matrix("set.\(name).rotationMatrix", transform.rotationMatrix(atTime: 0))
+    }
+
+    // Decomposition of a matrix with rotation, shear and a mirroring scale.
+    let source = MDLTransform()
+    source.translation = [4, -5, 6]
+    source.rotation = [0.3, -0.7, 1.1]
+    source.shear = [0.2, -0.1, 0.4]
+    source.scale = [1.5, -2, 0.5]
+    let decomposed = MDLTransform(matrix: source.matrix)
+    record(decomposed, as: "decomposed", in: r)
+    let pure = MDLTransform(matrix: matrix_float4x4(simd_quatf(angle: 2.5, axis: simd_normalize(SIMD3<Float>(1, 2, 3)))))
+    record(pure, as: "decomposed.largeRotation", in: r)
+    let set = MDLTransform()
+    set.matrix = source.matrix
+    record(set, as: "setMatrix", in: r)
+
+    // Keyed values and sampling between, before and after the keys.
+    let keyed = MDLTransform()
+    keyed.setTranslation([0, 0, 0], forTime: 0)
+    keyed.setTranslation([10, 20, 0], forTime: 2)
+    keyed.setRotation([0, 0, 0], forTime: 0)
+    keyed.setRotation([0, 3, 0], forTime: 2)
+    keyed.setScale([1, 1, 1], forTime: 1)
+    r.values("keyed.keyTimes", keyed.keyTimes.map { $0.doubleValue })
+    r.values("keyed.times", [keyed.minimumTime, keyed.maximumTime])
+    for time in [-1.0, 0, 0.5, 1, 2, 3] {
+        r.vector("keyed.translation.\(time)", keyed.translation(atTime: time))
+        r.vector("keyed.rotation.\(time)", keyed.rotation(atTime: time))
+        r.matrix("keyed.localTransform.\(time)", keyed.localTransform(atTime: time))
+    }
+    r.vector("keyed.translation", keyed.translation)
+    r.matrix("keyed.matrix", keyed.matrix)
+
+    let local = MDLTransform()
+    local.setLocalTransform(matrix_float4x4(diagonal: [2, 2, 2, 1]), forTime: 1)
+    local.setLocalTransform(matrix_float4x4(diagonal: [4, 4, 4, 1]), forTime: 3)
+    r.values("setLocalTransform.keyTimes", local.keyTimes.map { $0.doubleValue })
+    r.matrix("setLocalTransform.at2", local.localTransform(atTime: 2))
+    local.setLocalTransform(matrix_float4x4(diagonal: [3, 3, 3, 1]))
+    r.values("setLocalTransform.untimed.keyTimes", local.keyTimes.map { $0.doubleValue })
+    r.matrix("setLocalTransform.untimed.at2", local.localTransform(atTime: 2))
+
+    let modified = MDLTransform()
+    modified.setTranslation([1, 0, 0], forTime: 1)
+    modified.translation = [5, 0, 0]
+    r.values("setUntimedAfterKey.keyTimes", modified.keyTimes.map { $0.doubleValue })
+    r.vector("setUntimedAfterKey.at1", modified.translation(atTime: 1))
+
+    let identityAgain = MDLTransform()
+    identityAgain.translation = [1, 2, 3]
+    identityAgain.setTranslation([7, 0, 0], forTime: 4)
+    identityAgain.setIdentity()
+    record(identityAgain, as: "setIdentity", in: r)
+    r.values("setIdentity.keyTimes", identityAgain.keyTimes.map { $0.doubleValue })
+
+    // Global transforms through a hierarchy.
+    let parent = MDLObject()
+    parent.name = "parent"
+    let parentTransform = MDLTransform()
+    parentTransform.translation = [10, 0, 0]
+    parentTransform.scale = [2, 2, 2]
+    parent.transform = parentTransform
+    let child = MDLObject()
+    child.name = "child"
+    let childTransform = MDLTransform()
+    childTransform.translation = [0, 1, 0]
+    child.transform = childTransform
+    parent.addChild(child)
+    r.matrix("global.child", MDLTransform.globalTransform(with: child, atTime: 0))
+    childTransform.resetsTransform = true
+    r.matrix("global.child.resets", MDLTransform.globalTransform(with: child, atTime: 0))
+    let bare = MDLObject()
+    parent.addChild(bare)
+    r.matrix("global.noTransform", MDLTransform.globalTransform(with: bare, atTime: 0))
+}
+
+// MARK: Animated values
+
+try write("animated-values", "MDLAnimatedValue and its subclasses") { r in
+    let scalar = MDLAnimatedScalar()
+    r.values("scalar.empty", [Double(scalar.timeSampleCount), scalar.minimumTime, scalar.maximumTime,
+                              scalar.isAnimated() ? 1 : 0, Double(scalar.interpolation.rawValue),
+                              Double(scalar.precision.rawValue), Double(scalar.floatValue(atTime: 1))])
+    scalar.setFloat(0, atTime: 0)
+    r.values("scalar.one", [Double(scalar.timeSampleCount), scalar.isAnimated() ? 1 : 0, Double(scalar.precision.rawValue)])
+    scalar.setFloat(10, atTime: 2)
+    scalar.setFloat(4, atTime: 1)
+    scalar.setFloat(6, atTime: 1)
+    r.values("scalar.keyTimes", scalar.keyTimes.map { $0.doubleValue })
+    r.values("scalar.counts", [Double(scalar.timeSampleCount), scalar.minimumTime, scalar.maximumTime, scalar.isAnimated() ? 1 : 0])
+    r.values("scalar.linear", [-1, 0, 0.5, 1, 1.5, 2, 3].map { Double(scalar.floatValue(atTime: $0)) })
+    scalar.interpolation = .constant
+    r.values("scalar.constant", [-1, 0, 0.5, 1, 1.5, 1.999, 2, 3].map { Double(scalar.floatValue(atTime: $0)) })
+    var floats = [Float](repeating: 0, count: 5)
+    let gotten = scalar.__getFloatArray(&floats, maxCount: 5)
+    r.values("scalar.getFloatArray", [Double(gotten)] + floats.map(Double.init))
+    var times = [Double](repeating: 0, count: 5)
+    let gottenTimes = scalar.__getTimes(&times, maxCount: 5)
+    r.values("scalar.getTimes", [Double(gottenTimes)] + times)
+    scalar.clear()
+    r.value("scalar.cleared", scalar.timeSampleCount)
+
+    let double = MDLAnimatedScalar()
+    double.setDouble(1, atTime: 0)
+    r.value("scalar.double.precision", double.precision.rawValue)
+    double.setFloat(2, atTime: 1)
+    r.value("scalar.mixed.precision", double.precision.rawValue)
+
+    let reset = MDLAnimatedScalar()
+    let resetValues: [Float] = [5, 1, 3]
+    let resetTimes: [Double] = [2, 0, 1]
+    reset.reset(floatArray: resetValues, atTimes: resetTimes)
+    r.values("scalar.reset.keyTimes", reset.keyTimes.map { $0.doubleValue })
+    r.values("scalar.reset.at", [0, 0.5, 1, 2].map { Double(reset.floatValue(atTime: $0)) })
+
+    let vector = MDLAnimatedVector3()
+    vector.setFloat3([0, 0, 0], atTime: 0)
+    vector.setFloat3([2, 4, 8], atTime: 1)
+    r.vector("vector3.at.0.25", vector.float3Value(atTime: 0.25))
+    r.value("vector3.precision", vector.precision.rawValue)
+
+    let quaternion = MDLAnimatedQuaternion()
+    quaternion.setFloatQuaternion(simd_quatf(angle: 0, axis: [0, 1, 0]), atTime: 0)
+    quaternion.setFloatQuaternion(simd_quatf(angle: 3, axis: [0, 1, 0]), atTime: 1)
+    for time in [0.25, 0.5] {
+        let q = quaternion.floatQuaternionValue(atTime: time)
+        r.vector("quaternion.at.\(time)", q.vector)
+    }
+    let flipped = MDLAnimatedQuaternion()
+    flipped.setFloatQuaternion(simd_quatf(vector: [0, 0, 0, 1]), atTime: 0)
+    flipped.setFloatQuaternion(simd_quatf(vector: [0, -0.7071068, 0, -0.7071068]), atTime: 1)
+    r.vector("quaternion.flipped.at.0.5", flipped.floatQuaternionValue(atTime: 0.5).vector)
+
+    let matrix = MDLAnimatedMatrix4x4()
+    matrix.setFloat4x4(matrix_identity_float4x4, atTime: 0)
+    var target = matrix_float4x4(simd_quatf(angle: 3, axis: [0, 0, 1]))
+    target.columns.3 = [10, 0, 0, 1]
+    matrix.setFloat4x4(target, atTime: 1)
+    r.matrix("matrix.at.0.5", matrix.float4x4Value(atTime: 0.5))
+
+    let array = MDLAnimatedScalarArray(elementCount: 3)
+    array.set(floatArray: [0, 1, 2], atTime: 0)
+    array.set(floatArray: [10, 11, 12], atTime: 1)
+    r.value("array.elementCount", array.elementCount)
+    r.values("array.at.0.5", array.floatArray(atTime: 0.5).map(Double.init))
+    let short = MDLAnimatedScalarArray(elementCount: 3)
+    short.set(floatArray: [1, 2], atTime: 0)
+    r.values("array.short.at.0", short.floatArray(atTime: 0).map(Double.init))
+
+    let vectorArray = MDLAnimatedVector3Array(elementCount: 2)
+    vectorArray.set(float3Array: [[0, 0, 0], [1, 1, 1]], atTime: 0)
+    vectorArray.set(float3Array: [[2, 2, 2], [3, 3, 3]], atTime: 1)
+    r.values("vector3Array.at.0.5", vectorArray.float3Array(atTime: 0.5).flatMap { [Double($0.x), Double($0.y), Double($0.z)] })
+
+    let quaternionArray = MDLAnimatedQuaternionArray(elementCount: 1)
+    quaternionArray.set(floatQuaternionArray: [simd_quatf(angle: 0, axis: [1, 0, 0])], atTime: 0)
+    quaternionArray.set(floatQuaternionArray: [simd_quatf(angle: 2, axis: [1, 0, 0])], atTime: 1)
+    r.vector("quaternionArray.at.0.5", quaternionArray.floatQuaternionArray(atTime: 0.5)[0].vector)
+}
+
+// MARK: Objects and assets
+
+try write("objects", "MDLObject, MDLObjectContainer and MDLAsset as containers") { r in
+    let a = MDLObject()
+    a.name = "a"
+    let b = MDLObject()
+    b.name = "b"
+    let c = MDLObject()
+    c.name = "c"
+    a.addChild(b)
+    b.addChild(c)
+    r.text("paths", [a.path, b.path, c.path])
+    r.text("objectAtPath.b/c", a.atPath("b/c").name)
+    r.text("objectAtPath./a/b", (a.atPath("/a/b") as MDLObject?)?.name ?? "nil")
+    r.text("objectAtPath.b", (a.atPath("b") as MDLObject?)?.name ?? "nil")
+    r.text("objectAtPath./b", (a.atPath("/b") as MDLObject?)?.name ?? "nil")
+    r.flag("parent.isB", c.parent === b)
+    r.value("default.components", MDLObject().components.count)
+    r.flag("default.hidden", MDLObject().hidden)
+    r.text("default.name", MDLObject().name)
+    r.text("default.path", MDLObject().path)
+    r.value("a.components", a.components.count)
+    r.value("a.children.count", a.children.count)
+
+    let unnamed = MDLObject()
+    let child = MDLObject()
+    child.name = "child"
+    unnamed.addChild(child)
+    r.text("unnamed.paths", [unnamed.path, child.path])
+
+    // A mesh's bounds, and its parent's, through their transforms.
+    let mesh = MDLMesh(boxWithExtent: [2, 2, 2], segments: [1, 1, 1], inwardNormals: false, geometryType: .triangles, allocator: nil)
+    let meshTransform = MDLTransform()
+    meshTransform.scale = [2, 1, 1]
+    mesh.transform = meshTransform
+    let group = MDLObject()
+    group.name = "group"
+    let groupTransform = MDLTransform()
+    groupTransform.translation = [10, 0, 0]
+    group.transform = groupTransform
+    group.addChild(mesh)
+    let meshBox = mesh.boundingBox(atTime: 0)
+    r.values("bounds.mesh", [meshBox.minBounds.x, meshBox.minBounds.y, meshBox.minBounds.z,
+                             meshBox.maxBounds.x, meshBox.maxBounds.y, meshBox.maxBounds.z].map(Double.init))
+    let groupBox = group.boundingBox(atTime: 0)
+    r.values("bounds.group", [groupBox.minBounds.x, groupBox.minBounds.y, groupBox.minBounds.z,
+                              groupBox.maxBounds.x, groupBox.maxBounds.y, groupBox.maxBounds.z].map(Double.init))
+    let emptyBox = MDLObject().boundingBox(atTime: 0)
+    r.values("bounds.empty", [emptyBox.minBounds.x, emptyBox.minBounds.y, emptyBox.minBounds.z,
+                              emptyBox.maxBounds.x, emptyBox.maxBounds.y, emptyBox.maxBounds.z].map(Double.init))
+
+    var visited: [String] = []
+    let root = MDLObject()
+    root.name = "root"
+    let m1 = MDLMesh(); m1.name = "m1"
+    let o1 = MDLObject(); o1.name = "o1"
+    let m2 = MDLMesh(); m2.name = "m2"
+    root.addChild(m1)
+    root.addChild(o1)
+    o1.addChild(m2)
+    root.enumerateChildObjects(of: MDLMesh.self, root: root, using: { object, _ in visited.append(object.name) },
+                               stopPointer: UnsafeMutablePointer<ObjCBool>.allocate(capacity: 1))
+    r.text("enumerate.meshes", visited)
+    var all: [String] = []
+    root.enumerateChildObjects(of: MDLObject.self, root: root, using: { object, _ in all.append(object.name) },
+                               stopPointer: UnsafeMutablePointer<ObjCBool>.allocate(capacity: 1))
+    r.text("enumerate.objects", all)
+
+    let container = MDLObjectContainer()
+    container.add(m1)
+    container.add(m1)
+    r.value("container.duplicateAdd.count", container.count)
+    container.remove(m1)
+    r.value("container.remove.count", container.count)
+
+    let asset = MDLAsset()
+    r.values("asset.default", [asset.startTime, asset.endTime, asset.frameInterval, Double(asset.count)])
+    r.vector("asset.default.upAxis", asset.upAxis)
+    asset.add(root)
+    asset.add(group)
+    r.text("asset.childObjects.meshes", asset.childObjects(of: MDLMesh.self).map(\.name))
+    r.text("asset.childObjects.objects", asset.childObjects(of: MDLObject.self).map(\.name))
+    let assetBox = asset.boundingBox
+    r.values("asset.boundingBox", [assetBox.minBounds.x, assetBox.minBounds.y, assetBox.minBounds.z,
+                                   assetBox.maxBounds.x, assetBox.maxBounds.y, assetBox.maxBounds.z].map(Double.init))
+    r.text("asset.objectAtPath./group", (asset.object(atPath: "/group") as MDLObject?)?.name ?? "nil")
+    r.text("asset.objectAtPath./root/o1/m2", (asset.object(atPath: "/root/o1/m2") as MDLObject?)?.name ?? "nil")
+}
+
+// MARK: Cameras and lights
+
+func record(_ camera: MDLCamera, as label: String, in r: Recorder) {
+    r.values(label + ".values", [
+        camera.projection.rawValue == 0 ? 0 : 1, camera.nearVisibilityDistance, camera.farVisibilityDistance,
+        camera.worldToMetersConversionScale, camera.barrelDistortion, camera.fisheyeDistortion,
+        camera.opticalVignetting, camera.chromaticAberration, camera.focalLength, camera.focusDistance,
+        camera.fieldOfView, camera.fStop, Float(camera.apertureBladeCount), camera.maximumCircleOfConfusion,
+        Float(camera.shutterOpenInterval), camera.sensorVerticalAperture, camera.sensorAspect,
+    ].map(Double.init))
+    r.vector(label + ".sensorEnlargement", camera.sensorEnlargement)
+    r.vector(label + ".sensorShift", camera.sensorShift)
+    r.vector(label + ".flash", camera.flash)
+    r.vector(label + ".exposureCompression", camera.exposureCompression)
+    r.vector(label + ".exposure", camera.exposure)
+    r.matrix(label + ".projectionMatrix", camera.projectionMatrix)
+}
+
+try write("camera-light", "MDLCamera, MDLStereoscopicCamera and the light family") { r in
+    let camera = MDLCamera()
+    record(camera, as: "camera.default", in: r)
+    let focal = MDLCamera()
+    focal.focalLength = 35
+    record(focal, as: "camera.focalLength35", in: r)
+    let fov = MDLCamera()
+    fov.fieldOfView = 60
+    record(fov, as: "camera.fieldOfView60", in: r)
+    let aperture = MDLCamera()
+    aperture.sensorVerticalAperture = 12
+    record(aperture, as: "camera.aperture12", in: r)
+    let aspect = MDLCamera()
+    aspect.sensorAspect = 2
+    aspect.nearVisibilityDistance = 0.5
+    aspect.farVisibilityDistance = 50
+    record(aspect, as: "camera.aspect2", in: r)
+    let ortho = MDLCamera()
+    ortho.projection = .orthographic
+    record(ortho, as: "camera.orthographic", in: r)
+
+    let looking = MDLCamera()
+    looking.look(at: [0, 0, 0], from: [0, 5, 10])
+    r.matrix("camera.lookAt.transform", looking.transform?.matrix ?? matrix_identity_float4x4)
+    let pointed = MDLCamera()
+    pointed.look(at: [1, 2, 3])
+    r.matrix("camera.lookAtTarget.transform", pointed.transform?.matrix ?? matrix_identity_float4x4)
+    for pixel in [SIMD2<Int32>(0, 0), SIMD2<Int32>(320, 240), SIMD2<Int32>(640, 480)] {
+        r.vector("camera.ray.\(pixel.x).\(pixel.y)", camera.ray(to: pixel, forViewPort: [640, 480]))
+    }
+    let framing = MDLCamera()
+    framing.frameBoundingBox(MDLAxisAlignedBoundingBox(maxBounds: [1, 1, 1], minBounds: [-1, -1, -1]), setNearAndFar: true)
+    record(framing, as: "camera.framed", in: r)
+    r.matrix("camera.framed.transform", framing.transform?.matrix ?? matrix_identity_float4x4)
+
+    let stereo = MDLStereoscopicCamera()
+    r.values("stereo.default", [stereo.interPupillaryDistance, stereo.leftVergence, stereo.rightVergence, stereo.overlap].map(Double.init))
+    r.matrix("stereo.leftViewMatrix", stereo.leftViewMatrix)
+    r.matrix("stereo.rightViewMatrix", stereo.rightViewMatrix)
+    r.matrix("stereo.leftProjectionMatrix", stereo.leftProjectionMatrix)
+    r.matrix("stereo.rightProjectionMatrix", stereo.rightProjectionMatrix)
+    stereo.leftVergence = 0.1
+    stereo.rightVergence = 0.2
+    stereo.overlap = 0.3
+    stereo.interPupillaryDistance = 70
+    r.matrix("stereo.changed.leftViewMatrix", stereo.leftViewMatrix)
+    r.matrix("stereo.changed.rightViewMatrix", stereo.rightViewMatrix)
+    r.matrix("stereo.changed.leftProjectionMatrix", stereo.leftProjectionMatrix)
+    r.matrix("stereo.changed.rightProjectionMatrix", stereo.rightProjectionMatrix)
+
+    let light = MDLLight()
+    r.value("light.default.lightType", light.lightType.rawValue)
+    r.text("light.default.colorSpace", light.colorSpace)
+    r.color("light.default.irradiance", light.irradiance(atPoint: [0, 0, 0]).takeUnretainedValue())
+
+    let physical = MDLPhysicallyPlausibleLight()
+    r.values("physical.default", [Double(physical.lightType.rawValue), Double(physical.lumens), Double(physical.innerConeAngle),
+                                  Double(physical.outerConeAngle), Double(physical.attenuationStartDistance),
+                                  Double(physical.attenuationEndDistance)])
+    r.color("physical.default.color", physical.color)
+    for kelvin in [1000, 2000, 3000, 4000, 5000, 6500, 10000, 40000] as [Float] {
+        let warmed = MDLPhysicallyPlausibleLight()
+        warmed.setColorByTemperature(kelvin)
+        r.color("physical.temperature.\(Int(kelvin))", warmed.color)
+    }
+
+    let area = MDLAreaLight()
+    r.values("area.default", [Double(area.lightType.rawValue), Double(area.areaRadius), Double(area.superEllipticPower.x),
+                              Double(area.superEllipticPower.y), Double(area.aspect)])
+    r.color("area.default.color", area.color)
+}
