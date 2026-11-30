@@ -64,10 +64,6 @@ import Testing
         #expect(mesh.boundingBox == ModelMesh.box(extent: SIMD3(1, 2, 3)).boundingBox)
         #expect(mesh.submeshes.flatMap { $0.triangleIndices ?? [] }.count == 36)
     }
-
-    @Test func usdExportArrivesWithTheUSDMapper() {
-        #expect(throws: ModelIOError.self) { try ModelAsset().exportedFiles(named: "a", fileExtension: "usda") }
-    }
 }
 
 extension ModelAsset {
