@@ -87,6 +87,34 @@ public struct USDReference: Hashable, Sendable {
     public let assetPath: String
     /// Nil for the referenced layer's default prim.
     public let primPath: String?
+    /// How the referenced layer's times map into the referencing one's.
+    public var timeOffset = USDTimeOffset()
+
+    public init(assetPath: String, primPath: String?, timeOffset: USDTimeOffset = USDTimeOffset()) {
+        self.assetPath = assetPath
+        self.primPath = primPath
+        self.timeOffset = timeOffset
+    }
+}
+
+/// A layer offset: a time `t` in the inner layer is `offset + scale × t` in the outer one.
+public struct USDTimeOffset: Hashable, Sendable {
+    public var offset: Double = 0
+    public var scale: Double = 1
+
+    public init(offset: Double = 0, scale: Double = 1) {
+        self.offset = offset
+        self.scale = scale
+    }
+
+    public var isIdentity: Bool { offset == 0 && scale == 1 }
+
+    /// `self` applied after `inner`.
+    public func after(_ inner: USDTimeOffset) -> USDTimeOffset {
+        USDTimeOffset(offset: offset + scale * inner.offset, scale: scale * inner.scale)
+    }
+
+    public func apply(_ time: Double) -> Double { offset + scale * time }
 }
 
 public struct USDPrim: Hashable, Sendable {
@@ -103,6 +131,9 @@ public struct USDPrim: Hashable, Sendable {
     /// Reference and payload arcs of a layer's spec, as authored; composition resolves them.
     public internal(set) var references: [USDReference] = []
     public internal(set) var payloads: [USDReference] = []
+    /// Inherit and specialize arcs of a layer's spec, as authored prim paths.
+    public internal(set) var inherits: [String] = []
+    public internal(set) var specializes: [String] = []
     /// The variant sets this spec authors, as authored; composition applies the selected variants.
     public internal(set) var variantSets: [USDVariantSet] = []
 
