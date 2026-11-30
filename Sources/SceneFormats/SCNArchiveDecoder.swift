@@ -1,4 +1,8 @@
+#if canImport(FoundationEssentials)
+import FoundationEssentials
+#else
 import Foundation
+#endif
 import SceneCore
 import SceneGraph
 
@@ -34,8 +38,8 @@ private final class SCNArchiveContext {
 
     func path(_ reference: String, relativeTo source: String) throws(SceneFormatError) -> String {
         guard let uri = URLComponents(string: reference), uri.scheme == nil, uri.host == nil,
-              uri.query == nil, uri.fragment == nil, let decoded = reference.removingPercentEncoding,
-              !decoded.hasPrefix("/"), let source = source.removingPercentEncoding else {
+              uri.query == nil, uri.fragment == nil, let decoded = reference.percentDecoded,
+              !decoded.hasPrefix("/"), let source = source.percentDecoded else {
             throw .unsupported("SCN resource must be a relative file path: \(reference)")
         }
         var components = source.split(separator: "/").dropLast().map(String.init)
@@ -45,9 +49,7 @@ private final class SCNArchiveContext {
             else { components.append(String(part)) }
         }
         // Preserve leading .. for resources outside the root archive's directory. The caller owns I/O.
-        guard let path = components.joined(separator: "/").addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) else {
-            throw .malformed("Invalid SCN resource path", offset: nil)
-        }
+        let path = components.joined(separator: "/").percentEncoded(allowing: .urlPath)
         return path
     }
 
@@ -344,7 +346,7 @@ private final class SCNArchive {
                         for channel in 0..<3 {
                             let magnitude = abs(rgba[channel])
                             let linear = magnitude <= 0.04045 ? magnitude / 12.92
-                                : pow((magnitude + 0.055) / 1.055, 2.4)
+                                : Elementary.pow((magnitude + 0.055) / 1.055, 2.4)
                             rgba[channel] = rgba[channel] < 0 ? -linear : linear
                         }
                     case 17: break // Extended linear sRGB is already in the renderer's working space.
