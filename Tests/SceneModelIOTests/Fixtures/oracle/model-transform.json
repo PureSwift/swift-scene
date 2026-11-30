@@ -1,0 +1,1144 @@
+{
+  "name" : "model-transform",
+  "operation" : "MDLTransform",
+  "records" : [
+    {
+      "label" : "default.translation",
+      "values" : [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "default.rotation",
+      "values" : [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "default.shear",
+      "values" : [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "default.scale",
+      "values" : [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "label" : "default.matrix",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "default.times",
+      "values" : [
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "default.keyTimes",
+      "values" : [
+        1.7976931348623157e+308
+      ]
+    },
+    {
+      "label" : "default.resetsTransform",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "set.translation.translation",
+      "values" : [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "label" : "set.translation.rotation",
+      "values" : [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "set.translation.shear",
+      "values" : [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "set.translation.scale",
+      "values" : [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "label" : "set.translation.matrix",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        1,
+        2,
+        3,
+        1
+      ]
+    },
+    {
+      "label" : "set.translation.rotationMatrix",
+      "values" : [
+        1,
+        0,
+        -0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "set.rotation.translation",
+      "values" : [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "set.rotation.rotation",
+      "values" : [
+        0.10000000149011612,
+        0.20000000298023224,
+        0.30000001192092896
+      ]
+    },
+    {
+      "label" : "set.rotation.shear",
+      "values" : [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "set.rotation.scale",
+      "values" : [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "label" : "set.rotation.matrix",
+      "values" : [
+        0.9362934231758118,
+        0.2896294891834259,
+        -0.19866932928562164,
+        0,
+        -0.2750958502292633,
+        0.956425130367279,
+        0.09784340113401413,
+        0,
+        0.21835067868232727,
+        -0.036957018077373505,
+        0.975170373916626,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "set.rotation.rotationMatrix",
+      "values" : [
+        0.9362934231758118,
+        0.2896294891834259,
+        -0.19866932928562164,
+        0,
+        -0.2750958502292633,
+        0.956425130367279,
+        0.09784340113401413,
+        0,
+        0.21835067868232727,
+        -0.036957018077373505,
+        0.975170373916626,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "set.rotationX.translation",
+      "values" : [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "set.rotationX.rotation",
+      "values" : [
+        0.5,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "set.rotationX.shear",
+      "values" : [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "set.rotationX.scale",
+      "values" : [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "label" : "set.rotationX.matrix",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0.8775825500488281,
+        0.4794255495071411,
+        0,
+        0,
+        -0.4794255495071411,
+        0.8775825500488281,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "set.rotationX.rotationMatrix",
+      "values" : [
+        1,
+        0,
+        -0,
+        0,
+        0,
+        0.8775825500488281,
+        0.4794255495071411,
+        0,
+        0,
+        -0.4794255495071411,
+        0.8775825500488281,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "set.shear.translation",
+      "values" : [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "set.shear.rotation",
+      "values" : [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "set.shear.shear",
+      "values" : [
+        0.10000000149011612,
+        0.20000000298023224,
+        0.30000001192092896
+      ]
+    },
+    {
+      "label" : "set.shear.scale",
+      "values" : [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "label" : "set.shear.matrix",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0.10000000149011612,
+        1,
+        0,
+        0,
+        0.20000000298023224,
+        0.30000001192092896,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "set.shear.rotationMatrix",
+      "values" : [
+        1,
+        0,
+        -0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "set.scale.translation",
+      "values" : [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "set.scale.rotation",
+      "values" : [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "set.scale.shear",
+      "values" : [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "set.scale.scale",
+      "values" : [
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "label" : "set.scale.matrix",
+      "values" : [
+        2,
+        0,
+        0,
+        0,
+        0,
+        3,
+        0,
+        0,
+        0,
+        0,
+        4,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "set.scale.rotationMatrix",
+      "values" : [
+        1,
+        0,
+        -0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "set.all.translation",
+      "values" : [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "label" : "set.all.rotation",
+      "values" : [
+        0.10000000149011612,
+        0.20000000298023224,
+        0.30000001192092896
+      ]
+    },
+    {
+      "label" : "set.all.shear",
+      "values" : [
+        0.10000000149011612,
+        0.20000000298023224,
+        0.30000001192092896
+      ]
+    },
+    {
+      "label" : "set.all.scale",
+      "values" : [
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "label" : "set.all.matrix",
+      "values" : [
+        1.8725868463516235,
+        0.5792589783668518,
+        -0.3973386585712433,
+        0,
+        -0.5443994998931885,
+        2.9561643600463867,
+        0.23392939567565918,
+        0,
+        1.2923223972320557,
+        1.2315857410430908,
+        3.8591580390930176,
+        0,
+        1,
+        2,
+        3,
+        1
+      ]
+    },
+    {
+      "label" : "set.all.rotationMatrix",
+      "values" : [
+        0.9362934231758118,
+        0.2896294891834259,
+        -0.19866932928562164,
+        0,
+        -0.2750958502292633,
+        0.956425130367279,
+        0.09784340113401413,
+        0,
+        0.21835067868232727,
+        -0.036957018077373505,
+        0.975170373916626,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "decomposed.translation",
+      "values" : [
+        4,
+        -5,
+        6
+      ]
+    },
+    {
+      "label" : "decomposed.rotation",
+      "values" : [
+        2.84159255027771,
+        0.6999999284744263,
+        -2.041592597961426
+      ]
+    },
+    {
+      "label" : "decomposed.shear",
+      "values" : [
+        -0.20000001788139343,
+        -0.1000000387430191,
+        -0.40000006556510925
+      ]
+    },
+    {
+      "label" : "decomposed.scale",
+      "values" : [
+        -1.5,
+        -1.9999998807907104,
+        -0.5
+      ]
+    },
+    {
+      "label" : "decomposed.matrix",
+      "values" : [
+        0.5203941464424133,
+        1.0224496126174927,
+        0.9663264155387878,
+        0,
+        1.7367446422576904,
+        -0.7999919056892395,
+        -0.7097398042678833,
+        0,
+        -0.21279484033584595,
+        -0.3226156234741211,
+        0.37833523750305176,
+        0,
+        4,
+        -5,
+        6,
+        1
+      ]
+    },
+    {
+      "label" : "decomposed.largeRotation.translation",
+      "values" : [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "decomposed.largeRotation.rotation",
+      "values" : [
+        1.2051901817321777,
+        -0.06611064821481705,
+        2.3103561401367188
+      ]
+    },
+    {
+      "label" : "decomposed.largeRotation.shear",
+      "values" : [
+        -4.860065772049893e-08,
+        1.0781979753460291e-08,
+        3.3970504631497533e-08
+      ]
+    },
+    {
+      "label" : "decomposed.largeRotation.scale",
+      "values" : [
+        0.9999999403953552,
+        0.9999999403953552,
+        0.9999999403953552
+      ]
+    },
+    {
+      "label" : "decomposed.largeRotation.matrix",
+      "values" : [
+        -0.6724904179573059,
+        0.7371513843536377,
+        0.06606249511241913,
+        0,
+        -0.2225389927625656,
+        -0.28653115034103394,
+        0.9318670034408569,
+        0,
+        0.7058560848236084,
+        0.6119701862335205,
+        0.3567344546318054,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "setMatrix.translation",
+      "values" : [
+        4,
+        -5,
+        6
+      ]
+    },
+    {
+      "label" : "setMatrix.rotation",
+      "values" : [
+        2.84159255027771,
+        0.6999999284744263,
+        -2.041592597961426
+      ]
+    },
+    {
+      "label" : "setMatrix.shear",
+      "values" : [
+        -0.20000001788139343,
+        -0.1000000387430191,
+        -0.40000006556510925
+      ]
+    },
+    {
+      "label" : "setMatrix.scale",
+      "values" : [
+        -1.5,
+        -1.9999998807907104,
+        -0.5
+      ]
+    },
+    {
+      "label" : "setMatrix.matrix",
+      "values" : [
+        0.5203941464424133,
+        1.0224496126174927,
+        0.9663264155387878,
+        0,
+        1.7367446422576904,
+        -0.7999919056892395,
+        -0.7097398042678833,
+        0,
+        -0.21279484033584595,
+        -0.3226156234741211,
+        0.37833523750305176,
+        0,
+        4,
+        -5,
+        6,
+        1
+      ]
+    },
+    {
+      "label" : "keyed.keyTimes",
+      "values" : [
+        0,
+        1,
+        2,
+        1.7976931348623157e+308
+      ]
+    },
+    {
+      "label" : "keyed.times",
+      "values" : [
+        0,
+        2
+      ]
+    },
+    {
+      "label" : "keyed.translation.-1.0",
+      "values" : [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "keyed.rotation.-1.0",
+      "values" : [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "keyed.localTransform.-1.0",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "keyed.translation.0.0",
+      "values" : [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "keyed.rotation.0.0",
+      "values" : [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "keyed.localTransform.0.0",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "keyed.translation.0.5",
+      "values" : [
+        2.5,
+        5,
+        0
+      ]
+    },
+    {
+      "label" : "keyed.rotation.0.5",
+      "values" : [
+        0,
+        0.75,
+        0
+      ]
+    },
+    {
+      "label" : "keyed.localTransform.0.5",
+      "values" : [
+        0.7316888570785522,
+        0,
+        -0.681638777256012,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0.681638777256012,
+        0,
+        0.7316888570785522,
+        0,
+        2.5,
+        5,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "keyed.translation.1.0",
+      "values" : [
+        5,
+        10,
+        0
+      ]
+    },
+    {
+      "label" : "keyed.rotation.1.0",
+      "values" : [
+        0,
+        1.5,
+        0
+      ]
+    },
+    {
+      "label" : "keyed.localTransform.1.0",
+      "values" : [
+        0.07073719799518585,
+        0,
+        -0.9974949955940247,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0.9974949955940247,
+        0,
+        0.07073719799518585,
+        0,
+        5,
+        10,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "keyed.translation.2.0",
+      "values" : [
+        10,
+        20,
+        0
+      ]
+    },
+    {
+      "label" : "keyed.rotation.2.0",
+      "values" : [
+        0,
+        3,
+        0
+      ]
+    },
+    {
+      "label" : "keyed.localTransform.2.0",
+      "values" : [
+        -0.9899924993515015,
+        0,
+        -0.14112000167369843,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0.14112000167369843,
+        0,
+        -0.9899924993515015,
+        0,
+        10,
+        20,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "keyed.translation.3.0",
+      "values" : [
+        10,
+        20,
+        0
+      ]
+    },
+    {
+      "label" : "keyed.rotation.3.0",
+      "values" : [
+        0,
+        3,
+        0
+      ]
+    },
+    {
+      "label" : "keyed.localTransform.3.0",
+      "values" : [
+        -0.9899924993515015,
+        0,
+        -0.14112000167369843,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0.14112000167369843,
+        0,
+        -0.9899924993515015,
+        0,
+        10,
+        20,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "keyed.translation",
+      "values" : [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "keyed.matrix",
+      "values" : [
+        -0.9899924993515015,
+        0,
+        -0.14112000167369843,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0.14112000167369843,
+        0,
+        -0.9899924993515015,
+        0,
+        10,
+        20,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "setLocalTransform.keyTimes",
+      "values" : [
+        1,
+        3
+      ]
+    },
+    {
+      "label" : "setLocalTransform.at2",
+      "values" : [
+        3,
+        0,
+        0,
+        0,
+        0,
+        3,
+        0,
+        0,
+        0,
+        0,
+        3,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "setLocalTransform.untimed.keyTimes",
+      "values" : [
+        1.7976931348623157e+308
+      ]
+    },
+    {
+      "label" : "setLocalTransform.untimed.at2",
+      "values" : [
+        3,
+        0,
+        0,
+        0,
+        0,
+        3,
+        0,
+        0,
+        0,
+        0,
+        3,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "setUntimedAfterKey.keyTimes",
+      "values" : [
+        1.7976931348623157e+308
+      ]
+    },
+    {
+      "label" : "setUntimedAfterKey.at1",
+      "values" : [
+        5,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "setIdentity.translation",
+      "values" : [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "setIdentity.rotation",
+      "values" : [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "setIdentity.shear",
+      "values" : [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "setIdentity.scale",
+      "values" : [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "label" : "setIdentity.matrix",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "setIdentity.keyTimes",
+      "values" : [
+        1.7976931348623157e+308
+      ]
+    },
+    {
+      "label" : "global.child",
+      "values" : [
+        2,
+        0,
+        0,
+        0,
+        0,
+        2,
+        0,
+        0,
+        0,
+        0,
+        2,
+        0,
+        10,
+        2,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "global.child.resets",
+      "values" : [
+        2,
+        0,
+        0,
+        0,
+        0,
+        2,
+        0,
+        0,
+        0,
+        0,
+        2,
+        0,
+        10,
+        2,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "global.noTransform",
+      "values" : [
+        2,
+        0,
+        0,
+        0,
+        0,
+        2,
+        0,
+        0,
+        0,
+        0,
+        2,
+        0,
+        10,
+        0,
+        0,
+        1
+      ]
+    }
+  ],
+  "source" : {
+    "operatingSystem" : "Version 27.0.1 (Build 26A434)",
+    "schemaVersion" : 2,
+    "tool" : "modelio-oracle"
+  }
+}
