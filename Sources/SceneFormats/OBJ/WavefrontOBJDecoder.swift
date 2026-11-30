@@ -32,87 +32,29 @@ public struct WavefrontOBJDecoder: SceneAssetDecoder {
     }
 
     public func decodeScene(_ data: [UInt8]) throws(SceneFormatError) -> Scene {
-        var reader = OBJLineReader(data)
-        var positions: [SIMD3<Float>] = []
-        var colors: [SIMD3<Float>?] = []
-        var textureCoordinates: [SIMD2<Float>] = []
-        var normals: [SIMD3<Float>] = []
+        try scene(from: OBJDocument(data, isStrict: isStrict))
+    }
+
+    /// The scene of a document read already.
+    public func scene(from document: OBJDocument) -> Scene {
         var materials: [String: MaterialDescriptor] = [:]
-        var groups: [OBJGroup] = [OBJGroup(name: nil)]
-        var material: String?
-        var faceCount = 0
-
-        func fail(_ message: String) throws(SceneFormatError) {
-            if isStrict { throw .malformed(message, offset: reader.lineNumber) }
+        for library in document.materialLibraries {
+            let path = resolve(library)
+            guard let bytes = materialLibraryLoader?(path) else { continue }
+            let directory = path.lastIndex(of: "/").map { String(path[..<$0]) }
+            materials.merge(MTLDecoder(baseDirectory: directory).decode(bytes)) { _, new in new }
         }
-
-        func startGroup(_ name: String?) {
-            if groups[groups.count - 1].isEmpty {
-                groups[groups.count - 1].name = name
-            } else {
-                groups.append(OBJGroup(name: name))
-            }
+        var groups: [Int: OBJGroup] = [:]
+        for (index, face) in document.faces.enumerated() {
+            let name = document.groups[face.group].name
+            groups[face.group, default: OBJGroup(name: name == "default" ? nil : name)]
+                .addFace(face.corners, material: face.material, faceIndex: index, positions: document.positions)
         }
-
-        while reader.nextLine() {
-            guard let keyword = reader.token() else { continue }
-            switch String(decoding: keyword, as: UTF8.self) {
-            case "v":
-                let values = reader.numbers(upTo: 7)
-                guard values.count >= 3 else {
-                    try fail("A vertex needs three coordinates")
-                    positions.append(.zero)
-                    colors.append(nil)
-                    continue
-                }
-                positions.append(SIMD3(values[0], values[1], values[2]))
-                // Seven values are a position, w and nothing else by the standard; writers put colours in six.
-                colors.append(values.count == 6 ? SIMD3(values[3], values[4], values[5]) : nil)
-            case "vt":
-                let values = reader.numbers(upTo: 3)
-                textureCoordinates.append(SIMD2(values.first ?? 0, values.count > 1 ? values[1] : 0))
-            case "vn":
-                let values = reader.numbers(upTo: 3)
-                normals.append(values.count == 3 ? SIMD3(values[0], values[1], values[2]) : SIMD3(0, 0, 1))
-            case "f", "fo":
-                var corners: [OBJCorner] = []
-                var valid = true
-                while let token = reader.token() {
-                    guard let corner = OBJCorner(token, positions: positions.count, textureCoordinates: textureCoordinates.count, normals: normals.count) else {
-                        valid = false
-                        break
-                    }
-                    corners.append(corner)
-                }
-                guard valid, corners.count >= 3 else {
-                    try fail("A face with a bad vertex, or fewer than three")
-                    continue
-                }
-                groups[groups.count - 1].addFace(corners, material: material, faceIndex: faceCount, positions: positions)
-                faceCount += 1
-            case "o":
-                startGroup(reader.rest())
-            case "g":
-                let name = reader.rest()
-                startGroup(name.isEmpty || name == "default" ? nil : name)
-            case "usemtl":
-                material = reader.rest()
-            case "mtllib":
-                for library in reader.rest().split(separator: " ").map(String.init) {
-                    let path = resolve(library)
-                    guard let bytes = materialLibraryLoader?(path) else { continue }
-                    let directory = path.lastIndex(of: "/").map { String(path[..<$0]) }
-                    materials.merge(MTLDecoder(baseDirectory: directory).decode(bytes)) { _, new in new }
-                }
-            default:
-                // Smoothing groups, lines, points, curves and surfaces.
-                break
-            }
-        }
-
         let scene = Scene()
-        for group in groups where !group.isEmpty {
-            let geometry = group.makeGeometry(textureCoordinates: textureCoordinates, normals: normals, colors: colors, materials: materials)
+        for index in document.groups.indices {
+            guard let group = groups[index], !group.isEmpty else { continue }
+            let geometry = group.makeGeometry(textureCoordinates: document.textureCoordinates, normals: document.normals,
+                                              colors: document.colors, materials: materials)
             scene.rootNode.addChild(Node(name: group.name, geometry: geometry))
         }
         return scene
@@ -127,28 +69,7 @@ public struct WavefrontOBJDecoder: SceneAssetDecoder {
 
 // MARK: - Faces
 
-/// A face's corner: indices into the positions, texture coordinates and normals, from 0; -1 for none.
-struct OBJCorner: Hashable {
-    var position: Int
-    var textureCoordinate: Int
-    var normal: Int
-
-    /// `v`, `v/vt`, `v//vn` or `v/vt/vn`, counting from 1, or back from the latest with negative numbers.
-    init?(_ token: ArraySlice<UInt8>, positions: Int, textureCoordinates: Int, normals: Int) {
-        let parts = token.split(separator: UInt8(ascii: "/"), omittingEmptySubsequences: false)
-        func index(_ part: Int, count: Int) -> Int?? {
-            guard part < parts.count, !parts[part].isEmpty else { return .some(nil) }
-            guard let value = OBJLineReader.parseInteger(parts[part]), value != 0 else { return nil }
-            let index = value > 0 ? value - 1 : count + value
-            return index >= 0 && index < count ? .some(index) : nil
-        }
-        guard parts.count <= 3, let p = index(0, count: positions), let p,
-              let t = index(1, count: textureCoordinates), let n = index(2, count: normals) else { return nil }
-        position = p
-        textureCoordinate = t ?? -1
-        normal = n ?? -1
-    }
-}
+typealias OBJCorner = OBJDocument.Corner
 
 /// An object or group's faces, as shared vertices and triangles for each material.
 struct OBJGroup {
