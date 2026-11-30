@@ -47745,6 +47745,962 @@
       "text" : [
         "nil"
       ]
+    },
+    {
+      "label" : "textured.usdz.named.Skin.properties",
+      "text" : [
+        "subsurface",
+        "metallic",
+        "specular",
+        "specularTint",
+        "roughness",
+        "anisotropicRotation",
+        "sheen",
+        "sheenTint",
+        "clearcoat",
+        "clearcoatGloss",
+        "baseColor",
+        "emission",
+        "materialIndexOfRefraction",
+        "interfaceIndexOfRefraction",
+        "ambientOcclusion",
+        "ambientOcclusionScale",
+        "diffuseColor",
+        "normal"
+      ]
+    },
+    {
+      "label" : "textured.usdz.named.Skin.subsurface",
+      "values" : [
+        1,
+        5
+      ]
+    },
+    {
+      "label" : "textured.usdz.named.Skin.subsurface.sampler",
+      "text" : [
+        "nil"
+      ]
+    },
+    {
+      "label" : "textured.usdz.named.Skin.metallic",
+      "values" : [
+        2,
+        5
+      ]
+    },
+    {
+      "label" : "textured.usdz.named.Skin.metallic.sampler",
+      "text" : [
+        "nil"
+      ]
+    },
+    {
+      "label" : "textured.usdz.named.Skin.specular",
+      "values" : [
+        3,
+        5
+      ]
+    },
+    {
+      "label" : "textured.usdz.named.Skin.specular.sampler",
+      "text" : [
+        "nil"
+      ]
+    },
+    {
+      "label" : "textured.usdz.named.Skin.specularTint",
+      "values" : [
+        5,
+        5
+      ]
+    },
+    {
+      "label" : "textured.usdz.named.Skin.specularTint.sampler",
+      "text" : [
+        "nil"
+      ]
+    },
+    {
+      "label" : "textured.usdz.named.Skin.roughness",
+      "values" : [
+        6,
+        1
+      ]
+    },
+    {
+      "label" : "textured.usdz.named.Skin.roughness.string",
+      "text" : [
+        "<fixtures>/assets/textured.usdz[gray.png]"
+      ]
+    },
+    {
+      "label" : "textured.usdz.named.Skin.roughness.sampler.filter",
+      "text" : [
+        "nil"
+      ]
+    },
+    {
+      "label" : "textured.usdz.named.Skin.roughness.sampler.transform",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "textured.usdz.named.Skin.roughness.sampler.texture",
+      "text" : [
+        "nil"
+      ]
+    },
+    {
+      "label" : "textured.usdz.named.Skin.anisotropicRotation",
+      "values" : [
+        8,
+        5
+      ]
+    },
+    {
+      "label" : "textured.usdz.named.Skin.anisotropicRotation.sampler",
+      "text" : [
+        "nil"
+      ]
+    },
+    {
+      "label" : "textured.usdz.named.Skin.sheen",
+      "values" : [
+        9,
+        5
+      ]
+    },
+    {
+      "label" : "textured.usdz.named.Skin.sheen.sampler",
+      "text" : [
+        "nil"
+      ]
+    },
+    {
+      "label" : "textured.usdz.named.Skin.sheenTint",
+      "values" : [
+        10,
+        5
+      ]
+    },
+    {
+      "label" : "textured.usdz.named.Skin.sheenTint.sampler",
+      "text" : [
+        "nil"
+      ]
+    },
+    {
+      "label" : "textured.usdz.named.Skin.clearcoat",
+      "values" : [
+        11,
+        5
+      ]
+    },
+    {
+      "label" : "textured.usdz.named.Skin.clearcoat.sampler",
+      "text" : [
+        "nil"
+      ]
+    },
+    {
+      "label" : "textured.usdz.named.Skin.clearcoatGloss",
+      "values" : [
+        12,
+        5
+      ]
+    },
+    {
+      "label" : "textured.usdz.named.Skin.clearcoatGloss.sampler",
+      "text" : [
+        "nil"
+      ]
+    },
+    {
+      "label" : "textured.usdz.named.Skin.baseColor",
+      "values" : [
+        0,
+        7
+      ]
+    },
+    {
+      "label" : "textured.usdz.named.Skin.baseColor.sampler",
+      "text" : [
+        "nil"
+      ]
+    },
+    {
+      "label" : "textured.usdz.named.Skin.emission",
+      "values" : [
+        13,
+        7
+      ]
+    },
+    {
+      "label" : "textured.usdz.named.Skin.emission.sampler",
+      "text" : [
+        "nil"
+      ]
+    },
+    {
+      "label" : "textured.usdz.named.Skin.materialIndexOfRefraction",
+      "values" : [
+        17,
+        5
+      ]
+    },
+    {
+      "label" : "textured.usdz.named.Skin.materialIndexOfRefraction.sampler",
+      "text" : [
+        "nil"
+      ]
+    },
+    {
+      "label" : "textured.usdz.named.Skin.interfaceIndexOfRefraction",
+      "values" : [
+        16,
+        5
+      ]
+    },
+    {
+      "label" : "textured.usdz.named.Skin.interfaceIndexOfRefraction.sampler",
+      "text" : [
+        "nil"
+      ]
+    },
+    {
+      "label" : "textured.usdz.named.Skin.ambientOcclusion",
+      "values" : [
+        22,
+        5
+      ]
+    },
+    {
+      "label" : "textured.usdz.named.Skin.ambientOcclusion.sampler",
+      "text" : [
+        "nil"
+      ]
+    },
+    {
+      "label" : "textured.usdz.named.Skin.ambientOcclusionScale",
+      "values" : [
+        23,
+        5
+      ]
+    },
+    {
+      "label" : "textured.usdz.named.Skin.ambientOcclusionScale.sampler",
+      "text" : [
+        "nil"
+      ]
+    },
+    {
+      "label" : "textured.usdz.named.Skin.diffuseColor",
+      "values" : [
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "textured.usdz.named.Skin.diffuseColor.string",
+      "text" : [
+        "<fixtures>/assets/textured.usdz[rgba.png]"
+      ]
+    },
+    {
+      "label" : "textured.usdz.named.Skin.diffuseColor.sampler.filter",
+      "values" : [
+        1,
+        2,
+        0,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "label" : "textured.usdz.named.Skin.diffuseColor.sampler.transform",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "textured.usdz.named.Skin.diffuseColor.sampler.texture",
+      "text" : [
+        "nil"
+      ]
+    },
+    {
+      "label" : "textured.usdz.named.Skin.normal",
+      "values" : [
+        19,
+        1
+      ]
+    },
+    {
+      "label" : "textured.usdz.named.Skin.normal.string",
+      "text" : [
+        ""
+      ]
+    },
+    {
+      "label" : "textured.usdz.named.Skin.normal.sampler.filter",
+      "text" : [
+        "nil"
+      ]
+    },
+    {
+      "label" : "textured.usdz.named.Skin.normal.sampler.transform",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "textured.usdz.named.Skin.normal.sampler.texture",
+      "text" : [
+        "nil"
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.properties",
+      "text" : [
+        "subsurface",
+        "metallic",
+        "specular",
+        "specularTint",
+        "roughness",
+        "anisotropicRotation",
+        "sheen",
+        "sheenTint",
+        "clearcoat",
+        "clearcoatGloss",
+        "baseColor",
+        "emission",
+        "materialIndexOfRefraction",
+        "interfaceIndexOfRefraction",
+        "ambientOcclusion",
+        "ambientOcclusionScale",
+        "diffuseColor",
+        "normal"
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.subsurface",
+      "values" : [
+        1,
+        5
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.subsurface.sampler",
+      "text" : [
+        "nil"
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.metallic",
+      "values" : [
+        2,
+        5
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.metallic.sampler",
+      "text" : [
+        "nil"
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.specular",
+      "values" : [
+        3,
+        5
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.specular.sampler",
+      "text" : [
+        "nil"
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.specularTint",
+      "values" : [
+        5,
+        5
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.specularTint.sampler",
+      "text" : [
+        "nil"
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.roughness",
+      "values" : [
+        6,
+        3
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.roughness.sampler.filter",
+      "text" : [
+        "nil"
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.roughness.sampler.transform",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.roughness.sampler.texture",
+      "values" : [
+        3,
+        3,
+        12,
+        4,
+        1,
+        1
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.roughness.sampler.texture.isCube",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.roughness.sampler.texture.hasAlphaValues",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.roughness.sampler.texture.name",
+      "text" : [
+        ""
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.roughness.sampler.texture.class",
+      "text" : [
+        "MDLTexture"
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.roughness.sampler.texture.topLeft",
+      "values" : [
+        0,
+        0,
+        0,
+        255,
+        100,
+        100,
+        100,
+        255,
+        200,
+        200,
+        200,
+        255,
+        20,
+        20,
+        20,
+        255,
+        120,
+        120,
+        120,
+        255,
+        220,
+        220,
+        220,
+        255,
+        40,
+        40,
+        40,
+        255,
+        140,
+        140,
+        140,
+        255,
+        240,
+        240,
+        240,
+        255
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.roughness.sampler.texture.bottomLeft",
+      "values" : [
+        40,
+        40,
+        40,
+        255,
+        140,
+        140,
+        140,
+        255,
+        240,
+        240,
+        240,
+        255,
+        20,
+        20,
+        20,
+        255,
+        120,
+        120,
+        120,
+        255,
+        220,
+        220,
+        220,
+        255,
+        0,
+        0,
+        0,
+        255,
+        100,
+        100,
+        100,
+        255,
+        200,
+        200,
+        200,
+        255
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.anisotropicRotation",
+      "values" : [
+        8,
+        5
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.anisotropicRotation.sampler",
+      "text" : [
+        "nil"
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.sheen",
+      "values" : [
+        9,
+        5
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.sheen.sampler",
+      "text" : [
+        "nil"
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.sheenTint",
+      "values" : [
+        10,
+        5
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.sheenTint.sampler",
+      "text" : [
+        "nil"
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.clearcoat",
+      "values" : [
+        11,
+        5
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.clearcoat.sampler",
+      "text" : [
+        "nil"
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.clearcoatGloss",
+      "values" : [
+        12,
+        5
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.clearcoatGloss.sampler",
+      "text" : [
+        "nil"
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.baseColor",
+      "values" : [
+        0,
+        7
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.baseColor.sampler",
+      "text" : [
+        "nil"
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.emission",
+      "values" : [
+        13,
+        7
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.emission.sampler",
+      "text" : [
+        "nil"
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.materialIndexOfRefraction",
+      "values" : [
+        17,
+        5
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.materialIndexOfRefraction.sampler",
+      "text" : [
+        "nil"
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.interfaceIndexOfRefraction",
+      "values" : [
+        16,
+        5
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.interfaceIndexOfRefraction.sampler",
+      "text" : [
+        "nil"
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.ambientOcclusion",
+      "values" : [
+        22,
+        5
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.ambientOcclusion.sampler",
+      "text" : [
+        "nil"
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.ambientOcclusionScale",
+      "values" : [
+        23,
+        5
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.ambientOcclusionScale.sampler",
+      "text" : [
+        "nil"
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.diffuseColor",
+      "values" : [
+        0,
+        3
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.diffuseColor.sampler.filter",
+      "values" : [
+        1,
+        2,
+        0,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.diffuseColor.sampler.transform",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.diffuseColor.sampler.texture",
+      "values" : [
+        4,
+        3,
+        16,
+        4,
+        1,
+        1
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.diffuseColor.sampler.texture.isCube",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.diffuseColor.sampler.texture.hasAlphaValues",
+      "values" : [
+        1
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.diffuseColor.sampler.texture.name",
+      "text" : [
+        ""
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.diffuseColor.sampler.texture.class",
+      "text" : [
+        "MDLTexture"
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.diffuseColor.sampler.texture.topLeft",
+      "values" : [
+        10,
+        20,
+        0,
+        255,
+        59,
+        17,
+        31,
+        215,
+        89,
+        14,
+        51,
+        175,
+        101,
+        11,
+        59,
+        135,
+        10,
+        115,
+        87,
+        245,
+        56,
+        96,
+        103,
+        205,
+        84,
+        78,
+        107,
+        165,
+        93,
+        59,
+        99,
+        125,
+        9,
+        203,
+        168,
+        235,
+        54,
+        168,
+        167,
+        195,
+        79,
+        134,
+        0,
+        155,
+        86,
+        99,
+        17,
+        115
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.diffuseColor.sampler.texture.bottomLeft",
+      "values" : [
+        9,
+        203,
+        168,
+        235,
+        54,
+        168,
+        167,
+        195,
+        79,
+        134,
+        0,
+        155,
+        86,
+        99,
+        17,
+        115,
+        10,
+        115,
+        87,
+        245,
+        56,
+        96,
+        103,
+        205,
+        84,
+        78,
+        107,
+        165,
+        93,
+        59,
+        99,
+        125,
+        10,
+        20,
+        0,
+        255,
+        59,
+        17,
+        31,
+        215,
+        89,
+        14,
+        51,
+        175,
+        101,
+        11,
+        59,
+        135
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.normal",
+      "values" : [
+        19,
+        1
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.normal.string",
+      "text" : [
+        ""
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.normal.sampler.filter",
+      "text" : [
+        "nil"
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.normal.sampler.transform",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "textured.usdz.loaded.Skin.normal.sampler.texture",
+      "text" : [
+        "nil"
+      ]
     }
   ],
   "source" : {
