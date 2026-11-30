@@ -121,7 +121,7 @@ import SceneFormats
         #expect(stage.prim(at: "/M")?.metadata["apiSchemas"] == .array([.string("A"), .string("B")]))
     }
 
-    @Test func rejectsCompositionAndAnimationInsteadOfDroppingThem() throws {
+    @Test func rejectsUnsupportedCompositionInsteadOfDroppingIt() throws {
         for text in [
             // Layers that cannot be loaded without a resource loader.
             "(subLayers = [@other.usda@])",
@@ -131,7 +131,6 @@ import SceneFormats
             "def \"World\" (inherits = </Base>) {}",
             "def \"World\" (specializes = </Base>) {}",
             "def \"World\" (delete references = @other.usda@) {}",
-            "def \"World\" { float x.timeSamples = { 0: 1 } }",
             "def \"World\" { float x.connect = </Other.x> }",
             "def \"World\" { prepend rel target = </Other> }"
         ] {
