@@ -76,6 +76,13 @@ Phase 4 added images and textured materials:
 - `textured.usda`: a triangle bound to a Preview Surface whose diffuse color, roughness and normal are UsdUVTexture
   outputs, one of a missing file.
 
+Phase 5 added `skinned.usda`, which passes `usdchecker`:
+- a skeleton root holding a three-joint skeleton with bind and rest transforms, playing a `SkelAnimation` with
+  sampled translations and rotations and unsampled half-precision scales;
+- two skinned meshes: one of two quads with two vertex influences per point and a bind transform, one triangle with
+  one constant influence;
+- an Xform whose operations include a sampled `rotateX`, an inverted translate and a `rotateZYX`.
+
 `assets/cube.obj` and `cube.mtl` were written for these tests: a unit cube with shared positions, per-face texture
 coordinates and normals, two groups (`sides`, `caps`) and two materials (`red` and a half-transparent `blue`).
 
@@ -117,6 +124,7 @@ measures. Numbers JSON can't hold are written as the strings `inf`, `-inf` and `
 | `animated-values` | Scalars, vectors, quaternions, matrices and arrays: keys, sampling and precision |
 | `objects` | Paths, lookup, enumeration, containers, object and asset bounds |
 | `camera-light` | Camera defaults and derived values, projection, look-at, rays, stereo matrices, light defaults and color temperatures |
+| `skeletons` | Matrix arrays, new skeletons, packed joint animations and bind components; transform stacks built op by op, every rotation order and `setLocalTransform`; `skinned.usda` and `hierarchy.usda`'s objects, components, operations, skeletons, joint attributes and animations; and `skinned.usda` exported |
 | `textures` | Channel encodings; textures of data from both origins, their mip levels and cubes; image files; checkerboards, color and temperature swatches, noise, normal maps and sky cubes; and `textured.obj` and `textured.usda`'s materials before and after `loadTextures` |
 
 
@@ -382,3 +390,40 @@ back unflipped, so the oracle reads from the top left first.
   turned over. A missing file keeps its path.
 
 `TextureTests` and `MaterialTextureTests` compare SceneModel with all of these.
+
+## Phase 5 behavior the data shows
+
+**Matrix arrays.** `MDLMatrix4x4Array` starts with its count of zero matrices and no precision. Setting arrays
+of another length is ignored with a log message. Setting floats makes the precision float, and setting doubles
+makes it double and keeps doubles. `clear` gives zeros and no precision again.
+
+**Skeletons and joint animation.**
+- **New ones.** A new `MDLSkeleton` has a zero matrix for each joint, bind and rest, and no components. A new
+  `MDLPackedJointAnimation` has empty arrays of one element per joint, linear and without precision.
+- **Bind components.** A new `MDLAnimationBindComponent` has no skeleton, animation or joint paths and a zero bind
+  transform. Setting a skeleton doesn't set its joint paths.
+
+**Transform stacks.**
+- **Ops.** Rotations are in degrees. An op with no keys holds its initial value. An inverse op applies its matrix's
+  inverse. `animatedValueWithName:` returns the op's own animated value.
+- **Rotation orders.** `XYZ` (1) to `ZYX` (6) name the axes in the order they turn: `XYZ` is `Rz × Ry × Rx`.
+- **Setting.** `setLocalTransform:` replaces the ops with one matrix op named `transform`, keyed at 0.
+  `setLocalTransform:forTime:` raises an exception, so it isn't recorded.
+- **The stack.** The local transform is the ops' product in order. `matrix` is its value at time 0.
+
+**USD skeletons.**
+- **Objects.** A `Skeleton` is an `MDLSkeleton` with its joints as written and its bind and rest transforms in
+  double precision. Skeleton roots and skeletons get transform stacks.
+- **Animations.** A `SkelAnimation` isn't in the hierarchy. It's an `MDLPackedJointAnimation` in the asset's
+  `animations`, named by its prim's path, so its path is that path with underscores. A channel's samples are its
+  keys in seconds. A channel with only a default is keyed at 0. Rotations are float quaternions, interpolated
+  component by component.
+- **Binding.** The skeleton gets a bind component naming the animation, with an identity bind transform. A skinned
+  mesh gets one naming the skeleton, with its `geomBindTransform` or identity.
+- **Joint attributes.** `jointIndices` as `uShort` and `jointWeights` as `float` times the element size, each in its
+  own buffer after the mesh's other attributes. Constant influences are repeated for each vertex.
+- **Ops.** Ops are named without `xformOp:`, such as `translate` or `rotateZYX`.
+- **Export.** Skeletons are written as plain Xforms, and joint attributes, bind transforms and animations aren't
+  written. Repeated material names are numbered from 0: `material`, `material0`.
+
+`SkeletonTests` compares SceneModel with all of these.
