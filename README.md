@@ -221,10 +221,18 @@ described below.
 
 USD export writes `.usda`, text `.usd`, or `.usdz` containing `scene.usda`. It preserves static
 visible hierarchy, affine transforms (including pivots), triangle geometry, normals and UV0.
-Constant materials are exported as Preview Surface shaders; USDZ also embeds diffuse and emissive textures.
-Unsupported texture features, cameras,
-lights and node opacity require `--geometry-only` to explicitly discard them. Other unsupported
-vertex streams are also discarded with that option; double-sided surfaces are retained.
+Constant materials are exported as Preview Surface shaders; USDZ embeds their textures, and `.usda`/`.usd`
+write them beside the layer in `<name>_textures/`. Directional, point, spot and ambient lights become UsdLux
+distant, sphere (shaped for a spot) and dome lights, with color temperature and shadows.
+
+Like Xcode's `xcrun scntool --convert … --format usda`, `scene-convert` approximates what USD can't hold exactly:
+cameras without an aspect ratio get a square aperture, point and spot lights lose a legacy falloff and attenuation
+distances, textures of meshes without UV0 are dropped, and SCN textures that can't be read are skipped. `--strict`
+refuses all of these instead. On the repository's SCN fixtures its geometry matches scntool's triangle for triangle;
+unlike scntool it follows SCN reference nodes and exports lights as UsdLux lights. Materials differ by convention:
+colors are linear, as UsdPreviewSurface defines them (scntool writes SceneKit's sRGB values), and SceneKit's
+constant lighting becomes emission. Animation isn't exported (scntool's `--append-animation`). `--geometry-only`
+still discards materials, cameras, lights, opacity and unsupported vertex streams; double-sided surfaces are retained.
 
 Existing outputs are protected unless `--force` is supplied; the input cannot be overwritten.
 Encoding completes before writing. New output publication requires a filesystem with hard-link
@@ -531,9 +539,10 @@ Apple SwiftUsd is not a dependency.
 `USDSceneEncoder` exports the current visible pose to deterministic USDA or a USDZ with a
 `scene.usda` default layer and optional PNG textures. It authors a `Scene` default prim,
 Y-up coordinates and metre units. Stable
-prim identifiers avoid name collisions; original names are stored in `displayName` and restored
-by the decoder. Each submesh becomes a separate Mesh child, so reimport preserves the visual
-hierarchy rather than exact node topology. Indexed and nonindexed triangle lists/strips are
+prims take their nodes' names (as RealityKit names entities after prims) where those are identifiers no sibling
+has, else stable `Node_N` names; original names are also stored in `displayName` and restored by the decoder. Each
+geometry becomes one Mesh child, its identical vertices welded, with a `materialBind` subset per material (submeshes
+sharing a material share one); materials that disagree on double-sidedness get separate meshes. Indexed and nonindexed triangle lists/strips are
 supported; degenerate triangles are omitted. Normals and UV0 use vertex interpolation, with
 UV V converted back to USD's bottom-origin convention. Hierarchies are limited to 25 node levels.
 
@@ -541,8 +550,8 @@ UV V converted back to USD's bottom-origin convention. Hierarchies are limited t
 let bytes = try USDSceneEncoder(encoding: .usdz, geometryOnly: true).encodeScene(scene)
 ```
 
-The encoder emits per-submesh `MaterialBindingAPI` bindings and `UsdPreviewSurface` shaders for
-nondefault constant materials. It preserves linear diffuse/emissive colors, metallic/roughness
+The encoder emits `MaterialBindingAPI` bindings, on the mesh or its subsets, and a `UsdPreviewSurface` shader for
+every material, the default one too (SceneKit draws it white). It preserves linear diffuse/emissive colors, metallic/roughness
 constants and factors, and material alpha (opaque, blend/legacy, or positive mask thresholds).
 Legacy Phong/Blinn/Lambert surfaces become fully rough nonmetallic PBR; their ambient/specular
 terms and shininess are not retained. Unlit surfaces are approximated using emission, zero diffuse
