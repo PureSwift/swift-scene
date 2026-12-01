@@ -99,7 +99,9 @@ extension USDPrim {
 
     /// Adds an operation of double precision, `xformOp:<kind>`, at the end of `xformOpOrder`, as
     /// `UsdGeomXformable::AddXformOp` does; nothing when `xformOpOrder` names it already.
-    public func addTransformOperation(type: USDTransformOperation.Kind) {
+    public func addTransformOperation(type: USDTransformOperation.Kind) { stage.data.changing { _addTransformOperation(type: type) } }
+
+    private func _addTransformOperation(type: USDTransformOperation.Kind) {
         guard isValid else { return }
         let name = "xformOp:" + type.opName
         let orderAttribute = attribute(named: "xformOpOrder")
@@ -118,7 +120,9 @@ extension USDPrim {
     }
 
     /// Authors an empty `xformOpOrder`, so the prim has no operations.
-    public func clearTransformOperations() {
+    public func clearTransformOperations() { stage.data.changing { _clearTransformOperations() } }
+
+    private func _clearTransformOperations() {
         guard isValid else { return }
         let order = makeAttribute(named: "xformOpOrder", as: .type(named: "token[]"), custom: false, variability: .uniform)
         _ = order.setValue(USDArray<USDToken>(), at: .default)
