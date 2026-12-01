@@ -5,6 +5,10 @@ import SceneGraph
 /// Exports the current visible scene pose as standalone USDA or a USDZ containing scene.usda.
 /// Animation, physics and backgrounds are not serialized. Exports Preview Surface materials and packaged textures.
 /// Inherited node opacity is baked into material alpha; fully transparent subtrees are omitted.
+///
+/// What USD can't hold exactly throws, unless `approximating`: then a camera without an aspect ratio gets a square
+/// aperture, lights lose falloffs and attenuation UsdLux lacks, and textures on meshes without UV0 are left out.
+/// Textures of a `.usda` layer are written beside it, under `textureDirectory` (`encodeFiles`).
 public struct USDSceneEncoder: SceneAssetEncoder {
     public enum Encoding: Hashable, Sendable { case usda, usdz }
     public static let fileExtensions = ["usda", "usd", "usdz"]
@@ -13,11 +17,18 @@ public struct USDSceneEncoder: SceneAssetEncoder {
     public var encoding: Encoding
     /// Explicitly discard materials, cameras, lights and opacity. Geometry keeps normals and UV0.
     public var geometryOnly: Bool
+    /// Write what USD can't hold exactly as near as it can, instead of throwing.
+    public var approximating: Bool
+    /// Where a `.usda` layer's textures go, relative to it; nil refuses textures in `.usda`.
+    public var textureDirectory: String?
 
-    public init(encoding: Encoding = .usda, geometryOnly: Bool = false, cameraAspectRatio: Float? = nil) {
+    public init(encoding: Encoding = .usda, geometryOnly: Bool = false, cameraAspectRatio: Float? = nil,
+                approximating: Bool = false, textureDirectory: String? = nil) {
         self.cameraAspectRatio = cameraAspectRatio
         self.encoding = encoding
         self.geometryOnly = geometryOnly
+        self.approximating = approximating
+        self.textureDirectory = textureDirectory
     }
 
     public func encode(_ scene: Scene) async throws(SceneFormatError) -> [UInt8] {
@@ -25,7 +36,17 @@ public struct USDSceneEncoder: SceneAssetEncoder {
     }
 
     public func encodeScene(_ scene: Scene) throws(SceneFormatError) -> [UInt8] {
-        var writer = USDSceneWriter(geometryOnly: geometryOnly, packagesTextures: encoding == .usdz, cameraAspectRatio: cameraAspectRatio)
+        let (bytes, resources) = try encodeFiles(scene)
+        guard resources.isEmpty else { throw .unsupported("Textured USD export requires .usdz output") }
+        return bytes
+    }
+
+    /// The layer (or package), and for a `.usda` layer the texture files it names, by path relative to it.
+    public func encodeFiles(_ scene: Scene) throws(SceneFormatError) -> (bytes: [UInt8], resources: [(path: String, data: [UInt8])]) {
+        let directory = encoding == .usdz ? "textures" : textureDirectory
+        var writer = USDSceneWriter(geometryOnly: geometryOnly, packagesTextures: directory != nil,
+                                    cameraAspectRatio: cameraAspectRatio ?? (approximating ? 1 : nil),
+                                    approximating: approximating, textureDirectory: directory ?? "textures")
         writer.lines = ["#usda 1.0", "(", "    defaultPrim = \"Scene\"", "    metersPerUnit = 1", "    upAxis = \"Y\"", ")", ""]
         // Always author a valid default prim, including for an empty or entirely hidden scene.
         writer.line("def Xform \"Scene\"", depth: 0)
@@ -34,16 +55,23 @@ public struct USDSceneEncoder: SceneAssetEncoder {
         writer.line("}", depth: 0)
         let bytes = Array((writer.lines.joined(separator: "\n") + "\n").utf8)
         switch encoding {
-        case .usda: return bytes
-        case .usdz: return try USDZArchive(entries: [.init(path: "scene.usda", data: bytes)] + writer.textures).encoded()
+        case .usda: return (bytes, writer.textures.map { ($0.path, Array($0.data)) })
+        case .usdz: return (try USDZArchive(entries: [.init(path: "scene.usda", data: bytes)] + writer.textures).encoded(), [])
         }
     }
 
     /// Per-conversion registrations; .usd deliberately contains USDA text, never Crate bytes.
     public var fileEncoders: [String: SceneAssetConverter.Encoder] {
-        let text = USDSceneEncoder(encoding: .usda, geometryOnly: geometryOnly, cameraAspectRatio: cameraAspectRatio)
-        let package = USDSceneEncoder(encoding: .usdz, geometryOnly: geometryOnly, cameraAspectRatio: cameraAspectRatio)
+        let text = USDSceneEncoder(encoding: .usda, geometryOnly: geometryOnly, cameraAspectRatio: cameraAspectRatio, approximating: approximating)
+        let package = USDSceneEncoder(encoding: .usdz, geometryOnly: geometryOnly, cameraAspectRatio: cameraAspectRatio, approximating: approximating)
         return ["usda": text.encodeScene, "usd": text.encodeScene, "usdz": package.encodeScene]
+    }
+
+    /// Per-conversion registrations that write a `.usda` or `.usd` layer's textures beside it, in `directory`.
+    public func fileSetEncoders(textureDirectory directory: String) -> [String: SceneAssetConverter.FileSetEncoder] {
+        let text = USDSceneEncoder(encoding: .usda, geometryOnly: geometryOnly, cameraAspectRatio: cameraAspectRatio,
+                                   approximating: approximating, textureDirectory: directory)
+        return ["usda": text.encodeFiles, "usd": text.encodeFiles]
     }
 }
 
@@ -51,9 +79,14 @@ private struct USDSceneWriter {
     let geometryOnly: Bool
     let packagesTextures: Bool
     let cameraAspectRatio: Float?
+    let approximating: Bool
+    let textureDirectory: String
     var lines: [String] = []
     var textures: [USDZArchive.Entry] = []
     var imagePaths: [ImageBuffer: String] = [:]
+
+    /// Children every node prim may have, which node and mesh names can't take.
+    let reservedNames: Set<String> = ["Camera", "Light"]
 
     mutating func line(_ text: String, depth: Int) { lines.append(String(repeating: "    ", count: depth) + text) }
 
@@ -89,10 +122,9 @@ private struct USDSceneWriter {
             line("}", depth: depth + 1)
         }
         if !geometryOnly, let light = node.light {
-            let point = light.kind == .omni
-            let attributes = try USDDistantLight.attributes(light, point: point)
-            line("def \(point ? "SphereLight" : "DistantLight") \"Light\" (", depth: depth + 1)
-            line("apiSchemas = [\"ShadowAPI\"]", depth: depth + 2)
+            let (type, schemas, attributes) = try USDDistantLight.prim(light, approximating: approximating)
+            line("def \(type) \"Light\" (", depth: depth + 1)
+            if !schemas.isEmpty { line("apiSchemas = [\(schemas.map { "\"" + $0 + "\"" }.joined(separator: ", "))]", depth: depth + 2) }
             if let name = light.name { line("displayName = \(try quoted(name))", depth: depth + 2) }
             line(")", depth: depth + 1)
             line("{", depth: depth + 1)
@@ -100,9 +132,20 @@ private struct USDSceneWriter {
             line("}", depth: depth + 1)
         }
         if let geometry = node.geometry { try mesh(geometry, parentPath: path, depth: depth + 1, opacity: opacity) }
+        // Children take their names where those are identifiers no sibling (or the node's own camera, light or mesh)
+        // has, as RealityKit names entities after prims; others, stable `Node_N` names.
+        var used = reservedNames.union(["Mesh"])
+        if let geometry = node.geometry { used.formUnion(([geometry.name] + geometry.mesh.submeshes.map(\.name)).compactMap { $0 }) }
+        let names = node.children.map(\.name)
         for (index, child) in node.children.enumerated() {
-            // Stable IDs avoid collisions with arbitrary Unicode/user-supplied names and generated meshes.
-            try self.node(child, identifier: "Node_\(index)", parentPath: path, depth: depth + 1, opacity: opacity)
+            var identifier = "Node_\(index)"
+            if let name = child.name, USDALexer.isIdentifier(name), names.filter({ $0 == name }).count == 1, !used.contains(name) {
+                identifier = name
+            } else {
+                while used.contains(identifier) || names.contains(identifier) { identifier += "_" }
+            }
+            used.insert(identifier)
+            try self.node(child, identifier: identifier, parentPath: path, depth: depth + 1, opacity: opacity)
         }
         line("}", depth: depth)
     }
@@ -136,6 +179,7 @@ private struct USDSceneWriter {
         let positions = mesh.positions
         let count = mesh.indices?.count ?? mesh.vertexCount
         // Match renderer behavior: no submeshes means no draw calls.
+        var parts: [MeshPart] = []
         for (submeshIndex, submesh) in mesh.submeshes.enumerated() {
             guard submesh.range.lowerBound >= 0, submesh.range.upperBound <= count, submesh.materialIndex >= 0 else {
                 throw USDRead.invalid("Invalid USD submesh range or material index")
@@ -150,10 +194,16 @@ private struct USDSceneWriter {
             for i in submesh.range {
                 guard (0..<mesh.vertexCount).contains(mesh.vertex(at: i)) else { throw USDRead.invalid("USD mesh index out of range") }
             }
-            let material = geometry.material(forSubmesh: submeshIndex).descriptor
-            var comparable = material
-            comparable.name = nil
-            comparable.isDoubleSided = false
+            var material = geometry.material(forSubmesh: submeshIndex).descriptor
+            if approximating, mesh.stream(.textureCoordinate(0)) == nil {
+                // Without UV0 a texture can't be placed: keep the material's constants alone.
+                for keyPath in [\MaterialDescriptor.diffuse, \.emission, \.metalness, \.roughness, \.normal, \.ambientOcclusion] {
+                    if case .texture = material[keyPath: keyPath].contents {
+                        material[keyPath: keyPath].contents = keyPath == \MaterialDescriptor.normal || keyPath == \MaterialDescriptor.ambientOcclusion
+                            ? MaterialProperty().contents : .color(SIMD4(repeating: 1))
+                    }
+                }
+            }
             var constants = material
             var texture: USDTextureExport?
             if !geometryOnly, case .texture = material.diffuse.contents {
@@ -218,8 +268,9 @@ private struct USDSceneWriter {
                 occlusionTexture = try USDTextureExport(property)
                 constants.ambientOcclusion = MaterialProperty()
             }
-            let preview = !geometryOnly && (comparable != .default || opacity < 1) ? try USDPreviewMaterial(constants, nodeOpacity: opacity) : nil
-            let materialPath = parentPath + "/Mesh_\(submeshIndex)/Material"
+            // Every mesh gets a material, the default one too: SceneKit draws it white, where USD leaves an unbound
+            // mesh to the renderer's fallback.
+            let preview = !geometryOnly ? try USDPreviewMaterial(constants, nodeOpacity: opacity) : nil
             var faces: [SIMD3<Int>] = []
             for triangle in mesh.triangles(in: submesh) {
                 if triangle.x == triangle.y || triangle.y == triangle.z || triangle.z == triangle.x { continue }
@@ -229,103 +280,190 @@ private struct USDSceneWriter {
                 faces.append(triangle)
             }
             if faces.isEmpty { continue }
-            line("def Mesh \"Mesh_\(submeshIndex)\" (", depth: depth)
-            if let name = submesh.name ?? geometry.name { line("displayName = \(try quoted(name))", depth: depth + 1) }
-            if preview != nil { line("apiSchemas = [\"MaterialBindingAPI\"]", depth: depth + 1) }
-            line(")", depth: depth)
-            line("{", depth: depth)
-            let indent = depth + 1
-            line("uniform token subdivisionScheme = \"none\"", depth: indent)
-            line("uniform token orientation = \"rightHanded\"", depth: indent)
-            line("bool doubleSided = \(material.isDoubleSided ? "true" : "false")", depth: indent)
-            line("point3f[] points = [\(positions.map { tuple([$0.x, $0.y, $0.z]) }.joined(separator: ", "))]", depth: indent)
-            line("int[] faceVertexCounts = [\(Array(repeating: "3", count: faces.count).joined(separator: ", "))]", depth: indent)
-            line("int[] faceVertexIndices = [\(faces.flatMap { [String($0.x), String($0.y), String($0.z)] }.joined(separator: ", "))]", depth: indent)
-            if let normals = mesh.stream(.normal) {
-                let values = stride(from: 0, to: normals.data.count, by: 3).map { tuple(Array(normals.data[$0..<$0+3])) }
-                line("normal3f[] normals = [\(values.joined(separator: ", "))] (interpolation = \"vertex\")", depth: indent)
+            // Submeshes with the same material share one subset and material, as SceneKit's elements do.
+            if let index = parts.firstIndex(where: { $0.material == material }) {
+                parts[index].faces += faces
+                continue
             }
-            if let uv = mesh.stream(.textureCoordinate(0)) {
-                let values = stride(from: 0, to: uv.data.count, by: 2).map { tuple([uv.data[$0], 1 - uv.data[$0+1]]) }
-                line("texCoord2f[] primvars:st = [\(values.joined(separator: ", "))] (interpolation = \"vertex\")", depth: indent)
+            parts.append(MeshPart(faces: faces, material: material, preview: preview, texture: texture, emissionTexture: emissionTexture,
+                                  packedTexture: packedTexture, normalTexture: normalTexture, occlusionTexture: occlusionTexture,
+                                  normalStrength: normalStrength, occlusionStrength: occlusionStrength, name: submesh.name))
+        }
+        guard !parts.isEmpty else { return }
+        // A single-material mesh takes its submesh's name, else the geometry's; subsets take their submeshes'.
+        let sourceName = parts.count == 1 ? parts[0].name ?? geometry.name : geometry.name
+        let meshName = sourceName.flatMap { USDALexer.isIdentifier($0) && !reservedNames.contains($0) ? $0 : nil } ?? "Mesh"
+        // `doubleSided` belongs to a whole USD mesh: materials that disagree on it get a mesh each.
+        let groups = [parts.filter { !$0.material.isDoubleSided }, parts.filter { $0.material.isDoubleSided }].filter { !$0.isEmpty }
+        for (index, group) in groups.enumerated() {
+            try writeMesh(group, mesh: mesh, name: index == 0 ? meshName : meshName + "_\(index)",
+                          displayName: index == 0 ? sourceName : nil, parentPath: parentPath, depth: depth)
+        }
+    }
+
+    /// One USD mesh of a geometry's parts: the vertices their faces use, identical ones welded, and a subset per
+    /// part when there are several.
+    private mutating func writeMesh(_ parts: [MeshPart], mesh: MeshBuffer, name meshName: String, displayName sourceName: String?,
+                                    parentPath: String, depth: Int) throws(SceneFormatError) {
+        let positions = mesh.positions
+        let normals = mesh.stream(.normal), uvs = mesh.stream(.textureCoordinate(0))
+        var remap: [Int: Int] = [:], welded: [[UInt32]: Int] = [:], vertices: [Int] = []
+        for part in parts {
+            for face in part.faces {
+                for vertex in [face.x, face.y, face.z] where remap[vertex] == nil {
+                    var key = [positions[vertex].x, positions[vertex].y, positions[vertex].z].map(\.bitPattern)
+                    if let normals { key += normals.data[vertex * 3..<vertex * 3 + 3].map(\.bitPattern) }
+                    if let uvs { key += uvs.data[vertex * 2..<vertex * 2 + 2].map(\.bitPattern) }
+                    if let existing = welded[key] { remap[vertex] = existing; continue }
+                    welded[key] = vertices.count
+                    remap[vertex] = vertices.count
+                    vertices.append(vertex)
+                }
             }
-            if let preview {
-                line("rel material:binding = <\(materialPath)>", depth: indent)
-                line("def Material \"Material\" (", depth: indent)
-                if let name = material.name { line("displayName = \(try quoted(name))", depth: indent + 1) }
+        }
+        let meshPath = parentPath + "/" + meshName
+        let materialPaths = parts.indices.map { meshPath + (parts.count == 1 ? "/Material" : "/Material_\($0)") }
+        line("def Mesh \"\(meshName)\" (", depth: depth)
+        if let name = sourceName, name != meshName { line("displayName = \(try quoted(name))", depth: depth + 1) }
+        if parts.count == 1, parts[0].preview != nil { line("apiSchemas = [\"MaterialBindingAPI\"]", depth: depth + 1) }
+        line(")", depth: depth)
+        line("{", depth: depth)
+        let indent = depth + 1
+        line("uniform token subdivisionScheme = \"none\"", depth: indent)
+        line("uniform token orientation = \"rightHanded\"", depth: indent)
+        line("bool doubleSided = \(parts[0].material.isDoubleSided ? "true" : "false")", depth: indent)
+        line("point3f[] points = [\(vertices.map { tuple([positions[$0].x, positions[$0].y, positions[$0].z]) }.joined(separator: ", "))]", depth: indent)
+        let faceCount = parts.reduce(0) { $0 + $1.faces.count }
+        line("int[] faceVertexCounts = [\(Array(repeating: "3", count: faceCount).joined(separator: ", "))]", depth: indent)
+        let indices = parts.flatMap { $0.faces.flatMap { [remap[$0.x]!, remap[$0.y]!, remap[$0.z]!] } }
+        line("int[] faceVertexIndices = [\(indices.map(String.init).joined(separator: ", "))]", depth: indent)
+        if let normals {
+            let values = vertices.map { tuple(Array(normals.data[$0 * 3..<$0 * 3 + 3])) }
+            line("normal3f[] normals = [\(values.joined(separator: ", "))] (interpolation = \"vertex\")", depth: indent)
+        }
+        if let uvs {
+            let values = vertices.map { tuple([uvs.data[$0 * 2], 1 - uvs.data[$0 * 2 + 1]]) }
+            line("texCoord2f[] primvars:st = [\(values.joined(separator: ", "))] (interpolation = \"vertex\")", depth: indent)
+        }
+        if parts.count == 1 {
+            if parts[0].preview != nil { line("rel material:binding = <\(materialPaths[0])>", depth: indent) }
+        } else {
+            line("uniform token subsetFamily:materialBind:familyType = \"partition\"", depth: indent)
+            var start = 0
+            var subsetNames = Set<String>()
+            for (index, part) in parts.enumerated() {
+                var subsetName = "Subset_\(index)"
+                if let name = part.name, USDALexer.isIdentifier(name), !name.hasPrefix("Material_"), name != "Material",
+                   !subsetNames.contains(name), parts.filter({ $0.name == name }).count == 1 { subsetName = name }
+                subsetNames.insert(subsetName)
+                line("def GeomSubset \"\(subsetName)\" (", depth: indent)
+                if part.preview != nil { line("apiSchemas = [\"MaterialBindingAPI\"]", depth: indent + 1) }
                 line(")", depth: indent)
                 line("{", depth: indent)
-                line("token outputs:surface.connect = <\(materialPath)/Shader.outputs:surface>", depth: indent + 1)
-                line("def Shader \"Shader\"", depth: indent + 1)
-                line("{", depth: indent + 1)
-                let shaderDepth = indent + 2
-                line("uniform token info:id = \"UsdPreviewSurface\"", depth: shaderDepth)
-                if texture != nil, material.lightingModel != .unlit {
-                    line("color3f inputs:diffuseColor.connect = <\(materialPath)/DiffuseTexture.outputs:rgb>", depth: shaderDepth)
-                } else {
-                    line("color3f inputs:diffuseColor = \(tuple([preview.diffuse.x, preview.diffuse.y, preview.diffuse.z]))", depth: shaderDepth)
-                }
-                if texture != nil, material.lightingModel == .unlit {
-                    line("color3f inputs:emissiveColor.connect = <\(materialPath)/DiffuseTexture.outputs:rgb>", depth: shaderDepth)
-                } else if emissionTexture != nil {
-                    line("color3f inputs:emissiveColor.connect = <\(materialPath)/EmissionTexture.outputs:rgb>", depth: shaderDepth)
-                } else {
-                    line("color3f inputs:emissiveColor = \(tuple([preview.emission.x, preview.emission.y, preview.emission.z]))", depth: shaderDepth)
-                }
-                if packedTexture != nil {
-                    line("float inputs:metallic.connect = <\(materialPath)/MetallicRoughnessTexture.outputs:b>", depth: shaderDepth)
-                    line("float inputs:roughness.connect = <\(materialPath)/MetallicRoughnessTexture.outputs:g>", depth: shaderDepth)
-                } else {
-                    line("float inputs:metallic = \(preview.metallic)", depth: shaderDepth)
-                    line("float inputs:roughness = \(preview.roughness)", depth: shaderDepth)
-                }
-                if texture != nil, material.alphaMode != .opaque {
-                    line("float inputs:opacity.connect = <\(materialPath)/DiffuseTexture.outputs:a>", depth: shaderDepth)
-                } else {
-                    line("float inputs:opacity = \(preview.opacity)", depth: shaderDepth)
-                }
-                line("float inputs:opacityThreshold = \(preview.opacityThreshold)", depth: shaderDepth)
-                if normalTexture != nil {
-                    line("normal3f inputs:normal.connect = <\(materialPath)/NormalTexture.outputs:rgb>", depth: shaderDepth)
-                }
-                if occlusionTexture != nil {
-                    line("float inputs:occlusion.connect = <\(materialPath)/OcclusionTexture.outputs:r>", depth: shaderDepth)
-                }
-                if material.lightingModel == .unlit { line("float inputs:ior = 1", depth: shaderDepth) }
-                line("token outputs:surface", depth: shaderDepth)
-                line("}", depth: indent + 1)
-                if let texture {
-                    let color = material.lightingModel == .unlit ? preview.emission : preview.diffuse
-                    try textureShaders(texture, name: "DiffuseTexture", scale: [color.x, color.y, color.z, preview.opacity],
-                                       writeUVReader: true, materialPath: materialPath, depth: indent + 1)
-                }
-                if let emissionTexture {
-                    try textureShaders(emissionTexture, name: "EmissionTexture", scale: [preview.emission.x, preview.emission.y, preview.emission.z, 1],
-                                       writeUVReader: texture == nil, materialPath: materialPath, depth: indent + 1)
-                }
-                if let packedTexture {
-                    try textureShaders(packedTexture, name: "MetallicRoughnessTexture", scale: [1, preview.roughness, preview.metallic, 1],
-                                       writeUVReader: texture == nil && emissionTexture == nil, materialPath: materialPath,
-                                       depth: indent + 1, colorSpace: "raw")
-                }
-                if let normalTexture {
-                    // Standard signed decoding: USD, glTF and the engine share +Y toward the image top.
-                    try textureShaders(normalTexture, name: "NormalTexture", scale: [2 * normalStrength, 2 * normalStrength, 2, 1],
-                                       writeUVReader: texture == nil && emissionTexture == nil && packedTexture == nil,
-                                       materialPath: materialPath, depth: indent + 1, colorSpace: "raw",
-                                       bias: [-normalStrength, -normalStrength, -1, 0])
-                }
-                if let occlusionTexture {
-                    // Match mix(1, red, strength) without altering shared ORM image pixels.
-                    try textureShaders(occlusionTexture, name: "OcclusionTexture", scale: [occlusionStrength, 1, 1, 1],
-                                       writeUVReader: texture == nil && emissionTexture == nil && packedTexture == nil && normalTexture == nil,
-                                       materialPath: materialPath, depth: indent + 1, colorSpace: "raw",
-                                       bias: [1 - occlusionStrength, 0, 0, 0])
-                }
+                line("uniform token elementType = \"face\"", depth: indent + 1)
+                line("uniform token familyName = \"materialBind\"", depth: indent + 1)
+                line("int[] indices = [\((start..<start + part.faces.count).map(String.init).joined(separator: ", "))]", depth: indent + 1)
+                if part.preview != nil { line("rel material:binding = <\(materialPaths[index])>", depth: indent + 1) }
                 line("}", depth: indent)
+                start += part.faces.count
             }
-            line("}", depth: depth)
         }
+        for (index, part) in parts.enumerated() {
+            guard let preview = part.preview else { continue }
+            try writeMaterial(part, preview: preview, path: materialPaths[index], depth: indent)
+        }
+        line("}", depth: depth)
+    }
+
+    /// A submesh's triangles and its Preview Surface material, with the textures it samples.
+    private struct MeshPart {
+        var faces: [SIMD3<Int>]
+        let material: MaterialDescriptor
+        let preview: USDPreviewMaterial?
+        let texture, emissionTexture, packedTexture, normalTexture, occlusionTexture: USDTextureExport?
+        let normalStrength, occlusionStrength: Float
+        /// The first merged submesh's name.
+        let name: String?
+    }
+
+    private mutating func writeMaterial(_ part: MeshPart, preview: USDPreviewMaterial, path materialPath: String, depth indent: Int) throws(SceneFormatError) {
+        let material = part.material
+        let (texture, emissionTexture, packedTexture, normalTexture, occlusionTexture) =
+            (part.texture, part.emissionTexture, part.packedTexture, part.normalTexture, part.occlusionTexture)
+        let (normalStrength, occlusionStrength) = (part.normalStrength, part.occlusionStrength)
+        let name = String(materialPath.split(separator: "/").last!)
+        line("def Material \"\(name)\" (", depth: indent)
+        if let name = material.name { line("displayName = \(try quoted(name))", depth: indent + 1) }
+        line(")", depth: indent)
+        line("{", depth: indent)
+        line("token outputs:surface.connect = <\(materialPath)/Shader.outputs:surface>", depth: indent + 1)
+        line("def Shader \"Shader\"", depth: indent + 1)
+        line("{", depth: indent + 1)
+        let shaderDepth = indent + 2
+        line("uniform token info:id = \"UsdPreviewSurface\"", depth: shaderDepth)
+        if texture != nil, material.lightingModel != .unlit {
+            line("color3f inputs:diffuseColor.connect = <\(materialPath)/DiffuseTexture.outputs:rgb>", depth: shaderDepth)
+        } else {
+            line("color3f inputs:diffuseColor = \(tuple([preview.diffuse.x, preview.diffuse.y, preview.diffuse.z]))", depth: shaderDepth)
+        }
+        if texture != nil, material.lightingModel == .unlit {
+            line("color3f inputs:emissiveColor.connect = <\(materialPath)/DiffuseTexture.outputs:rgb>", depth: shaderDepth)
+        } else if emissionTexture != nil {
+            line("color3f inputs:emissiveColor.connect = <\(materialPath)/EmissionTexture.outputs:rgb>", depth: shaderDepth)
+        } else {
+            line("color3f inputs:emissiveColor = \(tuple([preview.emission.x, preview.emission.y, preview.emission.z]))", depth: shaderDepth)
+        }
+        if packedTexture != nil {
+            line("float inputs:metallic.connect = <\(materialPath)/MetallicRoughnessTexture.outputs:b>", depth: shaderDepth)
+            line("float inputs:roughness.connect = <\(materialPath)/MetallicRoughnessTexture.outputs:g>", depth: shaderDepth)
+        } else {
+            line("float inputs:metallic = \(preview.metallic)", depth: shaderDepth)
+            line("float inputs:roughness = \(preview.roughness)", depth: shaderDepth)
+        }
+        if texture != nil, material.alphaMode != .opaque {
+            line("float inputs:opacity.connect = <\(materialPath)/DiffuseTexture.outputs:a>", depth: shaderDepth)
+        } else {
+            line("float inputs:opacity = \(preview.opacity)", depth: shaderDepth)
+        }
+        line("float inputs:opacityThreshold = \(preview.opacityThreshold)", depth: shaderDepth)
+        if normalTexture != nil {
+            line("normal3f inputs:normal.connect = <\(materialPath)/NormalTexture.outputs:rgb>", depth: shaderDepth)
+        }
+        if occlusionTexture != nil {
+            line("float inputs:occlusion.connect = <\(materialPath)/OcclusionTexture.outputs:r>", depth: shaderDepth)
+        }
+        if material.lightingModel == .unlit { line("float inputs:ior = 1", depth: shaderDepth) }
+        line("token outputs:surface", depth: shaderDepth)
+        line("}", depth: indent + 1)
+        if let texture {
+            let color = material.lightingModel == .unlit ? preview.emission : preview.diffuse
+            try textureShaders(texture, name: "DiffuseTexture", scale: [color.x, color.y, color.z, preview.opacity],
+                               writeUVReader: true, materialPath: materialPath, depth: indent + 1)
+        }
+        if let emissionTexture {
+            try textureShaders(emissionTexture, name: "EmissionTexture", scale: [preview.emission.x, preview.emission.y, preview.emission.z, 1],
+                               writeUVReader: texture == nil, materialPath: materialPath, depth: indent + 1)
+        }
+        if let packedTexture {
+            try textureShaders(packedTexture, name: "MetallicRoughnessTexture", scale: [1, preview.roughness, preview.metallic, 1],
+                               writeUVReader: texture == nil && emissionTexture == nil, materialPath: materialPath,
+                               depth: indent + 1, colorSpace: "raw")
+        }
+        if let normalTexture {
+            // Standard signed decoding: USD, glTF and the engine share +Y toward the image top.
+            try textureShaders(normalTexture, name: "NormalTexture", scale: [2 * normalStrength, 2 * normalStrength, 2, 1],
+                               writeUVReader: texture == nil && emissionTexture == nil && packedTexture == nil,
+                               materialPath: materialPath, depth: indent + 1, colorSpace: "raw",
+                               bias: [-normalStrength, -normalStrength, -1, 0])
+        }
+        if let occlusionTexture {
+            // Match mix(1, red, strength) without altering shared ORM image pixels.
+            try textureShaders(occlusionTexture, name: "OcclusionTexture", scale: [occlusionStrength, 1, 1, 1],
+                               writeUVReader: texture == nil && emissionTexture == nil && packedTexture == nil && normalTexture == nil,
+                               materialPath: materialPath, depth: indent + 1, colorSpace: "raw",
+                               bias: [1 - occlusionStrength, 0, 0, 0])
+        }
+        line("}", depth: indent)
     }
 
     private mutating func textureShaders(_ texture: USDTextureExport, name: String, scale: [Float],
@@ -333,7 +471,7 @@ private struct USDSceneWriter {
         let path: String
         if let existing = imagePaths[texture.image] { path = existing }
         else {
-            path = "textures/diffuse_\(textures.count).png"
+            path = textureDirectory + "/diffuse_\(textures.count).png"
             let bytes = try PNGEncoder.encode(texture.image)
             textures.append(.init(path: path, data: bytes))
             imagePaths[texture.image] = path
