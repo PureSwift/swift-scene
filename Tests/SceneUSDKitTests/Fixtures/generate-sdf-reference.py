@@ -5,7 +5,7 @@ repository root:
 
     python3 Tests/SceneUSDKitTests/Fixtures/generate-sdf-reference.py
 
-For each USDA or Crate file listed below, and each Crate file SceneUSDKit wrote from them (by path from the repository root), writes to `sdf-reference.json` every spec
+For each USDA, Crate or USDZ file listed below, and each Crate file SceneUSDKit wrote from them (by path from the repository root), writes to `sdf-reference.json` every spec
 `Sdf.Layer.Traverse` visits, in order, with its spec type and its fields (its info keys, and the lists of its children),
 each field's value in the canonical text `canon` gives, which the Swift test reproduces from SceneUSDKit's values.
 """
@@ -40,6 +40,10 @@ FILES = [
     "Tests/SceneUSDTests/Fixtures/variant-root.usdc",
     "Tests/SceneUSDTests/Fixtures/compose-model.usdc",
     "Tests/SceneUSDTests/Fixtures/compose-over.usdc",
+    # USDZ: a package's layer is its first file, USDA in reference.usdz; package.usdz is variants-values.usdc packaged
+    # by OpenUSD's UsdUtils.CreateNewUsdzPackage.
+    "Tests/SceneUSDTests/Fixtures/reference.usdz",
+    "Tests/SceneUSDKitTests/Fixtures/sdf/package.usdz",
 ]
 # The Crate files SceneUSDKit writes from those (`SdfReadingTests.writesCrate`, with SCENE_USDKIT_WRITE_CRATE set), so
 # its tests check OpenUSD reads them as SceneUSDKit does.
