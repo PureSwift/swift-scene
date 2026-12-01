@@ -12,12 +12,13 @@ import Testing
     /// Observations not compared yet, by scenario, as key prefixes with the reason.
     static let pending: [String: [(prefix: String, reason: String)]] = [
         "layers": [
-            ("files.", "Reading and saving layer files is the rest of Phase 2"),
-            ("authoring.export", "Writing layer files is the rest of Phase 2"),
-            ("authoring.reopened", "Writing layer files is the rest of Phase 2"),
+            // Apple's USDKit on macOS 27.0.1 can't read the layer it exports (its value type registry fails).
+            ("authoring.export", "Apple's USDKit can't reopen its export on macOS 27.0.1"),
+            ("authoring.reopened", "Apple's USDKit can't reopen its export on macOS 27.0.1"),
             // Apple's USDKit on macOS 27.0.1 can't parse USDA with typed values (its value type registry fails), so
             // these record its failure; OpenUSD's Python API is the reference for reading.
             ("import.", "Apple's USDKit can't parse USDA on macOS 27.0.1"),
+            ("specs.", "Apple's USDKit can't parse USDA on macOS 27.0.1"),
         ],
     ]
 
