@@ -301,6 +301,11 @@ public struct USDSceneDecoder: SceneAssetDecoder {
                     for face in faces { assignment[face] = index }
                     faceMaterials = assignment
                 }
+                // Subsets that cover every face leave the mesh's own material unused.
+                if let assignment = faceMaterials, !assignment.contains(0) {
+                    descriptors.removeFirst()
+                    faceMaterials = assignment.map { $0 - 1 }
+                }
             }
             let points = prim.typeName == "Mesh" ? try Self.pointSamples(prim) : []
             let built = try USDMesh.build(geometryPrim, points: points.first.map { _ in USDSceneRuntime.sample(points, at: animation.startTimeCode) },
