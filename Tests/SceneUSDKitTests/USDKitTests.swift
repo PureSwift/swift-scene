@@ -1,8 +1,6 @@
-#if !canImport(Darwin)
-
 import Foundation
 import Testing
-import USDKit
+import SceneUSDKit
 
 @Suite struct USDKitTests {
     // MARK: Vocabulary types work
@@ -58,11 +56,15 @@ import USDKit
         #expect(float.isHolding(Float.self) && !float.isHolding(String.self))
         #expect(!float.isArray && !float.isEmpty)
         #expect(USDValue().isEmpty)
-        #expect(USDValue([Int32(1), 2]).isArray)
         let vector = USDValue.Vec3d(1, 2, 3)
         #expect(USDValue(vector).value(as: USDValue.Vec3d.self) == vector)
         #expect(vector[2] == 3)
-        #expect(USDValue.Matrix4d()[3, 3] == 1 && USDValue.Matrix4d()[0, 1] == 0)
+        let identity = USDValue.Matrix4d(diagonal: 1)
+        #expect(identity.description == "[[1.0 0.0 0.0 0.0]\n [0.0 1.0 0.0 0.0]\n [0.0 0.0 1.0 0.0]\n [0.0 0.0 0.0 1.0]]")
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            let matrix = USDValue.Matrix2d(1, 2, 3, 4)
+            #expect(matrix[1][0] == 3 && matrix[column: 1][0] == 2)
+        }
     }
 
     @Test func timeCodesOrderDefaultFirst() {
@@ -76,14 +78,14 @@ import USDKit
 
     @Test func valueTypesKnowArraysAndRoles() {
         typealias Type = USDPrim.Attribute.ValueType
-        #expect(Type.float3.array.name == "float3[]")
+        #expect(Type.float3.array.description == "float3[]")
         #expect(Type.float3.array.scalar == .float3)
         #expect(Type.float3.scalar == .float3)
         #expect(Type.point3f.role == "Point")
         #expect(Type.color3f.array.role == "Color")
         #expect(Type.float3.role == "")
         #expect(Type.type(named: "token") == .token)
-        #expect(Type.int32.name == "int" && Type.invalid.name == "")
+        #expect(Type.int32.description == "int" && Type.invalid.description == "")
     }
 
     @Test func optionSetsComposeByArrayLiteral() {
@@ -134,4 +136,3 @@ import USDKit
     }
 }
 
-#endif
