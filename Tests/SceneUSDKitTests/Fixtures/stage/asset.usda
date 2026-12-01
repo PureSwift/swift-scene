@@ -1,0 +1,38 @@
+#usda 1.0
+(
+    defaultPrim = "Asset"
+)
+
+def Xform "Asset" (
+    kind = "component"
+    inherits = </_AssetClass>
+    variants = {
+        string size = "small"
+    }
+    prepend variantSets = "size"
+)
+{
+    def Mesh "Body"
+    {
+    }
+
+    variantSet "size" = {
+        "large" {
+            def Cube "Extra"
+            {
+            }
+        }
+        "small" {
+            def Sphere "Tiny"
+            {
+            }
+        }
+    }
+}
+
+class "_AssetClass"
+{
+    def Scope "FromClass"
+    {
+    }
+}
