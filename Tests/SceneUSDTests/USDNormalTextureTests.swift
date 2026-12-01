@@ -32,7 +32,7 @@ import SceneUSD
         let bytes = try encoder.encodeScene(source)
         let archive = try USDZArchive(bytes)
         let stage = try USDStage(archive: archive)
-        let base = "/Scene/Root/Node_0/Mesh_0/Material"
+        let base = "/Scene/Root/Node_0/Mesh/Material"
         #expect(stage.prim(at: base + "/Shader")?[property: "inputs:normal.connect"]?.value == .path(base + "/NormalTexture.outputs:rgb"))
         let texture = try #require(stage.prim(at: base + "/NormalTexture"))
         #expect(texture[property: "inputs:sourceColorSpace"]?.value == .string("raw"))
