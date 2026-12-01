@@ -87,7 +87,21 @@ jobs:
       - name: Check Foundation-free modules
         run: Tools/check-foundation-free.sh SceneCore SceneGraph SceneReality SceneFormats SceneUSD USDKit SceneModel SceneModelGraph BinaryParsing PNG JPEG
 
+      # The USD Working Group's sample assets, which USDSampleAssetTests checks against OpenUSD's reference.
+      - name: Cache USD sample assets
+        id: usd-wg
+        uses: actions/cache@v4
+        with:
+          path: ~/usd-wg-assets
+          key: usd-wg-assets-${{ hashFiles('Tools/fetch-usd-wg-assets.sh') }}
+
+      - name: Fetch USD sample assets
+        if: steps.usd-wg.outputs.cache-hit != 'true'
+        run: Tools/fetch-usd-wg-assets.sh "$HOME/usd-wg-assets"
+
       - name: Test
         run: |
           export PKG_CONFIG_PATH="$HOME/.local/box3d/lib/pkgconfig"
+          # Missing sample assets must fail the job, not skip their tests.
+          export USD_WG_ASSETS="$HOME/usd-wg-assets" SCENE_REQUIRE_USD_WG_ASSETS=1
           swift test --skip-build
