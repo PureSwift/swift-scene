@@ -1,0 +1,219 @@
+import Synchronization
+
+/// A layer's scene description as OpenUSD's `SdfData` holds it: specs at paths, each with its fields in the order they
+/// were first set. A prim's children and properties are fields too (`primChildren`, `properties`), as are a variant
+/// set's variants (`variantChildren`) and a prim's variant sets (`variantSetChildren`).
+final class SdfLayerData: @unchecked Sendable {
+    struct SpecData {
+        var type: USDLayer.SpecType
+        var fields: [(name: String, value: USDValue)] = []
+
+        func field(_ name: String) -> USDValue? { fields.first { $0.name == name }?.value }
+
+        mutating func set(_ name: String, _ value: USDValue) {
+            if let index = fields.firstIndex(where: { $0.name == name }) { fields[index].value = value }
+            else { fields.append((name, value)) }
+        }
+
+        @discardableResult
+        mutating func clear(_ name: String) -> Bool {
+            guard let index = fields.firstIndex(where: { $0.name == name }) else { return false }
+            fields.remove(at: index)
+            return true
+        }
+    }
+
+    let identifier: String
+    var displayName: String
+    let isAnonymous: Bool
+    /// The file the layer reads from and saves to.
+    var filePath: String?
+    var isDirty = false
+    var isMuted = false
+    var specs: [String: SpecData] = ["/": SpecData(type: .pseudoRoot)]
+
+    init(identifier: String, displayName: String, isAnonymous: Bool, filePath: String?) {
+        self.identifier = identifier
+        self.displayName = displayName
+        self.isAnonymous = isAnonymous
+        self.filePath = filePath
+    }
+
+    // MARK: Registry
+
+    private struct Weak { weak var layer: SdfLayerData? }
+    private static let registry = Mutex<[String: Weak]>([:])
+    private static let anonymousCount = Atomic<Int>(0)
+
+    static func find(_ identifier: String) -> SdfLayerData? {
+        registry.withLock { $0[identifier]?.layer }
+    }
+
+    static func register(_ layer: SdfLayerData) {
+        registry.withLock { $0[layer.identifier] = Weak(layer: layer) }
+    }
+
+    /// A new anonymous layer, `anon:0x…:<display name>`.
+    static func anonymous(displayName: String) -> SdfLayerData {
+        let number = anonymousCount.add(1, ordering: .relaxed).newValue
+        let layer = SdfLayerData(identifier: "anon:0x" + String(0x6000_0000_0000 + number * 0x40, radix: 16) + ":" + displayName,
+                                 displayName: displayName, isAnonymous: true, filePath: nil)
+        register(layer)
+        return layer
+    }
+
+    // MARK: Specs and fields
+
+    func spec(_ path: USDLayer.Path) -> SpecData? { specs[path.text] }
+
+    func field(_ path: USDLayer.Path, _ name: String) -> USDValue? { specs[path.text]?.field(name) }
+
+    func setField(_ path: USDLayer.Path, _ name: String, _ value: USDValue) {
+        guard specs[path.text] != nil else { return }
+        if value.isEmpty { clearField(path, name); return }
+        specs[path.text]!.set(name, value)
+        isDirty = true
+    }
+
+    @discardableResult
+    func clearField(_ path: USDLayer.Path, _ name: String) -> Bool {
+        guard specs[path.text]?.clear(name) == true else { return false }
+        isDirty = true
+        return true
+    }
+
+    /// The names a list field (`primChildren`, `properties` …) holds.
+    func names(_ path: USDLayer.Path, _ field: String) -> [USDToken] {
+        self.field(path, field)?.stored?.value.base as? [USDToken] ?? []
+    }
+
+    func setNames(_ path: USDLayer.Path, _ field: String, _ names: [USDToken]) {
+        if names.isEmpty { clearField(path, field) } else { setField(path, field, .tokens(names)) }
+    }
+
+    /// Creates a spec at `path`, listed by its parent in `listField`. False when one exists.
+    @discardableResult
+    func createSpec(_ path: USDLayer.Path, type: USDLayer.SpecType, listedIn listField: String?, parent: USDLayer.Path) -> Bool {
+        guard specs[path.text] == nil, specs[parent.text] != nil else { return false }
+        specs[path.text] = SpecData(type: type)
+        if let listField { setNames(parent, listField, names(parent, listField) + [path.specName]) }
+        isDirty = true
+        return true
+    }
+
+    /// Removes the spec at `path`, everything under it, and its entry in its parent's list.
+    func removeSpec(_ path: USDLayer.Path, listedIn listField: String?, parent: USDLayer.Path) {
+        let prefix = path.text
+        for key in specs.keys where key == prefix || key.hasPrefix(prefix + "/") || key.hasPrefix(prefix + ".") || key.hasPrefix(prefix + "{") {
+            specs[key] = nil
+        }
+        if let listField { setNames(parent, listField, names(parent, listField).filter { $0 != path.specName }) }
+        isDirty = true
+    }
+
+    /// Moves the spec at `from` and everything under it to `to`.
+    func moveSpec(from: USDLayer.Path, to: USDLayer.Path) {
+        let old = from.text, new = to.text
+        var moved: [String: SpecData] = [:]
+        for (key, spec) in specs where key == old || key.hasPrefix(old + "/") || key.hasPrefix(old + ".") || key.hasPrefix(old + "{") {
+            moved[new + key.dropFirst(old.count)] = spec
+            specs[key] = nil
+        }
+        specs.merge(moved) { _, new in new }
+        isDirty = true
+    }
+
+    /// Every spec's path under `path`, as OpenUSD's `SdfLayer::Traverse` visits them: a prim's properties (with their
+    /// targets and connections), its variant sets and their variants, its child prims, then the prim itself.
+    func traverse(_ path: USDLayer.Path, _ body: (USDLayer.Path) -> Void) {
+        guard let spec = specs[path.text] else { return }
+        switch spec.type {
+        case .prim, .pseudoRoot, .variant:
+            for name in names(path, "properties") { traverse(path.appendingProperty(name), body) }
+            for name in names(path, "variantSetChildren") { traverse(path.appendingVariantSet(name), body) }
+            for name in names(path, "primChildren") { traverse(path.appendingChild(name), body) }
+        case .variantSet:
+            for name in names(path, "variantChildren") { traverse(path.appendingVariant(name), body) }
+        default:
+            break
+        }
+        body(path)
+    }
+
+    /// Replaces the layer's contents with `other`'s.
+    func replaceContents(with other: SdfLayerData) {
+        specs = other.specs
+    }
+}
+
+extension USDValue {
+    /// A `std::vector<TfToken>`, as a spec's children lists are.
+    static func tokens(_ names: [USDToken]) -> USDValue {
+        USDValue(stored: _Stored(typeName: "__1::vector<TfToken, __1::allocator<TfToken>>", value: names))
+    }
+
+    /// A `std::vector<std::string>`, as a layer's sublayers are.
+    static func strings(_ strings: [String]) -> USDValue {
+        USDValue(stored: _Stored(typeName: "__1::vector<string, __1::allocator<string>>", value: strings))
+    }
+
+    /// A `std::vector<SdfLayerOffset>`, as a layer's sublayer offsets are.
+    static func offsets(_ offsets: [USDLayer.TimeOffset]) -> USDValue {
+        USDValue(stored: _Stored(typeName: "__1::vector<SdfLayerOffset, __1::allocator<SdfLayerOffset>>", value: offsets))
+    }
+
+    /// An `SdfTimeSampleMap`: values by time.
+    static func timeSamples(_ samples: [Double: USDValue]) -> USDValue {
+        USDValue(stored: _Stored(typeName: "__1::map<double, VtValue, __1::less<double>, __1::allocator<__1::pair<double const, VtValue>>>",
+                                 value: _TimeSamples(samples: samples)))
+    }
+
+    var timeSampleMap: [Double: USDValue]? { (stored?.value.base as? _TimeSamples)?.samples }
+    var stringList: [String]? { stored?.value.base as? [String] }
+    var offsetList: [USDLayer.TimeOffset]? { stored?.value.base as? [USDLayer.TimeOffset] }
+    var tokenList: [USDToken]? { stored?.value.base as? [USDToken] }
+}
+
+/// Time samples, kept by value.
+struct _TimeSamples: Hashable, @unchecked Sendable {
+    var samples: [Double: USDValue]
+
+    static func == (lhs: _TimeSamples, rhs: _TimeSamples) -> Bool { lhs.samples == rhs.samples }
+    func hash(into hasher: inout Hasher) { hasher.combine(samples.keys.sorted()) }
+}
+
+extension USDLayer.Path {
+    /// The last element's name: a prim's or property's name, or a variant set's or variant's.
+    var specName: USDToken {
+        if text.hasSuffix("}"), let open = text.lastIndex(of: "{") {
+            let selection = text[text.index(after: open)..<text.index(before: text.endIndex)]
+            let parts = selection.split(separator: "=", omittingEmptySubsequences: false)
+            return USDToken(String(parts.count == 2 && !parts[1].isEmpty ? parts[1] : parts[0]))
+        }
+        guard let separator = text.lastIndex(where: { $0 == "/" || $0 == "." }) else { return USDToken(text) }
+        return USDToken(String(text[text.index(after: separator)...]))
+    }
+
+    func appendingChild(_ name: USDToken) -> USDLayer.Path {
+        USDLayer.Path(unchecked: (text == "/" ? "" : text) + "/" + name.string)
+    }
+
+    func appendingProperty(_ name: USDToken) -> USDLayer.Path { USDLayer.Path(unchecked: text + "." + name.string) }
+
+    /// A variant set's spec path: `/Prim{set=}`.
+    func appendingVariantSet(_ name: USDToken) -> USDLayer.Path { USDLayer.Path(unchecked: text + "{" + name.string + "=}") }
+
+    /// A variant's spec path, from its set's: `/Prim{set=variant}`.
+    func appendingVariant(_ name: USDToken) -> USDLayer.Path {
+        USDLayer.Path(unchecked: String(text.dropLast(2)) + "=" + name.string + "}")
+    }
+
+    /// The path of the spec that lists this one: a property's or child's prim, a variant's set, a set's prim.
+    var owner: USDLayer.Path {
+        if text.hasSuffix("=}"), let open = text.lastIndex(of: "{") { return USDLayer.Path(unchecked: String(text[..<open])) }
+        if text.hasSuffix("}") { return USDLayer.Path(unchecked: String(text.dropLast().prefix { $0 != "=" }) + "=}") }
+        guard let separator = text.lastIndex(where: { $0 == "/" || $0 == "." || $0 == "}" }) else { return .absoluteRoot }
+        if text[separator] == "}" { return USDLayer.Path(unchecked: String(text[...separator])) }
+        return separator == text.startIndex ? .absoluteRoot : USDLayer.Path(unchecked: String(text[..<separator]))
+    }
+}
