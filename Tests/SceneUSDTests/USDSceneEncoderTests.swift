@@ -137,13 +137,14 @@ import SceneUSD
         for encoding in [USDSceneEncoder.Encoding.usda, .usdz] {
             let data = try USDSceneEncoder(encoding: encoding).encodeScene(scene)
             let stage = encoding == .usda ? try USDStage(usda: data) : try USDStage(archive: USDZArchive(data))
-            let path = "/Scene/Root/Node_0/Mesh_0"
-            #expect(stage.prim(at: path)?.metadata["apiSchemas"] == .array([.string("MaterialBindingAPI")]))
-            #expect(stage.prim(at: path)?[property: "material:binding"]?.value == .path(path + "/Material"))
-            let surface = try #require(stage.prim(at: path + "/Material"))
+            // Two materials: one mesh, bound per subset (the first named after its submesh).
+            let path = "/Scene/Root/Node_0/Mesh"
+            #expect(stage.prim(at: path + "/Surface")?.metadata["apiSchemas"] == .array([.string("MaterialBindingAPI")]))
+            #expect(stage.prim(at: path + "/Surface")?[property: "material:binding"]?.value == .path(path + "/Material_0"))
+            let surface = try #require(stage.prim(at: path + "/Material_0"))
             #expect(surface.metadata["displayName"] == .string("Copper \"surface\""))
-            #expect(surface[property: "outputs:surface.connect"]?.value == .path(path + "/Material/Shader.outputs:surface"))
-            let shader = try #require(stage.prim(at: path + "/Material/Shader"))
+            #expect(surface[property: "outputs:surface.connect"]?.value == .path(path + "/Material_0/Shader.outputs:surface"))
+            let shader = try #require(stage.prim(at: path + "/Material_0/Shader"))
             #expect(shader[property: "info:id"]?.value == .string("UsdPreviewSurface"))
             #expect(shader[property: "inputs:diffuseColor"]?.value == .tuple([.number("0.4"), .number("0.4"), .number("0.2")]))
             #expect(shader[property: "inputs:metallic"]?.value == .number("0.4"))
@@ -151,7 +152,7 @@ import SceneUSD
             #expect(shader[property: "inputs:opacity"]?.value == .number("0.25"))
             #expect(shader[property: "inputs:opacityThreshold"]?.value == .number("0.25"))
             #expect(shader[property: "inputs:emissiveColor"]?.value == .tuple([.number("1.0"), .number("0.5"), .number("0.0")]))
-            let second = try #require(stage.prim(at: "/Scene/Root/Node_0/Mesh_1/Material/Shader"))
+            let second = try #require(stage.prim(at: path + "/Material_1/Shader"))
             #expect(second[property: "inputs:roughness"]?.value == .number("1.0"))
             let restored = try USDSceneDecoder().decodeScene(data)
             let restoredMaterial = try #require(meshes(restored).first?.geometry?.materials.first?.descriptor)
@@ -161,7 +162,7 @@ import SceneUSD
             #expect(restoredMaterial.roughness.contents == .scalar(0.3))
             #expect(restoredMaterial.alphaMode == .mask(cutoff: 0.25))
             #expect(restoredMaterial.emission.color == SIMD4(1,0.5,0,1))
-            #expect(try meshes(USDSceneDecoder(geometryOnly: true).decodeScene(data)).count == 2)
+            #expect(try meshes(USDSceneDecoder(geometryOnly: true).decodeScene(data)).count == 1)
         }
         let stripped = try USDStage(usda: USDSceneEncoder(geometryOnly: true).encodeScene(scene))
         #expect(!stripped.traverse().contains { $0.typeName == "Material" })
@@ -175,7 +176,7 @@ import SceneUSD
             material.alphaMode = mode
             geometry.materials[0].descriptor = material
             let stage = try USDStage(usda: USDSceneEncoder().encodeScene(scene))
-            let shader = try #require(stage.prim(at: "/Scene/Root/Node_0/Mesh_0/Material/Shader"))
+            let shader = try #require(stage.prim(at: "/Scene/Root/Node_0/Surface/Material/Shader"))
             #expect(shader[property: "inputs:ior"]?.value == .number("1"))
             #expect(shader[property: "inputs:diffuseColor"]?.value == .tuple(Array(repeating: .number("0.0"), count: 3)))
             #expect(shader[property: "inputs:emissiveColor"]?.value == .tuple([.number("0.25"), .number("0.5"), .number("1.0")]))
