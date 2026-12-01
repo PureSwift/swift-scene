@@ -97,17 +97,16 @@ import SceneUSDKit
         #expect(export.prefersSmallMeshFiles && export.textureQuality == .medium)
     }
 
-    // MARK: Everything else is a stub
+    // MARK: Errors
 
-    @Test func openingAndAuthoringThrowUnimplemented() throws {
-        let url = URL(fileURLWithPath: "/tmp/none.usda")
+    @Test func missingFilesAndThePseudoRootThrow() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("USDKitTests-\(UUID())-none.usda")
         #expect(throws: USDLayerError.self) { try USDStage.open(url) }
         #expect(try USDStage(string: "#usda 1.0\ndef \"A\"\n{\n}\n").prim(at: "/A").isValid)
-        #expect(throws: USDLayerError.self) { try USDLayer.open("/tmp/none.usda") }
+        #expect(throws: USDLayerError.self) { try USDLayer.open(url.path) }
         let stage = USDStage(displayName: "Memory")
-        #expect(throws: USDKitError.self) { try stage.save() }
-        #expect(throws: USDKitError.self) { try stage.exportFlattened(to: url) }
-        #expect(throws: USDKitError.self) { try stage.exportPackage(options: []) }
+        // An anonymous layer has no file to save to, so saving leaves it.
+        try stage.save()
         #expect(throws: USDLayerError.self) { try stage.pseudoRoot.references.clear() }
         #expect(throws: USDLayerError.self) { try stage.pseudoRoot.variantSets.add("look") }
     }
