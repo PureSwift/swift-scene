@@ -141,6 +141,12 @@ final class UsdStageData: @unchecked Sendable {
         return result
     }
 
+    /// Every layer the stage uses, once every prim (and every prim it inherits from or references) is composed.
+    var allUsedLayers: [SdfLayerData] {
+        _ = descendants(of: "/") { _ in true }
+        return usedLayers
+    }
+
     func setMuted(_ identifier: String, _ muted: Bool) {
         state.withLock {
             if muted { $0.muted.insert(identifier) } else { $0.muted.remove(identifier) }
@@ -207,7 +213,7 @@ final class UsdStageData: @unchecked Sendable {
     // MARK: Prims
 
     /// The composer for the stage's layers.
-    private var composer: UsdComposer {
+    var composer: UsdComposer {
         let root = rootStack
         return UsdComposer(rootStack: root, rootIdentifier: root.first?.layer.identifier ?? "", loadsPayloads: loadRule == .all) { [self] asset, layer in
             guard let target = Self.open(asset, anchoredAt: layer) else { return nil }
