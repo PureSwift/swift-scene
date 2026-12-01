@@ -34,7 +34,7 @@ import SceneUSD
         let archive = try USDZArchive(bytes)
         #expect(archive.entries.count == 2) // One image shared by occlusion and metallic/roughness.
         let stage = try USDStage(archive: archive)
-        let base = "/Scene/Root/Node_0/Mesh_0/Material"
+        let base = "/Scene/Root/Node_0/Mesh/Material"
         #expect(stage.prim(at: base + "/Shader")?[property: "inputs:occlusion.connect"]?.value == .path(base + "/OcclusionTexture.outputs:r"))
         let texture = try #require(stage.prim(at: base + "/OcclusionTexture"))
         #expect(texture[property: "inputs:sourceColorSpace"]?.value == .string("raw"))
