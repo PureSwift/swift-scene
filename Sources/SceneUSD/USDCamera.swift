@@ -40,12 +40,14 @@ enum USDCamera {
         ]
     }
 
-    static func decode(_ prim: USDPrim) throws(SceneFormatError) -> Camera {
+    /// Unless `strict`, what the camera can't represent (depth of field, lens shift, motion blur, clipping
+    /// planes, stereo, other properties) is left out.
+    static func decode(_ prim: USDPrim, strict: Bool = true) throws(SceneFormatError) -> Camera {
         let allowed: Set<String> = ["projection", "horizontalAperture", "verticalAperture", "focalLength",
             "horizontalApertureOffset", "verticalApertureOffset", "clippingRange", "clippingPlanes",
             "fStop", "focusDistance", "shutter:open", "shutter:close", "stereoRole", "visibility", "purpose"]
         for property in prim.properties {
-            guard allowed.contains(property.name) || property.name.hasPrefix("xformOp") ||
+            guard !strict || allowed.contains(property.name) || property.name.hasPrefix("xformOp") ||
                     property.name == "material:binding" else {
                 throw .unsupported("USD camera property \(property.name)")
             }
@@ -54,15 +56,15 @@ enum USDCamera {
             try USDRead.scalar(USDRead.attribute(prim, name, types: [type]) ?? .number(String(fallback)))
         }
         for name in ["horizontalApertureOffset", "verticalApertureOffset", "fStop"] {
-            guard try scalar(name, 0) == 0 else { throw .unsupported("USD camera \(name)") }
+            guard try scalar(name, 0) == 0 || !strict else { throw .unsupported("USD camera \(name)") }
         }
         for name in ["shutter:open", "shutter:close"] {
-            guard try scalar(name, 0, type: "double") == 0 else { throw .unsupported("USD camera motion blur") }
+            guard try scalar(name, 0, type: "double") == 0 || !strict else { throw .unsupported("USD camera motion blur") }
         }
         if let planes = try USDRead.attribute(prim, "clippingPlanes", types: ["float4[]"]),
-           try !USDRead.array(planes).isEmpty { throw .unsupported("USD camera clipping planes") }
+           try !USDRead.array(planes).isEmpty, strict { throw .unsupported("USD camera clipping planes") }
         if let role = try USDRead.attribute(prim, "stereoRole", types: ["token"]),
-           try USDRead.string(role) != "mono" { throw .unsupported("USD stereo camera") }
+           try USDRead.string(role) != "mono", strict { throw .unsupported("USD stereo camera") }
         _ = try scalar("focusDistance", 0) // Inactive with fStop zero.
         let projection = try USDRead.string(USDRead.attribute(prim, "projection", types: ["token"]) ?? .string("perspective"))
         guard ["perspective", "orthographic"].contains(projection) else { throw USDRead.invalid("Invalid USD camera projection") }
