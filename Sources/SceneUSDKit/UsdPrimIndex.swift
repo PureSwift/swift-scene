@@ -35,7 +35,8 @@ struct UsdSite {
         self.offset = offset
         specs = stack.compactMap { entry in
             guard let spec = entry.layer.specs[path], spec.type == .prim || spec.type == .variant else { return nil }
-            return UsdNode(layer: entry.layer, path: path, offset: offset.after(entry.offset), mappings: mappings)
+            return UsdNode(layer: entry.layer, path: path, offset: offset.after(entry.offset), mappings: mappings,
+                           stackIdentifier: stack.first?.layer.identifier ?? "")
         }
     }
 
@@ -54,6 +55,8 @@ struct UsdNode {
     /// How the layer's times map to the stage's.
     let offset: USDLayer.TimeOffset
     let mappings: [UsdPathMapping]
+    /// The root layer of the layer stack it's in.
+    let stackIdentifier: String
 
     var spec: SdfLayerData.SpecData? { layer.specs[path] }
     func field(_ name: String) -> USDValue? { layer.specs[path]?.field(name) }
