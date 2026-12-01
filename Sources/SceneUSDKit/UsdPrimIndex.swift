@@ -222,7 +222,9 @@ struct UsdComposer {
             let targetIdentifier = targetStack.first?.layer.identifier ?? ""
             let key = targetIdentifier + "#" + targetPath
             let sameStack = targetIdentifier == site.stackIdentifier
-            let containsItself = sameStack && (site.path == targetPath || site.path.hasPrefix(targetPath + "/") || site.path.hasPrefix(targetPath + "{"))
+            // An arc to the prim itself, an ancestor or a descendant would contain itself, which OpenUSD refuses.
+            let containsItself = sameStack && (site.path == targetPath || site.path.hasPrefix(targetPath + "/") || site.path.hasPrefix(targetPath + "{")
+                                               || targetPath.hasPrefix(site.path + "/"))
             guard !containsItself, !chain.contains(key), chain.count < Self.maximumArcDepth, done.insert(key).inserted else { continue }
             // An internal arc keeps the stack's offset; one into another layer applies its layer's and its own.
             let isInternal = arc.asset?.isEmpty ?? true
