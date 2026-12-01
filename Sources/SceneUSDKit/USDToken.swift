@@ -1,5 +1,3 @@
-#if !canImport(Darwin)
-
 /// An interned, efficiently compared string that names prims, properties, and other scene-description identifiers.
 public struct USDToken: Hashable, Sendable, Comparable, ExpressibleByStringLiteral, CustomStringConvertible {
     public let string: String
@@ -41,4 +39,3 @@ public struct USDToken: Hashable, Sendable, Comparable, ExpressibleByStringLiter
     }
 }
 
-#endif
