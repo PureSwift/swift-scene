@@ -38,9 +38,9 @@ public struct USDProperty: Hashable, Sendable {
     public let variability: Variability
     public let value: USDValue?
     public let metadata: [String: USDValue]
-    /// Whether the authored connection or target list adds to a weaker opinion (prepend, append, add or delete)
-    /// rather than replacing it. Such lists can only be composed when one layer authors them.
-    var isListOpDelta = false
+    /// For a connection or target list that edits a weaker opinion (prepend, append, add or delete) rather than
+    /// replacing it: the edits, weakest first. `value` is then the list they make from an empty one.
+    public internal(set) var listEdits: [USDListEdit] = []
     /// The attribute's values over time (`.timeSamples`), in time-code order; empty when it has none.
     public internal(set) var timeSamples: [USDTimeSample] = []
 
@@ -155,9 +155,9 @@ public struct USDPrim: Hashable, Sendable {
 }
 
 /// A static stage composed from a root layer, its sublayers, and the layers its references and payloads name.
-/// Overrides, `def`s, references, payloads, sublayers and time samples are composed; inherits, specializes, variants
-/// and list-edited connection targets that need merging are rejected. Abstract (`class`) prims are
-/// left out. Shading connection paths are retained without evaluation. Asset paths are made relative to the root
+/// Overrides, `def`s, sublayers, inherits, variants, references, payloads and specializes are composed, with time
+/// samples, layer offsets, value clips and list-edited targets (`USDComposer` has the rules). Abstract (`class`)
+/// prims are left out. Shading connection paths are retained without evaluation. Asset paths are made relative to the root
 /// layer, and nothing is opened except layers that composition needs.
 public struct USDStage: Hashable, Sendable {
     public let metadata: [String: USDValue]
@@ -222,5 +222,40 @@ public struct USDStage: Hashable, Sendable {
             pending.append(contentsOf: prim.children.reversed())
         }
         return result
+    }
+}
+
+/// An edit of a weaker list of relationship or connection targets, as `SdfListOp` applies it: deleted items are
+/// removed, added ones appended when missing, prepended ones moved to the front and appended ones to the end, in
+/// their order. Reordering isn't applied.
+public struct USDListEdit: Hashable, Sendable {
+    public var added: [USDValue] = []
+    public var prepended: [USDValue] = []
+    public var appended: [USDValue] = []
+    public var deleted: [USDValue] = []
+
+    public init(added: [USDValue] = [], prepended: [USDValue] = [], appended: [USDValue] = [], deleted: [USDValue] = []) {
+        self.added = added
+        self.prepended = prepended
+        self.appended = appended
+        self.deleted = deleted
+    }
+
+    public func applied(to list: [USDValue]) -> [USDValue] {
+        var result = list.filter { !deleted.contains($0) }
+        for item in added where !result.contains(item) { result.append(item) }
+        if !prepended.isEmpty { result = prepended + result.filter { !prepended.contains($0) } }
+        if !appended.isEmpty { result = result.filter { !appended.contains($0) } + appended }
+        return result
+    }
+
+    /// The edit with every item passed through `transform`; items it returns nil for are dropped.
+    func mapped(_ transform: (USDValue) throws(SceneFormatError) -> USDValue?) throws(SceneFormatError) -> USDListEdit {
+        func map(_ items: [USDValue]) throws(SceneFormatError) -> [USDValue] {
+            var result: [USDValue] = []
+            for item in items { if let mapped = try transform(item) { result.append(mapped) } }
+            return result
+        }
+        return USDListEdit(added: try map(added), prepended: try map(prepended), appended: try map(appended), deleted: try map(deleted))
     }
 }
