@@ -79,11 +79,11 @@ jobs:
       - name: Check OpenUSD fixtures and references
         run: |
           Tools/generate-usd-references.sh "$HOME/usd-wg-assets"
-          changes=$(git status --porcelain --untracked-files=all -- Tests/SceneUSDTests/Fixtures)
+          changes=$(git status --porcelain --untracked-files=all -- Tests/SceneUSDTests/Fixtures Tests/SceneUSDKitTests/Fixtures)
           if [ -n "$changes" ]; then
             echo "OpenUSD writes different fixtures or references than are checked in:"
             echo "$changes"
-            git diff --stat -- Tests/SceneUSDTests/Fixtures
+            git diff --stat -- Tests/SceneUSDTests/Fixtures Tests/SceneUSDKitTests/Fixtures
             exit 1
           fi
 
