@@ -278,7 +278,8 @@ extension USDLayer.Path {
     }
 
     public func appending(child name: USDToken) -> USDLayer.Path {
-        USDLayer.Path(unchecked: (text == "/" ? "" : text) + "/" + name.string)
+        if text.hasSuffix("}") { return USDLayer.Path(unchecked: text + name.string) }
+        return USDLayer.Path(unchecked: (text == "/" ? "" : text) + "/" + name.string)
     }
 
     public func appending(property name: USDToken) -> USDLayer.Path { USDLayer.Path(unchecked: text + "." + name.string) }
