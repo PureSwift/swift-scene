@@ -35,7 +35,7 @@ side by side. Codecs read files into scenes, physics moves `EntityStore` transfo
 | `SceneUSD` | Pure-Swift USDA and USDC (Crate) reading and writing, USDZ I/O, and composition of sublayers, inherits, variants, references, payloads and specializes, with instancing, layer offsets and value clips; scene import with time-sampled animation, UsdSkel skinning, every UsdLux light type and display colors; static triangle export |
 | `SceneModel` | *(in progress)* A Swift-first Model I/O: assets, meshes, materials, textures and animation with Model I/O's conventions, the engine under Perry's Model I/O provider. So far: its error type and the Model I/O reference data it will be tested against. Like everything it links, it imports FoundationEssentials at most; see [the plan](Docs/ModelIOPlan.md) |
 | `SceneModelGraph` | *(in progress)* Conversions between SceneModel assets and SceneGraph scenes |
-| `SceneUSDKit` | Apple's USDKit API (`USDLayer`, `USDStage`, `USDPrim`, `USDToken`, `USDValue`) on SceneUSD, checked against Apple's framework; values and layers work (layers read USDA, Crate and USDZ, and write USDA and Crate), stages read, compose and author, with change notices; export is in progress |
+| `SceneUSDKit` | Apple's USDKit API (`USDLayer`, `USDStage`, `USDPrim`, `USDToken`, `USDValue`) on SceneUSD, checked against Apple's framework; values and layers work (layers read USDA, Crate and USDZ, and write USDA and Crate), stages read, compose, author (with change notices), save, flatten and package as USDZ |
 | `USDKit` | `SceneUSDKit`, re-exported, on platforms without Apple's USDKit; empty on Apple platforms, where `import USDKit` is Apple's framework |
 | `ScenePhysics` | `PhysicsWorld`, `PhysicsBody`, `PhysicsShape` (spheres, capsules, boxes, convex hulls, triangle meshes) and joints (hinge, slider, ball and socket, distance, weld) over [Box3D](https://github.com/erincatto/box3d); `PhysicsBodyComponent` keeps `EntityStore` transforms in step, and `Scene.physicsWorld` and `Node.makePhysicsBody` give SceneGraph SceneKit's physics; on Linux and macOS |
 | `SceneSDL` | `SDLRenderBackend`: an SDL3 window with an OpenGL 3.3 Core / ES 3.0 context, and `OpenGLRenderer`, which draws `SceneCore` frames in any current GL context |
@@ -471,9 +471,17 @@ beside Apple's framework too. On platforms without Apple's framework, the `USDKi
   target (the root layer, or a variant), checked against OpenUSD 26.11 (`Fixtures/authoring/scenarios.json`). Each
   authoring call posts one `ObjectsDidChange` with the paths it resynced and those whose information changed, as
   OpenUSD's notices report them; edits made directly through `USDLayer` aren't notified.
-- **Still a stub:** saving and exporting stages. Anything that would save or export
-  throws `USDKitError.unimplemented`; handles and queries that can't throw return invalid handles and empty
-  collections, as USDKit does for a missing object.
+- **Saving and exporting stages (done):** `save` and `saveSessionLayers` write the edited layers the stage uses,
+  and `reload` reads them again. `exportFlattened` writes the composed stage as one USDA or Crate layer, as
+  OpenUSD's `UsdStage::Export` does: prims in composed order with their resolved values (samples in stage time),
+  arcs, variants and clips resolved away, inactive prims left out, and instances referencing `Flattened_Prototype_N`
+  prims. `exportPackage` writes a USDZ with the root layer first and every layer and file it depends on, laid out as
+  OpenUSD's `UsdUtils.CreateNewUsdzPackage` lays them out, each layer as the stage holds it, unsaved edits included.
+  Both are checked against OpenUSD 26.11 (`Fixtures/generate-export-reference.py`). Mesh and texture compression
+  options aren't applied.
+
+Handles and queries that can't throw return invalid handles and empty collections, as USDKit does for a missing
+object.
 
 Its tests run scenarios (`Tests/SceneUSDKitTests/Scenarios`) that compile against both `SceneUSDKit` and Apple's
 USDKit: `Tools/usdkit-oracle/run.sh` runs them on Apple's (macOS 27) and records what they observe, and the tests
