@@ -1,6 +1,6 @@
 # Plan: USDKit on SceneUSD
 
-Status: Phase 1 (values) done; Phase 2 (layers) in progress: the in-memory layer, specs and paths, reading USDA and Crate layers and writing USDA are done; writing Crate and USDZ layers is not (2026-12-01).
+Status: Phase 1 (values) done; Phase 2 (layers) in progress: the in-memory layer, specs and paths, reading and writing USDA and Crate layers are done; USDZ layers are not (2026-12-01).
 
 ## Goal
 
@@ -72,10 +72,11 @@ traverse `descendants`, `definePrim`, `references.add`, `addTransformOperation` 
    relationship, variant set and variant), time samples, post-order traversal, `ListOperation`, and `USDLayer.Path`
    (378 observations of paths' kinds, names, depths and algebra). Reading USDA (`SdfTextReader`, on SceneUSD's lexer)
    and Crate (`SdfCrateReader`, on SceneUSD's spec tables and value decoder) into specs, keeping list-op kinds, and
-   writing USDA (`SdfTextWriter`), for `open`, `save`, `reload`, `export` and `importContents`: 23 layers read into
-   the 593 specs and fields OpenUSD 26.11 reads (`generate-sdf-reference.py`), and read back the same once written.
-   On macOS 27.0.1 Apple's USDKit can't parse USDA with typed values, so OpenUSD's Python API is the reference for
-   reading. Left: writing Crate and USDZ layers, and reading a layer from a USDZ package.
+   writing USDA (`SdfTextWriter`) and Crate (`SdfCrateWriter`: version 0.8.0, or 0.9.0 with time codes), for `open`,
+   `save`, `reload`, `export` and `importContents`: 23 layers read into the specs and fields OpenUSD 26.11 reads
+   (`generate-sdf-reference.py`), read back the same once written as USDA or Crate, and OpenUSD reads the Crate
+   SceneUSDKit writes as SceneUSDKit does. On macOS 27.0.1 Apple's USDKit can't parse USDA with typed values, so
+   OpenUSD's Python API is the reference for reading. Left: reading and writing layers in USDZ packages.
 3. **Reading stages.** Open from a URL, file path, string, data or layers; prims, traversal with predicates,
    properties, attributes (values at time codes, interpolated as USD does), relationships and connections, metadata
    collections, default prim, up axis, units and time range.
