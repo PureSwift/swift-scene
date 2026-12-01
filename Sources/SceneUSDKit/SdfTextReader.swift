@@ -119,7 +119,7 @@ struct SdfTextReader {
         case (.prim, "payload"):
             try edit(path, "payload", operation, Self.items(raw).map { try Self.payload($0) })
         case (.prim, "inherits"), (.prim, "specializes"):
-            try edit(path, key == "inherits" ? "inheritPaths" : "specializes", operation, Self.items(raw).map(Self.path))
+            try edit(path, key == "inherits" ? "inheritPaths" : "specializes", operation, Self.items(raw).map(Self.path).map { Self.anchored($0, at: path) })
         case (.prim, "apiSchemas"):
             try edit(path, "apiSchemas", operation, Self.items(raw).map { USDToken(try Self.text($0)) })
         case (.prim, "variantSets"):
@@ -132,7 +132,7 @@ struct SdfTextReader {
             for entry in entries { selections[entry.key] = try Self.text(entry.value) }
             data.setField(path, "variantSelection", .variantSelection(selections))
         case (.property, "connectionPaths"), (.property, "targetPaths"):
-            try edit(path, key, operation, Self.items(raw).map(Self.path))
+            try edit(path, key, operation, Self.items(raw).map(Self.path).map { Self.anchored($0, at: path) })
         default:
             guard operation == nil || operation == "reorder" else { throw failure("List operation on \(key)") }
             if operation == "reorder" { return }
@@ -302,7 +302,7 @@ struct SdfTextReader {
                 if case .word("None") = raw {
                     data.setField(path, field, USDValue(USDLayer.ListOperation<USDLayer.Path>(explicitItems: [])))
                 } else if operation != "reorder" {
-                    let targets = try Self.items(raw).map(Self.path)
+                    let targets = try Self.items(raw).map(Self.path).map { Self.anchored($0, at: path) }
                     try edit(path, field, operation, targets)
                     // The text format makes a spec for each target or connection an explicit list holds.
                     if operation == nil {
@@ -438,6 +438,12 @@ struct SdfTextReader {
         case .string(let text), .word(let text), .asset(let text), .path(let text): return text
         default: throw USDLayerError(errorDescription: "Expected text")
         }
+    }
+
+    /// A path made absolute, as OpenUSD's text parser makes inherits, specializes, targets and connections: at the
+    /// prim that authors it, without variant selections.
+    static func anchored(_ path: USDLayer.Path, at spec: USDLayer.Path) -> USDLayer.Path {
+        path.isAbsolute ? path : path.absolute(at: spec.primPath.strippingAllVariantSelections())
     }
 
     static func path(_ raw: Raw) throws -> USDLayer.Path {
