@@ -166,11 +166,13 @@ import SceneFormats
         }
     }
 
-    @Test func targetsOutsideTheReferencedPrimAreRejected() {
-        #expect(throws: SceneFormatError.self) {
-            try stage("#usda 1.0\ndef \"A\" (references = @l.usda@) {}", [
-                "l.usda": "#usda 1.0\n(defaultPrim = \"R\")\ndef \"R\" { rel x = </Elsewhere> }\ndef \"Elsewhere\" {}\n"])
-        }
+    @Test func targetsOutsideAReferencedLayersPrimAreDropped() throws {
+        // As OpenUSD drops them; within one layer stack they stay.
+        let external = try stage("#usda 1.0\ndef \"A\" (references = @l.usda@) {}", [
+            "l.usda": "#usda 1.0\n(defaultPrim = \"R\")\ndef \"R\" { rel x = [</Elsewhere>, </R/In>] def \"In\" {} }\ndef \"Elsewhere\" {}\n"])
+        #expect(external.prim(at: "/A")?[property: "x"]?.value == .array([.path("/A/In")]))
+        let sameStack = try stage("#usda 1.0\ndef \"A\" (references = </R>) {}\ndef \"R\" { rel x = </Elsewhere> }\ndef \"Elsewhere\" {}\n", [:])
+        #expect(sameStack.prim(at: "/A")?[property: "x"]?.value == .path("/Elsewhere"))
     }
 
     @Test func apiSchemasAreUnitedStrongestFirst() throws {
@@ -349,8 +351,10 @@ import SceneFormats
         #expect(result.prim(at: "/_class") == nil)
     }
 
-    @Test func listEditedTargetsOverAWeakerOpinionAreRejectedButExplicitOnesReplaceIt() throws {
-        #expect(throws: SceneFormatError.self) { try USDStage(archive: package(root: "compose-conflict")) }
+    @Test func listEditedTargetsEditAWeakerOpinionAndExplicitOnesReplaceIt() throws {
+        // `prepend rel look = </Asset/Extra>` over the model's `</Asset/Body>`, as OpenUSD composes it.
+        let edited = try USDStage(archive: package(root: "compose-conflict"))
+        #expect(value(edited, "/Asset", "look") == .array([.path("/Asset/Extra"), .path("/Asset/Body")]))
         let result = try USDStage(archive: package(root: "compose-explicit"))
         #expect(value(result, "/Asset", "look") == .array([.path("/Asset/Extra")]))
     }
