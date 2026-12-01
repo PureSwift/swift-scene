@@ -1,4 +1,3 @@
-#if !canImport(Darwin)
 #if canImport(FoundationEssentials)
 import FoundationEssentials
 #else
@@ -208,4 +207,3 @@ public struct USDStage: Sendable {
     }
 }
 
-#endif
