@@ -126,7 +126,9 @@ field values with the pure-Swift reader; no OpenUSD installation is needed to ru
 # Animation, skinning, composition and lights
 
 These fixtures and their reference data are written by scripts that run OpenUSD 26.11's Python API
-(`pip install usd-core`, which needs Python 3.13 or earlier). Running the tests doesn't need OpenUSD.
+(`pip install -r requirements.txt`, which needs Python 3.13 or earlier). Running the tests doesn't need OpenUSD.
+`Tools/generate-usd-references.sh <usd-wg-assets>` runs every script; the macOS CI job runs it with the same
+OpenUSD and fails if anything checked in changes.
 
 - `generate-animation.py` authors `animation.usda` (translate, rotateXYZ, scale, rotateX, orient, matrix and
   inverse ops with time samples, a default the samples override, a reset stack and sampled points) and
