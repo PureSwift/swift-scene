@@ -30,7 +30,7 @@ import SceneUSD
     }
 
     private func material(_ bytes: [UInt8]) throws -> MaterialDescriptor {
-        let scene = try USDSceneDecoder().decodeScene(bytes)
+        let scene = try USDSceneDecoder(strict: true).decodeScene(bytes)
         var materials: [MaterialDescriptor] = []
         scene.rootNode.enumerateHierarchy { node, _ in
             if let material = node.geometry?.materials.first { materials.append(material.descriptor) }
@@ -101,6 +101,6 @@ import SceneUSD
         let corrupt = try USDZArchive(entries: [.init(path: "scene.usda", data: Array(layer.data)),
             .init(path: "textures/diffuse_0.png", data: [1,2,3])]).encoded()
         #expect(throws: SceneFormatError.self) { try material(corrupt) }
-        #expect(throws: SceneFormatError.self) { try USDSceneDecoder().decodeScene(Array(layer.data)) }
+        #expect(throws: SceneFormatError.self) { try USDSceneDecoder(strict: true).decodeScene(Array(layer.data)) }
     }
 }
