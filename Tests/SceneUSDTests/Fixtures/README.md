@@ -132,9 +132,12 @@ These fixtures and their reference data are written by scripts that run OpenUSD 
   inverse ops with time samples, a default the samples override, a reset stack and sampled points) and
   `skinning.usda` (a skeleton under a transformed Xform, a `SkelAnimation` naming its joints in its own order
   and leaving one at rest, a mesh with two influences per point, a bind transform, unnormalized weights and the
-  skeleton bound on its root, a rigid mesh with one constant influence, and one with five influences per point).
+  skeleton bound on its root, a rigid mesh with one constant influence, one with five influences per point, one
+  whose `skel:joints` renumbers its joints, and one with two blend shapes, one over some points with an
+  in-between, listed in another order than the animation's, which weights them past 1).
   `animation-reference.json` holds every Xformable prim's local-to-world matrix and every mesh's world-space
-  points at seven time codes, skinned by `UsdSkel.SkinningQuery.ComputeSkinnedPoints`.
+  points at seven time codes, deformed by `UsdSkel.BlendShapeQuery` and skinned by
+  `UsdSkel.SkinningQuery.ComputeSkinnedPoints`.
 - `generate-composition.py` writes the same layers as USDA in `composition-text/` and as Crate in
   `composition-crate/`, all named `.usd`: a root with a class two prims inherit, a reference to an asset whose
   prim inherits its own class of the same name (an implied inherit), a specialize under a reference, two
@@ -146,3 +149,21 @@ These fixtures and their reference data are written by scripts that run OpenUSD 
   fallbacks, a Catmull–Clark cube with vertex display colors, constant opacity, authored normals and an unused
   primvar, and a mesh inheriting a constant display color. `breadth-reference.json` holds each light's resolved
   inputs and each mesh's display primvars as `FindPrimvarWithInheritance` finds them.
+- `generate-hardening.py` authors `hardening/` (`root.usda` over `base.usda`) with what files from other tools hold:
+  every purpose and an invisible mesh; preview, full and all-purpose bindings, a collection binding whose
+  includes the root edits with `prepend` and `delete`, a stronger-than-descendants binding and `materialBind`
+  face subsets; a material wrapped in a node graph fed by an interface input and one with only a MaterialX
+  surface; implicit surfaces along each axis; and a point instancer with a transformed prototype, half-precision
+  orientations, scales and a hidden id. `hardening-reference.json` records it as `generate-usd-wg-reference.py`
+  records the sample assets.
+
+# USD Working Group sample assets
+
+`USDSampleAssetTests` reads the [USD Working Group's sample assets](https://github.com/usd-wg/assets) (Apache-2.0),
+which aren't in this repository: `Tools/fetch-usd-wg-assets.sh <directory>` fetches the commit the reference was
+recorded from (about 190 MB), and `USD_WG_ASSETS=<directory>` runs the tests. `generate-usd-wg-reference.py
+<directory>` writes `usd-wg-reference.json` with OpenUSD 26.11: for each of the 280 USD files, whether OpenUSD opens
+it without composition errors (241 do), and every gprim it draws for the `default` and `proxy` purposes at the start
+time code, with its local bounds, transform to the stage's root, preview materials and whether UsdSkel deforms it.
+Point instances are recorded under `<instancer>/instance_<index>/<prototype>`. Each file is read in its own process,
+since OpenUSD crashes on one (`timeCodesPerSecond = 0`).
