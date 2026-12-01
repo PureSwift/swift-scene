@@ -2,8 +2,9 @@ import SceneCore
 import SceneFormats
 import SceneGraph
 
-/// Imports standalone static USDA (including USDA inside USDZ) into a Y-up, metre-based scene.
-/// Supports static geometry and Preview Surface materials, including packaged diffuse and emissive textures.
+/// Imports USD (USDA and Crate, composed, or a USDZ package) into a Y-up, metre-based scene: geometry, implicit
+/// surfaces and point instances, Preview Surface materials and textures, cameras, lights, and the animation and
+/// UsdSkel skinning a `USDSceneRuntime` plays. What SceneGraph can't represent exactly is left out unless `strict`.
 public struct USDSceneDecoder: SceneAssetDecoder {
     public static let fileExtensions = ["usda", "usd", "usdz"]
 
@@ -12,9 +13,22 @@ public struct USDSceneDecoder: SceneAssetDecoder {
     /// Optional resolver for relative image assets in standalone layers. Never used for USDZ.
     public var resourceLoader: SceneResourceLoader?
 
-    public init(geometryOnly: Bool = false, resourceLoader: SceneResourceLoader? = nil) {
+    /// Whether what SceneGraph can't represent exactly is an error. Otherwise it is approximated or left out:
+    /// - materials: clearcoat, IOR, the specular workflow, displacement, texture graphs other than UV0 lookups, and
+    ///   materials without a universal Preview Surface output (which become the default material);
+    /// - cameras: depth of field, lens shift, motion blur, clipping planes and stereo;
+    /// - lights: IES profiles, light filters and linking, textures, shaping focus and diffuse or specular multipliers.
+    public var strict: Bool
+    /// The purposes whose prims are imported: `default` and `proxy` unless set, as usdview shows them. A prim's
+    /// purpose is its own, or else the nearest ancestor's that authors one.
+    public var purposes: Set<String>
+
+    public init(geometryOnly: Bool = false, resourceLoader: SceneResourceLoader? = nil, purposes: Set<String> = ["default", "proxy"],
+                strict: Bool = false) {
         self.geometryOnly = geometryOnly
+        self.strict = strict
         self.resourceLoader = resourceLoader
+        self.purposes = purposes
     }
 
     public func decode(_ data: [UInt8]) async throws(SceneFormatError) -> Scene {
@@ -37,14 +51,19 @@ public struct USDSceneDecoder: SceneAssetDecoder {
         let scene = Scene()
         let units = try USDRead.scalar(stage.metadata["metersPerUnit"] ?? .number("0.01"))
         guard units > 0 else { throw USDRead.invalid("metersPerUnit must be positive") }
-        let axis = try USDRead.string(stage.metadata["upAxis"] ?? .string("Y"))
-        guard axis == "Y" || axis == "Z" else { throw USDRead.invalid("Invalid USD upAxis") }
+        var axis = try USDRead.string(stage.metadata["upAxis"] ?? .string("Y"))
+        // UsdGeom allows only Y and Z; OpenUSD reads anything else as its fallback, Y.
+        if axis != "Y", axis != "Z" {
+            if strict { throw USDRead.invalid("Invalid USD upAxis") }
+            axis = "Y"
+        }
         let rotation = axis == "Z" ? Quaternion(angle: -.pi / 2, axis: SIMD3(1, 0, 0)) : .identity
         scene.rootNode.orientation = rotation
         scene.rootNode.scale = SIMD3(repeating: units)
         let animation = Animation(stage: stage)
+        let materials = USDMaterialReader(stage: stage, archive: archive, resourceLoader: resourceLoader, strict: strict)
         for prim in stage.rootPrims {
-            if let node = try node(prim, parentWorld: .identity, materials: USDMaterialReader(stage: stage, archive: archive, resourceLoader: resourceLoader), inheritedMaterial: nil, animation: animation) { scene.rootNode.addChild(node) }
+            if let node = try node(prim, parentWorld: .identity, materials: materials, animation: animation) { scene.rootNode.addChild(node) }
         }
         try animation.finish(stage: stage)
         if !animation.runtime.isEmpty {
@@ -87,8 +106,48 @@ public struct USDSceneDecoder: SceneAssetDecoder {
                     indices[skin.skeleton] = index
                     runtime.skeletons.append(try Self.skeleton(prim, node: node, stage: stage))
                 }
-                runtime.skins.append(.init(node: skin.node, base: skin.built.mesh, skeleton: index,
-                                           geometryBind: try Self.geometryBind(skin.prim), faceNormals: skin.built.faceNormals))
+                var base = skin.built.mesh
+                // `skel:joints`, on the prim or an ancestor, names the joints its indices count, in its own order.
+                var holder: USDPrim? = skin.prim
+                while let current = holder, current[property: "skel:joints"] == nil {
+                    guard let slash = current.path.lastIndex(of: "/"), slash != current.path.startIndex else { holder = nil; break }
+                    holder = stage.prim(at: String(current.path[..<slash]))
+                }
+                if let holder, let stream = base.streams.firstIndex(where: { $0.semantic == .jointIndices }) {
+                    let joints = runtime.skeletons[index].joints
+                    let map = try USDSkelRead.tokens(holder, "skel:joints").map { joints.firstIndex(of: $0) }
+                    for (offset, value) in base.streams[stream].data.enumerated() {
+                        let local = Int(value)
+                        guard map.indices.contains(local), let joint = map[local] else {
+                            throw USDRead.invalid("USD joint index \(local) of \(skin.prim.path) names no joint of its skeleton")
+                        }
+                        base.streams[stream].data[offset] = Float(joint)
+                    }
+                }
+                var made = USDSceneRuntime.Skin(node: skin.node, base: base, skeleton: index,
+                                                 geometryBind: try Self.geometryBind(skin.prim), faceNormals: skin.built.faceNormals)
+                // `skel:blendShapes` names the shapes `skel:blendShapeTargets` lists, in order.
+                if let names = skin.prim[property: "skel:blendShapes"], names.value != nil {
+                    let shapes = try USDSkelRead.tokens(skin.prim, "skel:blendShapes")
+                    var targets: [String] = []
+                    switch skin.prim[property: "skel:blendShapeTargets"]?.value {
+                    case .path(let path)?: targets = [path]
+                    case .array(let items)?: targets = items.compactMap { if case .path(let path) = $0 { return path }; return nil }
+                    default: break
+                    }
+                    guard targets.count == shapes.count else {
+                        throw USDRead.invalid("USD blend shape names and targets differ in count at \(skin.prim.path)")
+                    }
+                    let channels = runtime.skeletons[index].animation?.blendShapes ?? []
+                    for (name, target) in zip(shapes, targets) {
+                        guard let shapePrim = stage.prim(at: target), shapePrim.typeName == "BlendShape" else {
+                            throw USDRead.invalid("USD blend shape target \(target) isn't a BlendShape")
+                        }
+                        made.blendShapes.append((try USDBlendShape(shapePrim), channels.firstIndex(of: name)))
+                    }
+                    made.pointIndices = skin.built.pointIndices
+                }
+                runtime.skins.append(made)
             }
         }
 
@@ -163,21 +222,30 @@ public struct USDSceneDecoder: SceneAssetDecoder {
         return nil
     }
 
-    private func node(_ prim: USDPrim, parentWorld: Matrix4x4, materials: USDMaterialReader, inheritedMaterial: MaterialDescriptor?,
-                      animation: Animation, primvarSources: [USDPrim] = []) throws(SceneFormatError) -> Node? {
+    private func node(_ prim: USDPrim, parentWorld: Matrix4x4, materials: USDMaterialReader,
+                      animation: Animation, primvarSources: [USDPrim] = [], inheritedPurpose: String = "default") throws(SceneFormatError) -> Node? {
         if let active = prim.metadata["active"], try !USDRead.boolean(active) { return nil }
+        var purpose = inheritedPurpose
+        // A purpose outside the schema's is drawn by no renderer.
+        if let authored = try USDRead.attribute(prim, "purpose", types: ["token"]) { purpose = try USDRead.string(authored) }
+        // A skeleton draws nothing itself but poses its skins, whatever its purpose (often `guide`).
+        guard purposes.contains(purpose) || prim.typeName == "Skeleton" else { return nil }
         // Instances arrive composed, each with its own copy of the prototype's prims.
         if let instanceable = prim.metadata["instanceable"] { _ = try USDRead.boolean(instanceable) }
-        if ["Material", "Shader", "NodeGraph", "SkelAnimation"].contains(prim.typeName ?? "") {
+        // Shading, animation sources, face subsets (read with their mesh) and render settings draw nothing themselves.
+        if ["Material", "Shader", "NodeGraph", "SkelAnimation", "BlendShape", "GeomSubset",
+            "RenderSettings", "RenderProduct", "RenderVar", "RenderPass", "SpatialAudio"].contains(prim.typeName ?? "") {
             return nil
         }
-        guard prim.typeName == nil || ["Xform", "Scope", "Mesh", "Camera", "SkelRoot", "Skeleton"].contains(prim.typeName ?? "")
-                || USDDistantLight.types.contains(prim.typeName ?? "") else {
-            throw .unsupported("USD prim type \(prim.typeName ?? "") at \(prim.path)")
-        }
-        for property in prim.properties {
+        let shape = USDShapes.types.contains(prim.typeName ?? "")
+        let known = prim.typeName == nil || ["Xform", "Scope", "Mesh", "Camera", "SkelRoot", "Skeleton", "PointInstancer"].contains(prim.typeName ?? "")
+            || USDDistantLight.types.contains(prim.typeName ?? "") || shape
+        // Unless strict, a prim of a type this reader doesn't know is a group: its children are read, and it draws
+        // nothing and transforms nothing, as renderers treat types they don't know.
+        guard known || !strict else { throw .unsupported("USD prim type \(prim.typeName ?? "") at \(prim.path)") }
+        for property in prim.properties where known {
             if property.name.hasSuffix(".connect") { throw .unsupported("USD connections outside shading prims") }
-            if property.name.hasPrefix("skel:"), !["skel:skeleton", "skel:animationSource"].contains(property.name) {
+            if property.name.hasPrefix("skel:"), !["skel:skeleton", "skel:animationSource", "skel:joints", "skel:blendShapes", "skel:blendShapeTargets"].contains(property.name) {
                 throw .unsupported("USD skeletal property \(property.name)")
             }
             let skinning = ["primvars:skel:jointIndices", "primvars:skel:jointWeights", "primvars:skel:geomBindTransform"]
@@ -185,14 +253,20 @@ public struct USDSceneDecoder: SceneAssetDecoder {
                 throw .unsupported("USD primvar \(property.name)")
             }
             // Other primvars nothing here reads are left out; display colors are inherited.
-            if property.name.hasPrefix("xformOp"), !["Xform", "Mesh", "Camera", "SkelRoot", "Skeleton"].contains(prim.typeName ?? ""),
+            if property.name.hasPrefix("xformOp"), !["Xform", "Mesh", "Camera", "SkelRoot", "Skeleton", "PointInstancer"].contains(prim.typeName ?? ""), !shape,
                !USDDistantLight.types.contains(prim.typeName ?? "") {
                 throw .unsupported("USD transform on a non-Xformable prim")
             }
         }
-        let boundMaterial = geometryOnly ? nil : try materials.binding(on: prim, inherited: inheritedMaterial)
+        // A mesh without points or faces draws nothing.
+        let geometryPrim: USDPrim?
+        if prim.typeName == "Mesh" {
+            let hasPoints = prim[property: "points"]?.value != nil || !(prim[property: "points"]?.timeSamples.isEmpty ?? true)
+            geometryPrim = hasPoints && prim[property: "faceVertexCounts"]?.value != nil ? prim : nil
+        } else { geometryPrim = try USDShapes.mesh(prim) }
+        let boundMaterial = geometryOnly || geometryPrim == nil ? nil : try materials.binding(on: prim)
         let result = Node(name: try USDRead.string(prim.metadata["displayName"] ?? .string(prim.name)))
-        let transform = try USDTransform.matrix(prim, at: animation.startTimeCode)
+        let transform = known ? try USDTransform.matrix(prim, at: animation.startTimeCode) : (matrix: Matrix4x4.identity, reset: false)
         let local: Matrix4x4
         if transform.reset {
             guard let inverse = parentWorld.inverse else { throw .unsupported("USD reset under singular parent") }
@@ -204,18 +278,39 @@ public struct USDSceneDecoder: SceneAssetDecoder {
             guard ["inherited", "invisible"].contains(token) else { throw USDRead.invalid("Invalid visibility") }
             result.isHidden = token == "invisible"
         }
-        if let purpose = try USDRead.attribute(prim, "purpose", types: ["token"]), try USDRead.string(purpose) != "default" {
-            throw .unsupported("USD non-default purpose")
-        }
-        if USDDistantLight.types.contains(prim.typeName ?? ""), !geometryOnly { result.light = try USDDistantLight.decode(prim) }
-        if prim.typeName == "Camera", !geometryOnly { result.camera = try USDCamera.decode(prim) }
-        if prim.typeName == "Mesh" {
-            let material = Material(boundMaterial ?? .default)
-            if let value = try USDRead.attribute(prim, "doubleSided", types: ["bool"]) { material.isDoubleSided = try USDRead.boolean(value) }
-            let points = try Self.pointSamples(prim)
-            let built = try USDMesh.build(prim, points: points.first.map { _ in USDSceneRuntime.sample(points, at: animation.startTimeCode) },
-                                          inherited: primvarSources)
-            result.geometry = Geometry(mesh: built.mesh, materials: [material])
+        if USDDistantLight.types.contains(prim.typeName ?? ""), !geometryOnly { result.light = try USDDistantLight.decode(prim, strict: strict) }
+        if prim.typeName == "Camera", !geometryOnly { result.camera = try USDCamera.decode(prim, strict: strict) }
+        if let geometryPrim {
+            let doubleSided = try USDRead.attribute(geometryPrim, "doubleSided", types: ["bool"]).map(USDRead.boolean)
+            // Face subsets in the `materialBind` family take their own materials; other faces take the mesh's.
+            var descriptors = [boundMaterial]
+            var faceMaterials: [Int]?
+            if !geometryOnly, prim.typeName == "Mesh" {
+                let faceCount = try USDMeshTopology(prim).faceVertexCounts.count
+                for subset in prim.children where subset.typeName == "GeomSubset" {
+                    if let active = subset.metadata["active"], try !USDRead.boolean(active) { continue }
+                    guard try USDRead.attribute(subset, "familyName", types: ["token"]).map(USDRead.string) == "materialBind" else { continue }
+                    guard try USDRead.attribute(subset, "elementType", types: ["token"]).map(USDRead.string) ?? "face" == "face" else {
+                        throw .unsupported("USD GeomSubset element type at \(subset.path)")
+                    }
+                    let faces = try USDRead.attribute(subset, "indices", types: ["int[]"]).map(USDRead.integers) ?? []
+                    guard faces.allSatisfy({ (0..<faceCount).contains($0) }) else { throw USDRead.invalid("Invalid USD GeomSubset indices at \(subset.path)") }
+                    var assignment = faceMaterials ?? Array(repeating: 0, count: faceCount)
+                    let index = descriptors.count
+                    descriptors.append(try materials.binding(on: subset))
+                    for face in faces { assignment[face] = index }
+                    faceMaterials = assignment
+                }
+            }
+            let points = prim.typeName == "Mesh" ? try Self.pointSamples(prim) : []
+            let built = try USDMesh.build(geometryPrim, points: points.first.map { _ in USDSceneRuntime.sample(points, at: animation.startTimeCode) },
+                                          inherited: primvarSources, faceMaterials: faceMaterials)
+            let materialList = descriptors.map { descriptor -> Material in
+                let material = Material(descriptor ?? .default)
+                if let doubleSided { material.isDoubleSided = doubleSided }
+                return material
+            }
+            result.geometry = Geometry(mesh: built.mesh, materials: materialList)
             if points.count > 1 { animation.runtime.points.append(.init(node: result, prim: prim, samples: points)) }
             if built.mesh.stream(.jointIndices) != nil {
                 guard let skeleton = try Self.boundSkeleton(prim, stage: animation.stage) else {
@@ -223,14 +318,16 @@ public struct USDSceneDecoder: SceneAssetDecoder {
                 }
                 animation.skins.append((result, prim, skeleton, built))
             }
-            for property in [material.diffuse, material.emission, material.metalness, material.roughness, material.normal, material.descriptor.ambientOcclusion] {
-                if case .texture = property.contents, result.geometry?.mesh.stream(.textureCoordinate(0)) == nil {
-                    throw USDRead.invalid("USD textured mesh requires primvars:st")
+            for material in materialList where strict {
+                for property in [material.diffuse, material.emission, material.metalness, material.roughness, material.normal, material.descriptor.ambientOcclusion] {
+                    if case .texture = property.contents, result.geometry?.mesh.stream(.textureCoordinate(0)) == nil {
+                        throw USDRead.invalid("USD textured mesh requires primvars:st")
+                    }
                 }
             }
             result.geometry?.name = result.name
         }
-        if try USDTransformOperation.operations(prim).operations.contains(where: \.isAnimated) {
+        if known, try USDTransformOperation.operations(prim).operations.contains(where: \.isAnimated) {
             let (operations, resets) = try USDTransformOperation.operations(prim)
             animation.runtime.transforms.append(.init(node: result, operations: operations, resets: resets))
         }
@@ -240,9 +337,26 @@ public struct USDSceneDecoder: SceneAssetDecoder {
         // Ancestors that author display primvars, nearest first, for descendants that don't.
         let childSources = prim.properties.contains { $0.name == "primvars:displayColor" || $0.name == "primvars:displayOpacity" }
             ? [prim] + primvarSources : primvarSources
+        if prim.typeName == "PointInstancer" {
+            // Each instance holds a copy of its prototype; the instancer's own children are drawn only as prototypes.
+            var prototypes: [Node?] = []
+            for path in USDPointInstancer.prototypes(prim) {
+                guard let prototype = animation.stage.prim(at: path) else { throw USDRead.invalid("Missing USD prototype \(path)") }
+                prototypes.append(try node(prototype, parentWorld: .identity, materials: materials, animation: animation,
+                                           primvarSources: childSources, inheritedPurpose: purpose))
+            }
+            for instance in try USDPointInstancer.instances(prim, at: animation.startTimeCode) {
+                guard let prototype = prototypes[instance.prototype] else { continue }
+                let holder = Node(name: "instance_\(instance.index)")
+                try USDTransform.assign(instance.matrix, to: holder)
+                holder.addChild(prototype.clone())
+                result.addChild(holder)
+            }
+            return result
+        }
         for child in prim.children {
-            if let node = try node(child, parentWorld: world, materials: materials, inheritedMaterial: boundMaterial, animation: animation,
-                                   primvarSources: childSources) { result.addChild(node) }
+            if let node = try node(child, parentWorld: world, materials: materials, animation: animation,
+                                   primvarSources: childSources, inheritedPurpose: purpose) { result.addChild(node) }
         }
         return result
     }
@@ -251,6 +365,23 @@ public struct USDSceneDecoder: SceneAssetDecoder {
 /// Reads USD values as numbers, strings and arrays, failing on anything else; the schema readers and both USD
 /// mappers use it.
 public enum USDRead {
+    /// The value type without its role: `color3f[]` is `float3[]`, `texCoord2d` is `double2`.
+    static func roleless(_ type: String) -> String {
+        for role in ["point", "normal", "vector", "color", "texCoord"] where type.hasPrefix(role) {
+            let rest = type.dropFirst(role.count)
+            guard let size = rest.first, size.isNumber, rest.count >= 2 else { continue }
+            let precision: String
+            switch rest.dropFirst().first {
+            case "f": precision = "float"
+            case "d": precision = "double"
+            case "h": precision = "half"
+            default: continue
+            }
+            return precision + String(size) + rest.dropFirst(2)
+        }
+        return type
+    }
+
     public static func invalid(_ message: String) -> SceneFormatError { .malformed(message, offset: nil) }
     public static func scalar(_ value: USDValue) throws(SceneFormatError) -> Float {
         guard case .number(let spelling) = value, let number = Float(spelling), number.isFinite else {
@@ -293,10 +424,17 @@ public enum USDRead {
     }
     public static func attribute(_ prim: USDPrim, _ name: String, types: [String]) throws(SceneFormatError) -> USDValue? {
         guard let property = prim[property: name] else { return nil }
-        guard property.kind == .attribute, let type = property.typeName, types.contains(type) else {
+        // Roles (point, normal, vector, color, texture coordinate) are hints; the values are the same, as OpenUSD
+        // reads them.
+        guard property.kind == .attribute, let type = property.typeName,
+              types.contains(type) || types.contains(where: { roleless($0) == roleless(type) }) else {
             throw invalid("Invalid USD type for \(prim.path).\(name)")
         }
-        guard property.value != .blocked else { throw .unsupported("Blocked USD attribute \(name)") }
+        // A blocked value reads as unauthored, leaving the schema's fallback.
+        guard property.value != .blocked else {
+            guard property.timeSamples.isEmpty else { throw .unsupported("Blocked USD attribute \(name) with time samples") }
+            return nil
+        }
         return property.value
     }
 }
