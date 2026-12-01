@@ -16,7 +16,10 @@ final class UsdStageData: @unchecked Sendable {
     let loadRule: USDStage.InitialLoadRule
 
     private struct State {
+        /// The layers' generation the cached prims and stacks were composed at.
+        var generation = -1
         var muted: Set<String> = []
+        var editTarget: USDStage.EditTarget?
         var stacks: [String: [UsdStackLayer]] = [:]
         var rootStack: [UsdStackLayer]?
         var prims: [String: UsdPrimEntry?] = [:]
@@ -29,10 +32,29 @@ final class UsdStageData: @unchecked Sendable {
         self.loadRule = loadRule
     }
 
+    /// Where edits go; the root layer unless set.
+    var editTarget: USDStage.EditTarget {
+        get { state.withLock { $0.editTarget } ?? USDStage.EditTarget(data: rootLayer) }
+        set { state.withLock { $0.editTarget = newValue } }
+    }
+
     // MARK: Layers
+
+    /// Drops what was composed when any layer changed since.
+    private func refresh() {
+        let current = SdfLayerData.generation.load(ordering: .relaxed)
+        state.withLock {
+            guard $0.generation != current else { return }
+            $0.generation = current
+            $0.stacks = [:]
+            $0.rootStack = nil
+            $0.prims = [:]
+        }
+    }
 
     /// The session layer's stack, then the root layer's.
     var rootStack: [UsdStackLayer] {
+        refresh()
         if let cached = state.withLock({ $0.rootStack }) { return cached }
         var stack: [UsdStackLayer] = []
         if let sessionLayer { stack += layerStack(sessionLayer, ancestors: []) }
@@ -148,6 +170,7 @@ final class UsdStageData: @unchecked Sendable {
 
     /// The prim at an absolute prim path, composed with its ancestors; nil when there is none.
     func prim(_ path: String) -> UsdPrimEntry? {
+        refresh()
         if let cached = state.withLock({ $0.prims[path] }) { return cached }
         let entry = compose(path)
         state.withLock { $0.prims[path] = .some(entry) }
