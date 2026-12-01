@@ -1,7 +1,6 @@
 /// A single node in a stage's scene hierarchy that holds attributes, relationships, metadata, and child prims.
 ///
-/// Stub: a prim is a handle to a path on a stage, and no prim exists, so every handle is invalid. Queries return
-/// empty results, and anything that authors or composes does nothing, throws, or returns an invalid handle.
+/// A prim is a handle to a path on a stage; it is valid while the stage composes a prim there.
 public struct USDPrim: Sendable, CustomStringConvertible {
     public let stage: USDStage
     public let path: USDLayer.Path
@@ -11,28 +10,80 @@ public struct USDPrim: Sendable, CustomStringConvertible {
         self.path = path
     }
 
+    /// The composed prim, or nil when the stage has none at the path.
+    internal var entry: UsdPrimEntry? {
+        guard path.kind == .prim || path.kind == .absoluteRoot else { return nil }
+        return stage.data.prim(path.text)
+    }
+
     // MARK: Identifying the prim
 
     public var primPath: USDLayer.Path { path }
-    public var isValid: Bool { false }
-    public var specifier: Specifier { .over }
-    public var parent: USDPrim? { nil }
+    public var isValid: Bool { entry != nil }
+    public var specifier: Specifier { entry?.flags.specifier ?? .over }
+    public var parent: USDPrim? {
+        guard isValid, let parent = path.parent else { return nil }
+        return USDPrim(stage: stage, path: parent)
+    }
     public var description: String { "USDPrim(\(path))" }
+
+    /// The prim's schema type name, as its strongest opinion authors it.
+    public var typeName: USDToken { entry?.index.field("typeName")?.value(as: USDToken.self) ?? "" }
 
     /// How a prim definition behaves in composition.
     public enum Specifier: Sendable, Hashable { case def, over, `class` }
 
+    // MARK: Flags
+
+    public var isDefined: Bool { entry?.flags.isDefined ?? false }
+    public var isAbstract: Bool { entry?.flags.isAbstract ?? false }
+    public var isActive: Bool { entry?.flags.isActive ?? false }
+    public var isLoaded: Bool { entry?.flags.isLoaded ?? false }
+    public var isModel: Bool { entry?.flags.isModel ?? false }
+    public var isGroup: Bool { entry?.flags.isGroup ?? false }
+    public var isComponent: Bool { entry.map { $0.flags.isComponent } ?? false }
+    public var isInstance: Bool { entry?.flags.isInstance ?? false }
+    public var hasDefiningSpecifier: Bool { entry?.flags.hasDefiningSpecifier ?? false }
+
     // MARK: Traversing the hierarchy
 
-    public var children: [USDPrim] { [] }
-    public var allChildren: [USDPrim] { [] }
-    public var descendants: [USDPrim] { [] }
-    public var allDescendants: [USDPrim] { [] }
-    public var nextSibling: USDPrim? { nil }
-    public func children(where predicate: Predicate) -> [USDPrim] { [] }
-    public func descendants(where predicate: Predicate) -> [USDPrim] { [] }
-    public func nextSibling(where predicate: Predicate) -> USDPrim { USDPrim(stage: stage, path: .empty) }
-    public func prim(at path: USDLayer.Path) -> USDPrim { USDPrim(stage: stage, path: path) }
+    /// The default predicate: active, loaded, defined and not abstract.
+    internal static let defaultPredicate: Predicate = [.isActive, .isLoaded, .isDefined, !.isAbstract]
+
+    public var children: [USDPrim] { children(where: Self.defaultPredicate) }
+    public var allChildren: [USDPrim] { children(where: .all) }
+    public var descendants: [USDPrim] { descendants(where: Self.defaultPredicate) }
+    public var allDescendants: [USDPrim] { descendants(where: .all) }
+    public var nextSibling: USDPrim? {
+        let sibling = nextSibling(where: Self.defaultPredicate)
+        return sibling.isValid ? sibling : nil
+    }
+
+    public func children(where predicate: Predicate) -> [USDPrim] {
+        guard let entry else { return [] }
+        return stage.data.children(of: entry).filter { predicate.matches($0.flags) }.map { USDPrim(stage: stage, path: USDLayer.Path(unchecked: $0.path)) }
+    }
+
+    /// The prims below this one, depth first, a prim before its children; a prim the predicate rejects hides its
+    /// descendants too, as `UsdPrimRange` does.
+    public func descendants(where predicate: Predicate) -> [USDPrim] {
+        guard isValid else { return [] }
+        return stage.data.descendants(of: path.text) { predicate.matches($0.flags) }.map { USDPrim(stage: stage, path: USDLayer.Path(unchecked: $0)) }
+    }
+
+    public func nextSibling(where predicate: Predicate) -> USDPrim {
+        guard let parent, path.kind == .prim else { return USDPrim(stage: stage, path: .empty) }
+        let siblings = parent.children(where: predicate)
+        guard let index = siblings.firstIndex(where: { $0.path == path }) ?? Optional(-1) else { return USDPrim(stage: stage, path: .empty) }
+        // A prim the predicate rejects still has the next matching sibling after it.
+        if index >= 0 { return index + 1 < siblings.count ? siblings[index + 1] : USDPrim(stage: stage, path: .empty) }
+        let all = parent.allChildren.map(\.path)
+        guard let position = all.firstIndex(of: path) else { return USDPrim(stage: stage, path: .empty) }
+        return siblings.first { all.firstIndex(of: $0.path)! > position } ?? USDPrim(stage: stage, path: .empty)
+    }
+
+    /// The prim at a path, relative to this one when it is relative.
+    public func prim(at path: USDLayer.Path) -> USDPrim { USDPrim(stage: stage, path: path.absolute(at: self.path)) }
 
     /// A filter which returns true or false for prims based on their flags.
     public struct Predicate: ExpressibleByArrayLiteral, Sendable {
@@ -66,6 +117,26 @@ public struct USDPrim: Sendable, CustomStringConvertible {
         public static let isInstance = Predicate(required: ["isInstance"])
         public static let isLoaded = Predicate(required: ["isLoaded"])
         public static let isModel = Predicate(required: ["isModel"])
+
+        /// Whether a prim with these flags passes.
+        func matches(_ flags: UsdPrimFlags) -> Bool {
+            if required.contains("none") { return false }
+            func has(_ name: String) -> Bool {
+                switch name {
+                case "hasDefSpecifier": flags.hasDefiningSpecifier
+                case "isAbstract": flags.isAbstract
+                case "isActive": flags.isActive
+                case "isComponent": flags.isComponent
+                case "isDefined": flags.isDefined
+                case "isGroup": flags.isGroup
+                case "isInstance": flags.isInstance
+                case "isLoaded": flags.isLoaded
+                case "isModel": flags.isModel
+                default: false
+                }
+            }
+            return required.allSatisfy(has) && !forbidden.contains(where: has)
+        }
     }
 
     // MARK: Properties
