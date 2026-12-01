@@ -1,5 +1,6 @@
 #!/bin/sh
-# Regenerates every OpenUSD-written fixture and reference in Tests/SceneUSDTests/Fixtures with OpenUSD's Python API
+# Regenerates every OpenUSD-written fixture and reference in Tests/SceneUSDTests/Fixtures (and SceneUSDKit's
+# reference of how OpenUSD reads layers, in Tests/SceneUSDKitTests/Fixtures) with OpenUSD's Python API
 # (Tests/SceneUSDTests/Fixtures/requirements.txt), from the USD Working Group samples in the given directory
 # (Tools/fetch-usd-wg-assets.sh fetches them):
 #
@@ -19,3 +20,4 @@ for script in generate-animation.py generate-composition.py generate-breadth.py 
     "$python" "$script"
 done
 "$python" generate-usd-wg-reference.py "$assets"
+"$python" ../../SceneUSDKitTests/Fixtures/generate-sdf-reference.py
