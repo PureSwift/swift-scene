@@ -110,7 +110,7 @@ import SceneUSD
             let text = String(decoding: layer.data, as: UTF8.self)
                 .replacingOccurrences(of: "uniform token info:id = \"UsdTransform2d\"", with: "uniform token info:id = \"UsdTransform2d\"\n" + extra)
             let invalid = try USDZArchive(entries: [.init(path: layer.path, data: Array(text.utf8))] + archive.entries.dropFirst()).encoded()
-            #expect(throws: SceneFormatError.self) { try USDSceneDecoder().decodeScene(invalid) }
+            #expect(throws: SceneFormatError.self) { try USDSceneDecoder(strict: true).decodeScene(invalid) }
         }
         surface.descriptor.lightingModel = .physicallyBased
         surface.descriptor.emission = .texture(.image(image))
