@@ -87,8 +87,10 @@ final class SdfLayerData: @unchecked Sendable {
         self.field(path, field)?.stored?.value.base as? [USDToken] ?? []
     }
 
+    /// Sets a list of children. As in OpenUSD, the field is removed and added again, so it moves after the others.
     func setNames(_ path: USDLayer.Path, _ field: String, _ names: [USDToken]) {
-        if names.isEmpty { clearField(path, field) } else { setField(path, field, .tokens(names)) }
+        clearField(path, field)
+        if !names.isEmpty { setField(path, field, .tokens(names)) }
     }
 
     /// Creates a spec at `path`, listed by its parent in `listField`. False when one exists.
@@ -123,21 +125,32 @@ final class SdfLayerData: @unchecked Sendable {
         isDirty = true
     }
 
-    /// Every spec's path under `path`, as OpenUSD's `SdfLayer::Traverse` visits them: a prim's properties (with their
-    /// targets and connections), its variant sets and their variants, its child prims, then the prim itself.
+    /// Every spec's path under `path`, as OpenUSD's `SdfLayer::Traverse` visits them: each list of children in the
+    /// order the spec's fields hold them, each child's specs before the child, and the spec itself last.
     func traverse(_ path: USDLayer.Path, _ body: (USDLayer.Path) -> Void) {
         guard let spec = specs[path.text] else { return }
-        switch spec.type {
-        case .prim, .pseudoRoot, .variant:
-            for name in names(path, "properties") { traverse(path.appendingProperty(name), body) }
-            for name in names(path, "variantSetChildren") { traverse(path.appendingVariantSet(name), body) }
-            for name in names(path, "primChildren") { traverse(path.appendingChild(name), body) }
-        case .variantSet:
-            for name in names(path, "variantChildren") { traverse(path.appendingVariant(name), body) }
-        default:
-            break
+        for field in spec.fields {
+            switch field.name {
+            case "properties": for name in names(path, field.name) { traverse(path.appendingProperty(name), body) }
+            case "primChildren": for name in names(path, field.name) { traverse(path.appendingChild(name), body) }
+            case "variantSetChildren": for name in names(path, field.name) { traverse(path.appendingVariantSet(name), body) }
+            case "variantChildren": for name in names(path, field.name) { traverse(path.appendingVariant(name), body) }
+            case "targetChildren", "connectionChildren":
+                for name in names(path, field.name) { traverse(path.appending(target: USDLayer.Path(unchecked: name.string)), body) }
+            default: break
+            }
         }
         body(path)
+    }
+
+    /// Moves the spec's children lists to the end of its fields, in this order, as OpenUSD's text parser leaves them.
+    func orderChildLists(_ path: USDLayer.Path, _ order: [String]) {
+        guard var spec = specs[path.text] else { return }
+        for name in order {
+            guard let index = spec.fields.firstIndex(where: { $0.name == name }) else { continue }
+            spec.fields.append(spec.fields.remove(at: index))
+        }
+        specs[path.text] = spec
     }
 
     /// Replaces the layer's contents with `other`'s.
@@ -190,12 +203,14 @@ extension USDLayer.Path {
             let parts = selection.split(separator: "=", omittingEmptySubsequences: false)
             return USDToken(String(parts.count == 2 && !parts[1].isEmpty ? parts[1] : parts[0]))
         }
-        guard let separator = text.lastIndex(where: { $0 == "/" || $0 == "." }) else { return USDToken(text) }
+        guard let separator = text.lastIndex(where: { $0 == "/" || $0 == "." || $0 == "}" }) else { return USDToken(text) }
         return USDToken(String(text[text.index(after: separator)...]))
     }
 
+    /// A child prim's path; a variant's children follow its selection directly: `/Prim{set=variant}Child`.
     func appendingChild(_ name: USDToken) -> USDLayer.Path {
-        USDLayer.Path(unchecked: (text == "/" ? "" : text) + "/" + name.string)
+        if text.hasSuffix("}") { return USDLayer.Path(unchecked: text + name.string) }
+        return USDLayer.Path(unchecked: (text == "/" ? "" : text) + "/" + name.string)
     }
 
     func appendingProperty(_ name: USDToken) -> USDLayer.Path { USDLayer.Path(unchecked: text + "." + name.string) }
