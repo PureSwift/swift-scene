@@ -69,10 +69,8 @@ public struct USDPrimvar: Sendable {
     /// is unsupported.
     public init?(_ prim: USDPrim, name: String, types: [String], width: Int, fallback: String,
                  topology: USDMeshTopology, grouped: Bool = false) throws(SceneFormatError) {
-        guard let value = try USDRead.attribute(prim, name, types: types) else {
-            if prim[property: name + ":indices"] != nil { throw USDRead.invalid("USD primvar indices without values") }
-            return nil
-        }
+        // Indices without values (or with blocked ones) index nothing, as in OpenUSD.
+        guard let value = try USDRead.attribute(prim, name, types: types) else { return nil }
         let metadata = prim[property: name]?.metadata ?? [:]
         let interpolation = try USDRead.string(metadata["interpolation"] ?? .string(fallback))
         let expected: Int
@@ -106,12 +104,12 @@ public struct USDPrimvar: Sendable {
         }
         if let value = try USDRead.attribute(prim, name + ":indices", types: ["int[]"]) {
             let parsed = try USDRead.integers(value)
-            guard parsed.count == expected, parsed.allSatisfy({ values.indices.contains($0) }) else {
-                throw USDRead.invalid("Invalid USD primvar indices")
-            }
+            guard parsed.count == expected else { return nil }
+            guard parsed.allSatisfy({ values.indices.contains($0) }) else { throw USDRead.invalid("Invalid USD primvar indices") }
             indices = parsed
         } else {
-            guard values.count == expected else { throw USDRead.invalid("USD interpolation value count mismatch") }
+            // A primvar with the wrong number of values for its interpolation is invalid, and renderers leave it out.
+            guard values.count == expected else { return nil }
             indices = nil
         }
         self.values = values
