@@ -30,6 +30,8 @@ final class SdfLayerData: @unchecked Sendable {
     var filePath: String?
     var isDirty = false
     var isMuted = false
+    /// Whether the layer's file is Crate, which a `.usd` file may be: saving it keeps the format it was read in.
+    var isCrate = false
     var specs: [String: SpecData] = ["/": SpecData(type: .pseudoRoot)]
 
     init(identifier: String, displayName: String, isAnonymous: Bool, filePath: String?) {
