@@ -4086,6 +4086,24 @@
    "type": "pseudoRoot"
   }
  ],
+ "Tests/SceneUSDKitTests/Fixtures/sdf/crate/reference-usdz.usdc": [
+  {
+   "fields": {
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/World",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "defaultPrim": "World",
+    "primChildren": "[World]"
+   },
+   "path": "/",
+   "type": "pseudoRoot"
+  }
+ ],
  "Tests/SceneUSDKitTests/Fixtures/sdf/crate/scalar-values-usdc.usdc": [
   {
    "fields": {
@@ -5027,6 +5045,54 @@
     "subLayers": "[sub.usda, other.usda]",
     "timeCodesPerSecond": "24.0",
     "upAxis": "Z"
+   },
+   "path": "/",
+   "type": "pseudoRoot"
+  }
+ ],
+ "Tests/SceneUSDKitTests/Fixtures/sdf/crate/sdf-package-usdz.usdc": [
+  {
+   "fields": {
+    "specifier": "def"
+   },
+   "path": "/V{look=red}Inside",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "primChildren": "[Inside]",
+    "specifier": "over"
+   },
+   "path": "/V{look=red}",
+   "type": "variant"
+  },
+  {
+   "fields": {
+    "specifier": "over"
+   },
+   "path": "/V{look=blue}",
+   "type": "variant"
+  },
+  {
+   "fields": {
+    "variantChildren": "[red, blue]"
+   },
+   "path": "/V{look=}",
+   "type": "variantSet"
+  },
+  {
+   "fields": {
+    "specifier": "def",
+    "variantSelection": "{look: red}",
+    "variantSetChildren": "[look]",
+    "variantSetNames": "prepend[look]"
+   },
+   "path": "/V",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "primChildren": "[V]"
    },
    "path": "/",
    "type": "pseudoRoot"
@@ -6575,6 +6641,54 @@
     "subLayers": "[sub.usda, other.usda]",
     "timeCodesPerSecond": "24.0",
     "upAxis": "Z"
+   },
+   "path": "/",
+   "type": "pseudoRoot"
+  }
+ ],
+ "Tests/SceneUSDKitTests/Fixtures/sdf/package.usdz": [
+  {
+   "fields": {
+    "specifier": "def"
+   },
+   "path": "/V{look=red}Inside",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "primChildren": "[Inside]",
+    "specifier": "over"
+   },
+   "path": "/V{look=red}",
+   "type": "variant"
+  },
+  {
+   "fields": {
+    "specifier": "over"
+   },
+   "path": "/V{look=blue}",
+   "type": "variant"
+  },
+  {
+   "fields": {
+    "variantChildren": "[red, blue]"
+   },
+   "path": "/V{look=}",
+   "type": "variantSet"
+  },
+  {
+   "fields": {
+    "specifier": "def",
+    "variantSelection": "{look: red}",
+    "variantSetChildren": "[look]",
+    "variantSetNames": "prepend[look]"
+   },
+   "path": "/V",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "primChildren": "[V]"
    },
    "path": "/",
    "type": "pseudoRoot"
@@ -10657,6 +10771,24 @@
     "metersPerUnit": "1.0",
     "primChildren": "[Triangle, Material]",
     "upAxis": "Y"
+   },
+   "path": "/",
+   "type": "pseudoRoot"
+  }
+ ],
+ "Tests/SceneUSDTests/Fixtures/reference.usdz": [
+  {
+   "fields": {
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/World",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "defaultPrim": "World",
+    "primChildren": "[World]"
    },
    "path": "/",
    "type": "pseudoRoot"
