@@ -108,8 +108,8 @@ import SceneUSDKit
         #expect(throws: USDKitError.self) { try stage.save() }
         #expect(throws: USDKitError.self) { try stage.exportFlattened(to: url) }
         #expect(throws: USDKitError.self) { try stage.exportPackage(options: []) }
-        #expect(throws: USDKitError.self) { try stage.pseudoRoot.references.clear() }
-        #expect(throws: USDKitError.self) { try stage.pseudoRoot.variantSets.add("look") }
+        #expect(throws: USDLayerError.self) { try stage.pseudoRoot.references.clear() }
+        #expect(throws: USDLayerError.self) { try stage.pseudoRoot.variantSets.add("look") }
     }
 
     @Test func authoringMakesValidHandles() {
