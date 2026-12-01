@@ -85,7 +85,7 @@ jobs:
 
       # The modules Perry's Model I/O provider links may use FoundationEssentials, never full Foundation.
       - name: Check Foundation-free modules
-        run: Tools/check-foundation-free.sh SceneCore SceneGraph SceneReality SceneFormats SceneUSD USDKit SceneModel SceneModelGraph BinaryParsing PNG JPEG
+        run: Tools/check-foundation-free.sh SceneCore SceneGraph SceneReality SceneFormats SceneUSD SceneUSDKit USDKit SceneModel SceneModelGraph BinaryParsing PNG JPEG
 
       # The USD Working Group's sample assets, which USDSampleAssetTests checks against OpenUSD's reference.
       - name: Cache USD sample assets
