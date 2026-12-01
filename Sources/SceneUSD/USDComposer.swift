@@ -18,9 +18,9 @@ import SceneFormats
 /// Stronger opinions win per field. Children are merged by name, properties by name with their metadata merged
 /// key by key, and API schema lists are united. Reference and payload lists authored by several specs are
 /// united, strongest first; a plain (explicit) list does not hide weaker ones. Connection and relationship
-/// lists that add to a weaker opinion (`prepend`, `append`) cannot be combined with one, and are rejected.
-/// Paths in referenced content are mapped into the referencing prim's namespace; a path to anything outside
-/// the referenced prim is rejected. Payloads are always loaded, and abstract (`class`) prims are left out of the
+/// lists that edit a weaker opinion (`prepend`, `append`, `add`, `delete`) apply to it. Paths in referenced content
+/// are mapped into the referencing prim's namespace; a target outside the referenced prim is dropped, as OpenUSD
+/// drops it, unless the reference is internal (to the same layer stack), where it stays as authored. Payloads are always loaded, and abstract (`class`) prims are left out of the
 /// stage.
 final class USDComposer {
     /// Loads the bytes of a layer by its package-relative identifier, throwing when there is none.
@@ -99,6 +99,13 @@ final class USDComposer {
         guard let loader else {
             throw .unsupported("USD layer \(identifier) cannot be loaded without a resource loader")
         }
+        // OpenUSD reads MaterialX documents through a file-format plugin; here they are empty layers, so their
+        // materials are missing and what binds them gets the default material.
+        if identifier.lowercased().hasSuffix(".mtlx") {
+            let empty = Layer(identifier: identifier, data: try USDLayer(usda: Array("#usda 1.0\n".utf8)))
+            layers[identifier] = empty
+            return empty
+        }
         guard layers.count < Self.maximumLayers else { throw .unsupported("USD composition loads over \(Self.maximumLayers) layers") }
         let bytes: [UInt8]
         do { bytes = try loader(identifier) } catch let error as SceneFormatError { throw error } catch {
@@ -152,8 +159,9 @@ final class USDComposer {
         for component in asset.split(separator: "/", omittingEmptySubsequences: false) {
             if component == "." { continue }
             if component == ".." {
-                guard !components.isEmpty else { throw .malformed("USD asset path escapes its package: \(asset)", offset: nil) }
-                components.removeLast()
+                // Above the root layer's directory, the path keeps its `..`: the loader decides what it reaches,
+                // and a package has nothing there.
+                if let last = components.last, last != ".." { components.removeLast() } else { components.append("..") }
             } else {
                 guard !component.isEmpty else { throw .malformed("Empty USD asset path component: \(asset)", offset: nil) }
                 components.append(String(component))
@@ -312,8 +320,10 @@ final class USDComposer {
             guard done.insert(key).inserted else { continue }
             // An internal reference keeps the stack's offset; one into another layer applies the arc's own.
             let offset = arc.assetPath.isEmpty ? site.offset.after(arc.timeOffset) : layerOffset.after(arc.timeOffset)
+            // Within one layer stack, a target outside the referenced prim stays as it is; across stacks it is
+            // dropped, as OpenUSD composes them.
             let target = Site(stack: targetStack, path: targetPath,
-                              mappings: [Mapping(source: targetPath, destination: site.path, strict: true)] + site.mappings,
+                              mappings: [Mapping(source: targetPath, destination: site.path, strict: !sameStack)] + site.mappings,
                               offset: offset)
             guard !target.specs.isEmpty else {
                 throw .malformed("USD reference to missing prim \(targetPath) in \(target.stackIdentifier)", offset: nil)
@@ -615,14 +625,24 @@ final class USDComposer {
 
     private static func merge(strong: USDProperty, weak: USDProperty, at path: String) throws(SceneFormatError) -> USDProperty {
         guard strong.kind == weak.kind else { throw .malformed("USD property \(strong.name) differs in kind at \(path)", offset: nil) }
-        var delta = strong.isListOpDelta
+        var edits = strong.listEdits
         let value: USDValue?
         if strong.kind == .relationship || strong.name.hasSuffix(".connect") {
-            if strong.value != nil, weak.value != nil, strong.isListOpDelta {
-                throw .unsupported("USD list-edited targets of \(strong.name) at \(path) over a weaker opinion")
+            if strong.value != nil, !strong.listEdits.isEmpty, let weakValue = weak.value {
+                // The stronger edits apply to the weaker list, and the result edits whatever the weaker one edits.
+                var list: [USDValue]
+                switch weakValue {
+                case .array(let items): list = items
+                case .blocked: list = []
+                default: list = [weakValue]
+                }
+                for edit in strong.listEdits { list = edit.applied(to: list) }
+                value = .array(list)
+                edits = weak.listEdits.isEmpty ? [] : weak.listEdits + strong.listEdits
+            } else {
+                value = strong.value ?? weak.value
+                if strong.value == nil { edits = weak.listEdits }
             }
-            value = strong.value ?? weak.value
-            if strong.value == nil { delta = weak.isListOpDelta }
         } else {
             value = strong.value ?? weak.value
         }
@@ -630,7 +650,7 @@ final class USDComposer {
                                  isCustom: strong.isCustom || weak.isCustom,
                                  variability: strong.variability == .uniform || weak.variability == .uniform ? .uniform : .varying,
                                  value: value, metadata: merge(strong.metadata, weak.metadata))
-        result.isListOpDelta = delta
+        result.listEdits = edits
         // The strongest opinion with samples wins; without any, the weaker one's.
         result.timeSamples = strong.timeSamples.isEmpty && strong.value == nil ? weak.timeSamples : strong.timeSamples
         return result
@@ -653,7 +673,7 @@ final class USDComposer {
 
     /// The spec as the composed prim's: renamed, with relationship and connection targets mapped outward.
     private static func mapped(_ prim: USDPrim, through mappings: [Mapping], name: String, path: String) throws(SceneFormatError) -> USDPrim {
-        func map(_ original: String) throws(SceneFormatError) -> String {
+        func map(_ original: String) throws(SceneFormatError) -> String? {
             var current = original
             for mapping in mappings {
                 if current == mapping.source {
@@ -661,17 +681,18 @@ final class USDComposer {
                 } else if ["/", "."].contains(where: { current.hasPrefix(mapping.source + $0) }) {
                     current = mapping.destination + current.dropFirst(mapping.source.count)
                 } else if mapping.strict {
-                    throw .unsupported("USD target \(original) lies outside the referenced prim \(mapping.source)")
+                    // As in OpenUSD, a target outside the referenced prim is an error that drops the target.
+                    return nil
                 }
             }
             return current
         }
-        func mapValue(_ value: USDValue) throws(SceneFormatError) -> USDValue {
+        func mapValue(_ value: USDValue) throws(SceneFormatError) -> USDValue? {
             switch value {
-            case .path(let target): return .path(try map(target))
+            case .path(let target): return try map(target).map(USDValue.path)
             case .array(let list):
                 var result: [USDValue] = []
-                for item in list { result.append(try mapValue(item)) }
+                for item in list { if let mapped = try mapValue(item) { result.append(mapped) } }
                 return .array(result)
             default: return value
             }
@@ -685,7 +706,9 @@ final class USDComposer {
             }
             var copy = USDProperty(name: property.name, kind: property.kind, typeName: property.typeName, isCustom: property.isCustom,
                                    variability: property.variability, value: try mapValue(value), metadata: property.metadata)
-            copy.isListOpDelta = property.isListOpDelta
+            var edits: [USDListEdit] = []
+            for edit in property.listEdits { edits.append(try edit.mapped { (item) throws(SceneFormatError) in try mapValue(item) }) }
+            copy.listEdits = edits
             copy.timeSamples = property.timeSamples
             properties.append(copy)
         }
@@ -725,7 +748,7 @@ final class USDComposer {
             guard let value = property.value else { properties.append(property); continue }
             var copy = USDProperty(name: property.name, kind: property.kind, typeName: property.typeName, isCustom: property.isCustom,
                                    variability: property.variability, value: try convert(value), metadata: property.metadata)
-            copy.isListOpDelta = property.isListOpDelta
+            copy.listEdits = property.listEdits
             copy.timeSamples = property.timeSamples
             properties.append(copy)
         }
