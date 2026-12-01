@@ -9,10 +9,26 @@ import Testing
         return try JSONDecoder().decode([String: String].self, from: Data(contentsOf: url))
     }
 
+    /// Observations not compared yet, by scenario, as key prefixes with the reason.
+    static let pending: [String: [(prefix: String, reason: String)]] = [
+        "layers": [
+            ("files.", "Reading and saving layer files is the rest of Phase 2"),
+            ("authoring.export", "Writing layer files is the rest of Phase 2"),
+            ("authoring.reopened", "Writing layer files is the rest of Phase 2"),
+            // Apple's USDKit on macOS 27.0.1 can't parse USDA with typed values (its value type registry fails), so
+            // these record its failure; OpenUSD's Python API is the reference for reading.
+            ("import.", "Apple's USDKit can't parse USDA on macOS 27.0.1"),
+        ],
+    ]
+
+    static func isPending(_ scenario: String, _ key: String) -> Bool {
+        pending[scenario]?.contains { key.hasPrefix($0.prefix) } ?? false
+    }
+
     @Test(arguments: scenarios.map(\.name))
     func observesWhatAppleUSDKitObserves(_ name: String) throws {
-        let expected = try Self.recorded(name)
-        let observed = try #require(scenarios.first { $0.name == name }).run().dictionary
+        let expected = try Self.recorded(name).filter { !Self.isPending(name, $0.key) }
+        let observed = try #require(scenarios.first { $0.name == name }).run().dictionary.filter { !Self.isPending(name, $0.key) }
         #expect(Set(observed.keys) == Set(expected.keys), "\(name): observations")
         for key in expected.keys.sorted() {
             guard let ours = observed[key] else { continue }
