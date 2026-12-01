@@ -34,6 +34,12 @@ def Xform "World"
 
                 def SkelAnimation "Walk"
                 {
+                    uniform token[] blendShapes = ["Blink", "Smile"]
+                    float[] blendShapeWeights.timeSamples = {
+                        0: [0, 0],
+                        12: [1, 0.25],
+                        24: [0.5, 1.5],
+                    }
                     uniform token[] joints = ["hip/knee", "hip", "hip/knee/ankle"]
                     quatf[] rotations.timeSamples = {
                         0: [(1, 0, 0, 0), (1, 0, 0, 0), (1, 0, 0, 0)],
@@ -103,6 +109,62 @@ def Xform "World"
                     interpolation = "vertex"
                 )
                 uniform token subdivisionScheme = "none"
+            }
+
+            def Mesh "Arm" (
+                prepend apiSchemas = ["SkelBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [3]
+                int[] faceVertexIndices = [0, 1, 2]
+                point3f[] points = [(0, 1, 1), (1, 1, 1), (0, 2, 1)]
+                int[] primvars:skel:jointIndices = [0, 1, 1, 0, 0, 0] (
+                    elementSize = 2
+                    interpolation = "vertex"
+                )
+                float[] primvars:skel:jointWeights = [0.5, 0.5, 0.75, 0.25, 1, 0] (
+                    elementSize = 2
+                    interpolation = "vertex"
+                )
+                uniform token[] skel:joints = ["hip/knee/ankle", "hip"]
+                uniform token subdivisionScheme = "none"
+            }
+
+            def Mesh "Face" (
+                prepend apiSchemas = ["SkelBindingAPI"]
+            )
+            {
+                int[] faceVertexCounts = [4]
+                int[] faceVertexIndices = [0, 1, 2, 3]
+                point3f[] points = [(-1, 3, 0), (1, 3, 0), (1, 4, 0), (-1, 4, 0)]
+                int[] primvars:skel:jointIndices = [0] (
+                    elementSize = 1
+                    interpolation = "constant"
+                )
+                float[] primvars:skel:jointWeights = [1] (
+                    elementSize = 1
+                    interpolation = "constant"
+                )
+                uniform token[] skel:blendShapes = ["Smile", "Blink"]
+                rel skel:blendShapeTargets = [
+                    </World/Offset/Character/Face/Smile>,
+                    </World/Offset/Character/Face/Blink>,
+                ]
+                uniform token subdivisionScheme = "none"
+
+                def BlendShape "Smile"
+                {
+                    uniform point3f[] inbetweens:Half = [(0, 0.4, 0.1), (0, 0.1, 0.2)] (
+                        weight = 0.5
+                    )
+                    uniform vector3f[] offsets = [(0, 0.5, 0), (0, 0.5, 0)]
+                    uniform int[] pointIndices = [0, 1]
+                }
+
+                def BlendShape "Blink"
+                {
+                    uniform vector3f[] offsets = [(0, 0, 1), (0, 0, 1), (0.25, 0, 0), (-0.25, 0, 0)]
+                }
             }
         }
     }
