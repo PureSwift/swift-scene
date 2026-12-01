@@ -3,6 +3,7 @@ import Foundation
 import System
 #endif
 @testable import SceneUSDKit
+import struct SceneUSD.USDZArchive
 import Testing
 
 /// USDA and Crate layers read into specs and fields, against how OpenUSD 26.11 reads them (`generate-sdf-reference.py` writes
@@ -152,6 +153,31 @@ import Testing
         #expect(try magic("text.usd") == "#usda 1.")
         _ = try USDLayer.open(file("new.usd").path, options: .createNew)
         #expect(try magic("new.usd") == "PXR-USDC")
+    }
+
+    /// A package reads as its first file's layer, which must be one; as in OpenUSD, a layer can't be written as one.
+    @Test func readsPackagesButDoesNotWriteThem() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("SdfReadingTests-\(UUID())")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        func file(_ name: String) -> URL { directory.appendingPathComponent(name) }
+
+        let package = file("package.usdz")
+        try FileManager.default.copyItem(at: Self.root.appendingPathComponent("Tests/SceneUSDKitTests/Fixtures/sdf/package.usdz"), to: package)
+        let layer = try USDLayer.open(package.path)
+        #expect(layer.specType(at: "/V") == .prim)
+        #expect { try layer.save() } throws: {
+            ($0 as? USDLayerError)?.errorDescription == "Cannot save @\(package.path)@: writing package usdz layer is not allowed through this API."
+        }
+        #expect(throws: USDLayerError.self) { try layer.export(to: file("copy.usdz")) }
+        #expect(throws: USDLayerError.self) { try USDLayer.open(file("new.usdz").path, options: .createNew) }
+        #expect(!FileManager.default.fileExists(atPath: file("copy.usdz").path) && !FileManager.default.fileExists(atPath: file("new.usdz").path))
+        try layer.export(to: file("unpacked.usda"))
+        #expect(try USDLayer.open(file("unpacked.usda").path).specType(at: "/V{look=red}Inside") == .prim)
+
+        let textureFirst = try USDZArchive(entries: [.init(path: "pixel.png", data: [0x89, 0x50]), .init(path: "root.usda", data: Array("#usda 1.0\n".utf8))])
+        try Data(textureFirst.encoded()).write(to: file("texture-first.usdz"))
+        #expect(throws: USDLayerError.self) { try USDLayer.open(file("texture-first.usdz").path) }
     }
 
     // MARK: Canonical text, as generate-sdf-reference.py's `canon` makes it
