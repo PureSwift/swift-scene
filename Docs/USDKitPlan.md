@@ -1,6 +1,7 @@
 # Plan: USDKit on SceneUSD
 
-Status: Phase 1 (values) and Phase 2 (layers) done; Phase 3 (reading stages) is next (2026-12-01).
+Status: Phase 1 (values) and Phase 2 (layers) done; Phase 3 (reading stages) in progress: opening stages, prims,
+their flags and traversal are done; properties, values, relationships and metadata are next (2026-12-01).
 
 ## Goal
 
@@ -42,8 +43,12 @@ traverse `descendants`, `definePrim`, `references.add`, `addTransformOperation` 
 - **Mutable layers in SceneUSD.** A layer store (`USDLayerData`, a class): specs by path with ordered children and
   properties, fields, list ops and time samples. It loads from SceneUSD's USDA and Crate readers and saves through
   `USDLayerWriter`. A registry maps identifiers to open layers.
-- **Composition.** The stage composes with SceneUSD's composer from snapshots of its layers. An edit marks the stage
-  dirty; the next read recomposes (first whole-stage, later per changed subtree) and posts `ObjectsDidChange`.
+- **Composition.** The stage composes its layers itself (`UsdStageData`, `UsdComposer`), as OpenUSD's Pcp does: a
+  prim index per prim, its specs strongest first, each with how its paths and times map to the stage's. The
+  ordering rules (LIVRPS, implied inherits, variant selections that settle, layer offsets) are SceneUSD's composer's,
+  ported; SceneUSD's composer itself flattens a stage into values and leaves out classes and `over`s, which a USDKit
+  stage keeps. Prims are composed as they're asked for and cached; an edit will drop the cache (later per changed
+  subtree) and post `ObjectsDidChange`.
 - **Authoring.** Edits go to the edit target's layer: defining a prim creates `def` specs and `over`s for missing
   ancestors, as OpenUSD does; property edits create the property spec with its type and variability.
 
@@ -78,9 +83,14 @@ traverse `descendants`, `definePrim`, `references.add`, `addTransformOperation` 
    SceneUSDKit writes as SceneUSDKit does. On macOS 27.0.1 Apple's USDKit can't parse USDA with typed values, so
    OpenUSD's Python API is the reference for reading. A USDZ package reads as its first file's layer; as in OpenUSD,
    creating, saving or exporting a layer as `.usdz` is refused, and Phase 5's `exportPackage` writes packages.
-3. **Reading stages.** Open from a URL, file path, string, data or layers; prims, traversal with predicates,
-   properties, attributes (values at time codes, interpolated as USD does), relationships and connections, metadata
-   collections, default prim, up axis, units and time range.
+3. **Reading stages (in progress).** Done: opening from a URL, file path, string or layers (with a session layer
+   and load rule); the root layer stack with sublayers and their offsets, references, payloads, inherits,
+   specializes and variants across files and USDZ packages; prims with their specifiers, type names and flags
+   (defined, abstract, active, loaded, model, group, component, instance), children, traversal with predicates,
+   default prim, up axis, units, time codes per second and time range: 13 stages compose as OpenUSD 26.11 composes
+   them, with payloads loaded and not (`generate-stage-reference.py`). Left: opening from `Data`, properties,
+   attributes (values at time codes, interpolated as USD does), relationships and connections, and metadata
+   collections.
 4. **Authoring stages.** Edit targets, define/override/remove prims, attributes and relationships, composition arc and
    variant collections, API schemas, transform operations, metadata setters, layer muting and notices.
 5. **Export.** `save`, `saveSessionLayers`, `exportFlattened` (the composed stage as one layer) and `exportPackage`
