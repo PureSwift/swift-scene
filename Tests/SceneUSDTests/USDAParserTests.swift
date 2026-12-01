@@ -130,8 +130,7 @@ import SceneFormats
             "def \"World\" (payload = @other.usda@</P>) {}",
             "def \"World\" (relocates = { </A>: </B> }) {}",
             "def \"World\" (delete references = @other.usda@) {}",
-            "def \"World\" { float x.connect = </Other.x> }",
-            "def \"World\" { prepend rel target = </Other> }"
+            "def \"World\" { float x.connect = </Other.x> }"
         ] {
             do { _ = try parse(text); Issue.record("Accepted unsupported syntax: \(text)") }
             catch let error as SceneFormatError {
@@ -140,10 +139,44 @@ import SceneFormats
         }
     }
 
+    @Test func repeatedStatementsOfAnAttributeMakeOneSpec() throws {
+        // As OpenUSD's parser reads them: the later value and metadata win, and samples stay with the default.
+        let stage = try parse("""
+            def "A" (
+                "A prim."
+            ) {
+                token space = "Raw" (doc = "first")
+                token space = "raw" (customData = { int k = 1 })
+                float x.timeSamples = { 0: 1 }
+                float x = 2
+            }
+            """)
+        let prim = try #require(stage.prim(at: "/A"))
+        #expect(prim.metadata["doc"] == .string("A prim."))
+        #expect(prim[property: "space"]?.value == .string("raw"))
+        #expect(prim[property: "space"]?.metadata["doc"] == .string("first"))
+        #expect(prim[property: "x"]?.value == .number("2"))
+        #expect(prim[property: "x"]?.timeSamples.count == 1)
+    }
+
+    @Test func listEditedTargetsCombineInOneSpec() throws {
+        let stage = try parse("""
+            def "A" {
+                prepend rel look = </B>
+                append rel look = </C>
+                delete rel look = </D>
+                reorder rel look = [</C>, </B>]
+            }
+            """)
+        let look = try #require(stage.prim(at: "/A")?[property: "look"])
+        #expect(look.value == .array([.path("/B"), .path("/C")]))
+        #expect(look.listEdits == [USDListEdit(prepended: [.path("/B")], appended: [.path("/C")], deleted: [.path("/D")])])
+    }
+
     @Test func rejectsMalformedAndDuplicateDeclarations() throws {
         for text in [
             "def \"A\" {} def \"A\" {}", "def \"A\" { def \"B\" {} def \"B\" {} }",
-            "def \"A\" { float x = 1 float x = 2 }", "(upAxis = \"Y\" upAxis = \"Z\")",
+            "def \"A\" { float x = 1 double x = 2 }", "def \"A\" { float x = 1 uniform float x = 2 }", "(upAxis = \"Y\" upAxis = \"Z\")",
             "(customLayerData = { int x = 1 int x = 2 })",
             "def \"A\" { float[] x = [1 2] }", "def \"A\" { float x = 1e+ }",
             "def \"A\" { float x = 1e999 }", "def \"A\" { string x = \"unterminated }",
