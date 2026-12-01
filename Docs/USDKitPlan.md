@@ -1,7 +1,6 @@
 # Plan: USDKit on SceneUSD
 
-Status: Phase 1 (values) and Phase 2 (layers) done; Phase 3 (reading stages) in progress: opening stages, prims,
-their flags and traversal are done; properties, values, relationships and metadata are next (2026-12-01).
+Status: Phases 1 (values), 2 (layers) and 3 (reading stages) done; Phase 4 (authoring stages) is next (2026-12-01).
 
 ## Goal
 
@@ -83,14 +82,18 @@ traverse `descendants`, `definePrim`, `references.add`, `addTransformOperation` 
    SceneUSDKit writes as SceneUSDKit does. On macOS 27.0.1 Apple's USDKit can't parse USDA with typed values, so
    OpenUSD's Python API is the reference for reading. A USDZ package reads as its first file's layer; as in OpenUSD,
    creating, saving or exporting a layer as `.usdz` is refused, and Phase 5's `exportPackage` writes packages.
-3. **Reading stages (in progress).** Done: opening from a URL, file path, string or layers (with a session layer
-   and load rule); the root layer stack with sublayers and their offsets, references, payloads, inherits,
-   specializes and variants across files and USDZ packages; prims with their specifiers, type names and flags
-   (defined, abstract, active, loaded, model, group, component, instance), children, traversal with predicates,
-   default prim, up axis, units, time codes per second and time range: 13 stages compose as OpenUSD 26.11 composes
-   them, with payloads loaded and not (`generate-stage-reference.py`). Left: opening from `Data`, properties,
-   attributes (values at time codes, interpolated as USD does), relationships and connections, and metadata
-   collections.
+3. **Reading stages (done).** Opening from a URL, file path, string, `Data` (with a `UTType` stand-in where
+   UniformTypeIdentifiers is missing) or layers, with a session layer and load rule; the root layer stack with
+   sublayers and their offsets, references, payloads, inherits, specializes and variants across files and USDZ
+   packages; prims with their specifiers, type names and flags (defined, abstract, active, loaded, model, group,
+   component, instance), children, traversal with predicates, default prim, up axis, units, time codes per second and
+   time range; authored properties in dictionary order, attribute types, variability and values at time codes
+   (samples retimed by layer offsets, held or interpolated as USD does, blocks, and value clips), relationship
+   targets and attribute connections mapped through arcs, and composed metadata (dictionaries merged, list
+   operations applied): 13 stages compose as OpenUSD 26.11 composes them, with payloads loaded and not
+   (`generate-stage-reference.py`). Left for later: schema-defined properties and their fallbacks (nothing authors
+   them, so `attributes` lists authored ones), instance prototypes, Apple's `USDStage.Object` and the generic
+   `MetadataCollection`, and the metadata setters, which are authoring.
 4. **Authoring stages.** Edit targets, define/override/remove prims, attributes and relationships, composition arc and
    variant collections, API schemas, transform operations, metadata setters, layer muting and notices.
 5. **Export.** `save`, `saveSessionLayers`, `exportFlattened` (the composed stage as one layer) and `exportPackage`
