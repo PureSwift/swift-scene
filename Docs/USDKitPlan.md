@@ -1,6 +1,6 @@
 # Plan: USDKit on SceneUSD
 
-Status: Phase 1 (values) done (2026-12-01); Phases 2–5 not started.
+Status: Phase 1 (values) done; Phase 2 (layers) in progress: the in-memory layer, specs and paths are done, reading and writing layer files are not (2026-12-01).
 
 ## Goal
 
@@ -66,8 +66,14 @@ traverse `descendants`, `definePrim`, `references.add`, `addTransformOperation` 
    asset paths, time codes and offsets, path expressions, and `Attribute.ValueType`, matching 939 observations of
    Apple's. Left for Phase 2: `USDValue`s holding arrays (from layer fields), the `Spatial` and `simd` matrix
    conversions, and the `Permission`, `Specifier`, `Variability` and `ListOperation` values.
-2. **Layers.** Create, open, find, reload, save, export and `importContents`; specs, fields, sublayers, layer metadata,
-   time samples and traversal.
+2. **Layers (in progress).** Done, in memory, matching Apple's observations: anonymous layers and the registry,
+   `SdfData`-style specs with their fields (children lists, specifiers, variability and list operations with the
+   C++ type names Apple reports), every spec handle (`USDLayer.Spec`, prim, pseudo-root, property, attribute,
+   relationship, variant set and variant), time samples, post-order traversal, `ListOperation`, and `USDLayer.Path`
+   (378 observations of paths' kinds, names, depths and algebra). Left: reading USDA and Crate into specs (keeping
+   list-op kinds, which SceneUSD's prim model merges) and writing them back, for `open`, `save`, `reload`,
+   `export` and `importContents`. On macOS 27.0.1 Apple's USDKit can't parse USDA with typed values, so OpenUSD's
+   Python API is the reference for reading.
 3. **Reading stages.** Open from a URL, file path, string, data or layers; prims, traversal with predicates,
    properties, attributes (values at time codes, interpolated as USD does), relationships and connections, metadata
    collections, default prim, up axis, units and time range.
