@@ -140,14 +140,33 @@ public struct USDStage: Sendable {
     public var hasDefaultPrim: Bool { defaultPrim != nil }
 
     /// The stage's up axis: the strongest `upAxis` its layer stack authors, else `fallbackUpAxis`.
-    public var upAxis: USDToken { stageMetadata("upAxis")?.value(as: USDToken.self) ?? Self.fallbackUpAxis }
+    public var upAxis: USDToken {
+        get { stageMetadata("upAxis")?.value(as: USDToken.self) ?? Self.fallbackUpAxis }
+        nonmutating set { setStageMetadata("upAxis", USDValue(newValue)) }
+    }
 
     public static var fallbackUpAxis: USDToken { "Y" }
 
     /// Meters per unit of distance: the strongest `metersPerUnit` its layer stack authors, else 0.01.
-    public var metersPerUnit: Double { stageMetadata("metersPerUnit")?.value(as: Double.self) ?? 0.01 }
+    public var metersPerUnit: Double {
+        get { stageMetadata("metersPerUnit")?.value(as: Double.self) ?? 0.01 }
+        nonmutating set { setStageMetadata("metersPerUnit", USDValue(newValue)) }
+    }
 
     public var hasAuthoredMetersPerUnit: Bool { stageMetadata("metersPerUnit") != nil }
+
+    /// Sets stage metadata on the edit target's layer when it's the session layer, else on the root layer.
+    internal func setStageMetadata(_ key: String, _ value: USDValue) {
+        let layer = data.targetLayer === data.sessionLayer ? data.targetLayer : data.rootLayer
+        layer.setField(.absoluteRoot, key, value)
+    }
+
+    // MARK: Muting layers
+
+    /// Leaves a layer out of the stage's composition until it's unmuted.
+    public func muteLayer(_ identifier: String) { data.setMuted(identifier, true) }
+    public func unmuteLayer(_ identifier: String) { data.setMuted(identifier, false) }
+    public func isLayerMuted(_ identifier: String) -> Bool { data.isMuted(identifier) }
 
     /// Stage metadata: the session layer's, then the root layer's.
     internal func stageMetadata(_ key: String) -> USDValue? {
