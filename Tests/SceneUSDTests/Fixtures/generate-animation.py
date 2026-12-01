@@ -160,6 +160,42 @@ tail.CreateSubdivisionSchemeAttr(UsdGeom.Tokens.none)
 tailBinding = UsdSkel.BindingAPI.Apply(tail.GetPrim())
 tailBinding.CreateJointIndicesPrimvar(False, 5).Set([3, 0, 1, 2, 3, 3, 2, 1, 0, 3, 0, 1, 2, 3, 3])
 tailBinding.CreateJointWeightsPrimvar(False, 5).Set([0.6, 0.1, 0.1, 0.1, 0.1, 0.5, 0.2, 0.1, 0.1, 0.1, 0.2, 0.2, 0.2, 0.2, 0.2])
+
+# Joint indices that count the joints `skel:joints` names, in its order.
+arm = UsdGeom.Mesh.Define(skinning, "/World/Offset/Character/Arm")
+arm.CreatePointsAttr([(0, 1, 1), (1, 1, 1), (0, 2, 1)])
+arm.CreateFaceVertexCountsAttr([3])
+arm.CreateFaceVertexIndicesAttr([0, 1, 2])
+arm.CreateSubdivisionSchemeAttr(UsdGeom.Tokens.none)
+armBinding = UsdSkel.BindingAPI.Apply(arm.GetPrim())
+armBinding.CreateJointsAttr(["hip/knee/ankle", "hip"])
+armBinding.CreateJointIndicesPrimvar(False, 2).Set([0, 1, 1, 0, 0, 0])
+armBinding.CreateJointWeightsPrimvar(False, 2).Set([0.5, 0.5, 0.75, 0.25, 1, 0])
+
+# Blend shapes: one over some points with an in-between at half weight, one over all points. The mesh lists them
+# in another order than the animation, which weights them past 1 at the end.
+face = UsdGeom.Mesh.Define(skinning, "/World/Offset/Character/Face")
+face.CreatePointsAttr([(-1, 3, 0), (1, 3, 0), (1, 4, 0), (-1, 4, 0)])
+face.CreateFaceVertexCountsAttr([4])
+face.CreateFaceVertexIndicesAttr([0, 1, 2, 3])
+face.CreateSubdivisionSchemeAttr(UsdGeom.Tokens.none)
+faceBinding = UsdSkel.BindingAPI.Apply(face.GetPrim())
+faceBinding.CreateJointIndicesPrimvar(True, 1).Set([0])
+faceBinding.CreateJointWeightsPrimvar(True, 1).Set([1])
+smile = UsdSkel.BlendShape.Define(skinning, "/World/Offset/Character/Face/Smile")
+smile.CreateOffsetsAttr([(0, 0.5, 0), (0, 0.5, 0)])
+smile.CreatePointIndicesAttr([0, 1])
+smile.CreateInbetween("Half").SetOffsets([(0, 0.4, 0.1), (0, 0.1, 0.2)])
+smile.GetInbetween("Half").SetWeight(0.5)
+blink = UsdSkel.BlendShape.Define(skinning, "/World/Offset/Character/Face/Blink")
+blink.CreateOffsetsAttr([(0, 0, 1), (0, 0, 1), (0.25, 0, 0), (-0.25, 0, 0)])
+faceBinding.CreateBlendShapesAttr(["Smile", "Blink"])
+faceBinding.CreateBlendShapeTargetsRel().SetTargets([smile.GetPath(), blink.GetPath()])
+walk.CreateBlendShapesAttr(["Blink", "Smile"])
+blendWeights = walk.CreateBlendShapeWeightsAttr()
+blendWeights.Set(Vt.FloatArray([0, 0]), 0)
+blendWeights.Set(Vt.FloatArray([1, 0.25]), 12)
+blendWeights.Set(Vt.FloatArray([0.5, 1.5]), 24)
 skinning.GetRootLayer().Save()
 
 # MARK: Reference
@@ -194,6 +230,14 @@ def record(stage_, times):
                 skel_query = cache.GetSkelQuery(skeleton)
                 xforms = skel_query.ComputeSkinningTransforms(t)
                 skinned = Vt.Vec3fArray(points)
+                if query.HasBlendShapes():
+                    # Blend shapes move the rest points before skinning.
+                    weights = query.GetBlendShapeMapper().Remap(skel_query.GetAnimQuery().ComputeBlendShapeWeights(t))
+                    shapes = UsdSkel.BlendShapeQuery(UsdSkel.BindingAPI(prim))
+                    sub_weights, shape_indices, sub_indices = shapes.ComputeSubShapeWeights(weights)
+                    assert shapes.ComputeDeformedPoints(sub_weights, shape_indices, sub_indices,
+                                                        shapes.ComputeBlendShapePointIndices(),
+                                                        shapes.ComputeSubShapePointOffsets(), skinned)
                 assert query.ComputeSkinnedPoints(xforms, skinned, t)
                 world = UsdGeom.Xformable(skeleton.GetPrim()).ComputeLocalToWorldTransform(t)
             else:
