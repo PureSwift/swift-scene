@@ -5,96 +5,18 @@ import Foundation
 #endif
 
 
-/// A single USD document that stores scene description in a file or in memory.
+/// A single USD document: scene description as specs at paths, each with fields, in a file or in memory.
 ///
-/// Stub: layers are never loaded or saved; every spec lookup finds nothing.
-public struct USDLayer: Sendable {
-    /// The layer's registry key: a file path, URL or anonymous identifier.
-    public let identifier: String
+/// A layer is a handle: every copy reads and edits the same layer, and layers are registered by identifier, so
+/// opening a file that is already open, or `find(identifier:)`, returns the same one.
+public struct USDLayer {
+    internal let data: SdfLayerData
 
-    init(identifier: String) { self.identifier = identifier }
+    internal init(data: SdfLayerData) { self.data = data }
 
-    /// Creates an anonymous, in-memory layer.
+    /// A new anonymous, in-memory layer.
     public init(displayName: String? = nil) throws {
-        throw USDKitError.unimplemented("USDLayer.init(displayName:)")
-    }
-
-    /// Returns an already-loaded layer, or opens it from its resolved asset path.
-    public static func open(_ identifier: String, options: OpenOptions = []) throws -> USDLayer {
-        throw USDKitError.unimplemented("USDLayer.open(_:options:)")
-    }
-
-    /// Returns an already-loaded layer from the registry, without any disk I/O.
-    public static func find(identifier: String) -> USDLayer? { nil }
-
-    // MARK: State
-
-    public var resolvedPath: String? { nil }
-    public var isDirty: Bool { false }
-    public var isAnonymous: Bool { false }
-    public var isMuted: Bool { false }
-
-    /// Sublayer paths, strongest first.
-    public var subLayerPaths: [AssetPath] {
-        get { [] }
-        nonmutating set {}
-    }
-
-    /// The prim referenced when this layer is referenced without a target prim path.
-    public var defaultPrim: USDToken? {
-        get { nil }
-        nonmutating set {}
-    }
-
-    // MARK: Saving and reloading
-
-    public func save() throws { throw USDKitError.unimplemented("USDLayer.save()") }
-    public func reload() throws { throw USDKitError.unimplemented("USDLayer.reload()") }
-    public func clear() {}
-    public func export(to url: URL) throws { throw USDKitError.unimplemented("USDLayer.export(to:)") }
-
-    // MARK: Accessing scene description by path
-
-    public func prim(at path: Path) -> USDPrim.Spec? { nil }
-    public func property(at path: Path) -> USDPrim.Property.Spec? { nil }
-    public func attribute(at path: Path) -> USDPrim.Attribute.Spec? { nil }
-    public func relationship(at path: Path) -> USDPrim.Relationship.Spec? { nil }
-    public func spec(at path: Path) -> Spec? { nil }
-    public func specType(at path: Path) -> SpecType? { nil }
-
-    /// Walks the spec tree rooted at `path`, calling `body` for each spec's path.
-    public func traverse(at path: Path, _ body: (Path) -> Void) {}
-
-    // MARK: Time samples
-
-    public var allTimeSamples: [TimeCode] { [] }
-    public func timeSamples(at path: Path) -> [TimeCode] { [] }
-    public func timeSample(at path: Path, time: TimeCode) -> USDValue? { nil }
-    public func setTimeSample<T: USDValueProtocol>(at path: Path, time: TimeCode, value: T) {}
-    public func eraseTimeSample(at path: Path, time: TimeCode) {}
-
-    // MARK: Options
-
-    /// Options for opening a layer.
-    public struct OpenOptions: OptionSet, ExpressibleByArrayLiteral, Sendable {
-        public let rawValue: Int
-        public init(rawValue: Int) { self.rawValue = rawValue }
-
-        /// Creates a new layer instead of opening one, overwriting any file at the identifier.
-        public static let createNew = OpenOptions(rawValue: 1)
-    }
-
-    /// A permission level: who may see or author a spec.
-    public enum Permission: Sendable { case `public`, restricted, `private` }
-
-    /// The kind of spec stored at a path in a layer.
-    /// Unverified: the cases are the obvious ones, not read from Apple's documentation.
-    public enum SpecType: Sendable { case pseudoRoot, prim, attribute, relationship, variantSet, variant }
-
-    /// A handle to a single spec stored in a layer.
-    public struct Spec: Sendable {
-        public let layer: USDLayer
-        public let path: Path
+        data = SdfLayerData.anonymous(displayName: displayName ?? "")
     }
 
     // MARK: Time
@@ -138,123 +60,6 @@ public struct USDLayer: Sendable {
         public init() { core = _SdfAssetPath(authored: "", resolved: nil) }
         public init(_ path: String) { core = _SdfAssetPath(authored: path, resolved: nil) }
         public init(_ path: String, resolvedPath: String) { core = _SdfAssetPath(authored: path, resolved: resolvedPath) }
-    }
-
-    // MARK: Paths
-
-    /// A path within a USD scene hierarchy: prims separated by `/`, properties after `.`.
-    public struct Path: Hashable, Sendable, ExpressibleByStringLiteral, CustomStringConvertible {
-        public let text: String
-
-        public enum Kind: Sendable { case empty, absoluteRoot, prim, property, primVariantSelection, target }
-
-        /// A path from text, trapping if it is invalid, as a string literal does.
-        public init(stringLiteral value: String) {
-            guard Path(validating: value) != nil else { preconditionFailure("Invalid USD path: \(value)") }
-            text = value
-        }
-
-        /// A path from text, or nil if it is not a valid path.
-        public init?(validating string: String) {
-            guard string.isEmpty || Path.isValid(string) else { return nil }
-            text = string
-        }
-
-        private init(unchecked text: String) { self.text = text }
-
-        public static let absoluteRoot = Path(unchecked: "/")
-        public static let empty = Path(unchecked: "")
-
-        public var description: String { text }
-        public var isAbsolute: Bool { text.hasPrefix("/") }
-        public var isRootPrim: Bool { kind == .prim && text.hasPrefix("/") && text.dropFirst().firstIndex(of: "/") == nil }
-        public var isPrimProperty: Bool { kind == .property }
-        public var isNamespacedProperty: Bool { kind == .property && propertyName?.contains(":") == true }
-
-        public var kind: Kind {
-            if text.isEmpty { return .empty }
-            if text == "/" { return .absoluteRoot }
-            if text.hasSuffix("]") { return .target }
-            if text.hasSuffix("}") { return .primVariantSelection }
-            return propertyName == nil ? .prim : .property
-        }
-
-        private var propertyName: Substring? {
-            let slash = text.lastIndex(of: "/") ?? text.startIndex
-            guard let dot = text[slash...].firstIndex(of: ".") else { return nil }
-            return text[text.index(after: dot)...]
-        }
-
-        /// The path with its last element removed, or nil for the root and the empty path.
-        public var parent: Path? {
-            switch kind {
-            case .empty, .absoluteRoot: return nil
-            case .property: return Path(unchecked: String(text[..<text.lastIndex(of: ".")!]))
-            case .target: return Path(unchecked: String(text[..<text.lastIndex(of: "[")!]))
-            case .primVariantSelection: return Path(unchecked: String(text[..<text.lastIndex(of: "{")!]))
-            case .prim:
-                let slash = text.lastIndex(of: "/")!
-                return slash == text.startIndex ? .absoluteRoot : Path(unchecked: String(text[..<slash]))
-            }
-        }
-
-        /// The path and its ancestors, nearest first, ending at the root.
-        public var ancestors: [Path] {
-            var result: [Path] = []
-            var current = parent
-            while let path = current { result.append(path); current = path.parent }
-            return result
-        }
-
-        /// The prim that owns the object at this path.
-        public var primPath: Path {
-            var current = self
-            while current.kind == .property || current.kind == .target, let parent = current.parent { current = parent }
-            return current
-        }
-
-        public func appending(child name: USDToken) -> Path {
-            Path(unchecked: text == "/" ? "/" + name.string : text + "/" + name.string)
-        }
-
-        public func appending(property name: USDToken) -> Path { Path(unchecked: text + "." + name.string) }
-
-        public func appending(variantSet: USDToken, variant: USDToken) -> Path {
-            Path(unchecked: text + "{" + variantSet.string + "=" + variant.string + "}")
-        }
-
-        /// Whether `prefix` is this path or one of its ancestors.
-        public func hasPrefix(_ prefix: Path) -> Bool {
-            guard !prefix.text.isEmpty, !text.isEmpty else { return false }
-            if text == prefix.text || prefix.text == "/" { return true }
-            return ["/", ".", "{", "["].contains { text.hasPrefix(prefix.text + $0) }
-        }
-
-        /// The longest path that both paths start with.
-        public func commonPrefix(with other: Path) -> Path {
-            guard isAbsolute, other.isAbsolute else { return .empty }
-            var shared: [Substring] = []
-            for (a, b) in zip(text.split(separator: "/"), other.text.split(separator: "/")) {
-                guard a == b else { break }
-                shared.append(a)
-            }
-            return Path(unchecked: shared.isEmpty ? "/" : "/" + shared.joined(separator: "/"))
-        }
-
-        /// The path without any variant selections.
-        public func strippingAllVariantSelections() -> Path {
-            var result = ""
-            var depth = 0
-            for character in text {
-                if character == "{" { depth += 1 } else if character == "}" { depth -= 1 } else if depth == 0 { result.append(character) }
-            }
-            return Path(unchecked: result)
-        }
-
-        private static func isValid(_ text: String) -> Bool {
-            guard !text.contains(where: { $0.isWhitespace }) else { return false }
-            return text.hasPrefix("/") && !text.hasSuffix("/") || text == "/"
-        }
     }
 
     /// A boolean expression over path patterns for selecting sets of prims (`SdfPathExpression`).
@@ -329,7 +134,6 @@ extension USDLayer.PathExpression: Equatable, Hashable {}
 extension USDLayer.PathExpression: @unchecked Sendable {}
 extension USDLayer.PathExpression: _USDKeptAsItself { public static var _cppTypeName: String { "SdfPathExpression" } }
 
-extension USDLayer.Path: _USDKeptAsItself { public static var _cppTypeName: String { "SdfPath" } }
 
 /// Numbers as a C++ stream prints them by default: up to six significant digits, in exponent form past them.
 enum _CPP {
