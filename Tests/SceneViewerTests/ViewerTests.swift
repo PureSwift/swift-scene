@@ -25,7 +25,8 @@ import SceneFormats
         let options = Options(["--geometry-only", file.path])
         #expect(options.geometryOnly)
         let asset = makeViewerAsset(url: file, geometryOnly: options.geometryOnly)
-        #expect(throws: SceneFormatError.self) { try makeViewerAsset(url: file).load() }
+        // Without a surface, the material is the default one.
+        _ = try makeViewerAsset(url: file).load()
         let scene = prepareScene(try asset.load())
         #expect(scene.rootNode.transform == .identity)
         let orbit = framing(scene)

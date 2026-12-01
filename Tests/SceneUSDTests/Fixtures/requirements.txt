@@ -1,0 +1,2 @@
+# OpenUSD for the fixture and reference generators in this folder (Python 3.13 or earlier).
+usd-core==26.11

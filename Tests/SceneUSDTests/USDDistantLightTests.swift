@@ -60,8 +60,7 @@ import SceneUSD
 
     @Test func rejectsUnsupportedLightFeatures() throws {
         for attribute in [
-            "float inputs:angle = 1", "bool inputs:shadow:enable = true",
-            "bool inputs:enableColorTemperature = true", "float inputs:diffuse = 0.5",
+            "float inputs:shaping:focus = 1", "float inputs:angle = -1", "float inputs:diffuse = 0.5",
             "float inputs:specular = 0", "float inputs:intensity = -1",
             "float inputs:exposure = 10000", "color3f inputs:color = (2,1,1)",
             "rel light:filters = </Filter>"
@@ -71,7 +70,7 @@ import SceneUSD
             attributes.removeAll { $0.split(separator: " ")[1] == name }
             attributes.append(attribute)
             let bytes = Array(("#usda 1.0\ndef DistantLight \"Light\" {\n" + attributes.joined(separator: "\n") + "\n}").utf8)
-            #expect(throws: SceneFormatError.self) { try USDSceneDecoder().decodeScene(bytes) }
+            #expect(throws: SceneFormatError.self) { try USDSceneDecoder(strict: true).decodeScene(bytes) }
             _ = try USDSceneDecoder(geometryOnly: true).decodeScene(bytes)
         }
         let node = Node()

@@ -1,0 +1,253 @@
+{
+  "name" : "import-pyramid-binary-little-ply",
+  "objects" : [
+    {
+      "className" : "MDLMesh",
+      "mesh" : {
+        "attributes" : [
+          {
+            "bufferIndex" : 0,
+            "componentCount" : 3,
+            "format" : 786435,
+            "name" : "position",
+            "offset" : 0,
+            "values" : [
+              -1,
+              0,
+              -1,
+              1,
+              0,
+              -1,
+              1,
+              0,
+              1,
+              -1,
+              0,
+              1,
+              0,
+              1,
+              0
+            ]
+          },
+          {
+            "bufferIndex" : 0,
+            "componentCount" : 3,
+            "format" : 786435,
+            "name" : "normal",
+            "offset" : 12,
+            "values" : [
+              0,
+              -1,
+              0,
+              0,
+              -1,
+              0,
+              0,
+              -1,
+              0,
+              0,
+              -1,
+              0,
+              0,
+              1,
+              0
+            ]
+          },
+          {
+            "bufferIndex" : 0,
+            "componentCount" : 3,
+            "format" : 786435,
+            "name" : "color",
+            "offset" : 24,
+            "values" : [
+              1,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              1,
+              1,
+              1,
+              0,
+              1,
+              1,
+              1
+            ]
+          }
+        ],
+        "boundingBoxMax" : [
+          1,
+          1,
+          1
+        ],
+        "boundingBoxMin" : [
+          -1,
+          0,
+          -1
+        ],
+        "layouts" : [
+          {
+            "stride" : 36
+          }
+        ],
+        "submeshes" : [
+          {
+            "geometryType" : 2,
+            "indexCount" : 18,
+            "indexType" : 32,
+            "indices" : [
+              0,
+              1,
+              2,
+              3,
+              0,
+              2,
+              0,
+              4,
+              1,
+              1,
+              4,
+              2,
+              2,
+              4,
+              3,
+              3,
+              4,
+              0
+            ],
+            "material" : {
+              "name" : "PLY Material",
+              "properties" : [
+                {
+                  "float" : 0,
+                  "name" : "subsurface",
+                  "semantic" : 1,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "metallic",
+                  "semantic" : 2,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "specular",
+                  "semantic" : 3,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "specularTint",
+                  "semantic" : 5,
+                  "type" : 5
+                },
+                {
+                  "float" : 0.9,
+                  "name" : "roughness",
+                  "semantic" : 6,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "anisotropicRotation",
+                  "semantic" : 8,
+                  "type" : 5
+                },
+                {
+                  "float" : 0.05,
+                  "name" : "sheen",
+                  "semantic" : 9,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "sheenTint",
+                  "semantic" : 10,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "clearcoat",
+                  "semantic" : 11,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "clearcoatGloss",
+                  "semantic" : 12,
+                  "type" : 5
+                },
+                {
+                  "color" : [
+                    1,
+                    1,
+                    1,
+                    1
+                  ],
+                  "name" : "baseColor",
+                  "semantic" : 0,
+                  "type" : 4
+                },
+                {
+                  "color" : [
+                    0,
+                    0,
+                    0,
+                    1
+                  ],
+                  "name" : "emission",
+                  "semantic" : 13,
+                  "type" : 4
+                },
+                {
+                  "float" : 1,
+                  "name" : "materialIndexOfRefraction",
+                  "semantic" : 17,
+                  "type" : 5
+                },
+                {
+                  "float" : 1,
+                  "name" : "interfaceIndexOfRefraction",
+                  "semantic" : 16,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "ambientOcclusion",
+                  "semantic" : 22,
+                  "type" : 5
+                },
+                {
+                  "float" : 1,
+                  "name" : "ambientOcclusionScale",
+                  "semantic" : 23,
+                  "type" : 5
+                }
+              ]
+            },
+            "name" : ""
+          }
+        ],
+        "vertexBuffers" : [
+          {
+            "fnv1a64" : "14ba998b0c742ee5",
+            "length" : 180
+          }
+        ],
+        "vertexCount" : 5
+      },
+      "name" : "pyramid-binary-little",
+      "path" : "/pyramid-binary-little"
+    }
+  ],
+  "operation" : "MDLAsset(url: pyramid-binary-little.ply, vertexDescriptor: nil, bufferAllocator: nil, preserveTopology: false, error: nil)",
+  "source" : {
+    "operatingSystem" : "Version 27.0.1 (Build 26A434)",
+    "schemaVersion" : 2,
+    "tool" : "modelio-oracle"
+  }
+}

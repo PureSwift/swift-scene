@@ -13,8 +13,8 @@ import SceneGraph
     uniform token subdivisionScheme = "none"
     """
 
-    private func decode(_ body: String, metadata: String = "metersPerUnit = 1", geometryOnly: Bool = false) throws -> Scene {
-        try USDSceneDecoder(geometryOnly: geometryOnly).decodeScene(Array(("#usda 1.0\n(\(metadata))\n" + body).utf8))
+    private func decode(_ body: String, metadata: String = "metersPerUnit = 1", geometryOnly: Bool = false, strict: Bool = false) throws -> Scene {
+        try USDSceneDecoder(geometryOnly: geometryOnly, strict: strict).decodeScene(Array(("#usda 1.0\n(\(metadata))\n" + body).utf8))
     }
 
     private func expectNear(_ a: SIMD3<Float>, _ b: SIMD3<Float>, sourceLocation: SourceLocation = #_sourceLocation) {
@@ -24,7 +24,9 @@ import SceneGraph
     @Test func fixtureAndPackagedMeshBecomeGeometry() throws {
         let url = try #require(Bundle.module.url(forResource: "triangle", withExtension: "usda", subdirectory: "Fixtures"))
         let bytes = Array(try Data(contentsOf: url))
-        #expect(throws: SceneFormatError.self) { try USDSceneDecoder().decodeScene(bytes) }
+        // Its material has features strict decoding rejects; otherwise they're left out.
+        #expect(throws: SceneFormatError.self) { try USDSceneDecoder(strict: true).decodeScene(bytes) }
+        _ = try USDSceneDecoder().decodeScene(bytes)
         let package = try USDZArchive(entries: [.init(path: "scene.usda", data: bytes)]).encoded()
         for data in [bytes, package] {
             let scene = try USDSceneDecoder(geometryOnly: true).decodeScene(data)
@@ -146,8 +148,8 @@ import SceneGraph
         let tangents = try #require(scene.rootNode.children.first?.geometry?.mesh.stream(.tangent))
         #expect(tangents.componentCount == 4)
         #expect(tangents.data == [1,0,0,1, 0,1,0,-1, 1,0,0,1])
-        #expect(throws: SceneFormatError.self) {
-            try decode("""
+        // Too few values for the interpolation make the primvar invalid, and it's left out, as renderers leave it.
+        let invalid = try decode("""
             def Mesh "Mesh" {
                 point3f[] points = [(0,0,0), (1,0,0), (0,1,0)]
                 int[] faceVertexCounts = [3]
@@ -156,7 +158,7 @@ import SceneGraph
                 float4[] primvars:tangents = [(1,0,0,1)] (interpolation = "vertex")
             }
             """)
-        }
+        #expect(invalid.rootNode.children.first?.geometry?.mesh.stream(.tangent) == nil)
     }
 
     @Test func normalInterpolationModes() throws {
@@ -194,9 +196,8 @@ import SceneGraph
             triangle.replacingOccurrences(of: "[0,1,2]", with: "[0,1,3]"),
             triangle.replacingOccurrences(of: "[3]", with: "[9223372036854775807]"),
             triangle.replacingOccurrences(of: "[3]", with: "[2]"),
-            triangle.replacingOccurrences(of: "\"none\"", with: "\"catmullClark\""),
+            triangle.replacingOccurrences(of: "\"none\"", with: "\"sqrt3\""),
             triangle + "\nint[] holeIndices = [-1]",
-            triangle + "\nnormal3f[] normals = [(0,0,1)]",
             triangle + "\ntexCoord2f[] primvars:st = [(0,0)] int[] primvars:st:indices = [-1]",
             triangle + "\nfloat[] points = []",
             triangle.replacingOccurrences(of: "(1,0,0)", with: "(inf,0,0)")
@@ -205,13 +206,19 @@ import SceneGraph
             #expect(throws: SceneFormatError.self) { try decode("def Mesh \"Mesh\" {\(mesh)}") }
         }
         for body in [
-            "def Sphere \"Sphere\" {}", "def Xform \"X\" (instanceable = true) {}",
             "def Xform \"X\" { token[] xformOpOrder = [\"xformOp:translate\"] }",
             "def Xform \"X\" { float3 xformOp:scale = (0,1,1) token[] xformOpOrder = [\"!invert!xformOp:scale\"] }",
-            "def Xform \"X\" { float3[] primvars:color = [(1,1,1)] }",
-            "def Xform \"X\" { rel skel:skeleton = </Skeleton> }"
+            "def Xform \"X\" { int[] primvars:skel:jointIndices = [0] }"
         ] { #expect(throws: SceneFormatError.self) { try decode(body) } }
         #expect(throws: SceneFormatError.self) { try decode("", metadata: "metersPerUnit = -1") }
-        #expect(throws: SceneFormatError.self) { try decode("", metadata: "upAxis = \"X\"") }
+        // Unrepresentable features and invalid values renderers fall back from throw only when strict.
+        for (body, metadata) in [("def DomeLight \"Sky\" { asset inputs:texture:file = @sky.exr@ }", "metersPerUnit = 1"),
+                                 ("def Unknown \"U\" {}", "metersPerUnit = 1"), ("", "upAxis = \"X\"")] {
+            #expect(throws: SceneFormatError.self) { try decode(body, metadata: metadata, strict: true) }
+            _ = try decode(body, metadata: metadata)
+        }
+        // A primvar with the wrong count for its interpolation is left out.
+        let normals = try decode("def Mesh \"Mesh\" {\(triangle)\nnormal3f[] normals = [(0,0,-1)]}")
+        #expect(normals.rootNode.children[0].geometry?.mesh.stream(.normal)?.data == [0,0,1, 0,0,1, 0,0,1])
     }
 }

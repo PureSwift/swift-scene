@@ -1,0 +1,419 @@
+{
+  "name" : "model-vertex-formats",
+  "operation" : "MDLVertexFormat raw values; sizes from setPackedOffsets and setPackedStrides",
+  "records" : [
+    {
+      "label" : "format.invalid",
+      "values" : [
+        0,
+        0,
+        4
+      ]
+    },
+    {
+      "label" : "format.uChar",
+      "values" : [
+        65537,
+        1,
+        5
+      ]
+    },
+    {
+      "label" : "format.uChar2",
+      "values" : [
+        65538,
+        2,
+        6
+      ]
+    },
+    {
+      "label" : "format.uChar3",
+      "values" : [
+        65539,
+        3,
+        7
+      ]
+    },
+    {
+      "label" : "format.uChar4",
+      "values" : [
+        65540,
+        4,
+        8
+      ]
+    },
+    {
+      "label" : "format.char",
+      "values" : [
+        131073,
+        1,
+        5
+      ]
+    },
+    {
+      "label" : "format.char2",
+      "values" : [
+        131074,
+        2,
+        6
+      ]
+    },
+    {
+      "label" : "format.char3",
+      "values" : [
+        131075,
+        3,
+        7
+      ]
+    },
+    {
+      "label" : "format.char4",
+      "values" : [
+        131076,
+        4,
+        8
+      ]
+    },
+    {
+      "label" : "format.uCharNormalized",
+      "values" : [
+        196609,
+        0,
+        4
+      ]
+    },
+    {
+      "label" : "format.uChar2Normalized",
+      "values" : [
+        196610,
+        0,
+        4
+      ]
+    },
+    {
+      "label" : "format.uChar3Normalized",
+      "values" : [
+        196611,
+        0,
+        4
+      ]
+    },
+    {
+      "label" : "format.uChar4Normalized",
+      "values" : [
+        196612,
+        0,
+        4
+      ]
+    },
+    {
+      "label" : "format.charNormalized",
+      "values" : [
+        262145,
+        0,
+        4
+      ]
+    },
+    {
+      "label" : "format.char2Normalized",
+      "values" : [
+        262146,
+        0,
+        4
+      ]
+    },
+    {
+      "label" : "format.char3Normalized",
+      "values" : [
+        262147,
+        0,
+        4
+      ]
+    },
+    {
+      "label" : "format.char4Normalized",
+      "values" : [
+        262148,
+        0,
+        4
+      ]
+    },
+    {
+      "label" : "format.uShort",
+      "values" : [
+        327681,
+        2,
+        6
+      ]
+    },
+    {
+      "label" : "format.uShort2",
+      "values" : [
+        327682,
+        4,
+        8
+      ]
+    },
+    {
+      "label" : "format.uShort3",
+      "values" : [
+        327683,
+        6,
+        10
+      ]
+    },
+    {
+      "label" : "format.uShort4",
+      "values" : [
+        327684,
+        8,
+        12
+      ]
+    },
+    {
+      "label" : "format.short",
+      "values" : [
+        393217,
+        2,
+        6
+      ]
+    },
+    {
+      "label" : "format.short2",
+      "values" : [
+        393218,
+        4,
+        8
+      ]
+    },
+    {
+      "label" : "format.short3",
+      "values" : [
+        393219,
+        6,
+        10
+      ]
+    },
+    {
+      "label" : "format.short4",
+      "values" : [
+        393220,
+        8,
+        12
+      ]
+    },
+    {
+      "label" : "format.uShortNormalized",
+      "values" : [
+        458753,
+        2,
+        6
+      ]
+    },
+    {
+      "label" : "format.uShort2Normalized",
+      "values" : [
+        458754,
+        4,
+        8
+      ]
+    },
+    {
+      "label" : "format.uShort3Normalized",
+      "values" : [
+        458755,
+        6,
+        10
+      ]
+    },
+    {
+      "label" : "format.uShort4Normalized",
+      "values" : [
+        458756,
+        8,
+        12
+      ]
+    },
+    {
+      "label" : "format.shortNormalized",
+      "values" : [
+        524289,
+        2,
+        6
+      ]
+    },
+    {
+      "label" : "format.short2Normalized",
+      "values" : [
+        524290,
+        4,
+        8
+      ]
+    },
+    {
+      "label" : "format.short3Normalized",
+      "values" : [
+        524291,
+        6,
+        10
+      ]
+    },
+    {
+      "label" : "format.short4Normalized",
+      "values" : [
+        524292,
+        8,
+        12
+      ]
+    },
+    {
+      "label" : "format.uInt",
+      "values" : [
+        589825,
+        4,
+        8
+      ]
+    },
+    {
+      "label" : "format.uInt2",
+      "values" : [
+        589826,
+        8,
+        12
+      ]
+    },
+    {
+      "label" : "format.uInt3",
+      "values" : [
+        589827,
+        12,
+        16
+      ]
+    },
+    {
+      "label" : "format.uInt4",
+      "values" : [
+        589828,
+        16,
+        20
+      ]
+    },
+    {
+      "label" : "format.int",
+      "values" : [
+        655361,
+        4,
+        8
+      ]
+    },
+    {
+      "label" : "format.int2",
+      "values" : [
+        655362,
+        8,
+        12
+      ]
+    },
+    {
+      "label" : "format.int3",
+      "values" : [
+        655363,
+        12,
+        16
+      ]
+    },
+    {
+      "label" : "format.int4",
+      "values" : [
+        655364,
+        16,
+        20
+      ]
+    },
+    {
+      "label" : "format.half",
+      "values" : [
+        720897,
+        2,
+        6
+      ]
+    },
+    {
+      "label" : "format.half2",
+      "values" : [
+        720898,
+        4,
+        8
+      ]
+    },
+    {
+      "label" : "format.half3",
+      "values" : [
+        720899,
+        6,
+        10
+      ]
+    },
+    {
+      "label" : "format.half4",
+      "values" : [
+        720900,
+        8,
+        12
+      ]
+    },
+    {
+      "label" : "format.float",
+      "values" : [
+        786433,
+        4,
+        8
+      ]
+    },
+    {
+      "label" : "format.float2",
+      "values" : [
+        786434,
+        8,
+        12
+      ]
+    },
+    {
+      "label" : "format.float3",
+      "values" : [
+        786435,
+        12,
+        16
+      ]
+    },
+    {
+      "label" : "format.float4",
+      "values" : [
+        786436,
+        16,
+        20
+      ]
+    },
+    {
+      "label" : "format.int1010102Normalized",
+      "values" : [
+        659460,
+        4,
+        8
+      ]
+    },
+    {
+      "label" : "format.uInt1010102Normalized",
+      "values" : [
+        593924,
+        4,
+        8
+      ]
+    }
+  ],
+  "source" : {
+    "operatingSystem" : "Version 27.0.1 (Build 26A434)",
+    "schemaVersion" : 2,
+    "tool" : "modelio-oracle"
+  }
+}

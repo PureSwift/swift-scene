@@ -1,0 +1,178 @@
+{
+  "name" : "import-zup-usda-topology",
+  "objects" : [
+    {
+      "className" : "MDLObject",
+      "name" : "Root",
+      "path" : "/Root",
+      "transform" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "className" : "MDLMesh",
+      "mesh" : {
+        "attributes" : [
+          {
+            "bufferIndex" : 0,
+            "componentCount" : 3,
+            "format" : 786435,
+            "name" : "position",
+            "offset" : 0,
+            "values" : [
+              0,
+              0,
+              0,
+              100,
+              0,
+              0,
+              100,
+              0,
+              100,
+              0,
+              0,
+              100
+            ]
+          }
+        ],
+        "boundingBoxMax" : [
+          100,
+          0,
+          100
+        ],
+        "boundingBoxMin" : [
+          0,
+          0,
+          0
+        ],
+        "layouts" : [
+          {
+            "stride" : 12
+          }
+        ],
+        "submeshes" : [
+          {
+            "geometryType" : 5,
+            "indexCount" : 4,
+            "indexType" : 32,
+            "indices" : [
+              0,
+              1,
+              2,
+              3
+            ],
+            "material" : {
+              "name" : "material",
+              "properties" : [
+                {
+                  "color" : [
+                    1,
+                    1,
+                    1,
+                    1
+                  ],
+                  "name" : "baseColor",
+                  "semantic" : 0,
+                  "type" : 4
+                },
+                {
+                  "color" : [
+                    0,
+                    0,
+                    0,
+                    1
+                  ],
+                  "name" : "emission",
+                  "semantic" : 13,
+                  "type" : 4
+                },
+                {
+                  "float" : 1,
+                  "name" : "materialIndexOfRefraction",
+                  "semantic" : 17,
+                  "type" : 5
+                },
+                {
+                  "float" : 1,
+                  "name" : "interfaceIndexOfRefraction",
+                  "semantic" : 16,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "ambientOcclusion",
+                  "semantic" : 22,
+                  "type" : 5
+                },
+                {
+                  "float" : 1,
+                  "name" : "ambientOcclusionScale",
+                  "semantic" : 23,
+                  "type" : 5
+                }
+              ]
+            },
+            "name" : "submesh",
+            "topology" : {
+              "edgeCreaseCount" : 0,
+              "faceCount" : 1,
+              "faceTopology" : [
+                4
+              ],
+              "holeCount" : 0,
+              "vertexCreaseCount" : 0
+            }
+          }
+        ],
+        "vertexBuffers" : [
+          {
+            "fnv1a64" : "9ff0ec962c384185",
+            "length" : 48
+          }
+        ],
+        "vertexCount" : 4
+      },
+      "name" : "Quad",
+      "path" : "/Root/Quad",
+      "transform" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    }
+  ],
+  "operation" : "MDLAsset(url: zup.usda, vertexDescriptor: nil, bufferAllocator: nil, preserveTopology: true, error: nil)",
+  "source" : {
+    "operatingSystem" : "Version 27.0.1 (Build 26A434)",
+    "schemaVersion" : 2,
+    "tool" : "modelio-oracle"
+  }
+}

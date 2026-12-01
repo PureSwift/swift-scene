@@ -19,6 +19,11 @@ public indirect enum USDValue: Hashable, Sendable {
 public struct USDTypedValue: Hashable, Sendable {
     public let typeName: String
     public let value: USDValue
+
+    public init(typeName: String, value: USDValue) {
+        self.typeName = typeName
+        self.value = value
+    }
 }
 
 public struct USDProperty: Hashable, Sendable {
@@ -33,9 +38,35 @@ public struct USDProperty: Hashable, Sendable {
     public let variability: Variability
     public let value: USDValue?
     public let metadata: [String: USDValue]
-    /// Whether the authored connection or target list adds to a weaker opinion (prepend, append, add or delete)
-    /// rather than replacing it. Such lists can only be composed when one layer authors them.
-    var isListOpDelta = false
+    /// For a connection or target list that edits a weaker opinion (prepend, append, add or delete) rather than
+    /// replacing it: the edits, weakest first. `value` is then the list they make from an empty one.
+    public internal(set) var listEdits: [USDListEdit] = []
+    /// The attribute's values over time (`.timeSamples`), in time-code order; empty when it has none.
+    public internal(set) var timeSamples: [USDTimeSample] = []
+
+    /// A property of a layer to write (`USDLayerWriter`).
+    public init(name: String, kind: Kind, typeName: String?, isCustom: Bool = false, variability: Variability = .varying,
+                value: USDValue?, metadata: [String: USDValue] = [:], timeSamples: [USDTimeSample] = []) {
+        self.name = name
+        self.kind = kind
+        self.typeName = typeName
+        self.isCustom = isCustom
+        self.variability = variability
+        self.value = value
+        self.metadata = metadata
+        self.timeSamples = timeSamples
+    }
+}
+
+/// An attribute's value at a time code.
+public struct USDTimeSample: Hashable, Sendable {
+    public let time: Double
+    public let value: USDValue
+
+    public init(time: Double, value: USDValue) {
+        self.time = time
+        self.value = value
+    }
 }
 
 /// A named variant set and the specs of its variants. Each variant's content is a prim spec whose path carries
@@ -56,6 +87,34 @@ public struct USDReference: Hashable, Sendable {
     public let assetPath: String
     /// Nil for the referenced layer's default prim.
     public let primPath: String?
+    /// How the referenced layer's times map into the referencing one's.
+    public var timeOffset = USDTimeOffset()
+
+    public init(assetPath: String, primPath: String?, timeOffset: USDTimeOffset = USDTimeOffset()) {
+        self.assetPath = assetPath
+        self.primPath = primPath
+        self.timeOffset = timeOffset
+    }
+}
+
+/// A layer offset: a time `t` in the inner layer is `offset + scale × t` in the outer one.
+public struct USDTimeOffset: Hashable, Sendable {
+    public var offset: Double = 0
+    public var scale: Double = 1
+
+    public init(offset: Double = 0, scale: Double = 1) {
+        self.offset = offset
+        self.scale = scale
+    }
+
+    public var isIdentity: Bool { offset == 0 && scale == 1 }
+
+    /// `self` applied after `inner`.
+    public func after(_ inner: USDTimeOffset) -> USDTimeOffset {
+        USDTimeOffset(offset: offset + scale * inner.offset, scale: scale * inner.scale)
+    }
+
+    public func apply(_ time: Double) -> Double { offset + scale * time }
 }
 
 public struct USDPrim: Hashable, Sendable {
@@ -72,11 +131,15 @@ public struct USDPrim: Hashable, Sendable {
     /// Reference and payload arcs of a layer's spec, as authored; composition resolves them.
     public internal(set) var references: [USDReference] = []
     public internal(set) var payloads: [USDReference] = []
+    /// Inherit and specialize arcs of a layer's spec, as authored prim paths.
+    public internal(set) var inherits: [String] = []
+    public internal(set) var specializes: [String] = []
     /// The variant sets this spec authors, as authored; composition applies the selected variants.
     public internal(set) var variantSets: [USDVariantSet] = []
 
-    init(name: String, path: String, typeName: String?, metadata: [String: USDValue], properties: [USDProperty],
-         children: [USDPrim], specifier: Specifier = .def) {
+    /// A prim of a layer to write (`USDLayerWriter`).
+    public init(name: String, path: String, typeName: String?, metadata: [String: USDValue], properties: [USDProperty],
+                children: [USDPrim], specifier: Specifier = .def) {
         self.name = name
         self.path = path
         self.typeName = typeName
@@ -92,9 +155,9 @@ public struct USDPrim: Hashable, Sendable {
 }
 
 /// A static stage composed from a root layer, its sublayers, and the layers its references and payloads name.
-/// Overrides, `def`s, references, payloads and sublayers are composed; inherits, specializes, variants, time
-/// samples and list-edited connection targets that need merging are rejected. Abstract (`class`) prims are
-/// left out. Shading connection paths are retained without evaluation. Asset paths are made relative to the root
+/// Overrides, `def`s, sublayers, inherits, variants, references, payloads and specializes are composed, with time
+/// samples, layer offsets, value clips and list-edited targets (`USDComposer` has the rules). Abstract (`class`)
+/// prims are left out. Shading connection paths are retained without evaluation. Asset paths are made relative to the root
 /// layer, and nothing is opened except layers that composition needs.
 public struct USDStage: Hashable, Sendable {
     public let metadata: [String: USDValue]
@@ -159,5 +222,40 @@ public struct USDStage: Hashable, Sendable {
             pending.append(contentsOf: prim.children.reversed())
         }
         return result
+    }
+}
+
+/// An edit of a weaker list of relationship or connection targets, as `SdfListOp` applies it: deleted items are
+/// removed, added ones appended when missing, prepended ones moved to the front and appended ones to the end, in
+/// their order. Reordering isn't applied.
+public struct USDListEdit: Hashable, Sendable {
+    public var added: [USDValue] = []
+    public var prepended: [USDValue] = []
+    public var appended: [USDValue] = []
+    public var deleted: [USDValue] = []
+
+    public init(added: [USDValue] = [], prepended: [USDValue] = [], appended: [USDValue] = [], deleted: [USDValue] = []) {
+        self.added = added
+        self.prepended = prepended
+        self.appended = appended
+        self.deleted = deleted
+    }
+
+    public func applied(to list: [USDValue]) -> [USDValue] {
+        var result = list.filter { !deleted.contains($0) }
+        for item in added where !result.contains(item) { result.append(item) }
+        if !prepended.isEmpty { result = prepended + result.filter { !prepended.contains($0) } }
+        if !appended.isEmpty { result = result.filter { !appended.contains($0) } + appended }
+        return result
+    }
+
+    /// The edit with every item passed through `transform`; items it returns nil for are dropped.
+    func mapped(_ transform: (USDValue) throws(SceneFormatError) -> USDValue?) throws(SceneFormatError) -> USDListEdit {
+        func map(_ items: [USDValue]) throws(SceneFormatError) -> [USDValue] {
+            var result: [USDValue] = []
+            for item in items { if let mapped = try transform(item) { result.append(mapped) } }
+            return result
+        }
+        return USDListEdit(added: try map(added), prepended: try map(prepended), appended: try map(appended), deleted: try map(deleted))
     }
 }

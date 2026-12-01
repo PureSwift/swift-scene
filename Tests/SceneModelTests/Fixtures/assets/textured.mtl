@@ -1,0 +1,17 @@
+# map_Kd and map_Ks win over Kd and Ks; map_Ka names a missing file; map_d, bump, Ns and map_Ns, and disp add
+# properties in the order they first appear; map_Ke, map_Pr and norm aren't read.
+newmtl skin
+Kd 1 1 1
+map_Kd rgba.png
+map_Ka missing.png
+map_d gray.png
+bump -bm 0.5 height.png
+Ns 10
+map_Ns gray.png
+d 0.5
+map_Ks rgb.png
+Ks 0.1 0.2 0.3
+map_Ke rgb.png
+map_Pr gray.png
+norm rgb.png
+disp gray.png

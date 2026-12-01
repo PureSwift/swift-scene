@@ -56,6 +56,6 @@ do {
     try SceneAssetConverter.convert(from: URL(fileURLWithPath: paths[0]), to: URL(fileURLWithPath: paths[1]),
                                     overwrite: overwrite, geometryOnly: geometryOnly, cameraAspectRatio: cameraAspectRatio,
                                     encoders: USDSceneEncoder(geometryOnly: geometryOnly, cameraAspectRatio: cameraAspectRatio).fileEncoders,
-                                    resourceDecoders: USDSceneDecoder(geometryOnly: geometryOnly).resourceFileDecoders)
+                                    resourceDecoders: USDSceneDecoder(geometryOnly: geometryOnly, strict: true).resourceFileDecoders)
     print("Wrote \(paths[1]) (static scene export)")
 } catch { fail(String(describing: error), code: 65) }

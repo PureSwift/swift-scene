@@ -45,6 +45,8 @@ public final class SceneAssetFile {
         case "obj":
             return try WavefrontOBJDecoder(baseDirectory: url.deletingLastPathComponent().path,
                 materialLibraryLoader: { [self] path in try? read(URL(fileURLWithPath: path)) }).decodeScene(bytes)
+        case "ply": return try PLYDecoder().decodeScene(bytes)
+        case "stl": return try STLDecoder().decodeScene(bytes)
         default: throw .unsupported("No decoder for .\(url.pathExtension)")
         }
     }

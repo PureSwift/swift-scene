@@ -105,14 +105,20 @@ import SceneUSD
         #expect(result.alphaMode == .blend)
     }
 
+    @Test func emptyStrongerAndPreviewBindingsResolve() throws {
+        // No target binds nothing; a stronger binding and a preview one bind as a plain one does.
+        let none = try materials(USDSceneDecoder(strict: true).decodeScene(data(binding: "rel material:binding = []")))
+        #expect(none.map(\.name) == [MaterialDescriptor.default.name])
+        for binding in ["rel material:binding = </M> (bindMaterialAs = \"strongerThanDescendants\")", "rel material:binding:preview = </M>"] {
+            #expect(try materials(USDSceneDecoder(strict: true).decodeScene(data(binding: binding))).map(\.name) == ["M"])
+        }
+    }
+
     @Test func rejectsBrokenBindingsAndUnsupportedNetworks() throws {
         let invalid = [
             data(binding: "rel material:binding = </Missing>"),
             data(binding: "rel material:binding = </M/S>"),
             data(binding: "rel material:binding = <M>"),
-            data(binding: "rel material:binding = []"),
-            data(binding: "rel material:binding = </M> (bindMaterialAs = \"strongerThanDescendants\")"),
-            data(binding: "rel material:binding:preview = </M>"),
             data(connection: "token outputs:surface.connect = </M.outputs:surface>"),
             data(connection: "token outputs:surface.connect = </M/S.outputs:displacement>"),
             data(metadata: "active = false"),
@@ -130,7 +136,7 @@ import SceneUSD
             data(inputs: "string inputs:roughness = \"bad\"")
         ]
         for bytes in invalid {
-            #expect(throws: SceneFormatError.self) { try USDSceneDecoder().decodeScene(bytes) }
+            #expect(throws: SceneFormatError.self) { try USDSceneDecoder(strict: true).decodeScene(bytes) }
             #expect(try materials(USDSceneDecoder(geometryOnly: true).decodeScene(bytes)).count == 1)
         }
     }

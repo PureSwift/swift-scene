@@ -1,0 +1,193 @@
+{
+  "name" : "import-bare-obj-topology",
+  "objects" : [
+    {
+      "className" : "MDLMesh",
+      "mesh" : {
+        "attributes" : [
+          {
+            "bufferIndex" : 0,
+            "componentCount" : 3,
+            "format" : 786435,
+            "name" : "position",
+            "offset" : 0,
+            "values" : [
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              1,
+              0
+            ]
+          }
+        ],
+        "boundingBoxMax" : [
+          1,
+          1,
+          0
+        ],
+        "boundingBoxMin" : [
+          0,
+          0,
+          0
+        ],
+        "layouts" : [
+          {
+            "stride" : 12
+          }
+        ],
+        "submeshes" : [
+          {
+            "geometryType" : 2,
+            "indexCount" : 3,
+            "indexType" : 32,
+            "indices" : [
+              0,
+              1,
+              2
+            ],
+            "material" : {
+              "name" : "",
+              "properties" : [
+                {
+                  "float" : 0,
+                  "name" : "subsurface",
+                  "semantic" : 1,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "metallic",
+                  "semantic" : 2,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "specular",
+                  "semantic" : 3,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "specularTint",
+                  "semantic" : 5,
+                  "type" : 5
+                },
+                {
+                  "float" : 0.9,
+                  "name" : "roughness",
+                  "semantic" : 6,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "anisotropicRotation",
+                  "semantic" : 8,
+                  "type" : 5
+                },
+                {
+                  "float" : 0.05,
+                  "name" : "sheen",
+                  "semantic" : 9,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "sheenTint",
+                  "semantic" : 10,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "clearcoat",
+                  "semantic" : 11,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "clearcoatGloss",
+                  "semantic" : 12,
+                  "type" : 5
+                },
+                {
+                  "color" : [
+                    1,
+                    1,
+                    1,
+                    1
+                  ],
+                  "name" : "baseColor",
+                  "semantic" : 0,
+                  "type" : 4
+                },
+                {
+                  "color" : [
+                    0,
+                    0,
+                    0,
+                    1
+                  ],
+                  "name" : "emission",
+                  "semantic" : 13,
+                  "type" : 4
+                },
+                {
+                  "float" : 1,
+                  "name" : "materialIndexOfRefraction",
+                  "semantic" : 17,
+                  "type" : 5
+                },
+                {
+                  "float" : 1,
+                  "name" : "interfaceIndexOfRefraction",
+                  "semantic" : 16,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "ambientOcclusion",
+                  "semantic" : 22,
+                  "type" : 5
+                },
+                {
+                  "float" : 1,
+                  "name" : "ambientOcclusionScale",
+                  "semantic" : 23,
+                  "type" : 5
+                }
+              ]
+            },
+            "name" : "MDL_OBJ",
+            "topology" : {
+              "edgeCreaseCount" : 0,
+              "faceCount" : 1,
+              "faceTopology" : [
+                3
+              ],
+              "holeCount" : 0,
+              "vertexCreaseCount" : 0
+            }
+          }
+        ],
+        "vertexBuffers" : [
+          {
+            "fnv1a64" : "1d3535e07c06fa35",
+            "length" : 36
+          }
+        ],
+        "vertexCount" : 3
+      },
+      "name" : "MDL_OBJ",
+      "path" : "/MDL_OBJ"
+    }
+  ],
+  "operation" : "MDLAsset(url: bare.obj, vertexDescriptor: nil, bufferAllocator: nil, preserveTopology: true, error: nil)",
+  "source" : {
+    "operatingSystem" : "Version 27.0.1 (Build 26A434)",
+    "schemaVersion" : 2,
+    "tool" : "modelio-oracle"
+  }
+}

@@ -73,6 +73,7 @@ package enum Elementary {
     package static func atan2(_ y: Double, _ x: Double) -> Double { atan2Double(y, x) }
     package static func pow(_ x: Double, _ y: Double) -> Double { powDouble(x, y) }
     package static func hypot(_ x: Double, _ y: Double) -> Double { hypotDouble(x, y) }
+    package static func log10(_ x: Double) -> Double { log10Double(x) }
 }
 
 // The C library's double precision functions under names `Elementary` can call without recursing into itself.
@@ -83,6 +84,7 @@ private func atanDouble(_ x: Double) -> Double { atan(x) }
 private func atan2Double(_ y: Double, _ x: Double) -> Double { atan2(y, x) }
 private func powDouble(_ x: Double, _ y: Double) -> Double { pow(x, y) }
 private func hypotDouble(_ x: Double, _ y: Double) -> Double { hypot(x, y) }
+private func log10Double(_ x: Double) -> Double { log10(x) }
 
 /// Degrees as radians.
 @inlinable

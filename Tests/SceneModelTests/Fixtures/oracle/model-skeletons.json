@@ -1,0 +1,7011 @@
+{
+  "name" : "model-skeletons",
+  "operation" : "MDLMatrix4x4Array, MDLSkeleton, MDLPackedJointAnimation, MDLAnimationBindComponent, MDLTransformStack; USD skeletons",
+  "records" : [
+    {
+      "label" : "matrixArray.new.count",
+      "values" : [
+        2,
+        0
+      ]
+    },
+    {
+      "label" : "matrixArray.new",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "matrixArray.float.count",
+      "values" : [
+        2,
+        1
+      ]
+    },
+    {
+      "label" : "matrixArray.float",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        1,
+        2,
+        3,
+        1,
+        2,
+        0,
+        0,
+        0,
+        0,
+        3,
+        0,
+        0,
+        0,
+        0,
+        4,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "matrixArray.short.count",
+      "values" : [
+        2,
+        1
+      ]
+    },
+    {
+      "label" : "matrixArray.short",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        1,
+        2,
+        3,
+        1,
+        2,
+        0,
+        0,
+        0,
+        0,
+        3,
+        0,
+        0,
+        0,
+        0,
+        4,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "matrixArray.double.count",
+      "values" : [
+        2,
+        2
+      ]
+    },
+    {
+      "label" : "matrixArray.double",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0.10000000149011612,
+        0.20000000298023224,
+        0.30000001192092896,
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "matrixArray.double.read",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0.1,
+        0.2,
+        0.3,
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "matrixArray.cleared.count",
+      "values" : [
+        2,
+        0
+      ]
+    },
+    {
+      "label" : "matrixArray.cleared",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "skeleton.new.name",
+      "text" : [
+        "skeleton",
+        "/skeleton"
+      ]
+    },
+    {
+      "label" : "skeleton.new.jointPaths",
+      "text" : [
+        "a",
+        "a/b",
+        "a/b/c"
+      ]
+    },
+    {
+      "label" : "skeleton.new.components",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "skeleton.new.bind.count",
+      "values" : [
+        3,
+        0
+      ]
+    },
+    {
+      "label" : "skeleton.new.bind",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "skeleton.new.rest.count",
+      "values" : [
+        3,
+        0
+      ]
+    },
+    {
+      "label" : "skeleton.new.rest",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "packed.new.name",
+      "text" : [
+        "walk",
+        "/walk"
+      ]
+    },
+    {
+      "label" : "packed.new.jointPaths",
+      "text" : [
+        "a",
+        "a/b"
+      ]
+    },
+    {
+      "label" : "packed.new.translations",
+      "values" : [
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "packed.new.rotations",
+      "values" : [
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "packed.new.scales",
+      "values" : [
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "packed.new.translations.at.0",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "packed.new.rotations.at.0",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "packed.new.elementCounts",
+      "values" : [
+        2,
+        2,
+        2
+      ]
+    },
+    {
+      "label" : "bind.new",
+      "text" : [
+        "nil",
+        "nil",
+        "nil"
+      ]
+    },
+    {
+      "label" : "bind.new.geometryBindTransform",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "bind.skeleton.jointPaths",
+      "text" : [
+        "nil"
+      ]
+    },
+    {
+      "label" : "stack.empty.stack",
+      "values" : [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "stack.empty.keyTimes",
+      "values" : [
+
+      ]
+    },
+    {
+      "label" : "stack.empty.local.0.0",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "stack.empty.local.0.041666666666666664",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "stack.empty.local.0.0625",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "stack.empty.local.0.08333333333333333",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "stack.empty.matrix",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "stack.built.stack",
+      "values" : [
+        8,
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "label" : "stack.built.keyTimes",
+      "values" : [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "label" : "stack.built.op.0.op",
+      "text" : [
+        "MDLTransformTranslateOp",
+        "move"
+      ]
+    },
+    {
+      "label" : "stack.built.op.0.inverse",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "stack.built.op.0.keyTimes",
+      "values" : [
+        0,
+        2
+      ]
+    },
+    {
+      "label" : "stack.built.op.0.value",
+      "values" : [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "label" : "stack.built.op.0.matrix.0.0",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        1,
+        2,
+        3,
+        1
+      ]
+    },
+    {
+      "label" : "stack.built.op.0.matrix.1.0",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        2,
+        2,
+        2,
+        1
+      ]
+    },
+    {
+      "label" : "stack.built.op.0.matrix.2.0",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        3,
+        2,
+        1,
+        1
+      ]
+    },
+    {
+      "label" : "stack.built.op.1.op",
+      "text" : [
+        "MDLTransformRotateXOp",
+        "tilt"
+      ]
+    },
+    {
+      "label" : "stack.built.op.1.inverse",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "stack.built.op.1.keyTimes",
+      "values" : [
+        1
+      ]
+    },
+    {
+      "label" : "stack.built.op.1.value",
+      "values" : [
+        30
+      ]
+    },
+    {
+      "label" : "stack.built.op.1.matrix.0.0",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0.8660253882408142,
+        0.5,
+        0,
+        0,
+        -0.5,
+        0.8660253882408142,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "stack.built.op.1.matrix.1.0",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0.8660253882408142,
+        0.5,
+        0,
+        0,
+        -0.5,
+        0.8660253882408142,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "stack.built.op.1.matrix.2.0",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0.8660253882408142,
+        0.5,
+        0,
+        0,
+        -0.5,
+        0.8660253882408142,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "stack.built.op.2.op",
+      "text" : [
+        "MDLTransformRotateYOp",
+        "turn"
+      ]
+    },
+    {
+      "label" : "stack.built.op.2.inverse",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "stack.built.op.2.keyTimes",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "stack.built.op.2.value",
+      "values" : [
+        45
+      ]
+    },
+    {
+      "label" : "stack.built.op.2.matrix.0.0",
+      "values" : [
+        0.7071067690849304,
+        0,
+        -0.7071067690849304,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0.7071067690849304,
+        0,
+        0.7071067690849304,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "stack.built.op.2.matrix.1.0",
+      "values" : [
+        0.7071067690849304,
+        0,
+        -0.7071067690849304,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0.7071067690849304,
+        0,
+        0.7071067690849304,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "stack.built.op.2.matrix.2.0",
+      "values" : [
+        0.7071067690849304,
+        0,
+        -0.7071067690849304,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0.7071067690849304,
+        0,
+        0.7071067690849304,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "stack.built.op.3.op",
+      "text" : [
+        "MDLTransformRotateZOp",
+        "roll"
+      ]
+    },
+    {
+      "label" : "stack.built.op.3.inverse",
+      "values" : [
+        1
+      ]
+    },
+    {
+      "label" : "stack.built.op.3.keyTimes",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "stack.built.op.3.value",
+      "values" : [
+        60
+      ]
+    },
+    {
+      "label" : "stack.built.op.3.matrix.0.0",
+      "values" : [
+        0.5,
+        -0.8660253882408142,
+        0,
+        0,
+        0.8660253882408142,
+        0.5,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "stack.built.op.3.matrix.1.0",
+      "values" : [
+        0.5,
+        -0.8660253882408142,
+        0,
+        0,
+        0.8660253882408142,
+        0.5,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "stack.built.op.3.matrix.2.0",
+      "values" : [
+        0.5,
+        -0.8660253882408142,
+        0,
+        0,
+        0.8660253882408142,
+        0.5,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "stack.built.op.4.op",
+      "text" : [
+        "MDLTransformRotateOp",
+        "spin"
+      ]
+    },
+    {
+      "label" : "stack.built.op.4.inverse",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "stack.built.op.4.keyTimes",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "stack.built.op.4.value",
+      "values" : [
+        10,
+        20,
+        30
+      ]
+    },
+    {
+      "label" : "stack.built.op.4.matrix.0.0",
+      "values" : [
+        0.813797652721405,
+        0.46984630823135376,
+        -0.3420201539993286,
+        0,
+        -0.4409696161746979,
+        0.882564127445221,
+        0.16317591071128845,
+        0,
+        0.3785223066806793,
+        0.01802831143140793,
+        0.9254165887832642,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "stack.built.op.4.matrix.1.0",
+      "values" : [
+        0.813797652721405,
+        0.46984630823135376,
+        -0.3420201539993286,
+        0,
+        -0.4409696161746979,
+        0.882564127445221,
+        0.16317591071128845,
+        0,
+        0.3785223066806793,
+        0.01802831143140793,
+        0.9254165887832642,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "stack.built.op.4.matrix.2.0",
+      "values" : [
+        0.813797652721405,
+        0.46984630823135376,
+        -0.3420201539993286,
+        0,
+        -0.4409696161746979,
+        0.882564127445221,
+        0.16317591071128845,
+        0,
+        0.3785223066806793,
+        0.01802831143140793,
+        0.9254165887832642,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "stack.built.op.5.op",
+      "text" : [
+        "MDLTransformScaleOp",
+        "grow"
+      ]
+    },
+    {
+      "label" : "stack.built.op.5.inverse",
+      "values" : [
+        1
+      ]
+    },
+    {
+      "label" : "stack.built.op.5.keyTimes",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "stack.built.op.5.value",
+      "values" : [
+        2,
+        4,
+        8
+      ]
+    },
+    {
+      "label" : "stack.built.op.5.matrix.0.0",
+      "values" : [
+        0.5,
+        0,
+        0,
+        0,
+        0,
+        0.25,
+        0,
+        0,
+        0,
+        0,
+        0.125,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "stack.built.op.5.matrix.1.0",
+      "values" : [
+        0.5,
+        0,
+        0,
+        0,
+        0,
+        0.25,
+        0,
+        0,
+        0,
+        0,
+        0.125,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "stack.built.op.5.matrix.2.0",
+      "values" : [
+        0.5,
+        0,
+        0,
+        0,
+        0,
+        0.25,
+        0,
+        0,
+        0,
+        0,
+        0.125,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "stack.built.op.6.op",
+      "text" : [
+        "MDLTransformOrientOp",
+        "aim"
+      ]
+    },
+    {
+      "label" : "stack.built.op.6.inverse",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "stack.built.op.6.keyTimes",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "stack.built.op.6.value",
+      "values" : [
+        0.33900508284568787,
+        0.33900508284568787,
+        0,
+        0.8775825500488281
+      ]
+    },
+    {
+      "label" : "stack.built.op.6.matrix.0.0",
+      "values" : [
+        0.7701511383056641,
+        0.22984889149665833,
+        -0.5950098633766174,
+        0,
+        0.22984889149665833,
+        0.7701511383056641,
+        0.5950098633766174,
+        0,
+        0.5950098633766174,
+        -0.5950098633766174,
+        0.5403022766113281,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "stack.built.op.6.matrix.1.0",
+      "values" : [
+        0.7701511383056641,
+        0.22984889149665833,
+        -0.5950098633766174,
+        0,
+        0.22984889149665833,
+        0.7701511383056641,
+        0.5950098633766174,
+        0,
+        0.5950098633766174,
+        -0.5950098633766174,
+        0.5403022766113281,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "stack.built.op.6.matrix.2.0",
+      "values" : [
+        0.7701511383056641,
+        0.22984889149665833,
+        -0.5950098633766174,
+        0,
+        0.22984889149665833,
+        0.7701511383056641,
+        0.5950098633766174,
+        0,
+        0.5950098633766174,
+        -0.5950098633766174,
+        0.5403022766113281,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "stack.built.op.7.op",
+      "text" : [
+        "MDLTransformMatrixOp",
+        "shift"
+      ]
+    },
+    {
+      "label" : "stack.built.op.7.inverse",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "stack.built.op.7.keyTimes",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "stack.built.op.7.value",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        5,
+        1
+      ]
+    },
+    {
+      "label" : "stack.built.op.7.matrix.0.0",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        5,
+        1
+      ]
+    },
+    {
+      "label" : "stack.built.op.7.matrix.1.0",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        5,
+        1
+      ]
+    },
+    {
+      "label" : "stack.built.op.7.matrix.2.0",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        5,
+        1
+      ]
+    },
+    {
+      "label" : "stack.built.local.0.0",
+      "values" : [
+        0.09774323552846909,
+        0.08885099738836288,
+        -0.37372273206710815,
+        0,
+        0.19403889775276184,
+        0.12388954311609268,
+        -0.05301447585225105,
+        0,
+        0.07885894179344177,
+        -0.16139617562294006,
+        -0.28797632455825806,
+        0,
+        1.3942947387695312,
+        1.193019151687622,
+        1.5601184368133545,
+        1
+      ]
+    },
+    {
+      "label" : "stack.built.local.0.041666666666666664",
+      "values" : [
+        0.09774323552846909,
+        0.08885099738836288,
+        -0.37372273206710815,
+        0,
+        0.19403889775276184,
+        0.12388954311609268,
+        -0.05301447585225105,
+        0,
+        0.07885894179344177,
+        -0.16139617562294006,
+        -0.28797632455825806,
+        0,
+        1.4359614849090576,
+        1.193019151687622,
+        1.5184519290924072,
+        1
+      ]
+    },
+    {
+      "label" : "stack.built.local.0.0625",
+      "values" : [
+        0.09774323552846909,
+        0.08885099738836288,
+        -0.37372273206710815,
+        0,
+        0.19403889775276184,
+        0.12388954311609268,
+        -0.05301447585225105,
+        0,
+        0.07885894179344177,
+        -0.16139617562294006,
+        -0.28797632455825806,
+        0,
+        1.4567947387695312,
+        1.193019151687622,
+        1.4976184368133545,
+        1
+      ]
+    },
+    {
+      "label" : "stack.built.local.0.08333333333333333",
+      "values" : [
+        0.09774323552846909,
+        0.08885099738836288,
+        -0.37372273206710815,
+        0,
+        0.19403889775276184,
+        0.12388954311609268,
+        -0.05301447585225105,
+        0,
+        0.07885894179344177,
+        -0.16139617562294006,
+        -0.28797632455825806,
+        0,
+        1.4776279926300049,
+        1.193019151687622,
+        1.4767849445343018,
+        1
+      ]
+    },
+    {
+      "label" : "stack.built.matrix",
+      "values" : [
+        0.09774323552846909,
+        0.08885099738836288,
+        -0.37372273206710815,
+        0,
+        0.19403889775276184,
+        0.12388954311609268,
+        -0.05301447585225105,
+        0,
+        0.07885894179344177,
+        -0.16139617562294006,
+        -0.28797632455825806,
+        0,
+        1.3942947387695312,
+        1.193019151687622,
+        1.5601184368133545,
+        1
+      ]
+    },
+    {
+      "label" : "stack.built.animatedValue.move",
+      "values" : [
+        1
+      ]
+    },
+    {
+      "label" : "stack.built.animatedValue.classes",
+      "text" : [
+        "MDLAnimatedVector3",
+        "MDLAnimatedScalar",
+        "MDLAnimatedVector3",
+        "MDLAnimatedQuaternion",
+        "MDLAnimatedMatrix4x4"
+      ]
+    },
+    {
+      "label" : "order.XYZ.raw",
+      "values" : [
+        1
+      ]
+    },
+    {
+      "label" : "order.XYZ",
+      "values" : [
+        0.21984630823135376,
+        0.6040228009223938,
+        -0.7660444378852844,
+        0,
+        -0.6827963590621948,
+        0.6561213135719299,
+        0.32139381766319275,
+        0,
+        0.6967472434043884,
+        0.45239511132240295,
+        0.5566704273223877,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "order.XZY.raw",
+      "values" : [
+        2
+      ]
+    },
+    {
+      "label" : "order.XZY",
+      "values" : [
+        0.21984630823135376,
+        0.9396926164627075,
+        -0.2620026171207428,
+        0,
+        -0.14007684588432312,
+        0.29619812965393066,
+        0.94479900598526,
+        0,
+        0.9654253125190735,
+        -0.1710100769996643,
+        0.19674724340438843,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "order.YXZ.raw",
+      "values" : [
+        3
+      ]
+    },
+    {
+      "label" : "order.YXZ",
+      "values" : [
+        -0.14007684588432312,
+        0.735024094581604,
+        -0.663413941860199,
+        0,
+        -0.813797652721405,
+        0.29619812965393066,
+        0.5,
+        0,
+        0.5640140175819397,
+        0.6099231839179993,
+        0.5566704273223877,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "order.YZX.raw",
+      "values" : [
+        4
+      ]
+    },
+    {
+      "label" : "order.YZX",
+      "values" : [
+        0.21984630823135376,
+        0.9061213135719299,
+        -0.36140257120132446,
+        0,
+        -0.9396926164627075,
+        0.29619812965393066,
+        0.1710100769996643,
+        0,
+        0.2620026171207428,
+        0.3020114004611969,
+        0.9165935516357422,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "order.ZXY.raw",
+      "values" : [
+        5
+      ]
+    },
+    {
+      "label" : "order.ZXY",
+      "values" : [
+        0.579769492149353,
+        0.813797652721405,
+        0.04000875726342201,
+        0,
+        -0.4730214476585388,
+        0.29619812965393066,
+        0.829769492149353,
+        0,
+        0.663413941860199,
+        -0.5,
+        0.5566704273223877,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "order.ZYX.raw",
+      "values" : [
+        6
+      ]
+    },
+    {
+      "label" : "order.ZYX",
+      "values" : [
+        0.21984630823135376,
+        0.94479900598526,
+        0.2429453730583191,
+        0,
+        -0.6040228009223938,
+        -0.06372502446174622,
+        0.7944152355194092,
+        0,
+        0.7660444378852844,
+        -0.32139381766319275,
+        0.5566704273223877,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "stack.setLocalTransform.stack",
+      "values" : [
+        1,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "stack.setLocalTransform.keyTimes",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "stack.setLocalTransform.op.0.op",
+      "text" : [
+        "MDLTransformMatrixOp",
+        "transform"
+      ]
+    },
+    {
+      "label" : "stack.setLocalTransform.op.0.inverse",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "stack.setLocalTransform.op.0.keyTimes",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "stack.setLocalTransform.op.0.value",
+      "values" : [
+        2,
+        0,
+        0,
+        0,
+        0,
+        2,
+        0,
+        0,
+        0,
+        0,
+        2,
+        0,
+        4,
+        5,
+        6,
+        1
+      ]
+    },
+    {
+      "label" : "stack.setLocalTransform.op.0.matrix.0.0",
+      "values" : [
+        2,
+        0,
+        0,
+        0,
+        0,
+        2,
+        0,
+        0,
+        0,
+        0,
+        2,
+        0,
+        4,
+        5,
+        6,
+        1
+      ]
+    },
+    {
+      "label" : "stack.setLocalTransform.op.0.matrix.1.0",
+      "values" : [
+        2,
+        0,
+        0,
+        0,
+        0,
+        2,
+        0,
+        0,
+        0,
+        0,
+        2,
+        0,
+        4,
+        5,
+        6,
+        1
+      ]
+    },
+    {
+      "label" : "stack.setLocalTransform.op.0.matrix.2.0",
+      "values" : [
+        2,
+        0,
+        0,
+        0,
+        0,
+        2,
+        0,
+        0,
+        0,
+        0,
+        2,
+        0,
+        4,
+        5,
+        6,
+        1
+      ]
+    },
+    {
+      "label" : "stack.setLocalTransform.local.0.0",
+      "values" : [
+        2,
+        0,
+        0,
+        0,
+        0,
+        2,
+        0,
+        0,
+        0,
+        0,
+        2,
+        0,
+        4,
+        5,
+        6,
+        1
+      ]
+    },
+    {
+      "label" : "stack.setLocalTransform.local.0.041666666666666664",
+      "values" : [
+        2,
+        0,
+        0,
+        0,
+        0,
+        2,
+        0,
+        0,
+        0,
+        0,
+        2,
+        0,
+        4,
+        5,
+        6,
+        1
+      ]
+    },
+    {
+      "label" : "stack.setLocalTransform.local.0.0625",
+      "values" : [
+        2,
+        0,
+        0,
+        0,
+        0,
+        2,
+        0,
+        0,
+        0,
+        0,
+        2,
+        0,
+        4,
+        5,
+        6,
+        1
+      ]
+    },
+    {
+      "label" : "stack.setLocalTransform.local.0.08333333333333333",
+      "values" : [
+        2,
+        0,
+        0,
+        0,
+        0,
+        2,
+        0,
+        0,
+        0,
+        0,
+        2,
+        0,
+        4,
+        5,
+        6,
+        1
+      ]
+    },
+    {
+      "label" : "stack.setLocalTransform.matrix",
+      "values" : [
+        2,
+        0,
+        0,
+        0,
+        0,
+        2,
+        0,
+        0,
+        0,
+        0,
+        2,
+        0,
+        4,
+        5,
+        6,
+        1
+      ]
+    },
+    {
+      "label" : "stack.global.0",
+      "values" : [
+        0.09774323552846909,
+        0.08885099738836288,
+        -0.37372273206710815,
+        0,
+        0.19403889775276184,
+        0.12388954311609268,
+        -0.05301447585225105,
+        0,
+        0.07885894179344177,
+        -0.16139617562294006,
+        -0.28797632455825806,
+        0,
+        1.3942947387695312,
+        11.193018913269043,
+        1.5601184368133545,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda.asset",
+      "values" : [
+        0,
+        0.08333333333333333,
+        0.041666666666666664,
+        2
+      ]
+    },
+    {
+      "label" : "skinned.usda.objects",
+      "text" : [
+        "/Body MDLObject",
+        "/Body/Rig MDLSkeleton",
+        "/Body/Tail MDLMesh",
+        "/Root MDLObject",
+        "/Root/Foot MDLMesh",
+        "/Root/Leg MDLMesh",
+        "/Root/Prop MDLObject",
+        "/Root/Skel MDLSkeleton"
+      ]
+    },
+    {
+      "label" : "skinned.usda./Body.components",
+      "text" : [
+        "MDLTransformStack"
+      ]
+    },
+    {
+      "label" : "skinned.usda./Body.stack",
+      "values" : [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "skinned.usda./Body.keyTimes",
+      "values" : [
+
+      ]
+    },
+    {
+      "label" : "skinned.usda./Body.local.0.0",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Body.local.0.041666666666666664",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Body.local.0.0625",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Body.local.0.08333333333333333",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Body.matrix",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Body/Rig.components",
+      "text" : [
+        "MDLTransformStack"
+      ]
+    },
+    {
+      "label" : "skinned.usda./Body/Rig.stack",
+      "values" : [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "skinned.usda./Body/Rig.keyTimes",
+      "values" : [
+
+      ]
+    },
+    {
+      "label" : "skinned.usda./Body/Rig.local.0.0",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Body/Rig.local.0.041666666666666664",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Body/Rig.local.0.0625",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Body/Rig.local.0.08333333333333333",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Body/Rig.matrix",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Body/Rig.jointPaths",
+      "text" : [
+        "a",
+        "a/b",
+        "a/b/c",
+        "a/b/c/d",
+        "a/b/c/d/e"
+      ]
+    },
+    {
+      "label" : "skinned.usda./Body/Rig.bind.count",
+      "values" : [
+        5,
+        2
+      ]
+    },
+    {
+      "label" : "skinned.usda./Body/Rig.bind",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0,
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        2,
+        0,
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        3,
+        0,
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        4,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Body/Rig.rest.count",
+      "values" : [
+        5,
+        2
+      ]
+    },
+    {
+      "label" : "skinned.usda./Body/Rig.rest",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0,
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0,
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0,
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Body/Tail.components",
+      "text" : [
+        "MDLTransformStack",
+        "MDLAnimationBindComponent"
+      ]
+    },
+    {
+      "label" : "skinned.usda./Body/Tail.stack",
+      "values" : [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "skinned.usda./Body/Tail.keyTimes",
+      "values" : [
+
+      ]
+    },
+    {
+      "label" : "skinned.usda./Body/Tail.local.0.0",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Body/Tail.local.0.041666666666666664",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Body/Tail.local.0.0625",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Body/Tail.local.0.08333333333333333",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Body/Tail.matrix",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Body/Tail.bindComponent",
+      "text" : [
+        "/Body/Rig",
+        "nil",
+        "nil"
+      ]
+    },
+    {
+      "label" : "skinned.usda./Body/Tail.bindComponent.geometryBindTransform",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Body/Tail.vertexCount",
+      "values" : [
+        3
+      ]
+    },
+    {
+      "label" : "skinned.usda./Body/Tail.attributes",
+      "text" : [
+        "position",
+        "jointIndices",
+        "jointWeights",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "label" : "skinned.usda./Body/Tail.attribute.position",
+      "values" : [
+        786435,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Body/Tail.attribute.position.stride",
+      "values" : [
+        12
+      ]
+    },
+    {
+      "label" : "skinned.usda./Body/Tail.attribute.position.bytes",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        128,
+        64,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "skinned.usda./Body/Tail.attribute.jointIndices",
+      "values" : [
+        327685,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Body/Tail.attribute.jointIndices.stride",
+      "values" : [
+        10
+      ]
+    },
+    {
+      "label" : "skinned.usda./Body/Tail.attribute.jointIndices.bytes",
+      "values" : [
+        0,
+        0,
+        1,
+        0,
+        2,
+        0,
+        3,
+        0,
+        4,
+        0,
+        0,
+        0,
+        1,
+        0,
+        2,
+        0,
+        3,
+        0,
+        4,
+        0,
+        4,
+        0,
+        3,
+        0,
+        2,
+        0,
+        1,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "skinned.usda./Body/Tail.attribute.jointWeights",
+      "values" : [
+        786437,
+        0,
+        2,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Body/Tail.attribute.jointWeights.stride",
+      "values" : [
+        20
+      ]
+    },
+    {
+      "label" : "skinned.usda./Body/Tail.attribute.jointWeights.bytes",
+      "values" : [
+        0,
+        0,
+        0,
+        63,
+        205,
+        204,
+        76,
+        62,
+        205,
+        204,
+        204,
+        61,
+        205,
+        204,
+        204,
+        61,
+        205,
+        204,
+        204,
+        61,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        154,
+        153,
+        153,
+        62,
+        154,
+        153,
+        153,
+        62,
+        205,
+        204,
+        76,
+        62,
+        205,
+        204,
+        204,
+        61,
+        205,
+        204,
+        204,
+        61
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root.components",
+      "text" : [
+        "MDLTransformStack"
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root.stack",
+      "values" : [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root.keyTimes",
+      "values" : [
+
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root.local.0.0",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root.local.0.041666666666666664",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root.local.0.0625",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root.local.0.08333333333333333",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root.matrix",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Foot.components",
+      "text" : [
+        "MDLTransformStack",
+        "MDLAnimationBindComponent"
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Foot.stack",
+      "values" : [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Foot.keyTimes",
+      "values" : [
+
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Foot.local.0.0",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Foot.local.0.041666666666666664",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Foot.local.0.0625",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Foot.local.0.08333333333333333",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Foot.matrix",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Foot.bindComponent",
+      "text" : [
+        "/Root/Skel",
+        "nil",
+        "nil"
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Foot.bindComponent.geometryBindTransform",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Foot.vertexCount",
+      "values" : [
+        3
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Foot.attributes",
+      "text" : [
+        "position",
+        "jointIndices",
+        "jointWeights",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Foot.attribute.position",
+      "values" : [
+        786435,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Foot.attribute.position.stride",
+      "values" : [
+        12
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Foot.attribute.position.bytes",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        64,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        63,
+        0,
+        0,
+        0,
+        64,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        64,
+        0,
+        0,
+        0,
+        63
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Foot.attribute.jointIndices",
+      "values" : [
+        327681,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Foot.attribute.jointIndices.stride",
+      "values" : [
+        2
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Foot.attribute.jointIndices.bytes",
+      "values" : [
+        2,
+        0,
+        2,
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Foot.attribute.jointWeights",
+      "values" : [
+        786433,
+        0,
+        2,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Foot.attribute.jointWeights.stride",
+      "values" : [
+        4
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Foot.attribute.jointWeights.bytes",
+      "values" : [
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        128,
+        63
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Leg.components",
+      "text" : [
+        "MDLTransformStack",
+        "MDLAnimationBindComponent"
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Leg.stack",
+      "values" : [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Leg.keyTimes",
+      "values" : [
+
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Leg.local.0.0",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Leg.local.0.041666666666666664",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Leg.local.0.0625",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Leg.local.0.08333333333333333",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Leg.matrix",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Leg.bindComponent",
+      "text" : [
+        "/Root/Skel",
+        "nil",
+        "nil"
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Leg.bindComponent.geometryBindTransform",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0.5,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Leg.vertexCount",
+      "values" : [
+        6
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Leg.attributes",
+      "text" : [
+        "position",
+        "jointIndices",
+        "jointWeights",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Leg.attribute.position",
+      "values" : [
+        786435,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Leg.attribute.position.stride",
+      "values" : [
+        12
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Leg.attribute.position.bytes",
+      "values" : [
+        0,
+        0,
+        0,
+        191,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        63,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        191,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        63,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        191,
+        0,
+        0,
+        0,
+        64,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        63,
+        0,
+        0,
+        0,
+        64,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Leg.attribute.jointIndices",
+      "values" : [
+        327682,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Leg.attribute.jointIndices.stride",
+      "values" : [
+        4
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Leg.attribute.jointIndices.bytes",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        1,
+        0,
+        2,
+        0,
+        1,
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Leg.attribute.jointWeights",
+      "values" : [
+        786434,
+        0,
+        2,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Leg.attribute.jointWeights.stride",
+      "values" : [
+        8
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Leg.attribute.jointWeights.bytes",
+      "values" : [
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        63,
+        0,
+        0,
+        0,
+        63,
+        0,
+        0,
+        0,
+        63,
+        0,
+        0,
+        0,
+        63,
+        0,
+        0,
+        128,
+        62,
+        0,
+        0,
+        64,
+        63,
+        0,
+        0,
+        128,
+        62,
+        0,
+        0,
+        64,
+        63
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Prop.components",
+      "text" : [
+        "MDLTransformStack"
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Prop.stack",
+      "values" : [
+        4,
+        0,
+        0.08333333333333333,
+        0
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Prop.keyTimes",
+      "values" : [
+        0,
+        0.08333333333333333
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Prop.op.0.op",
+      "text" : [
+        "MDLTransformTranslateOp",
+        "translate"
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Prop.op.0.inverse",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Prop.op.0.keyTimes",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Prop.op.0.value",
+      "values" : [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Prop.op.0.matrix.0.0",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Prop.op.0.matrix.1.0",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Prop.op.0.matrix.2.0",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Prop.op.1.op",
+      "text" : [
+        "MDLTransformRotateXOp",
+        "rotateX"
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Prop.op.1.inverse",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Prop.op.1.keyTimes",
+      "values" : [
+        0,
+        0.08333333333333333
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Prop.op.1.value",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Prop.op.1.matrix.0.0",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Prop.op.1.matrix.1.0",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        6.123234262925839e-17,
+        1,
+        0,
+        0,
+        -1,
+        6.123234262925839e-17,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Prop.op.1.matrix.2.0",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        6.123234262925839e-17,
+        1,
+        0,
+        0,
+        -1,
+        6.123234262925839e-17,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Prop.op.2.op",
+      "text" : [
+        "MDLTransformTranslateOp",
+        "translate"
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Prop.op.2.inverse",
+      "values" : [
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Prop.op.2.keyTimes",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Prop.op.2.value",
+      "values" : [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Prop.op.2.matrix.0.0",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        -1,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Prop.op.2.matrix.1.0",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        -1,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Prop.op.2.matrix.2.0",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        -1,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Prop.op.3.op",
+      "text" : [
+        "MDLTransformRotateOp",
+        "rotateZYX"
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Prop.op.3.inverse",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Prop.op.3.keyTimes",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Prop.op.3.value",
+      "values" : [
+        10,
+        20,
+        30
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Prop.op.3.matrix.0.0",
+      "values" : [
+        0.813797652721405,
+        0.5438381433486938,
+        -0.20487412810325623,
+        0,
+        -0.46984630823135376,
+        0.823172926902771,
+        0.318795770406723,
+        0,
+        0.3420201539993286,
+        -0.16317591071128845,
+        0.9254165887832642,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Prop.op.3.matrix.1.0",
+      "values" : [
+        0.813797652721405,
+        0.5438381433486938,
+        -0.20487412810325623,
+        0,
+        -0.46984630823135376,
+        0.823172926902771,
+        0.318795770406723,
+        0,
+        0.3420201539993286,
+        -0.16317591071128845,
+        0.9254165887832642,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Prop.op.3.matrix.2.0",
+      "values" : [
+        0.813797652721405,
+        0.5438381433486938,
+        -0.20487412810325623,
+        0,
+        -0.46984630823135376,
+        0.823172926902771,
+        0.318795770406723,
+        0,
+        0.3420201539993286,
+        -0.16317591071128845,
+        0.9254165887832642,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Prop.local.0.0",
+      "values" : [
+        0.813797652721405,
+        0.5438381433486938,
+        -0.20487412810325623,
+        0,
+        -0.46984630823135376,
+        0.823172926902771,
+        0.318795770406723,
+        0,
+        0.3420201539993286,
+        -0.16317591071128845,
+        0.9254165887832642,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Prop.local.0.041666666666666664",
+      "values" : [
+        0.813797652721405,
+        0.5294195413589478,
+        0.23968376219272614,
+        0,
+        -0.46984630823135376,
+        0.3566484749317169,
+        0.8074937462806702,
+        0,
+        0.3420201539993286,
+        -0.7697511315345764,
+        0.538985550403595,
+        0,
+        0,
+        0.2928932309150696,
+        -0.7071067690849304,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Prop.local.0.0625",
+      "values" : [
+        0.813797652721405,
+        0.39739686250686646,
+        0.42403900623321533,
+        0,
+        -0.46984630823135376,
+        0.02048575133085251,
+        0.8825104236602783,
+        0,
+        0.3420201539993286,
+        -0.9174181222915649,
+        0.20338670909404755,
+        0,
+        0,
+        0.6173166036605835,
+        -0.9238795042037964,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Prop.local.0.08333333333333333",
+      "values" : [
+        0.813797652721405,
+        0.20487412810325623,
+        0.5438381433486938,
+        0,
+        -0.46984630823135376,
+        -0.318795770406723,
+        0.823172926902771,
+        0,
+        0.3420201539993286,
+        -0.9254165887832642,
+        -0.16317591071128845,
+        0,
+        0,
+        1,
+        -1,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Prop.matrix",
+      "values" : [
+        0.813797652721405,
+        0.5438381433486938,
+        -0.20487412810325623,
+        0,
+        -0.46984630823135376,
+        0.823172926902771,
+        0.318795770406723,
+        0,
+        0.3420201539993286,
+        -0.16317591071128845,
+        0.9254165887832642,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Skel.components",
+      "text" : [
+        "MDLTransformStack",
+        "MDLAnimationBindComponent"
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Skel.stack",
+      "values" : [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Skel.keyTimes",
+      "values" : [
+
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Skel.local.0.0",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Skel.local.0.041666666666666664",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Skel.local.0.0625",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Skel.local.0.08333333333333333",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Skel.matrix",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Skel.jointPaths",
+      "text" : [
+        "hip",
+        "hip/knee",
+        "hip/knee/ankle"
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Skel.bind.count",
+      "values" : [
+        3,
+        2
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Skel.bind",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0,
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        2,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Skel.rest.count",
+      "values" : [
+        3,
+        2
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Skel.rest",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0,
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Skel.bindComponent",
+      "text" : [
+        "nil",
+        "/_Root_Skel_Walk",
+        "nil"
+      ]
+    },
+    {
+      "label" : "skinned.usda./Root/Skel.bindComponent.geometryBindTransform",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda.animations",
+      "text" : [
+        "/_Root_Skel_Walk MDLPackedJointAnimation"
+      ]
+    },
+    {
+      "label" : "skinned.usda.animation./_Root_Skel_Walk.name",
+      "text" : [
+        "/Root/Skel/Walk"
+      ]
+    },
+    {
+      "label" : "skinned.usda.animation./_Root_Skel_Walk.hasParent",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "skinned.usda.animation./_Root_Skel_Walk.components",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "skinned.usda.animation./_Root_Skel_Walk.jointPaths",
+      "text" : [
+        "hip",
+        "hip/knee",
+        "hip/knee/ankle"
+      ]
+    },
+    {
+      "label" : "skinned.usda.animation./_Root_Skel_Walk.translations",
+      "values" : [
+        1,
+        1,
+        0,
+        0.08333333333333333
+      ]
+    },
+    {
+      "label" : "skinned.usda.animation./_Root_Skel_Walk.rotations",
+      "values" : [
+        1,
+        1,
+        0,
+        0.041666666666666664,
+        0.08333333333333333
+      ]
+    },
+    {
+      "label" : "skinned.usda.animation./_Root_Skel_Walk.scales",
+      "values" : [
+        1,
+        1,
+        0
+      ]
+    },
+    {
+      "label" : "skinned.usda.animation./_Root_Skel_Walk.translations.at.0.0",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "label" : "skinned.usda.animation./_Root_Skel_Walk.rotations.at.0.0",
+      "values" : [
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda.animation./_Root_Skel_Walk.scales.at.0.0",
+      "values" : [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        2,
+        2
+      ]
+    },
+    {
+      "label" : "skinned.usda.animation./_Root_Skel_Walk.translations.at.0.020833333333333332",
+      "values" : [
+        0.25,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "label" : "skinned.usda.animation./_Root_Skel_Walk.rotations.at.0.020833333333333332",
+      "values" : [
+        0,
+        0,
+        0,
+        1,
+        0.3535533845424652,
+        0,
+        0,
+        0.8535534143447876,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda.animation./_Root_Skel_Walk.scales.at.0.020833333333333332",
+      "values" : [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        2,
+        2
+      ]
+    },
+    {
+      "label" : "skinned.usda.animation./_Root_Skel_Walk.translations.at.0.041666666666666664",
+      "values" : [
+        0.5,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "label" : "skinned.usda.animation./_Root_Skel_Walk.rotations.at.0.041666666666666664",
+      "values" : [
+        0,
+        0,
+        0,
+        1,
+        0.7071067690849304,
+        0,
+        0,
+        0.7071067690849304,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "skinned.usda.animation./_Root_Skel_Walk.scales.at.0.041666666666666664",
+      "values" : [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        2,
+        2
+      ]
+    },
+    {
+      "label" : "skinned.usda.animation./_Root_Skel_Walk.translations.at.0.0625",
+      "values" : [
+        0.75,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "label" : "skinned.usda.animation./_Root_Skel_Walk.rotations.at.0.0625",
+      "values" : [
+        0,
+        0,
+        0,
+        1,
+        0.8535534143447876,
+        0,
+        0,
+        0.3535533845424652,
+        0,
+        0,
+        0.3535533845424652,
+        0.8535534143447876
+      ]
+    },
+    {
+      "label" : "skinned.usda.animation./_Root_Skel_Walk.scales.at.0.0625",
+      "values" : [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        2,
+        2
+      ]
+    },
+    {
+      "label" : "skinned.usda.animation./_Root_Skel_Walk.translations.at.0.08333333333333333",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "label" : "skinned.usda.animation./_Root_Skel_Walk.rotations.at.0.08333333333333333",
+      "values" : [
+        0,
+        0,
+        0,
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0.7071067690849304,
+        0.7071067690849304
+      ]
+    },
+    {
+      "label" : "skinned.usda.animation./_Root_Skel_Walk.scales.at.0.08333333333333333",
+      "values" : [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        2,
+        2
+      ]
+    },
+    {
+      "label" : "skinned.usda.animation./_Root_Skel_Walk.translations.at.1.0",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "label" : "skinned.usda.animation./_Root_Skel_Walk.rotations.at.1.0",
+      "values" : [
+        0,
+        0,
+        0,
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0.7071067690849304,
+        0.7071067690849304
+      ]
+    },
+    {
+      "label" : "skinned.usda.animation./_Root_Skel_Walk.scales.at.1.0",
+      "values" : [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        2,
+        2
+      ]
+    },
+    {
+      "label" : "hierarchy.usda.asset",
+      "values" : [
+        0,
+        0.08333333333333333,
+        0.041666666666666664,
+        1
+      ]
+    },
+    {
+      "label" : "hierarchy.usda.objects",
+      "text" : [
+        "/World MDLObject",
+        "/World/Animated MDLObject",
+        "/World/Animated/Triangle MDLMesh",
+        "/World/Camera MDLCamera",
+        "/World/Group MDLObject",
+        "/World/Group/Shape MDLMesh",
+        "/World/Lamp MDLObject",
+        "/World/Looks MDLObject",
+        "/World/Sun MDLObject"
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World.components",
+      "text" : [
+        "MDLTransformStack"
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World.stack",
+      "values" : [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World.keyTimes",
+      "values" : [
+
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World.local.0.0",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World.local.0.041666666666666664",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World.local.0.0625",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World.local.0.08333333333333333",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World.matrix",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Animated.components",
+      "text" : [
+        "MDLTransformStack"
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Animated.stack",
+      "values" : [
+        1,
+        0,
+        0.08333333333333333,
+        0
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Animated.keyTimes",
+      "values" : [
+        0,
+        0.08333333333333333
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Animated.op.0.op",
+      "text" : [
+        "MDLTransformTranslateOp",
+        "translate"
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Animated.op.0.inverse",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Animated.op.0.keyTimes",
+      "values" : [
+        0,
+        0.08333333333333333
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Animated.op.0.value",
+      "values" : [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Animated.op.0.matrix.0.0",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Animated.op.0.matrix.1.0",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        4,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Animated.op.0.matrix.2.0",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        4,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Animated.local.0.0",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Animated.local.0.041666666666666664",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        2,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Animated.local.0.0625",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        3,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Animated.local.0.08333333333333333",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        4,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Animated.matrix",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Animated/Triangle.components",
+      "text" : [
+        "MDLTransformStack"
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Animated/Triangle.stack",
+      "values" : [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Animated/Triangle.keyTimes",
+      "values" : [
+
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Animated/Triangle.local.0.0",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Animated/Triangle.local.0.041666666666666664",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Animated/Triangle.local.0.0625",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Animated/Triangle.local.0.08333333333333333",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Animated/Triangle.matrix",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Animated/Triangle.vertexCount",
+      "values" : [
+        3
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Animated/Triangle.attributes",
+      "text" : [
+        "position",
+        "normal",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Animated/Triangle.attribute.position",
+      "values" : [
+        786435,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Animated/Triangle.attribute.position.stride",
+      "values" : [
+        12
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Animated/Triangle.attribute.position.bytes",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Animated/Triangle.attribute.normal",
+      "values" : [
+        786435,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Animated/Triangle.attribute.normal.stride",
+      "values" : [
+        12
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Animated/Triangle.attribute.normal.bytes",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        128,
+        63
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Camera.components",
+      "text" : [
+        "MDLTransformStack"
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Camera.stack",
+      "values" : [
+        1,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Camera.keyTimes",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Camera.op.0.op",
+      "text" : [
+        "MDLTransformTranslateOp",
+        "translate"
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Camera.op.0.inverse",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Camera.op.0.keyTimes",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Camera.op.0.value",
+      "values" : [
+        0,
+        0,
+        10
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Camera.op.0.matrix.0.0",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        10,
+        1
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Camera.op.0.matrix.1.0",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        10,
+        1
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Camera.op.0.matrix.2.0",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        10,
+        1
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Camera.local.0.0",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        10,
+        1
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Camera.local.0.041666666666666664",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        10,
+        1
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Camera.local.0.0625",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        10,
+        1
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Camera.local.0.08333333333333333",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        10,
+        1
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Camera.matrix",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        10,
+        1
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Group.components",
+      "text" : [
+        "MDLTransformStack"
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Group.stack",
+      "values" : [
+        3,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Group.keyTimes",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Group.op.0.op",
+      "text" : [
+        "MDLTransformTranslateOp",
+        "translate"
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Group.op.0.inverse",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Group.op.0.keyTimes",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Group.op.0.value",
+      "values" : [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Group.op.0.matrix.0.0",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        1,
+        2,
+        3,
+        1
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Group.op.0.matrix.1.0",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        1,
+        2,
+        3,
+        1
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Group.op.0.matrix.2.0",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        1,
+        2,
+        3,
+        1
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Group.op.1.op",
+      "text" : [
+        "MDLTransformRotateOp",
+        "rotateXYZ"
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Group.op.1.inverse",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Group.op.1.keyTimes",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Group.op.1.value",
+      "values" : [
+        0,
+        90,
+        0
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Group.op.1.matrix.0.0",
+      "values" : [
+        6.123234262925839e-17,
+        0,
+        -1,
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0,
+        6.123234262925839e-17,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Group.op.1.matrix.1.0",
+      "values" : [
+        6.123234262925839e-17,
+        0,
+        -1,
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0,
+        6.123234262925839e-17,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Group.op.1.matrix.2.0",
+      "values" : [
+        6.123234262925839e-17,
+        0,
+        -1,
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0,
+        6.123234262925839e-17,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Group.op.2.op",
+      "text" : [
+        "MDLTransformScaleOp",
+        "scale"
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Group.op.2.inverse",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Group.op.2.keyTimes",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Group.op.2.value",
+      "values" : [
+        2,
+        2,
+        2
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Group.op.2.matrix.0.0",
+      "values" : [
+        2,
+        0,
+        0,
+        0,
+        0,
+        2,
+        0,
+        0,
+        0,
+        0,
+        2,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Group.op.2.matrix.1.0",
+      "values" : [
+        2,
+        0,
+        0,
+        0,
+        0,
+        2,
+        0,
+        0,
+        0,
+        0,
+        2,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Group.op.2.matrix.2.0",
+      "values" : [
+        2,
+        0,
+        0,
+        0,
+        0,
+        2,
+        0,
+        0,
+        0,
+        0,
+        2,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Group.local.0.0",
+      "values" : [
+        1.2246468525851679e-16,
+        0,
+        -2,
+        0,
+        0,
+        2,
+        0,
+        0,
+        2,
+        0,
+        1.2246468525851679e-16,
+        0,
+        1,
+        2,
+        3,
+        1
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Group.local.0.041666666666666664",
+      "values" : [
+        1.2246468525851679e-16,
+        0,
+        -2,
+        0,
+        0,
+        2,
+        0,
+        0,
+        2,
+        0,
+        1.2246468525851679e-16,
+        0,
+        1,
+        2,
+        3,
+        1
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Group.local.0.0625",
+      "values" : [
+        1.2246468525851679e-16,
+        0,
+        -2,
+        0,
+        0,
+        2,
+        0,
+        0,
+        2,
+        0,
+        1.2246468525851679e-16,
+        0,
+        1,
+        2,
+        3,
+        1
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Group.local.0.08333333333333333",
+      "values" : [
+        1.2246468525851679e-16,
+        0,
+        -2,
+        0,
+        0,
+        2,
+        0,
+        0,
+        2,
+        0,
+        1.2246468525851679e-16,
+        0,
+        1,
+        2,
+        3,
+        1
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Group.matrix",
+      "values" : [
+        1.2246468525851679e-16,
+        0,
+        -2,
+        0,
+        0,
+        2,
+        0,
+        0,
+        2,
+        0,
+        1.2246468525851679e-16,
+        0,
+        1,
+        2,
+        3,
+        1
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Group/Shape.components",
+      "text" : [
+        "MDLTransformStack"
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Group/Shape.stack",
+      "values" : [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Group/Shape.keyTimes",
+      "values" : [
+
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Group/Shape.local.0.0",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Group/Shape.local.0.041666666666666664",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Group/Shape.local.0.0625",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Group/Shape.local.0.08333333333333333",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Group/Shape.matrix",
+      "values" : [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Group/Shape.vertexCount",
+      "values" : [
+        12
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Group/Shape.attributes",
+      "text" : [
+        "position",
+        "normal",
+        "textureCoordinate",
+        "color",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Group/Shape.attribute.position",
+      "values" : [
+        786435,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Group/Shape.attribute.position.stride",
+      "values" : [
+        12
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Group/Shape.attribute.position.bytes",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        64,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        64,
+        64,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        32,
+        64,
+        0,
+        0,
+        0,
+        64,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        192,
+        63,
+        0,
+        0,
+        0,
+        64,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        64,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Group/Shape.attribute.normal",
+      "values" : [
+        786435,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Group/Shape.attribute.normal.stride",
+      "values" : [
+        12
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Group/Shape.attribute.normal.bytes",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        128,
+        63
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Group/Shape.attribute.textureCoordinate",
+      "values" : [
+        786434,
+        0,
+        2,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Group/Shape.attribute.textureCoordinate.stride",
+      "values" : [
+        8
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Group/Shape.attribute.textureCoordinate.bytes",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        0,
+        63,
+        0,
+        0,
+        0,
+        63,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        0,
+        63,
+        0,
+        0,
+        0,
+        63
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Group/Shape.attribute.color",
+      "values" : [
+        786436,
+        0,
+        3,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Group/Shape.attribute.color.stride",
+      "values" : [
+        16
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Group/Shape.attribute.color.bytes",
+      "values" : [
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        128,
+        63,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        128,
+        63
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Lamp.components",
+      "text" : [
+
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Looks.components",
+      "text" : [
+
+      ]
+    },
+    {
+      "label" : "hierarchy.usda./World/Sun.components",
+      "text" : [
+
+      ]
+    },
+    {
+      "label" : "hierarchy.usda.animations",
+      "text" : [
+
+      ]
+    },
+    {
+      "label" : "export.skinned.usda",
+      "text" : [
+        "#usda 1.0",
+        "(",
+        "    customLayerData = {",
+        "        string creator = \"Model IO export preview 1.10\"",
+        "    }",
+        "    defaultPrim = \"skinned\"",
+        "    endTimeCode = 2",
+        "    startTimeCode = 0",
+        "    timeCodesPerSecond = 24",
+        "    upAxis = \"Y\"",
+        ")",
+        "",
+        "def Xform \"skinned\" (",
+        "    assetInfo = {",
+        "        string name = \"skinned\"",
+        "    }",
+        "    kind = \"component\"",
+        ")",
+        "{",
+        "    def Scope \"Geom\"",
+        "    {",
+        "        def Xform \"Body\"",
+        "        {",
+        "            matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1) )",
+        "            uniform token[] xformOpOrder = [\"xformOp:transform\"]",
+        "",
+        "            def Xform \"Rig\"",
+        "            {",
+        "                matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1) )",
+        "                uniform token[] xformOpOrder = [\"xformOp:transform\"]",
+        "            }",
+        "",
+        "            def Mesh \"Tail\" (",
+        "                prepend apiSchemas = [\"MaterialBindingAPI\"]",
+        "            )",
+        "            {",
+        "                float3[] extent = [(0, 0, 0), (1, 4, 0)]",
+        "                int[] faceVertexCounts = [3]",
+        "                int[] faceVertexIndices = [2, 1, 0]",
+        "                rel material:binding = </skinned/Materials/material>",
+        "                point3f[] points = [(0, 4, 0), (1, 0, 0), (0, 0, 0)]",
+        "                uniform token subdivisionScheme = \"none\"",
+        "                matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1) )",
+        "                uniform token[] xformOpOrder = [\"xformOp:transform\"]",
+        "            }",
+        "        }",
+        "",
+        "        def Xform \"Root\"",
+        "        {",
+        "            matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1) )",
+        "            uniform token[] xformOpOrder = [\"xformOp:transform\"]",
+        "",
+        "            def Mesh \"Foot\" (",
+        "                prepend apiSchemas = [\"MaterialBindingAPI\"]",
+        "            )",
+        "            {",
+        "                float3[] extent = [(0, 2, 0), (0.5, 2, 0.5)]",
+        "                int[] faceVertexCounts = [3]",
+        "                int[] faceVertexIndices = [2, 1, 0]",
+        "                rel material:binding = </skinned/Materials/material0>",
+        "                point3f[] points = [(0, 2, 0.5), (0.5, 2, 0), (0, 2, 0)]",
+        "                uniform token subdivisionScheme = \"none\"",
+        "                matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1) )",
+        "                uniform token[] xformOpOrder = [\"xformOp:transform\"]",
+        "            }",
+        "",
+        "            def Mesh \"Leg\" (",
+        "                prepend apiSchemas = [\"MaterialBindingAPI\"]",
+        "            )",
+        "            {",
+        "                float3[] extent = [(-0.5, 0, 0), (0.5, 2, 0)]",
+        "                int[] faceVertexCounts = [3, 3, 3, 3]",
+        "                int[] faceVertexIndices = [5, 3, 2, 5, 2, 1, 1, 2, 4, 1, 4, 0]",
+        "                rel material:binding = </skinned/Materials/material1>",
+        "                point3f[] points = [(-0.5, 2, 0), (-0.5, 1, 0), (0.5, 1, 0), (0.5, 0, 0), (0.5, 2, 0), (-0.5, 0, 0)]",
+        "                uniform token subdivisionScheme = \"none\"",
+        "                matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1) )",
+        "                uniform token[] xformOpOrder = [\"xformOp:transform\"]",
+        "            }",
+        "",
+        "            def Xform \"Prop\"",
+        "            {",
+        "                matrix4d xformOp:transform.timeSamples = {",
+        "                    0: ( (0.8137976813493738, 0.5438381424823255, -0.20487412870286215, 0), (-0.46984631039295416, 0.8231729446455008, 0.3187957775971678, 0), (0.3420201433256687, -0.16317591116653482, 0.9254165783983234, 0), (0, 0, 0, 1) ),",
+        "                    2: ( (0.8137976813493738, 0.20487412870286217, 0.5438381424823255, 0), (-0.46984631039295416, -0.31879577759716776, 0.8231729446455008, 0), (0.3420201433256687, -0.9254165783983234, -0.16317591116653477, 0), (0, 0.9999999999999999, -1, 1) ),",
+        "                }",
+        "                uniform token[] xformOpOrder = [\"xformOp:transform\"]",
+        "            }",
+        "",
+        "            def Xform \"Skel\"",
+        "            {",
+        "                matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1) )",
+        "                uniform token[] xformOpOrder = [\"xformOp:transform\"]",
+        "            }",
+        "        }",
+        "    }",
+        "",
+        "    def Scope \"Materials\"",
+        "    {",
+        "        def Material \"material\"",
+        "        {",
+        "            token outputs:surface.connect = </skinned/Materials/material/surfaceShader.outputs:surface>",
+        "",
+        "            def Shader \"surfaceShader\"",
+        "            {",
+        "                uniform token info:id = \"UsdPreviewSurface\"",
+        "                color4f inputs:diffuseColor = (1, 1, 1, 1)",
+        "                color4f inputs:emissiveColor = (0, 0, 0, 1)",
+        "                token outputs:surface",
+        "            }",
+        "        }",
+        "",
+        "        def Material \"material0\"",
+        "        {",
+        "            token outputs:surface.connect = </skinned/Materials/material0/surfaceShader.outputs:surface>",
+        "",
+        "            def Shader \"surfaceShader\"",
+        "            {",
+        "                uniform token info:id = \"UsdPreviewSurface\"",
+        "                color4f inputs:diffuseColor = (1, 1, 1, 1)",
+        "                color4f inputs:emissiveColor = (0, 0, 0, 1)",
+        "                token outputs:surface",
+        "            }",
+        "        }",
+        "",
+        "        def Material \"material1\"",
+        "        {",
+        "            token outputs:surface.connect = </skinned/Materials/material1/surfaceShader.outputs:surface>",
+        "",
+        "            def Shader \"surfaceShader\"",
+        "            {",
+        "                uniform token info:id = \"UsdPreviewSurface\"",
+        "                color4f inputs:diffuseColor = (1, 1, 1, 1)",
+        "                color4f inputs:emissiveColor = (0, 0, 0, 1)",
+        "                token outputs:surface",
+        "            }",
+        "        }",
+        "    }",
+        "}",
+        "",
+        ""
+      ]
+    }
+  ],
+  "source" : {
+    "operatingSystem" : "Version 27.0.1 (Build 26A434)",
+    "schemaVersion" : 2,
+    "tool" : "modelio-oracle"
+  }
+}

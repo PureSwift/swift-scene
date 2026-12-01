@@ -1,0 +1,211 @@
+{
+  "name" : "model-objects",
+  "operation" : "MDLObject, MDLObjectContainer and MDLAsset as containers",
+  "records" : [
+    {
+      "label" : "paths",
+      "text" : [
+        "/a",
+        "/a/b",
+        "/a/b/c"
+      ]
+    },
+    {
+      "label" : "objectAtPath.b/c",
+      "text" : [
+        "c"
+      ]
+    },
+    {
+      "label" : "objectAtPath./a/b",
+      "text" : [
+        "nil"
+      ]
+    },
+    {
+      "label" : "objectAtPath.b",
+      "text" : [
+        "b"
+      ]
+    },
+    {
+      "label" : "objectAtPath./b",
+      "text" : [
+        "nil"
+      ]
+    },
+    {
+      "label" : "parent.isB",
+      "values" : [
+        1
+      ]
+    },
+    {
+      "label" : "default.components",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "default.hidden",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "default.name",
+      "text" : [
+        "Obj14"
+      ]
+    },
+    {
+      "label" : "default.path",
+      "text" : [
+        "/Obj15"
+      ]
+    },
+    {
+      "label" : "a.components",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "a.children.count",
+      "values" : [
+        1
+      ]
+    },
+    {
+      "label" : "unnamed.paths",
+      "text" : [
+        "/Obj16",
+        "/Obj16/child"
+      ]
+    },
+    {
+      "label" : "bounds.mesh",
+      "values" : [
+        -2,
+        -1,
+        -1,
+        2,
+        1,
+        1
+      ]
+    },
+    {
+      "label" : "bounds.group",
+      "values" : [
+        16,
+        -1,
+        -1,
+        24,
+        1,
+        1
+      ]
+    },
+    {
+      "label" : "bounds.empty",
+      "values" : [
+        0,
+        0,
+        0,
+        -1,
+        -1,
+        -1
+      ]
+    },
+    {
+      "label" : "enumerate.meshes",
+      "text" : [
+        "m1",
+        "m2"
+      ]
+    },
+    {
+      "label" : "enumerate.objects",
+      "text" : [
+        "m1",
+        "o1",
+        "m2"
+      ]
+    },
+    {
+      "label" : "container.duplicateAdd.count",
+      "values" : [
+        2
+      ]
+    },
+    {
+      "label" : "container.remove.count",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "asset.default",
+      "values" : [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "label" : "asset.default.upAxis",
+      "values" : [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "label" : "asset.childObjects.meshes",
+      "text" : [
+        "m1",
+        "m2",
+        "box"
+      ]
+    },
+    {
+      "label" : "asset.childObjects.objects",
+      "text" : [
+        "root",
+        "m1",
+        "o1",
+        "m2",
+        "group",
+        "box"
+      ]
+    },
+    {
+      "label" : "asset.boundingBox",
+      "values" : [
+        -1,
+        -1,
+        -1,
+        22,
+        1,
+        1
+      ]
+    },
+    {
+      "label" : "asset.objectAtPath./group",
+      "text" : [
+        "group"
+      ]
+    },
+    {
+      "label" : "asset.objectAtPath./root/o1/m2",
+      "text" : [
+        "m2"
+      ]
+    }
+  ],
+  "source" : {
+    "operatingSystem" : "Version 27.0.1 (Build 26A434)",
+    "schemaVersion" : 2,
+    "tool" : "modelio-oracle"
+  }
+}

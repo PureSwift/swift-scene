@@ -97,7 +97,7 @@ import SceneUSD
             "float customLens = 1"
         ] {
             let bytes = Array(("#usda 1.0\ndef Camera \"Lens\" {\n" + attribute + "\n}").utf8)
-            #expect(throws: SceneFormatError.self) { try USDSceneDecoder().decodeScene(bytes) }
+            #expect(throws: SceneFormatError.self) { try USDSceneDecoder(strict: true).decodeScene(bytes) }
             #expect(try USDSceneDecoder(geometryOnly: true).decodeScene(bytes).firstCameraNode == nil)
         }
         let defaults = try USDSceneDecoder().decodeScene(Array("#usda 1.0\ndef Camera \"Lens\" {}".utf8))

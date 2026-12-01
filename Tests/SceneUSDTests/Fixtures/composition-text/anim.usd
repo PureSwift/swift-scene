@@ -1,0 +1,21 @@
+#usda 1.0
+
+over "World"
+{
+    def Xform "Ticker"
+    {
+        double tick.timeSamples = {
+            0: 0,
+            10: 10,
+        }
+    }
+}
+
+def Xform "Ticker"
+{
+    double tock.timeSamples = {
+        0: 1,
+        4: 3,
+    }
+}
+

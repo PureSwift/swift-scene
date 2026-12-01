@@ -58,7 +58,9 @@ import SceneUSD
     @Test func standaloneRequiresResolverAndPackageNeverFallsBack() throws {
         let archive = try archive()
         let layer = try #require(archive.defaultLayer)
-        #expect(throws: SceneFormatError.self) { try USDSceneDecoder().decodeScene(Array(layer.data)) }
+        #expect(throws: SceneFormatError.self) { try USDSceneDecoder(strict: true).decodeScene(Array(layer.data)) }
+        // Unless strict, a texture that can't be read is left out.
+        _ = try USDSceneDecoder().decodeScene(Array(layer.data))
         var requested: [String] = []
         let decoder = USDSceneDecoder(resourceLoader: { path in
             requested.append(path)
@@ -81,12 +83,12 @@ import SceneUSD
         let decoder = USDSceneDecoder(resourceLoader: { _ in
             Issue.record("Unsupported path reached resource loader")
             return []
-        })
+        }, strict: true)
         for path in ["https://example.com/image.png", "/tmp/image.png", "other.usdz[image.png]"] {
             let text = String(decoding: layer.data, as: UTF8.self).replacingOccurrences(of: "textures/diffuse_0.png", with: path)
             #expect(throws: SceneFormatError.self) { try decoder.decodeScene(Array(text.utf8)) }
         }
-        let corrupt = USDSceneDecoder(resourceLoader: { _ in [0,1,2] })
+        let corrupt = USDSceneDecoder(resourceLoader: { _ in [0,1,2] }, strict: true)
         #expect(throws: SceneFormatError.self) { try corrupt.decodeScene(Array(layer.data)) }
     }
 }

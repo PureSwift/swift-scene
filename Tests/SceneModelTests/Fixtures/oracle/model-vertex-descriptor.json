@@ -1,0 +1,406 @@
+{
+  "name" : "model-vertex-descriptor",
+  "operation" : "MDLVertexDescriptor and MDLVertexAttribute",
+  "records" : [
+    {
+      "label" : "default.attributeCount",
+      "values" : [
+        31
+      ]
+    },
+    {
+      "label" : "default.layoutCount",
+      "values" : [
+        31
+      ]
+    },
+    {
+      "label" : "default.attribute0",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "default.attribute0.name",
+      "text" : [
+        ""
+      ]
+    },
+    {
+      "label" : "default.layout0.stride",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "attribute.default",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "attribute.default.name",
+      "text" : [
+        ""
+      ]
+    },
+    {
+      "label" : "attribute.named",
+      "values" : [
+        786435,
+        4,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "addOrReplace.first.count",
+      "values" : [
+        31
+      ]
+    },
+    {
+      "label" : "addOrReplace.first.names",
+      "text" : [
+        "position",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "label" : "addOrReplace.replace.count",
+      "values" : [
+        31
+      ]
+    },
+    {
+      "label" : "addOrReplace.replace.names",
+      "text" : [
+        "position",
+        "normal",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "label" : "addOrReplace.replace.position",
+      "values" : [
+        720900,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "addOrReplace.timed.count",
+      "values" : [
+        31
+      ]
+    },
+    {
+      "label" : "addOrReplace.timed.names",
+      "text" : [
+        "position",
+        "normal",
+        "position",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "label" : "addOrReplace.timed.position",
+      "values" : [
+        720900,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "remove.count",
+      "values" : [
+        31
+      ]
+    },
+    {
+      "label" : "remove.names",
+      "text" : [
+        "position",
+        "",
+        "position",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "label" : "remove.lookup.isNil",
+      "values" : [
+        1
+      ]
+    },
+    {
+      "label" : "lookup.missing.isNil",
+      "values" : [
+        1
+      ]
+    },
+    {
+      "label" : "packed.offsets",
+      "values" : [
+        0,
+        0,
+        12,
+        0,
+        18
+      ]
+    },
+    {
+      "label" : "packed.strides",
+      "values" : [
+        18,
+        8,
+        0
+      ]
+    },
+    {
+      "label" : "manual.stride",
+      "values" : [
+        24
+      ]
+    },
+    {
+      "label" : "copy.attributeCount",
+      "values" : [
+        31
+      ]
+    },
+    {
+      "label" : "copy.names",
+      "text" : [
+        "position",
+        "color",
+        "normal",
+        "textureCoordinate",
+        "unused",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ]
+    },
+    {
+      "label" : "copy.distinctAttributes",
+      "values" : [
+        1
+      ]
+    },
+    {
+      "label" : "reset.attributeCount",
+      "values" : [
+        31
+      ]
+    },
+    {
+      "label" : "reset.layoutCount",
+      "values" : [
+        31
+      ]
+    },
+    {
+      "label" : "reset.names",
+      "text" : [
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ]
+    }
+  ],
+  "source" : {
+    "operatingSystem" : "Version 27.0.1 (Build 26A434)",
+    "schemaVersion" : 2,
+    "tool" : "modelio-oracle"
+  }
+}

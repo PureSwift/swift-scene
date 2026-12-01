@@ -1,0 +1,1019 @@
+{
+  "name" : "generators-icosahedron",
+  "objects" : [
+    {
+      "className" : "MDLMesh",
+      "label" : "elliptical",
+      "mesh" : {
+        "attributes" : [
+          {
+            "bufferIndex" : 0,
+            "componentCount" : 3,
+            "format" : 786435,
+            "name" : "position",
+            "offset" : 0,
+            "values" : [
+              0.7236068,
+              0.8944272,
+              1.5771933,
+              -0.27639323,
+              0.8944272,
+              2.5519521,
+              -0.8944272,
+              0.8944272,
+              -2.3457991e-07,
+              -0.2763933,
+              0.8944272,
+              -2.5519521,
+              0.723607,
+              0.8944272,
+              -1.5771924,
+              0.8944272,
+              -0.8944272,
+              0,
+              0.27639318,
+              -0.8944272,
+              2.5519524,
+              -0.7236068,
+              -0.8944272,
+              1.577193,
+              -0.72360677,
+              -0.8944272,
+              -1.5771935,
+              0.27639332,
+              -0.8944272,
+              -2.5519521,
+              0,
+              2,
+              0,
+              0,
+              -2,
+              0
+            ]
+          },
+          {
+            "bufferIndex" : 0,
+            "componentCount" : 3,
+            "format" : 786435,
+            "name" : "normal",
+            "offset" : 12,
+            "values" : [
+              0.37065926,
+              0.45816004,
+              0.8078991,
+              -0.101680785,
+              0.3290459,
+              0.9388236,
+              -0.70710677,
+              0.70710677,
+              -1.8545171e-07,
+              -0.10168081,
+              0.3290459,
+              -0.9388236,
+              0.3706595,
+              0.4581602,
+              -0.80789894,
+              0.70710677,
+              -0.70710677,
+              0,
+              0.101680756,
+              -0.32904586,
+              0.9388236,
+              -0.37065932,
+              -0.4581601,
+              0.80789906,
+              -0.3706592,
+              -0.45815998,
+              -0.8078991,
+              0.101680815,
+              -0.3290459,
+              -0.9388236,
+              0,
+              1,
+              0,
+              0,
+              -1,
+              0
+            ]
+          },
+          {
+            "bufferIndex" : 0,
+            "componentCount" : 2,
+            "format" : 786434,
+            "name" : "textureCoordinate",
+            "offset" : 24,
+            "values" : [
+              0.97552824,
+              0.7236068,
+              0.7938926,
+              0.7236068,
+              0.49999997,
+              0.7236068,
+              0.20610741,
+              0.7236068,
+              0.0244717,
+              0.7236068,
+              1,
+              0.2763932,
+              0.9045085,
+              0.2763932,
+              0.6545085,
+              0.2763932,
+              0.34549147,
+              0.2763932,
+              0.09549147,
+              0.2763932,
+              0.5,
+              1,
+              0.5,
+              0
+            ]
+          }
+        ],
+        "boundingBoxMax" : [
+          0.8944272,
+          2,
+          2.5519524
+        ],
+        "boundingBoxMin" : [
+          -0.8944272,
+          -2,
+          -2.5519521
+        ],
+        "layouts" : [
+          {
+            "stride" : 32
+          }
+        ],
+        "submeshes" : [
+          {
+            "geometryType" : 2,
+            "indexCount" : 60,
+            "indexType" : 16,
+            "indices" : [
+              10,
+              1,
+              0,
+              10,
+              2,
+              1,
+              10,
+              3,
+              2,
+              10,
+              4,
+              3,
+              10,
+              0,
+              4,
+              0,
+              6,
+              5,
+              1,
+              6,
+              0,
+              1,
+              7,
+              6,
+              2,
+              7,
+              1,
+              2,
+              8,
+              7,
+              3,
+              8,
+              2,
+              3,
+              9,
+              8,
+              4,
+              9,
+              3,
+              4,
+              5,
+              9,
+              0,
+              5,
+              4,
+              11,
+              5,
+              6,
+              11,
+              6,
+              7,
+              11,
+              7,
+              8,
+              11,
+              8,
+              9,
+              11,
+              9,
+              5
+            ],
+            "material" : {
+              "name" : "icosahedron-Material",
+              "properties" : [
+                {
+                  "float" : 0,
+                  "name" : "subsurface",
+                  "semantic" : 1,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "metallic",
+                  "semantic" : 2,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "specular",
+                  "semantic" : 3,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "specularTint",
+                  "semantic" : 5,
+                  "type" : 5
+                },
+                {
+                  "float" : 0.9,
+                  "name" : "roughness",
+                  "semantic" : 6,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "anisotropicRotation",
+                  "semantic" : 8,
+                  "type" : 5
+                },
+                {
+                  "float" : 0.05,
+                  "name" : "sheen",
+                  "semantic" : 9,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "sheenTint",
+                  "semantic" : 10,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "clearcoat",
+                  "semantic" : 11,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "clearcoatGloss",
+                  "semantic" : 12,
+                  "type" : 5
+                },
+                {
+                  "color" : [
+                    1,
+                    1,
+                    1,
+                    1
+                  ],
+                  "name" : "baseColor",
+                  "semantic" : 0,
+                  "type" : 4
+                },
+                {
+                  "color" : [
+                    0,
+                    0,
+                    0,
+                    1
+                  ],
+                  "name" : "emission",
+                  "semantic" : 13,
+                  "type" : 4
+                },
+                {
+                  "float" : 1,
+                  "name" : "materialIndexOfRefraction",
+                  "semantic" : 17,
+                  "type" : 5
+                },
+                {
+                  "float" : 1,
+                  "name" : "interfaceIndexOfRefraction",
+                  "semantic" : 16,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "ambientOcclusion",
+                  "semantic" : 22,
+                  "type" : 5
+                },
+                {
+                  "float" : 1,
+                  "name" : "ambientOcclusionScale",
+                  "semantic" : 23,
+                  "type" : 5
+                }
+              ]
+            },
+            "name" : "icosahedron-0"
+          }
+        ],
+        "vertexBuffers" : [
+          {
+            "fnv1a64" : "a4cc3a1501fc4906",
+            "length" : 384
+          }
+        ],
+        "vertexCount" : 12
+      },
+      "name" : "icosahedron",
+      "path" : "/icosahedron"
+    },
+    {
+      "className" : "MDLMesh",
+      "label" : "inward",
+      "mesh" : {
+        "attributes" : [
+          {
+            "bufferIndex" : 0,
+            "componentCount" : 3,
+            "format" : 786435,
+            "name" : "position",
+            "offset" : 0,
+            "values" : [
+              0.7236068,
+              0.4472136,
+              0.5257311,
+              -0.27639323,
+              0.4472136,
+              0.8506508,
+              -0.8944272,
+              0.4472136,
+              -7.819331e-08,
+              -0.2763933,
+              0.4472136,
+              -0.8506508,
+              0.723607,
+              0.4472136,
+              -0.52573085,
+              0.8944272,
+              -0.4472136,
+              0,
+              0.27639318,
+              -0.4472136,
+              0.85065085,
+              -0.7236068,
+              -0.4472136,
+              0.525731,
+              -0.72360677,
+              -0.4472136,
+              -0.5257312,
+              0.27639332,
+              -0.4472136,
+              -0.8506508,
+              0,
+              1,
+              0,
+              0,
+              -1,
+              0
+            ]
+          },
+          {
+            "bufferIndex" : 0,
+            "componentCount" : 3,
+            "format" : 786435,
+            "name" : "normal",
+            "offset" : 12,
+            "values" : [
+              -0.7236068,
+              -0.4472136,
+              -0.5257311,
+              0.27639323,
+              -0.4472136,
+              -0.8506508,
+              0.8944272,
+              -0.4472136,
+              7.819331e-08,
+              0.2763933,
+              -0.4472136,
+              0.8506508,
+              -0.723607,
+              -0.4472136,
+              0.52573085,
+              -0.8944272,
+              0.4472136,
+              -0,
+              -0.27639318,
+              0.4472136,
+              -0.85065085,
+              0.7236068,
+              0.4472136,
+              -0.525731,
+              0.72360677,
+              0.4472136,
+              0.5257312,
+              -0.27639332,
+              0.4472136,
+              0.8506508,
+              0,
+              -1,
+              0,
+              0,
+              1,
+              0
+            ]
+          },
+          {
+            "bufferIndex" : 0,
+            "componentCount" : 2,
+            "format" : 786434,
+            "name" : "textureCoordinate",
+            "offset" : 24,
+            "values" : [
+              0.97552824,
+              0.7236068,
+              0.7938926,
+              0.7236068,
+              0.49999997,
+              0.7236068,
+              0.20610741,
+              0.7236068,
+              0.0244717,
+              0.7236068,
+              1,
+              0.2763932,
+              0.9045085,
+              0.2763932,
+              0.6545085,
+              0.2763932,
+              0.34549147,
+              0.2763932,
+              0.09549147,
+              0.2763932,
+              0.5,
+              1,
+              0.5,
+              0
+            ]
+          }
+        ],
+        "boundingBoxMax" : [
+          0.8944272,
+          1,
+          0.85065085
+        ],
+        "boundingBoxMin" : [
+          -0.8944272,
+          -1,
+          -0.8506508
+        ],
+        "layouts" : [
+          {
+            "stride" : 32
+          }
+        ],
+        "submeshes" : [
+          {
+            "geometryType" : 2,
+            "indexCount" : 60,
+            "indexType" : 16,
+            "indices" : [
+              10,
+              1,
+              0,
+              10,
+              2,
+              1,
+              10,
+              3,
+              2,
+              10,
+              4,
+              3,
+              10,
+              0,
+              4,
+              0,
+              6,
+              5,
+              1,
+              6,
+              0,
+              1,
+              7,
+              6,
+              2,
+              7,
+              1,
+              2,
+              8,
+              7,
+              3,
+              8,
+              2,
+              3,
+              9,
+              8,
+              4,
+              9,
+              3,
+              4,
+              5,
+              9,
+              0,
+              5,
+              4,
+              11,
+              5,
+              6,
+              11,
+              6,
+              7,
+              11,
+              7,
+              8,
+              11,
+              8,
+              9,
+              11,
+              9,
+              5
+            ],
+            "material" : {
+              "name" : "icosahedron-Material",
+              "properties" : [
+                {
+                  "float" : 0,
+                  "name" : "subsurface",
+                  "semantic" : 1,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "metallic",
+                  "semantic" : 2,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "specular",
+                  "semantic" : 3,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "specularTint",
+                  "semantic" : 5,
+                  "type" : 5
+                },
+                {
+                  "float" : 0.9,
+                  "name" : "roughness",
+                  "semantic" : 6,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "anisotropicRotation",
+                  "semantic" : 8,
+                  "type" : 5
+                },
+                {
+                  "float" : 0.05,
+                  "name" : "sheen",
+                  "semantic" : 9,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "sheenTint",
+                  "semantic" : 10,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "clearcoat",
+                  "semantic" : 11,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "clearcoatGloss",
+                  "semantic" : 12,
+                  "type" : 5
+                },
+                {
+                  "color" : [
+                    1,
+                    1,
+                    1,
+                    1
+                  ],
+                  "name" : "baseColor",
+                  "semantic" : 0,
+                  "type" : 4
+                },
+                {
+                  "color" : [
+                    0,
+                    0,
+                    0,
+                    1
+                  ],
+                  "name" : "emission",
+                  "semantic" : 13,
+                  "type" : 4
+                },
+                {
+                  "float" : 1,
+                  "name" : "materialIndexOfRefraction",
+                  "semantic" : 17,
+                  "type" : 5
+                },
+                {
+                  "float" : 1,
+                  "name" : "interfaceIndexOfRefraction",
+                  "semantic" : 16,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "ambientOcclusion",
+                  "semantic" : 22,
+                  "type" : 5
+                },
+                {
+                  "float" : 1,
+                  "name" : "ambientOcclusionScale",
+                  "semantic" : 23,
+                  "type" : 5
+                }
+              ]
+            },
+            "name" : "icosahedron-0"
+          }
+        ],
+        "vertexBuffers" : [
+          {
+            "fnv1a64" : "a4c248df3ccbb0ae",
+            "length" : 384
+          }
+        ],
+        "vertexCount" : 12
+      },
+      "name" : "icosahedron",
+      "path" : "/icosahedron"
+    },
+    {
+      "className" : "MDLMesh",
+      "label" : "lines",
+      "mesh" : {
+        "attributes" : [
+          {
+            "bufferIndex" : 0,
+            "componentCount" : 3,
+            "format" : 786435,
+            "name" : "position",
+            "offset" : 0,
+            "values" : [
+              0.7236068,
+              0.4472136,
+              0.5257311,
+              -0.27639323,
+              0.4472136,
+              0.8506508,
+              -0.8944272,
+              0.4472136,
+              -7.819331e-08,
+              -0.2763933,
+              0.4472136,
+              -0.8506508,
+              0.723607,
+              0.4472136,
+              -0.52573085,
+              0.8944272,
+              -0.4472136,
+              0,
+              0.27639318,
+              -0.4472136,
+              0.85065085,
+              -0.7236068,
+              -0.4472136,
+              0.525731,
+              -0.72360677,
+              -0.4472136,
+              -0.5257312,
+              0.27639332,
+              -0.4472136,
+              -0.8506508,
+              0,
+              1,
+              0,
+              0,
+              -1,
+              0
+            ]
+          },
+          {
+            "bufferIndex" : 0,
+            "componentCount" : 3,
+            "format" : 786435,
+            "name" : "normal",
+            "offset" : 12,
+            "values" : [
+              0.7236068,
+              0.4472136,
+              0.5257311,
+              -0.27639323,
+              0.4472136,
+              0.8506508,
+              -0.8944272,
+              0.4472136,
+              -7.819331e-08,
+              -0.2763933,
+              0.4472136,
+              -0.8506508,
+              0.723607,
+              0.4472136,
+              -0.52573085,
+              0.8944272,
+              -0.4472136,
+              0,
+              0.27639318,
+              -0.4472136,
+              0.85065085,
+              -0.7236068,
+              -0.4472136,
+              0.525731,
+              -0.72360677,
+              -0.4472136,
+              -0.5257312,
+              0.27639332,
+              -0.4472136,
+              -0.8506508,
+              0,
+              1,
+              0,
+              0,
+              -1,
+              0
+            ]
+          },
+          {
+            "bufferIndex" : 0,
+            "componentCount" : 2,
+            "format" : 786434,
+            "name" : "textureCoordinate",
+            "offset" : 24,
+            "values" : [
+              0.97552824,
+              0.7236068,
+              0.7938926,
+              0.7236068,
+              0.49999997,
+              0.7236068,
+              0.20610741,
+              0.7236068,
+              0.0244717,
+              0.7236068,
+              1,
+              0.2763932,
+              0.9045085,
+              0.2763932,
+              0.6545085,
+              0.2763932,
+              0.34549147,
+              0.2763932,
+              0.09549147,
+              0.2763932,
+              0.5,
+              1,
+              0.5,
+              0
+            ]
+          }
+        ],
+        "boundingBoxMax" : [
+          0.8944272,
+          1,
+          0.85065085
+        ],
+        "boundingBoxMin" : [
+          -0.8944272,
+          -1,
+          -0.8506508
+        ],
+        "layouts" : [
+          {
+            "stride" : 32
+          }
+        ],
+        "submeshes" : [
+          {
+            "geometryType" : 1,
+            "indexCount" : 60,
+            "indexType" : 16,
+            "indices" : [
+              10,
+              0,
+              10,
+              1,
+              10,
+              2,
+              10,
+              3,
+              10,
+              4,
+              0,
+              5,
+              0,
+              1,
+              0,
+              6,
+              5,
+              6,
+              1,
+              6,
+              1,
+              2,
+              1,
+              7,
+              6,
+              7,
+              2,
+              7,
+              2,
+              3,
+              2,
+              8,
+              7,
+              8,
+              3,
+              8,
+              3,
+              4,
+              3,
+              9,
+              8,
+              9,
+              4,
+              9,
+              4,
+              0,
+              4,
+              5,
+              9,
+              5,
+              11,
+              5,
+              11,
+              6,
+              11,
+              7,
+              11,
+              8,
+              11,
+              9
+            ],
+            "material" : {
+              "name" : "icosahedron-Material",
+              "properties" : [
+                {
+                  "float" : 0,
+                  "name" : "subsurface",
+                  "semantic" : 1,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "metallic",
+                  "semantic" : 2,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "specular",
+                  "semantic" : 3,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "specularTint",
+                  "semantic" : 5,
+                  "type" : 5
+                },
+                {
+                  "float" : 0.9,
+                  "name" : "roughness",
+                  "semantic" : 6,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "anisotropicRotation",
+                  "semantic" : 8,
+                  "type" : 5
+                },
+                {
+                  "float" : 0.05,
+                  "name" : "sheen",
+                  "semantic" : 9,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "sheenTint",
+                  "semantic" : 10,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "clearcoat",
+                  "semantic" : 11,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "clearcoatGloss",
+                  "semantic" : 12,
+                  "type" : 5
+                },
+                {
+                  "color" : [
+                    1,
+                    1,
+                    1,
+                    1
+                  ],
+                  "name" : "baseColor",
+                  "semantic" : 0,
+                  "type" : 4
+                },
+                {
+                  "color" : [
+                    0,
+                    0,
+                    0,
+                    1
+                  ],
+                  "name" : "emission",
+                  "semantic" : 13,
+                  "type" : 4
+                },
+                {
+                  "float" : 1,
+                  "name" : "materialIndexOfRefraction",
+                  "semantic" : 17,
+                  "type" : 5
+                },
+                {
+                  "float" : 1,
+                  "name" : "interfaceIndexOfRefraction",
+                  "semantic" : 16,
+                  "type" : 5
+                },
+                {
+                  "float" : 0,
+                  "name" : "ambientOcclusion",
+                  "semantic" : 22,
+                  "type" : 5
+                },
+                {
+                  "float" : 1,
+                  "name" : "ambientOcclusionScale",
+                  "semantic" : 23,
+                  "type" : 5
+                }
+              ]
+            },
+            "name" : "icosahedron-0"
+          }
+        ],
+        "vertexBuffers" : [
+          {
+            "fnv1a64" : "b7064d6d105626ae",
+            "length" : 384
+          }
+        ],
+        "vertexCount" : 12
+      },
+      "name" : "icosahedron",
+      "path" : "/icosahedron"
+    }
+  ],
+  "operation" : "MDLMesh(icosahedronWithExtent:inwardNormals:geometryType:allocator:), by label",
+  "source" : {
+    "operatingSystem" : "Version 27.0.1 (Build 26A434)",
+    "schemaVersion" : 2,
+    "tool" : "modelio-oracle"
+  }
+}

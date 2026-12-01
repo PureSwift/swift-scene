@@ -1,0 +1,28 @@
+#usda 1.0
+(
+    defaultPrim = "Tree"
+)
+
+class "_class_Tree"
+{
+    double height = 1
+    double width = 2
+}
+
+def Xform "Tree" (
+    inherits = </_class_Tree>
+)
+{
+    double leaves = 50
+
+    def Xform "Trunk"
+    {
+        double girth = 1.5
+    }
+}
+
+def Xform "Coating"
+{
+    double roughness = 0.9
+}
+

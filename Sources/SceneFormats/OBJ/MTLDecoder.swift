@@ -18,7 +18,11 @@ public struct MTLDecoder {
 
     /// The library's materials, by name.
     public func decode(_ bytes: [UInt8]) -> [String: MaterialDescriptor] {
-        var reader = OBJLineReader(bytes)
+        decode(MTLDocument(bytes))
+    }
+
+    /// The materials of a library read already, by name.
+    public func decode(_ document: MTLDocument) -> [String: MaterialDescriptor] {
         var materials: [String: MaterialDescriptor] = [:]
         var name: String?
         var current = MaterialDescriptor()
@@ -36,70 +40,71 @@ public struct MTLDecoder {
             materials[name] = material
         }
 
-        while reader.nextLine() {
-            guard let keyword = reader.keyword() else { continue }
-            switch keyword {
-            case "newmtl":
-                finish()
-                name = reader.rest()
-                current = MaterialDescriptor(lightingModel: .phong)
-                illumination = nil
-                isPhysicallyBased = false
-            case "Kd":
-                if let color = color(&reader) { current.diffuse = .color(SIMD4(color, current.diffuse.color?.w ?? 1)) }
-            case "Ka":
-                if let color = color(&reader) { current.ambient = .color(SIMD4(color, 1)) }
-            case "Ks":
-                if let color = color(&reader) { current.specular = .color(SIMD4(color, 1)) }
-            case "Ke":
-                if let color = color(&reader) { current.emission = .color(SIMD4(color, 1)) }
-            case "Ns":
-                // A specular exponent, 0 to 1000; the shininess scales to one by 128.
-                if let exponent = reader.number() { current.shininess = max(exponent, 1) / 128 }
-            case "d":
-                if let value = reader.number() { current.transparency = min(max(value, 0), 1) }
-            case "Tr":
-                if let value = reader.number() { current.transparency = 1 - min(max(value, 0), 1) }
-            case "illum":
-                guard let model = reader.integer() else { break }
-                illumination = model
-                switch model {
-                case 0: current.lightingModel = .unlit
-                case 1: current.lightingModel = .lambert
-                default: current.lightingModel = .phong
+        for material in document.materials {
+            finish()
+            name = material.name
+            current = MaterialDescriptor(lightingModel: .phong)
+            illumination = nil
+            isPhysicallyBased = false
+            for statement in material.statements {
+                var reader = statement.reader
+                switch statement.keyword {
+                case "Kd":
+                    if let color = color(&reader) { current.diffuse = .color(SIMD4(color, current.diffuse.color?.w ?? 1)) }
+                case "Ka":
+                    if let color = color(&reader) { current.ambient = .color(SIMD4(color, 1)) }
+                case "Ks":
+                    if let color = color(&reader) { current.specular = .color(SIMD4(color, 1)) }
+                case "Ke":
+                    if let color = color(&reader) { current.emission = .color(SIMD4(color, 1)) }
+                case "Ns":
+                    // A specular exponent, 0 to 1000; the shininess scales to one by 128.
+                    if let exponent = reader.number() { current.shininess = max(exponent, 1) / 128 }
+                case "d":
+                    if let value = reader.number() { current.transparency = min(max(value, 0), 1) }
+                case "Tr":
+                    if let value = reader.number() { current.transparency = 1 - min(max(value, 0), 1) }
+                case "illum":
+                    guard let model = reader.integer() else { break }
+                    illumination = model
+                    switch model {
+                    case 0: current.lightingModel = .unlit
+                    case 1: current.lightingModel = .lambert
+                    default: current.lightingModel = .phong
+                    }
+                case "Pr":
+                    if let value = reader.number() {
+                        current.roughness = .scalar(value)
+                        isPhysicallyBased = true
+                    }
+                case "Pm":
+                    if let value = reader.number() {
+                        current.metalness = .scalar(value)
+                        isPhysicallyBased = true
+                    }
+                case "map_Kd":
+                    if let map = texture(&reader) { current.diffuse = map }
+                case "map_Ks":
+                    if let map = texture(&reader) { current.specular = map }
+                case "map_Ke":
+                    if let map = texture(&reader) { current.emission = map }
+                case "map_d":
+                    if let map = texture(&reader) { current.transparent = map }
+                case "map_Bump", "map_bump", "bump", "norm":
+                    if let map = texture(&reader) { current.normal = map }
+                case "map_Pr":
+                    if let map = texture(&reader) {
+                        current.roughness = map
+                        isPhysicallyBased = true
+                    }
+                case "map_Pm":
+                    if let map = texture(&reader) {
+                        current.metalness = map
+                        isPhysicallyBased = true
+                    }
+                default:
+                    break
                 }
-            case "Pr":
-                if let value = reader.number() {
-                    current.roughness = .scalar(value)
-                    isPhysicallyBased = true
-                }
-            case "Pm":
-                if let value = reader.number() {
-                    current.metalness = .scalar(value)
-                    isPhysicallyBased = true
-                }
-            case "map_Kd":
-                if let map = texture(&reader) { current.diffuse = map }
-            case "map_Ks":
-                if let map = texture(&reader) { current.specular = map }
-            case "map_Ke":
-                if let map = texture(&reader) { current.emission = map }
-            case "map_d":
-                if let map = texture(&reader) { current.transparent = map }
-            case "map_Bump", "map_bump", "bump", "norm":
-                if let map = texture(&reader) { current.normal = map }
-            case "map_Pr":
-                if let map = texture(&reader) {
-                    current.roughness = map
-                    isPhysicallyBased = true
-                }
-            case "map_Pm":
-                if let map = texture(&reader) {
-                    current.metalness = map
-                    isPhysicallyBased = true
-                }
-            default:
-                break
             }
         }
         finish()

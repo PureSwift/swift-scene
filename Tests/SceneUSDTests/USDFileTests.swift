@@ -20,7 +20,7 @@ import SceneUSD
             let file = directory.appendingPathComponent("triangle." + ext)
             let data = ext == "usdz" ? try USDZArchive(entries: [.init(path: "root.usda", data: bytes)]).encoded() : bytes
             try Data(data).write(to: file)
-            let strict = SceneAssetFile(url: file, decoders: USDSceneDecoder().fileDecoders)
+            let strict = SceneAssetFile(url: file, decoders: USDSceneDecoder(strict: true).fileDecoders)
             #expect(throws: SceneFormatError.self) { try strict.load() }
             let asset = SceneAssetFile(url: file, decoders: USDSceneDecoder(geometryOnly: true).fileDecoders)
             let scene = try asset.load()
@@ -46,7 +46,7 @@ import SceneUSD
             try SceneAssetConverter.convert(from: input, to: output, decoders: decoders)
         }
         #expect(throws: SceneFormatError.self) {
-            try SceneAssetConverter.convert(from: input, to: output, overwrite: true, decoders: USDSceneDecoder().fileDecoders)
+            try SceneAssetConverter.convert(from: input, to: output, overwrite: true, decoders: USDSceneDecoder(strict: true).fileDecoders)
         }
         #expect(try Data(contentsOf: output) == original)
         try SceneAssetConverter.convert(from: input, to: output, overwrite: true, geometryOnly: true, decoders: decoders)

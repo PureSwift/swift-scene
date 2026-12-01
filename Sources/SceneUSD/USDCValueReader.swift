@@ -95,6 +95,16 @@ public struct USDCValueReader: Sendable {
         case 32, 33, 34, 35, 40, 41, 47, 49, 50, 55:
             guard !inline else { throw .malformed("USDC vector or list operation cannot be inline", offset: nil) }
             return try decodeIndexed(type: type, reader: &reader, depth: depth)
+        case 48:
+            // A vector of doubles, as time sample times are.
+            guard !inline else { throw .malformed("USDC double vector cannot be inline", offset: nil) }
+            let count = try reader.count64()
+            guard count <= maximumArrayElements, count <= reader.remaining / 8 else {
+                throw .malformed("USDC double vector exceeds limits", offset: reader.offset)
+            }
+            var values: [USDValue] = []
+            for _ in 0..<count { values.append(try number(Double(bitPattern: try reader.uint64()))) }
+            return .array(values)
         case 1:
             guard bits <= 1 else { throw .malformed("Invalid USDC boolean", offset: nil) }
             return .boolean(bits == 1)
@@ -227,6 +237,11 @@ public struct USDCValueReader: Sendable {
     /// Token (32/41), string (33/50), path (34/40), reference (35) and payload (47/55) vectors and list operations.
     /// References and payloads become `.tuple([.asset(assetPath), .path(primPath)])`, with an empty path for none.
     private func decodeIndexed(type: Int, reader: inout USDCBinaryReader, depth: Int) throws(SceneFormatError) -> USDValue {
+        try decodeIndexedEdit(type: type, reader: &reader, depth: depth).value
+    }
+
+    /// A vector or list operation, with the list operation's edit when it doesn't replace weaker lists.
+    private func decodeIndexedEdit(type: Int, reader: inout USDCBinaryReader, depth: Int) throws(SceneFormatError) -> (value: USDValue, edit: USDListEdit?) {
         func element(_ reader: inout USDCBinaryReader) throws(SceneFormatError) -> USDValue {
             func tableString(_ table: [String]) throws(SceneFormatError) -> String {
                 let index = Int(try reader.uint32())
@@ -241,10 +256,10 @@ public struct USDCValueReader: Sendable {
                 guard allowEmpty else { throw .malformed("Invalid USDC path index", offset: nil) }
                 return ""
             }
-            func layerOffset() throws(SceneFormatError) {
-                for _ in 0..<2 where !Double(bitPattern: try reader.uint64()).isFinite {
-                    throw .malformed("Nonfinite USDC layer offset", offset: nil)
-                }
+            func layerOffset() throws(SceneFormatError) -> [USDValue] {
+                let offset = Double(bitPattern: try reader.uint64()), scale = Double(bitPattern: try reader.uint64())
+                guard offset.isFinite, scale.isFinite else { throw .malformed("Nonfinite USDC layer offset", offset: nil) }
+                return [.number(String(offset)), .number(String(scale))]
             }
             switch type {
             case 32, 41: return .string(try tableString(file.tokens))
@@ -259,13 +274,14 @@ public struct USDCValueReader: Sendable {
                 // data, and before Crate 0.8 without the layer offset either.
                 let asset = try tableString(file.strings)
                 let prim = try path(allowEmpty: true)
+                var offset: [USDValue] = []
                 if type == 35 {
-                    try layerOffset()
+                    offset = try layerOffset()
                     _ = try decodeDictionary(reader: &reader, depth: depth)
                 } else if file.version.minor >= 8 {
-                    try layerOffset()
+                    offset = try layerOffset()
                 }
-                return .tuple([.asset(asset), .path(prim)])
+                return .tuple([.asset(asset), .path(prim)] + offset)
             }
         }
         func items(_ reader: inout USDCBinaryReader) throws(SceneFormatError) -> [USDValue] {
@@ -277,33 +293,66 @@ public struct USDCValueReader: Sendable {
             for _ in 0..<count { values.append(try element(&reader)) }
             return values
         }
-        if [40, 41, 49, 50].contains(type) { return .array(try items(&reader)) }
-        if type == 47 { return try element(&reader) }
+        if [40, 41, 49, 50].contains(type) { return (.array(try items(&reader)), nil) }
+        if type == 47 { return (try element(&reader), nil) }
         let header = try reader.uint8()
         guard header & 0x80 == 0 else { throw .malformed("Invalid USDC list operation header", offset: nil) }
-        var explicit: [USDValue] = [], added: [USDValue] = [], prepended: [USDValue] = [], appended: [USDValue] = []
+        var explicit: [USDValue] = []
+        var edit = USDListEdit()
         // Header bits (crateFile.cpp _ListOpHeader): explicit 1, explicit items 2, added 4, deleted 8,
         // ordered 16, prepended 32, appended 64. Vectors are stored in the order below.
         if header & 0x02 != 0 { explicit = try items(&reader) }
-        if header & 0x04 != 0 { added = try items(&reader) }
-        if header & 0x20 != 0 { prepended = try items(&reader) }
-        if header & 0x40 != 0 { appended = try items(&reader) }
-        if header & 0x08 != 0 { _ = try items(&reader) } // Deleting from an empty list has no effect.
-        if header & 0x10 != 0 { _ = try items(&reader) } // Ordering an empty list has no effect.
-        if header & 0x01 != 0 { return .array(explicit) }
-        var result = prepended
-        for value in added + appended where !result.contains(value) { result.append(value) }
-        return .array(result)
+        if header & 0x04 != 0 { edit.added = try items(&reader) }
+        if header & 0x20 != 0 { edit.prepended = try items(&reader) }
+        if header & 0x40 != 0 { edit.appended = try items(&reader) }
+        if header & 0x08 != 0 { edit.deleted = try items(&reader) }
+        if header & 0x10 != 0 { _ = try items(&reader) } // Reordering isn't applied.
+        if header & 0x01 != 0 { return (.array(explicit), nil) }
+        return (.array(edit.applied(to: [])), edit)
     }
 
-    /// Whether a list operation replaces weaker opinions, rather than adding to or deleting from them.
-    public func listOpIsExplicit(_ representation: UInt64) throws(SceneFormatError) -> Bool {
+    /// A list operation's edit of weaker lists, or nil when it replaces them.
+    public func listEdit(_ representation: UInt64) throws(SceneFormatError) -> USDListEdit? {
         let type = Int((representation >> 48) & 255)
         guard [32, 33, 34, 35, 55].contains(type), representation & 0xf000_0000_0000_0000 == 0,
               let offset = Int(exactly: representation & 0x0000_ffff_ffff_ffff), offset >= 88, offset < dataEnd else {
             throw .malformed("Not a USDC list operation", offset: nil)
         }
-        return bytes[offset] & 1 != 0
+        var reader = USDCBinaryReader(bytes: bytes[offset..<dataEnd])
+        return try decodeIndexedEdit(type: type, reader: &reader, depth: 0).edit
+    }
+
+    /// An attribute's time samples (type 46): a forward offset to the times' representation, a vector of doubles,
+    /// then a forward offset to the value count and one representation per time.
+    /// Layout reference: OpenUSD crateFile.cpp, `Write(TimeSamples)` and `_RecursiveWrite`.
+    public func timeSamples(_ representation: UInt64) throws(SceneFormatError) -> [USDTimeSample] {
+        let type = Int((representation >> 48) & 255)
+        guard type == 46, representation & 0xf000_0000_0000_0000 == 0,
+              let offset = Int(exactly: representation & 0x0000_ffff_ffff_ffff), offset >= 88, offset < dataEnd else {
+            throw .malformed("Not USDC time samples", offset: nil)
+        }
+        var reader = USDCBinaryReader(bytes: bytes[offset..<dataEnd])
+        func jump() throws(SceneFormatError) {
+            let start = reader.offset
+            let forward = Int(Int64(bitPattern: try reader.uint64()))
+            guard forward >= 8, forward - 8 <= reader.remaining else { throw .malformed("Invalid USDC time sample offset", offset: start) }
+            _ = try reader.read(forward - 8)
+        }
+        try jump()
+        guard case .array(let times) = try decode(try reader.uint64()) else {
+            throw .malformed("USDC time sample times aren't a vector", offset: nil)
+        }
+        try jump()
+        let count = try reader.count64()
+        guard count == times.count, count <= reader.remaining / 8 else { throw .malformed("USDC time sample count", offset: nil) }
+        var samples: [USDTimeSample] = []
+        for time in times {
+            guard case .number(let spelling) = time, let value = Double(spelling) else {
+                throw .malformed("Invalid USDC time code", offset: nil)
+            }
+            samples.append(USDTimeSample(time: value, value: try decode(try reader.uint64())))
+        }
+        return samples
     }
 
     private func decodeArray(_ representation: UInt64) throws(SceneFormatError) -> USDValue {
@@ -388,7 +437,12 @@ public struct USDCValueReader: Sendable {
                 value = try decode(0x4000_0000_0000_0000 | UInt64(type) << 48 | UInt64(reader.uint8()))
             case 7:
                 value = try decode(0x4000_0000_0000_0000 | UInt64(type) << 48 | UInt64(reader.uint16()))
-            case 3, 4, 8, 10, 11, 12:
+            case 12:
+                // A lone asset path is a token index, but an array's elements index the string table.
+                let index = Int(try reader.uint32())
+                guard file.strings.indices.contains(index) else { throw .malformed("Invalid USDC asset string index", offset: elementOffset) }
+                value = .asset(file.strings[index])
+            case 3, 4, 8, 10, 11:
                 value = try decode(0x4000_0000_0000_0000 | UInt64(type) << 48 | UInt64(reader.uint32()))
             default:
                 value = try decode(UInt64(type) << 48 | UInt64(elementOffset))

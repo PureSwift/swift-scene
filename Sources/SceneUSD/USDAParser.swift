@@ -4,18 +4,30 @@ import SceneFormats
 struct USDAParser {
     private var lexer: USDALexer
     private var token: USDALexer.Token
-    private static let compositionKeys: Set<String> = [
-        "payloads", "inherits", "specializes", "relocates", "clips"
-    ]
-    /// The reference and payload arcs a prim's metadata block authored, taken by the prim that owns the block.
-    private var arcs: (references: [USDReference], payloads: [USDReference]) = ([], [])
+    private static let compositionKeys: Set<String> = ["payloads", "relocates"]
+    /// The arcs a prim's metadata block authored, taken by the prim that owns the block.
+    private struct Arcs {
+        var references: [USDReference] = []
+        var payloads: [USDReference] = []
+        var inherits: [String] = []
+        var specializes: [String] = []
 
-    /// One key's reference statements: a plain list replaces weaker opinions, prepends and appends add to them.
+        func apply(to prim: inout USDPrim) {
+            prim.references = references
+            prim.payloads = payloads
+            prim.inherits = inherits
+            prim.specializes = specializes
+        }
+    }
+    private var arcs = Arcs()
+
+    /// One key's arc statements: a plain list replaces weaker opinions, prepends and appends add to them.
     private struct ArcOps {
         var explicit: [USDReference]?
         var prepended: [USDReference] = []
         var appended: [USDReference] = []
     }
+    private static let arcKeys: Set<String> = ["references", "payload", "inherits", "specializes"]
     private static let listOperations: Set<String> = ["add", "append", "prepend", "delete", "reorder"]
 
     init(bytes: [UInt8]) throws(SceneFormatError) {
@@ -90,15 +102,14 @@ struct USDAParser {
         guard USDALexer.isIdentifier(name) else { throw .unsupported("USDA prim names must be ASCII identifiers") }
         try advance()
         let path = parent + "/" + name
-        arcs = ([], [])
+        arcs = Arcs()
         let metadata = try metadata(depth: depth + 1)
         let primArcs = arcs
-        arcs = ([], [])
+        arcs = Arcs()
         try require(123)
         var result = try primBody(path: path, name: name, typeName: type, metadata: metadata, depth: depth)
         result.specifier = specifier
-        result.references = primArcs.references
-        result.payloads = primArcs.payloads
+        primArcs.apply(to: &result)
         return result
     }
 
@@ -122,9 +133,40 @@ struct USDAParser {
                 guard childNames.insert(child.name).inserted else { throw malformed("Duplicate child prim") }
                 children.append(child)
             } else {
-                let property = try property(depth: depth + 1)
-                guard propertyNames.insert(property.name).inserted else { throw malformed("Duplicate property") }
-                properties.append(property)
+                // Reordering children, properties or targets changes nothing composed here.
+                guard let property = try property(depth: depth + 1) else { continue }
+                if propertyNames.insert(property.name).inserted {
+                    properties.append(property)
+                } else if let index = properties.firstIndex(where: { $0.name == property.name }),
+                          properties[index].kind == property.kind, property.kind == .relationship || property.name.hasSuffix(".connect"),
+                          !properties[index].listEdits.isEmpty, !property.listEdits.isEmpty {
+                    // One list operation's parts (`prepend`, `append`, `delete` …) are authored as separate statements.
+                    var edit = properties[index].listEdits[0]
+                    let other = property.listEdits[0]
+                    edit.added += other.added
+                    edit.prepended += other.prepended
+                    edit.appended += other.appended
+                    edit.deleted += other.deleted
+                    var merged = USDProperty(name: property.name, kind: property.kind, typeName: properties[index].typeName,
+                                             isCustom: properties[index].isCustom, variability: properties[index].variability,
+                                             value: .array(edit.applied(to: [])),
+                                             metadata: properties[index].metadata.merging(property.metadata) { a, _ in a })
+                    merged.listEdits = [edit]
+                    properties[index] = merged
+                } else if let index = properties.firstIndex(where: { $0.name == property.name }),
+                          properties[index].kind == .attribute, property.kind == .attribute,
+                          properties[index].typeName == property.typeName, properties[index].variability == property.variability {
+                    // Statements of one attribute (its default and its time samples, or the same one again) make one
+                    // spec, the later statement's values and metadata winning, as OpenUSD's parser reads them.
+                    let earlier = properties[index]
+                    properties[index] = USDProperty(name: earlier.name, kind: earlier.kind, typeName: earlier.typeName,
+                                                    isCustom: earlier.isCustom || property.isCustom, variability: earlier.variability,
+                                                    value: property.value ?? earlier.value,
+                                                    metadata: earlier.metadata.merging(property.metadata) { _, later in later },
+                                                    timeSamples: property.timeSamples.isEmpty ? earlier.timeSamples : property.timeSamples)
+                } else {
+                    throw malformed("Duplicate property")
+                }
             }
         }
         try advance()
@@ -155,15 +197,14 @@ struct USDAParser {
             guard seen.insert(variantName).inserted else { throw malformed("Duplicate variant") }
             try advance()
             let path = parent + "{" + name + "=" + variantName + "}"
-            arcs = ([], [])
+            arcs = Arcs()
             let metadata = try metadata(depth: depth + 1)
             let variantArcs = arcs
-            arcs = ([], [])
+            arcs = Arcs()
             try require(123)
             var content = try primBody(path: path, name: path.split(separator: "/").last.map(String.init) ?? path,
                                        typeName: nil, metadata: metadata, depth: depth + 1)
-            content.references = variantArcs.references
-            content.payloads = variantArcs.payloads
+            variantArcs.apply(to: &content)
             variants.append(USDVariantSet.Variant(name: variantName, content: content))
         }
         try advance()
@@ -171,12 +212,24 @@ struct USDAParser {
         return USDVariantSet(name: name, variants: variants)
     }
 
-    private mutating func property(depth: Int) throws(SceneFormatError) -> USDProperty {
+    /// A property statement, or nil for one that only reorders.
+    private mutating func property(depth: Int) throws(SceneFormatError) -> USDProperty? {
         var custom = false
         var variability = USDProperty.Variability.varying
         var sawVariability = false
+        var operation: String?
+        if case .identifier(let word) = token.kind, Self.listOperations.contains(word) {
+            operation = word
+            try advance()
+            if word == "reorder", token.kind == .identifier("nameChildren") || token.kind == .identifier("properties") {
+                try advance()
+                try require(61)
+                _ = try value(depth: depth)
+                _ = try accept(59)
+                return nil
+            }
+        }
         while case .identifier(let word) = token.kind {
-            if Self.listOperations.contains(word) { throw .unsupported("USDA list operations") }
             if word == "custom" {
                 guard !custom else { throw malformed("Duplicate custom qualifier") }
                 custom = true
@@ -188,14 +241,24 @@ struct USDAParser {
             try advance()
         }
         let relationship = token.kind == .identifier("rel")
+        // A relationship is uniform unless declared `varying`.
+        if relationship, !sawVariability { variability = .uniform }
         let type: String?
         if relationship { try advance(); type = nil } else { type = try typeName() }
         var name = try identifier(namespaced: true)
         var connection = false
         if try accept(46) {
             let suffix = try identifier()
+            if suffix == "timeSamples", !relationship {
+                try require(61)
+                let samples = try timeSamples(depth: depth)
+                let metadata = try metadata(depth: depth)
+                _ = try accept(59)
+                return USDProperty(name: name, kind: .attribute, typeName: type, isCustom: custom, variability: variability,
+                                   value: nil, metadata: metadata, timeSamples: samples)
+            }
             guard !relationship, suffix == "connect", name.hasPrefix("inputs:") || name.hasPrefix("outputs:") else {
-                throw .unsupported("USDA non-shading connections and time samples")
+                throw .unsupported("USDA non-shading connections")
             }
             name += ".connect"
             connection = true
@@ -203,8 +266,8 @@ struct USDAParser {
         let value: USDValue?
         if try accept(61) { value = try self.value(depth: depth) } else { value = nil }
         if connection, value == nil { throw malformed("Missing connection targets") }
+        var targets: [USDValue] = []
         if relationship || connection, let value {
-            let targets: [USDValue]
             if case .array(let array) = value { targets = array }
             else if value == .blocked { targets = [] }
             else { targets = [value] }
@@ -214,8 +277,43 @@ struct USDAParser {
         }
         let metadata = try metadata(depth: depth)
         _ = try accept(59)
-        return USDProperty(name: name, kind: relationship ? .relationship : .attribute,
-                           typeName: type, isCustom: custom, variability: variability, value: value, metadata: metadata)
+        guard let operation else {
+            return USDProperty(name: name, kind: relationship ? .relationship : .attribute,
+                               typeName: type, isCustom: custom, variability: variability, value: value, metadata: metadata)
+        }
+        guard relationship || connection, value != nil, value != .blocked else {
+            throw malformed("List operations apply to relationship and connection targets")
+        }
+        if operation == "reorder" { return nil }
+        var edit = USDListEdit()
+        switch operation {
+        case "prepend": edit.prepended = targets
+        case "append": edit.appended = targets
+        case "add": edit.added = targets
+        default: edit.deleted = targets
+        }
+        var result = USDProperty(name: name, kind: relationship ? .relationship : .attribute, typeName: type, isCustom: custom,
+                                 variability: variability, value: .array(edit.applied(to: [])), metadata: metadata)
+        result.listEdits = [edit]
+        return result
+    }
+
+    /// `{ time: value, ... }`, in time order.
+    private mutating func timeSamples(depth: Int) throws(SceneFormatError) -> [USDTimeSample] {
+        try require(123)
+        try checkDepth(depth + 1)
+        var samples: [USDTimeSample] = []
+        while token.kind != .punctuation(125) {
+            guard case .number(let spelling) = token.kind, let time = Double(spelling) else {
+                throw malformed("Expected a time code")
+            }
+            try advance()
+            try require(58)
+            samples.append(USDTimeSample(time: time, value: try value(depth: depth + 1)))
+            guard try accept(44) || token.kind == .punctuation(125) else { throw malformed("Expected , or } in time samples") }
+        }
+        try advance()
+        return samples.sorted { $0.time < $1.time }
     }
 
     private mutating func metadata(depth: Int, layer: Bool = false) throws(SceneFormatError) -> [String: USDValue] {
@@ -226,6 +324,13 @@ struct USDAParser {
         var prepended: [String: [USDValue]] = [:], appended: [String: [USDValue]] = [:]
         var arcOps: [String: ArcOps] = [:]
         while token.kind != .punctuation(41) {
+            // A bare string is the documentation, as `doc = "…"`.
+            if case .string(let text) = token.kind {
+                try advance()
+                guard result.updateValue(.string(text), forKey: "doc") == nil else { throw malformed("Duplicate metadata key") }
+                _ = try accept(59)
+                continue
+            }
             var name = try identifier()
             var operation: String?
             if Self.listOperations.contains(name) {
@@ -235,7 +340,7 @@ struct USDAParser {
                 }
                 operation = name
                 name = try identifier()
-                guard ["apiSchemas", "references", "payload", "variantSets"].contains(name) else {
+                guard ["apiSchemas", "variantSets"].contains(name) || Self.arcKeys.contains(name) else {
                     throw .unsupported("USDA metadata list operations")
                 }
             }
@@ -243,9 +348,9 @@ struct USDAParser {
                 throw .unsupported("USDA composition metadata: \(name)")
             }
             try require(61)
-            if name == "references" || name == "payload" {
+            if Self.arcKeys.contains(name) {
                 guard !layer else { throw malformed("\(name) is not layer metadata") }
-                let list = try referenceList()
+                let list = name == "inherits" || name == "specializes" ? try pathList() : try referenceList()
                 var ops = arcOps[name] ?? ArcOps()
                 switch operation {
                 case "prepend": ops.prepended += list
@@ -263,6 +368,11 @@ struct USDAParser {
                 let list = try referenceList(allowPrimPaths: false)
                 guard result.updateValue(.array(list.map { .asset($0.assetPath) }), forKey: name) == nil else {
                     throw malformed("Duplicate metadata key")
+                }
+                if list.contains(where: { !$0.timeOffset.isIdentity }) {
+                    result["subLayerOffsets"] = .array(list.map {
+                        .tuple([.number(String($0.timeOffset.offset)), .number(String($0.timeOffset.scale))])
+                    })
                 }
                 _ = try accept(59)
                 continue
@@ -282,7 +392,12 @@ struct USDAParser {
         try advance()
         for (name, ops) in arcOps {
             let list = ops.explicit.map { $0 + ops.prepended + ops.appended } ?? ops.prepended + ops.appended
-            if name == "references" { arcs.references = list } else { arcs.payloads = list }
+            switch name {
+            case "references": arcs.references = list
+            case "payload": arcs.payloads = list
+            case "inherits": arcs.inherits = list.compactMap(\.primPath)
+            default: arcs.specializes = list.compactMap(\.primPath)
+            }
         }
         for name in Set(prepended.keys).union(appended.keys) {
             guard result[name] == nil else { throw malformed("Duplicate metadata key") }
@@ -291,8 +406,29 @@ struct USDAParser {
         return result
     }
 
+    /// `</Prim>` or a list of them, as arcs into this layer stack.
+    private mutating func pathList() throws(SceneFormatError) -> [USDReference] {
+        var result: [USDReference] = []
+        func item(_ parser: inout USDAParser) throws(SceneFormatError) {
+            guard case .path(let path) = parser.token.kind else { throw parser.malformed("Expected a prim path") }
+            try parser.advance()
+            result.append(USDReference(assetPath: "", primPath: path))
+        }
+        if token.kind == .identifier("None") { try advance(); return [] }
+        if try accept(91) {
+            while !(try accept(93)) {
+                try item(&self)
+                if try accept(93) { break }
+                try require(44)
+            }
+        } else {
+            try item(&self)
+        }
+        return result
+    }
+
     /// `@asset@</Prim>`, `</Prim>` (in this layer) or a list of them, each optionally followed by a layer
-    /// offset block, which is skipped: offsets only retime animation, and animation is not read.
+    /// offset block, `(offset = 10; scale = 2)`.
     private mutating func referenceList(allowPrimPaths: Bool = true) throws(SceneFormatError) -> [USDReference] {
         var result: [USDReference] = []
         func item(_ parser: inout USDAParser) throws(SceneFormatError) {
@@ -309,16 +445,23 @@ struct USDAParser {
                 throw parser.malformed("Expected an asset reference")
             }
             if try parser.accept(40) {
-                var depth = 1
-                while depth > 0 {
-                    switch parser.token.kind {
-                    case .punctuation(40): depth += 1
-                    case .punctuation(41): depth -= 1
-                    case .end: throw .unexpectedEndOfData(offset: parser.token.offset)
-                    default: break
+                var offset = USDTimeOffset()
+                while !(try parser.accept(41)) {
+                    let key = try parser.identifier()
+                    try parser.require(61)
+                    guard case .number(let spelling) = parser.token.kind, let number = Double(spelling), number.isFinite else {
+                        throw parser.malformed("Expected a layer offset number")
                     }
                     try parser.advance()
+                    switch key {
+                    case "offset": offset.offset = number
+                    case "scale": offset.scale = number
+                    default: throw .unsupported("USDA arc metadata \(key)")
+                    }
+                    _ = try parser.accept(59)
                 }
+                let last = result.removeLast()
+                result.append(USDReference(assetPath: last.assetPath, primPath: last.primPath, timeOffset: offset))
             }
         }
         if token.kind == .identifier("None") { try advance(); return [] }

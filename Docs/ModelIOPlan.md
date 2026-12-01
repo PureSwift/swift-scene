@@ -1,6 +1,6 @@
 # Plan: a Swift-first Model I/O for swift-scene, under Perry's provider
 
-Status: Phase 0 done (2026-11-30); Phases 1–7 not started.
+Status: Phases 0 to 5 done (2026-11-30); Phases 6 and 7 not started.
 
 Phase 0 delivered:
 - **FoundationEssentials port.** SceneFormats, SceneUSD and USDKit import FoundationEssentials on Linux and Foundation
@@ -10,9 +10,130 @@ Phase 0 delivered:
   - C math with `Elementary`'s new Double overloads.
 - **CI check.** `Tools/check-foundation-free.sh` runs on Linux CI, over the engine's modules and its three
   dependencies.
-- **Targets.** `SceneModelIO` and `SceneModelIOGraph` exist.
+- **Targets.** `SceneModel` and `SceneModelGraph` exist.
 - **Oracle.** `Tools/modelio-oracle` is written, with 12 recorded cases (generators and an OBJ/MTL cube), checked
   by `OracleReferenceTests`.
+
+Phase 1 delivered the data model, in `Sources/SceneModel`:
+- **Vertex data:** `VertexFormat`, `VertexAttribute`, `VertexBufferLayout` and `VertexDescriptor`; the buffer,
+  allocator and zone protocols, with `ModelDataBuffer` and `ModelDataAllocator`.
+- **Meshes:** `ModelSubmesh` and `ModelSubmeshTopology`, and `ModelMesh` with attribute data and conversion.
+- **Objects:** `ModelObject`, components, `ModelObjectContainer` and `ModelAsset` as a container.
+- **Transforms and animation:** `ModelTransform`, and `AnimatedValue` and `AnimatedArray`.
+- **Materials:** `ModelMaterial`, `ModelMaterialProperty`, the scattering functions, the texture sampler and filter,
+  and the property graph.
+- **Cameras and lights:** `ModelCamera`, `ModelStereoscopicCamera`, `ModelLight`, `PhysicallyPlausibleLight` and
+  `AreaLight`.
+- **Oracle:** a second script, `Tools/modelio-oracle/data-model.swift`, records eight families of data-model behavior,
+  and four test suites compare against them. Mesh oracle schema 2 adds topology and real color values.
+
+Phase 2 delivered mesh operations, checked against 88 new recorded cases:
+- **Generators:** all eight, plus the seven `new…` class methods, matching Model I/O vertex for vertex and index for
+  index, its slips included (cone normals, capsule axes, the bottom-only cylinder's center).
+- **Operations:**
+  - adding, removing, replacing and updating attributes;
+  - relayout through the descriptor;
+  - unique vertices;
+  - normals with a crease threshold;
+  - the three tangent bases;
+  - flipped texture coordinates;
+  - Catmull–Clark subdivision to any level, matching Model I/O's points and indices.
+- **UV unwrapping:** a chart-and-pack implementation of its own, checked for validity, as planned.
+
+Phase 3, first part, delivered OBJ, PLY and STL, each read once into a SceneFormats document:
+- **Documents:** `OBJDocument` and `MTLDocument`, which `WavefrontOBJDecoder` and `MTLDecoder` now map; and the new
+  `PLYDocument` and `STLDocument`, ASCII and binary.
+- **Scene loading:** new `PLYDecoder` and `STLDecoder`, registered in `SceneAssetFile`, so the scene viewer and
+  `scene-convert` read them.
+- **Import:** `ModelAsset(url:vertexDescriptor:bufferAllocator:preserveTopology:resolver:)` and `canImport` and
+  `canExport`, with Model I/O's lists. OBJ, PLY and STL map exactly as Model I/O loads them, across 17 recorded
+  imports.
+- **Resolvers:** relative, path and bundle.
+- **Export:** OBJ with MTL, PLY and STL, written through the same documents; every recorded file matches Model I/O's.
+
+Phase 3, second part, delivered USD:
+- **SceneUSD time samples:** USDA `.timeSamples` and Crate `TimeSamples` are read, composed and kept on each
+  property. The `Scene` mapper still takes static values.
+- **Shared schema readers:** `USDMeshTopology`, `USDPrimvar` and `USDTransformOperation` now serve both the `Scene`
+  mapper and the new `ModelAsset` mapper.
+- **Import:** USDA, USDC and USDZ load as Model I/O loads them, matching 8 recorded imports and the recorded
+  timing, transforms over time and cameras. That includes:
+  - `ModelTransformStack`, Model I/O's transform stack;
+  - vertex numbering, ear clipping and `preserveTopology`;
+  - Preview Surface materials.
+- **Writers:** `USDLayerWriter` writes any layer as USDA text or as Crate 0.8.0. Every SceneUSD fixture reads back
+  the same from both, and `usdcat` reads the Crate files.
+- **Export:** `usda`, `usdc` and `usd`, laid out as Model I/O lays them out. Six recorded exports match after
+  reading back. Model I/O numbers mesh vertices in a hash table's order, so meshes are compared face by face.
+- **`ModelUtility.convertToUSDZ`:** saves the layer as Crate `<stem>.usdc` in a package that matches Model I/O's and
+  passes `usdchecker`.
+
+Phase 3 gaps:
+- Light prims load as plain objects, as in Model I/O. `ModelLight`s are exported as Scopes.
+- UsdSkel arrived in Phase 5. Layer offsets, value clips, inherits, specializes and instancing arrived with the USD
+  wrap-up, in SceneUSD's composer.
+- Textures inside a USDZ package are named `<package>[<member>]`, as Model I/O names them, and `loadTextures`
+  reads them from the package.
+- A hardening pass (2026-11-30) checked SceneUSD's scene import against the USD Working Group's sample assets
+  and OpenUSD: list-edited targets, purposes, collection and preview bindings, subsets, implicit surfaces, point
+  instancers and blend shapes. `ModelAsset` import shares the composer and schema readers, so it reads those files'
+  layers too; what Model I/O itself makes of purposes, subsets and instancers isn't recorded yet.
+
+Phase 4 delivered textures, against 643 records of Model I/O's:
+- **`ModelTexture`:** a class, with Model I/O's channel encodings, storage from the top left, both origins, cube
+  maps, `imageFromTexture` as an `ImageBuffer`, `write(to:)` as PNG, and mip levels made on request exactly as
+  Model I/O makes them.
+- **`ModelURLTexture`:** PNG and JPEG through SceneFormats, loaded when first read, bottom row first and
+  premultiplied as in Model I/O.
+- **Made textures:**
+  - checkerboards and color gradients, exact;
+  - color temperatures, within 5 steps from 1250 K;
+  - noise, deterministic, of the same kinds;
+  - normal maps, exact below smoothness 0.2;
+  - sky cubes, with Model I/O's layout and properties.
+- **Materials:** MTL maps and USD UsdUVTexture inputs become paths with samplers, as Model I/O names them, and
+  `ModelAsset.loadTextures()` turns them into textures. Each matches Model I/O's before and after loading.
+
+Phase 4 gaps:
+- Noise values aren't Model I/O's, which doesn't describe its algorithm. The kinds, sizes, repeatability and the
+  effect of smoothness match.
+- Normal maps at smoothness 0.2 and above don't follow Model I/O's steps. Heights from color are within 19 steps.
+- The sky is Preetham's analytic model, not Hosek–Wilkie, whose published coefficient tables aren't added yet.
+  The layout, properties and shape of the light match; the values don't.
+- Black-body colors differ by up to 14 steps at 1000 K.
+- Radiance HDR and OpenEXR aren't read, as planned, until something needs them.
+
+Phase 5 delivered skeletons, joint animation and transform stacks, against 369 records of Model I/O's:
+- **Transform stacks:** `ModelTransformStack` builds op by op as Model I/O does (`addTranslateOp`, the rotations
+  with `TransformRotationOrder`, scale, orient and matrix, each optionally inverse). Rotations are in degrees, as
+  in Model I/O and USD. Every rotation order, inverse op, op name and `setLocalTransform` matches.
+- **Data:** `Matrix4x4Array` in double precision, `ModelSkeleton`, `ModelPackedJointAnimation` (with
+  `ModelJointAnimation`) and `ModelAnimationBindComponent`, with Model I/O's defaults. The asset has
+  `animations`.
+- **SceneUSD:** `USDSkeleton`, `USDSkelAnimation` and `USDSkinBinding` read UsdSkel as values. `USDPrimvar` reads
+  primvars grouped by `elementSize`.
+- **USD import:** skeletons, their animations and bindings, and joint indices and weights load as Model I/O loads
+  them, and export as it exports them.
+
+Phase 5 gaps:
+- Joint animations no skeleton plays follow the recorded case but aren't recorded themselves. A skeleton without
+  `skel:animationSource` has no bind component, as recorded.
+- `setLocalTransform(_:at:)` keys a stack's matrix op; Model I/O raises an exception.
+- Bind components keep the geometry bind transform in single precision.
+
+Phase 2 gaps:
+- Normals at zero-area triangles, and normals and tangents next to a sphere's nearly degenerate bottom pole, aren't
+  reproduced, since float noise decides them.
+- Replace and update with a hand-built attribute data object, which changes nothing in Model I/O, copy the values
+  here.
+
+Phase 1 known gaps, documented where they apply:
+- Model I/O's luminance of float3 and float4 properties follows a formula not yet identified.
+- Color temperatures match within 0.015 from 2,000 K up.
+- `frameBoundingBox` doesn't copy Model I/O, whose result isn't finite.
+- Graphs of property nodes can't be compared, because Model I/O can't make one.
+- Unnamed objects stay unnamed; Perry gives them Model I/O's `Obj` names.
+- Double-precision quaternions and matrices aren't animatable yet.
 
 ## Goal
 
@@ -31,10 +152,10 @@ overlay stay in Perry (`Sources/PerryModelIO`, `Sources/CPerryModelIO`, `Darwin/
 | Question | Decision |
 | --- | --- |
 | Foundation | Engine and the codecs it links may use **FoundationEssentials** only, never full Foundation |
-| Naming | **`Model` prefix** for graph and clashing types (`ModelAsset`, `ModelObject`, `ModelMesh`, `ModelSubmesh`, `ModelTexture`, `ModelTransform`, `ModelTextureSampler`); plain names where nothing clashes (`VertexDescriptor`, `VertexFormat`, `Material`) |
+| Naming | **`Model` prefix** for graph and clashing types (`ModelAsset`, `ModelObject`, `ModelMesh`, `ModelSubmesh`, `ModelTexture`, `ModelTransform`, `ModelTextureSampler`, and `ModelMaterial`, `ModelMaterialProperty`, `ModelTextureFilter`, which SceneCore and SceneGraph already name); plain names where nothing clashes (`VertexDescriptor`, `VertexFormat`, `MaterialSemantic`, `AnimatedValue`) |
 | Scope | Core (data model, mesh operations, USD/OBJ/PLY/STL I/O) **plus** textures, skeletons and animation, baking, voxels and light probes |
 | Alembic (`.abc`) | **Out of scope**; import and export throw an explicit `unsupported` error |
-| Format parsing | **One parser per format, one mapper per output.** Each file format is read once into a document that keeps what the file says (indices, polygons, groups, file UVs). SceneGraph and SceneModelIO each map that document to their own model; neither reads files the other already reads |
+| Format parsing | **One parser per format, one mapper per output.** Each file format is read once into a document that keeps what the file says (indices, polygons, groups, file UVs). SceneGraph and SceneModel each map that document to their own model; neither reads files the other already reads |
 | Perry rollout | **Family by family**: each group of `MDL*` peers moves onto the engine once it passes the reference tests through the peers, and Perry's own code for it is removed then |
 
 ## Where things stand
@@ -108,7 +229,7 @@ Darwin takes the `Foundation` branch, where FoundationEssentials isn't imported 
   ┌───────────────────────────────┐
   │ Darwin app ── objc_msgSend ──▶ │
   │ PerryModelIO  (MDL* peers,    │      ┌──────────────────────────────┐
-  │  selectors, simd ABI shims,   │ ───▶ │ SceneModelIO  (Swift-first)  │
+  │  selectors, simd ABI shims,   │ ───▶ │ SceneModel  (Swift-first)  │
   │  allocator/resolver adapters) │      │  data model · mesh ops ·     │
   └───────────────────────────────┘      │  textures · animation ·      │
                                          │  baking · voxels · I/O       │
@@ -121,20 +242,20 @@ Darwin takes the `Foundation` branch, where FoundationEssentials isn't imported 
                                                 └── SceneCore ──┘
 
   Per format:   file ──▶ parser ──▶ document ──┬──▶ Scene mapper      (SceneUSD / SceneFormats)
-                                               └──▶ ModelAsset mapper (SceneModelIO)
+                                               └──▶ ModelAsset mapper (SceneModel)
                         all on FoundationEssentials or no Foundation
 ```
 
 | Target | Contents |
 | --- | --- |
-| `SceneModelIO` | The Model I/O engine (below). Depends on SceneCore, SceneUSD (for `USDStage` and the Crate reader) and SceneFormats (the OBJ, PLY and STL documents, images, text helpers). Its importers are mappers from those documents; it contains no file parser of its own except for formats only Model I/O needs |
-| `SceneModelIOGraph` | Adapters between `ModelAsset` and SceneGraph's `Scene`, the counterpart of `SCNScene(mdlAsset:)` and `SCNGeometry(mdlMesh:)`. The `Scene`-to-`ModelAsset` direction also lets Model I/O users open the formats only SceneFormats reads (glTF, COLLADA, SceneKit archives, 3MF), with `Scene`'s de-indexed geometry |
+| `SceneModel` | The Model I/O engine (below). Depends on SceneCore, SceneUSD (for `USDStage` and the Crate reader) and SceneFormats (the OBJ, PLY and STL documents, images, text helpers). Its importers are mappers from those documents; it contains no file parser of its own except for formats only Model I/O needs |
+| `SceneModelGraph` | Adapters between `ModelAsset` and SceneGraph's `Scene`, the counterpart of `SCNScene(mdlAsset:)` and `SCNGeometry(mdlMesh:)`. The `Scene`-to-`ModelAsset` direction also lets Model I/O users open the formats only SceneFormats reads (glTF, COLLADA, SceneKit archives, 3MF), with `Scene`'s de-indexed geometry |
 
 The modules stay separate because their outputs can't be merged: `Scene` is shaped for rendering (triangulated,
 de-indexed, top-origin UVs), and `ModelAsset` must keep what Model I/O reports and lets apps edit (indices, polygons,
 submeshes per group, any vertex layout). Sharing happens one level down, at the parsed document.
 
-**CI enforces the Foundation rule on Linux.** A step builds `SceneModelIO` and checks:
+**CI enforces the Foundation rule on Linux.** A step builds `SceneModel` and checks:
 - no linked binary or module names `Foundation` (as opposed to `FoundationEssentials`), using `readelf -d` on a test
   executable;
 - no `import Foundation` outside a `#else` branch, using a grep.
@@ -152,15 +273,15 @@ I/O's semantics depend on it, and uses values everywhere else.
 | Formats and layout | `VertexFormat` (enum), `VertexAttribute`, `VertexBufferLayout`, `VertexDescriptor` (structs) | Pure data; `setPackedOffsets`/`setPackedStrides` become methods |
 | Buffers | `protocol ModelMeshBuffer: AnyObject` (`length`, `type`, `withUnsafeBytes`, `withUnsafeMutableBytes`), `protocol ModelMeshBufferAllocator`, default `ModelDataBuffer` | Perry and MetalKit hand out storage the engine must write into and never copy |
 | Object graph | `final class ModelAsset`; `class ModelObject` with `ModelMesh`, `ModelCamera`, `ModelLight`, `ModelSkeleton` subclasses; components by protocol | Parent links, shared children and `objectAtPath:` need identity |
-| Mesh data | `ModelSubmesh` and `ModelSubmeshTopology` (structs) holding a `ModelMeshBuffer` | Values with shared storage, as Model I/O shares buffers |
-| Materials | `Material`, `MaterialProperty` (enum-backed value), `ScatteringFunction` (struct with a physically plausible case), property graph as values | Data; Perry keeps peer identity for apps that compare pointers |
-| Textures | `ModelTexture` protocol; URL, checkerboard, color swatch, noise, normal map and sky cube types; `ModelTextureSampler`, `ModelTextureFilter` | Lazy texel generation behind one protocol |
-| Animation | `AnimatedValue<Value>` generic over scalar, vector, quaternion, matrix and their arrays; `ModelTransform`, `TransformStack` with `TransformOp` cases; `PackedJointAnimation` | One generic replaces 10 Objective-C classes; Perry's peers specialize it |
+| Mesh data | `ModelSubmesh` and `ModelSubmeshTopology` (classes) holding a `ModelMeshBuffer` | Meshes share submeshes, and apps change a submesh's material in place |
+| Materials | `ModelMaterial`, `ModelMaterialProperty` and the `ScatteringFunction` hierarchy (classes); `MaterialSemantic` and `ModelTextureFilter` (values) | The oracle shows a material lists its scattering function's own property objects, and graph connections join property objects |
+| Textures | `ModelTexture` class; URL, checkerboard, color swatch, noise, normal map and sky cube types; `ModelTextureSampler`, `ModelTextureFilter` | Lazy texel generation behind one class, as Model I/O subclasses `MDLTexture` |
+| Animation | `AnimatedValue<Value>` generic over scalar, vector, quaternion, matrix and their arrays; `ModelTransform`, `ModelTransformStack` of `ModelTransformOp`s; `Matrix4x4Array`, `ModelPackedJointAnimation` | One generic replaces 10 Objective-C classes; Perry's peers specialize it |
 | Errors | `ModelIOError` with typed throws | No `NSError` in the engine |
 
 **Conventions follow Model I/O, not SceneCore.** Texture coordinates stay as the file stores them, indices stay
 indexed, and polygons survive with `preserveTopology`. The flip to SceneCore's top-origin UVs happens only in
-`SceneModelIOGraph`. Attribute names are Model I/O's string constants (`"position"`, `"normal"`,
+`SceneModelGraph`. Attribute names are Model I/O's string constants (`"position"`, `"normal"`,
 `"textureCoordinate"`, `"tangent"`, `"bitangent"`, `"color"`, `"jointIndices"`, `"jointWeights"`, and so on).
 
 ## Conformance: an independent Model I/O oracle
@@ -197,7 +318,7 @@ Each phase ends with:
 - Import the C library directly where Foundation only supplied math.
 - Add the Linux CI Foundation check.
 - Write `Tools/modelio-oracle` and the first reference JSON (generators and an OBJ cube).
-- Create empty `SceneModelIO` and `SceneModelIOGraph` targets with test targets.
+- Create empty `SceneModel` and `SceneModelGraph` targets with test targets.
 
 ### Phase 1: Data model (medium)
 - Vertex formats, including packed formats and normalized integer and half types, plus descriptors, attributes, layouts,
@@ -207,7 +328,8 @@ Each phase ends with:
 - `ModelMesh`, `ModelSubmesh`, topology (face counts, holes, creases), `ModelTransform`, `AnimatedValue<Value>`.
 - Material, material property, scattering functions, property graph (connections and nodes as data), camera,
   stereoscopic camera, the light family as data.
-- Done when every Phase 1 type round-trips the oracle's descriptors and Perry's existing unit expectations.
+- Done when every Phase 1 type round-trips the oracle's descriptors and Perry's existing unit expectations. Done:
+  Perry has no Model I/O unit tests, so the oracle families are the standard.
 
 ### Phase 2: Mesh operations (medium to large)
 - Port Perry's generators, then validate them against the oracle: box, sphere, hemisphere, cylinder, capsule, cone,
@@ -226,7 +348,7 @@ Each phase ends with:
   - **OBJ/MTL:** split `WavefrontOBJDecoder` in SceneFormats into a parser that produces an `OBJDocument` (positions,
     texture coordinates, normals, faces as corner index triples, groups, `usemtl` ranges, MTL materials) and the
     existing mapper to `Scene`, now written over the document. The `Scene` output must not change: the existing OBJ
-    tests and asset comparisons are the check. SceneModelIO adds a `ModelAsset` mapper over the same document and fixes
+    tests and asset comparisons are the check. SceneModel adds a `ModelAsset` mapper over the same document and fixes
     it against the oracle (corner de-duplication, groups to submeshes, MTL to material properties). Perry's OBJ loader
     is deleted, not moved.
   - **PLY:** new, ASCII and binary, in SceneFormats: a `PLYDocument` (elements and typed properties, so vertex colors
@@ -237,7 +359,7 @@ Each phase ends with:
     that both mappers need (material networks, primvar interpolation, light and camera attributes) moves into shared
     SceneUSD readers that return values, so the two mappers differ only in what they build.
   - **glTF, COLLADA, SceneKit archives, 3MF:** not Model I/O formats, so `canImport` reports them unsupported, matching
-    Apple. `SceneModelIOGraph` can still convert their `Scene`s.
+    Apple. `SceneModelGraph` can still convert their `Scene`s.
 - New format work lands once: PLY and STL reach the scene viewer and `scene-convert` through their `Scene` mappers in
   the same change.
 - Asset resolvers: relative, path and bundle (bundle as a directory-or-package resolver), and the `vertexDescriptor`
@@ -247,7 +369,7 @@ Each phase ends with:
   `scene-convert` can use them for `Scene` export too.
 
 ### Phase 4: Textures (medium)
-- The `ModelTexture` protocol: dimensions, channel encoding, mip levels, cube maps, `texelDataWithTopLeftOrigin`,
+- The `ModelTexture` class: dimensions, channel encoding, mip levels, cube maps, `texelDataWithTopLeftOrigin`,
   `texelDataWithBottomLeftOrigin`, `imageFromTexture` equivalents as `ImageBuffer`.
 - URL textures loaded lazily through the resolver, from PNG and JPEG via SceneFormats. Radiance HDR and OpenEXR
   decoders are added only if a fixture or a Perry app needs them for sky boxes or probes.
@@ -259,7 +381,8 @@ Each phase ends with:
 - Material properties gain texture values, and the USD and MTL importers attach them.
 
 ### Phase 5: Skeletons and animation (medium to large)
-- `TransformStack` and its 9 ops, keyed animation sampling, `PackedJointAnimation`, `ModelSkeleton`,
+- `ModelTransformStack` and USD time samples arrived in Phase 3, with the translate, rotate, scale, orient and matrix
+  ops USD authors. Still to come: the remaining ops, keyed animation sampling, `PackedJointAnimation`, `ModelSkeleton`,
   `AnimationBindComponent`, joint attribute handling.
 - USD import of `UsdSkel` and time samples. This depends on adding time samples and skeleton reading to SceneUSD,
   which is also the outstanding SceneUSD roadmap item, so it is planned jointly. The reading is written once, in
@@ -275,7 +398,7 @@ Each phase ends with:
 
 ### Phase 7: Perry integration, family by family (in the Perry repository)
 
-Add swift-scene to Perry's `Package.swift` and make `PerryModelIO` depend on `SceneModelIO`. The provider keeps:
+Add swift-scene to Perry's `Package.swift` and make `PerryModelIO` depend on `SceneModel`. The provider keeps:
 - selectors, the simd ABI shims and Objective-C collections;
 - `NSError` bridging;
 - adapters from `MDLMeshBufferAllocator` and `MDLAssetResolver` (any app or MetalKit object reached by messages) to the
@@ -296,7 +419,7 @@ implementation is deleted in the same change that moves it:
 | 8 | New peers: skeleton, joint animation, transform stack and ops | 5 |
 | 9 | New peers: voxels, light probes, photometric light; baking methods stop returning `false` | 6 |
 
-Optional, later: `SceneModelIOGraph` lets PerrySceneKit implement `SCNScene(mdlAsset:)` and `SCNGeometry(mdlMesh:)`.
+Optional, later: `SceneModelGraph` lets PerrySceneKit implement `SCNScene(mdlAsset:)` and `SCNGeometry(mdlMesh:)`.
 
 Phases 1–3 are the core: they turn Perry's OBJ-only `MDLAsset` into USD/OBJ/PLY/STL with Apple's semantics. Phases
 4–6 can proceed in parallel once Phase 1 lands. Perry's migration begins after Phase 1 and follows the table.

@@ -52,7 +52,44 @@ jobs:
           export PKG_CONFIG_PATH="$HOME/.local/box3d/lib/pkgconfig"
           swiftly run swift build --build-tests
 
+      # The USD Working Group's sample assets, which USDSampleAssetTests checks against OpenUSD's reference.
+      - name: Cache USD sample assets
+        id: usd-wg
+        uses: actions/cache@v4
+        with:
+          path: ~/usd-wg-assets
+          key: usd-wg-assets-${{ hashFiles('Tools/fetch-usd-wg-assets.sh') }}
+
+      - name: Fetch USD sample assets
+        if: steps.usd-wg.outputs.cache-hit != 'true'
+        run: Tools/fetch-usd-wg-assets.sh "$HOME/usd-wg-assets"
+
+      # The OpenUSD the fixtures and references were written with. Regenerating them from the samples must change
+      # nothing checked in.
+      - name: Install Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: Tests/SceneUSDTests/Fixtures/requirements.txt
+
+      - name: Install OpenUSD
+        run: python3 -m pip install -r Tests/SceneUSDTests/Fixtures/requirements.txt
+
+      - name: Check OpenUSD fixtures and references
+        run: |
+          Tools/generate-usd-references.sh "$HOME/usd-wg-assets"
+          changes=$(git status --porcelain --untracked-files=all -- Tests/SceneUSDTests/Fixtures)
+          if [ -n "$changes" ]; then
+            echo "OpenUSD writes different fixtures or references than are checked in:"
+            echo "$changes"
+            git diff --stat -- Tests/SceneUSDTests/Fixtures
+            exit 1
+          fi
+
       - name: Test
         run: |
           export PKG_CONFIG_PATH="$HOME/.local/box3d/lib/pkgconfig"
+          # Missing sample assets must fail the job, not skip their tests.
+          export USD_WG_ASSETS="$HOME/usd-wg-assets" SCENE_REQUIRE_USD_WG_ASSETS=1
           swiftly run swift test --skip-build
