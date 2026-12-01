@@ -1,0 +1,88 @@
+# Plan: USDKit on SceneUSD
+
+Status: Phase 1 (values) done (2026-12-01); Phases 2–5 not started.
+
+## Goal
+
+`USDKit` is today a stub of Apple's USDKit for platforms that don't ship it: the vocabulary types work, and the 41
+calls that would read, compose, author or write USD throw `USDKitError.unimplemented` or return empty handles. This
+plan makes it a working USDKit on Linux (and anywhere else without Apple's framework), built on SceneUSD's pure-Swift
+reader, composer and writer, and checked against Apple's USDKit itself.
+
+The reference is the macOS 27.2 SDK's `USDKit.swiftinterface` (5,827 lines), not the documentation the stub followed.
+The WWDC26 session "Discover USDKit and what's new in OpenUSD" (285) shows the intended use: open or create a stage,
+traverse `descendants`, `definePrim`, `references.add`, `addTransformOperation` with the typed subscript,
+`applyAPISchema` and `makeAttribute`, and `exportPackage`. Its snippets become source-compatibility tests.
+
+## What USDKit is
+
+- **Handles over shared state.** `USDLayer`, `USDStage`, `USDPrim` and the property types are structs whose setters
+  are `nonmutating`: they are handles to a layer or stage that every copy sees. Layers are registered by identifier
+  (`USDLayer.find`). Missing objects are invalid handles (`isValid == false`), not errors; only file access, parsing
+  and schema application throw.
+- **Sdf below, Usd above.** A layer is specs at paths, each with fields, plus time samples (`fields(at:)`,
+  `setField`, `timeSample`, `traverse`, `USDPrim.Spec`, `USDLayer.Spec`). A stage composes layers and authors into its
+  edit target (`editTarget`, `definePrim`, `overridePrim`, `removePrim`, `makeAttribute`, `setValue(_:at:)`).
+- **Typed values.** `USDValue` holds any USD value, `USDValueProtocol` and `USDPrim.Attribute.Value` let Swift types
+  (`Bool`, the integers, `Float16`/`Float`/`Double`, `String`, `USDToken`, paths, asset paths, the `USDValue.Vec*`,
+  `Matrix*`, `Quat*` types and `USDArray<T>`) be read and written, and `USDPrim.Attribute.ValueType` names them.
+- **Composition arcs as collections.** `references`, `payloads`, `inherits`, `specializes`, variant sets and API
+  schemas are edited with list positions (`USDPrim.ListPosition`), as `SdfListOp`s.
+- **Metadata.** `USDStage.Object.MetadataCollection` (custom data, asset info, documentation, display name, hidden).
+- **Notices.** `addObserver(for: USDStage.ObjectsDidChange.self)` reports resynced and changed paths after edits.
+- **Out of scope here.** `USDPlayer` and `USDStageComponent` (RealityKit), Spatial Preview, and the mesh and
+  texture compression of `exportPackage`'s options, which are preferences: the package is written uncompressed.
+
+## Architecture
+
+- **`SceneUSDKit`** (new target, every platform): the implementation, with USDKit's API and type names. Because its
+  module name differs, it builds and is tested on macOS too.
+- **`USDKit`** (existing target): on platforms without Apple's framework, `@_exported import SceneUSDKit`, so
+  `import USDKit` works unchanged; still empty on Apple platforms.
+- **Mutable layers in SceneUSD.** A layer store (`USDLayerData`, a class): specs by path with ordered children and
+  properties, fields, list ops and time samples. It loads from SceneUSD's USDA and Crate readers and saves through
+  `USDLayerWriter`. A registry maps identifiers to open layers.
+- **Composition.** The stage composes with SceneUSD's composer from snapshots of its layers. An edit marks the stage
+  dirty; the next read recomposes (first whole-stage, later per changed subtree) and posts `ObjectsDidChange`.
+- **Authoring.** Edits go to the edit target's layer: defining a prim creates `def` specs and `over`s for missing
+  ancestors, as OpenUSD does; property edits create the property spec with its type and variability.
+
+## Conformance
+
+- **Scenarios.** Each scenario (`Tests/SceneUSDKitTests/Scenarios`) is Swift that compiles against both
+  `SceneUSDKit` and Apple's USDKit, recording what it observes as text: prim paths, types and specifiers, properties
+  and their values at times, metadata, composed results, and the layers it writes (read back, not byte for byte).
+- **Recorded results.** `Tools/usdkit-oracle/run.sh` builds the scenarios against Apple's USDKit with `swiftc`, outside
+  SwiftPM (where the package's own empty `USDKit` module would shadow Apple's), runs them on macOS 27 and records
+  their observations to JSON. The tests run the same scenarios on `SceneUSDKit`, on every platform, and compare.
+- **Apple's defects.** On macOS 27.0.1 (26A434) Apple's value type registry fails to set up its static types
+  (`.float3` …), which are invalid, and `ValueType.type(named:)` crashes until one is touched. The oracle touches one
+  first, scenarios name types with `type(named:)`, and `SceneUSDKit`'s statics are tested against the named types.
+- **Fixtures.** The USD Working Group samples (already fetched in CI) and SceneUSD's OpenUSD-written fixtures.
+
+## Phases
+
+1. **Values (done).** `USDValue` with OpenUSD's C++ type names, `USDArray`, the vector, quaternion and matrix types,
+   asset paths, time codes and offsets, path expressions, and `Attribute.ValueType`, matching 939 observations of
+   Apple's. Left for Phase 2: `USDValue`s holding arrays (from layer fields), the `Spatial` and `simd` matrix
+   conversions, and the `Permission`, `Specifier`, `Variability` and `ListOperation` values.
+2. **Layers.** Create, open, find, reload, save, export and `importContents`; specs, fields, sublayers, layer metadata,
+   time samples and traversal.
+3. **Reading stages.** Open from a URL, file path, string, data or layers; prims, traversal with predicates,
+   properties, attributes (values at time codes, interpolated as USD does), relationships and connections, metadata
+   collections, default prim, up axis, units and time range.
+4. **Authoring stages.** Edit targets, define/override/remove prims, attributes and relationships, composition arc and
+   variant collections, API schemas, transform operations, metadata setters, layer muting and notices.
+5. **Export.** `save`, `saveSessionLayers`, `exportFlattened` (the composed stage as one layer) and `exportPackage`
+   (USDZ).
+
+Each phase ends with its differential tests passing on macOS, its recorded tests on Linux, and the Foundation check.
+
+## Risks
+
+- **API breadth.** The interface is large; each phase lists what it leaves unimplemented, which still throws
+  `unimplemented` or returns an invalid handle.
+- **Recomposition cost.** Whole-stage recomposition after every edit is simple but slow for large stages; incremental
+  recomposition follows once behavior is right.
+- **Foundation.** USDKit's API uses `URL`, `Data` and `UTType` (Foundation) and `FilePath` (System). On Linux these come
+  from FoundationEssentials and swift-system where possible; `UTType` needs a small stand-in.
