@@ -35,7 +35,7 @@ side by side. Codecs read files into scenes, physics moves `EntityStore` transfo
 | `SceneUSD` | Pure-Swift USDA and USDC (Crate) reading and writing, USDZ I/O, and composition of sublayers, inherits, variants, references, payloads and specializes, with instancing, layer offsets and value clips; scene import with time-sampled animation, UsdSkel skinning, every UsdLux light type and display colors; static triangle export |
 | `SceneModel` | *(in progress)* A Swift-first Model I/O: assets, meshes, materials, textures and animation with Model I/O's conventions, the engine under Perry's Model I/O provider. So far: its error type and the Model I/O reference data it will be tested against. Like everything it links, it imports FoundationEssentials at most; see [the plan](Docs/ModelIOPlan.md) |
 | `SceneModelGraph` | *(in progress)* Conversions between SceneModel assets and SceneGraph scenes |
-| `SceneUSDKit` | Apple's USDKit API (`USDLayer`, `USDStage`, `USDPrim`, `USDToken`, `USDValue`) on SceneUSD, checked against Apple's framework; values and layers work (layers read USDA, Crate and USDZ, and write USDA and Crate), stages read and compose; authoring them is in progress |
+| `SceneUSDKit` | Apple's USDKit API (`USDLayer`, `USDStage`, `USDPrim`, `USDToken`, `USDValue`) on SceneUSD, checked against Apple's framework; values and layers work (layers read USDA, Crate and USDZ, and write USDA and Crate), stages read, compose and author; notices and export are in progress |
 | `USDKit` | `SceneUSDKit`, re-exported, on platforms without Apple's USDKit; empty on Apple platforms, where `import USDKit` is Apple's framework |
 | `ScenePhysics` | `PhysicsWorld`, `PhysicsBody`, `PhysicsShape` (spheres, capsules, boxes, convex hulls, triangle meshes) and joints (hinge, slider, ball and socket, distance, weld) over [Box3D](https://github.com/erincatto/box3d); `PhysicsBodyComponent` keeps `EntityStore` transforms in step, and `Scene.physicsWorld` and `Node.makePhysicsBody` give SceneGraph SceneKit's physics; on Linux and macOS |
 | `SceneSDL` | `SDLRenderBackend`: an SDL3 window with an OpenGL 3.3 Core / ES 3.0 context, and `OpenGLRenderer`, which draws `SceneCore` frames in any current GL context |
@@ -466,7 +466,10 @@ beside Apple's framework too. On platforms without Apple's framework, the `USDKi
   their flags and traversal, authored properties with values at time codes, targets, connections and metadata,
   checked against OpenUSD 26.11 (`Fixtures/generate-stage-reference.py`). Schema-defined properties nothing
   authors aren't listed yet.
-- **Still a stub:** authoring and exporting stages. Anything that would author, save or export
+- **Authoring stages (done but notices):** prims, attributes and values, relationships, connections, metadata,
+  composition arcs, variant sets, API schemas, transform operations, layer muting, up axis and units, in the edit
+  target (the root layer, or a variant), checked against OpenUSD 26.11 (`Fixtures/authoring/scenarios.json`).
+- **Still a stub:** change notices, and saving and exporting stages. Anything that would save or export
   throws `USDKitError.unimplemented`; handles and queries that can't throw return invalid handles and empty
   collections, as USDKit does for a missing object.
 
