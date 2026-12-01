@@ -60,6 +60,15 @@
       }
      ],
      "specifier": "def",
+     "transform": {
+      "ops": [
+       "xformOp:translate"
+      ],
+      "resets": false,
+      "values": {
+       "default": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (1.0, 2.0, 3.0, 1.0))"
+      }
+     },
      "typeName": "Xform"
     },
     {
@@ -247,6 +256,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Mesh"
     },
     {
@@ -266,6 +276,7 @@
      "path": "/World/Looks",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": "Scope"
     },
     {
@@ -302,6 +313,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Material"
     },
     {
@@ -319,6 +331,7 @@
      "path": "/_class_Body",
      "properties": [],
      "specifier": "class",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -333,6 +346,7 @@
      "path": "/Extra",
      "properties": [],
      "specifier": "over",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -826,6 +840,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": ""
     }
    ],
@@ -903,6 +918,15 @@
       }
      ],
      "specifier": "def",
+     "transform": {
+      "ops": [
+       "xformOp:translate"
+      ],
+      "resets": false,
+      "values": {
+       "default": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (1.0, 2.0, 3.0, 1.0))"
+      }
+     },
      "typeName": "Xform"
     },
     {
@@ -1090,6 +1114,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Mesh"
     },
     {
@@ -1109,6 +1134,7 @@
      "path": "/World/Looks",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": "Scope"
     },
     {
@@ -1145,6 +1171,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Material"
     },
     {
@@ -1162,6 +1189,7 @@
      "path": "/_class_Body",
      "properties": [],
      "specifier": "class",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -1176,6 +1204,7 @@
      "path": "/Extra",
      "properties": [],
      "specifier": "over",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -1668,6 +1697,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": ""
     }
    ],
@@ -1707,6 +1737,7 @@
      "path": "/V",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -1723,6 +1754,7 @@
      "path": "/V/Inside",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": ""
     }
    ],
@@ -1755,6 +1787,7 @@
      "path": "/V",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -1771,6 +1804,7 @@
      "path": "/V/Inside",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": ""
     }
    ],
@@ -1857,6 +1891,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -1873,6 +1908,7 @@
      "path": "/World/a",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -1890,6 +1926,7 @@
      "path": "/World/c",
      "properties": [],
      "specifier": "class",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -1906,6 +1943,7 @@
      "path": "/World/b",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -2002,6 +2040,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -2019,6 +2058,7 @@
      "path": "/World/Small/Tiny",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": "Sphere"
     },
     {
@@ -2036,6 +2076,7 @@
      "path": "/World/Small/FromClass",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": "Scope"
     },
     {
@@ -2079,6 +2120,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Mesh"
     },
     {
@@ -2095,6 +2137,7 @@
      "path": "/World/Small/FromRootClass",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -2190,6 +2233,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -2207,6 +2251,7 @@
      "path": "/World/Large/Extra",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": "Cube"
     },
     {
@@ -2224,6 +2269,7 @@
      "path": "/World/Large/FromClass",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": "Scope"
     },
     {
@@ -2266,6 +2312,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Mesh"
     },
     {
@@ -2282,6 +2329,7 @@
      "path": "/World/Large/FromRootClass",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -2304,6 +2352,7 @@
      "path": "/World/Group",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -2325,6 +2374,7 @@
      "path": "/World/Group/Piece",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -2342,6 +2392,7 @@
      "path": "/World/Group/Piece/Geom",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": "Cube"
     },
     {
@@ -2360,6 +2411,7 @@
      "path": "/World/Group/Loose",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -2377,6 +2429,7 @@
      "path": "/World/Group/Loose/Geom",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": "Cube"
     },
     {
@@ -2395,6 +2448,7 @@
      "path": "/World/Instance",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -2490,6 +2544,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -2507,6 +2562,7 @@
      "path": "/World/Loaded/Tiny",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": "Sphere"
     },
     {
@@ -2524,6 +2580,7 @@
      "path": "/World/Loaded/FromClass",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": "Scope"
     },
     {
@@ -2567,6 +2624,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Mesh"
     },
     {
@@ -2583,6 +2641,7 @@
      "path": "/World/Loaded/FromRootClass",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -2602,6 +2661,7 @@
      "path": "/World/Special",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -2618,6 +2678,7 @@
      "path": "/World/Special/FromSpecial",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -2634,6 +2695,7 @@
      "path": "/World/Special/FromInherit",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -2656,6 +2718,7 @@
      "path": "/World/Internal",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -2677,6 +2740,7 @@
      "path": "/World/Internal/Piece",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -2694,6 +2758,7 @@
      "path": "/World/Internal/Piece/Geom",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": "Cube"
     },
     {
@@ -2712,6 +2777,7 @@
      "path": "/World/Internal/Loose",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -2729,6 +2795,7 @@
      "path": "/World/Internal/Loose/Geom",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": "Cube"
     },
     {
@@ -2745,6 +2812,7 @@
      "path": "/OnlyOver",
      "properties": [],
      "specifier": "over",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -2760,6 +2828,7 @@
      "path": "/OnlyOver/Child",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -2775,6 +2844,7 @@
      "path": "/Inactive",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -2794,6 +2864,7 @@
      "path": "/_Shared",
      "properties": [],
      "specifier": "class",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -2812,6 +2883,7 @@
      "path": "/_Shared/Geom",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": "Cube"
     },
     {
@@ -2831,6 +2903,7 @@
      "path": "/_Special",
      "properties": [],
      "specifier": "class",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -2848,6 +2921,7 @@
      "path": "/_Special/FromSpecial",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -2867,6 +2941,7 @@
      "path": "/_Inherited",
      "properties": [],
      "specifier": "class",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -2884,6 +2959,7 @@
      "path": "/_Inherited/FromInherit",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -2903,6 +2979,7 @@
      "path": "/_AssetClass",
      "properties": [],
      "specifier": "class",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -2920,7 +2997,182 @@
      "path": "/_AssetClass/FromRootClass",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": ""
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "metadata": {
+      "specifier": "def",
+      "typeName": "Xform"
+     },
+     "path": "/Spun",
+     "properties": [
+      {
+       "connections": [],
+       "custom": false,
+       "default": "30.0",
+       "kind": "attribute",
+       "metadata": {
+        "custom": "false",
+        "typeName": "float",
+        "variability": "varying"
+       },
+       "name": "rotateY:tilt",
+       "samples": [],
+       "typeName": "float",
+       "values": {},
+       "variability": "varying"
+      },
+      {
+       "connections": [],
+       "custom": false,
+       "default": "(0.7071067690849304, 0.0, 0.7071067690849304, 0.0)",
+       "kind": "attribute",
+       "metadata": {
+        "custom": "false",
+        "typeName": "quatf",
+        "variability": "varying"
+       },
+       "name": "xformOp:orient",
+       "samples": [],
+       "typeName": "quatf",
+       "values": {},
+       "variability": "varying"
+      },
+      {
+       "connections": [],
+       "custom": false,
+       "default": "30.0",
+       "kind": "attribute",
+       "metadata": {
+        "custom": "false",
+        "typeName": "float",
+        "variability": "varying"
+       },
+       "name": "xformOp:rotateY",
+       "samples": [],
+       "typeName": "float",
+       "values": {},
+       "variability": "varying"
+      },
+      {
+       "connections": [],
+       "custom": false,
+       "default": "nil",
+       "kind": "attribute",
+       "metadata": {
+        "custom": "false",
+        "typeName": "half3",
+        "variability": "varying"
+       },
+       "name": "xformOp:rotateYXZ",
+       "samples": [
+        "0.0",
+        "10.0"
+       ],
+       "typeName": "half3",
+       "values": {
+        "-1.0": "(0.0, 0.0, 0.0)",
+        "0.0": "(0.0, 0.0, 0.0)",
+        "10.0": "(90.0, 45.0, 15.0)",
+        "11.0": "(90.0, 45.0, 15.0)",
+        "5.0": "(45.0, 22.5, 7.5)"
+       },
+       "variability": "varying"
+      },
+      {
+       "connections": [],
+       "custom": false,
+       "default": "(10.0, 20.0, 30.0)",
+       "kind": "attribute",
+       "metadata": {
+        "custom": "false",
+        "typeName": "float3",
+        "variability": "varying"
+       },
+       "name": "xformOp:rotateZYX",
+       "samples": [],
+       "typeName": "float3",
+       "values": {},
+       "variability": "varying"
+      },
+      {
+       "connections": [],
+       "custom": false,
+       "default": "(0.5, 0.5, 0.5)",
+       "kind": "attribute",
+       "metadata": {
+        "custom": "false",
+        "typeName": "float3",
+        "variability": "varying"
+       },
+       "name": "xformOp:scale:half",
+       "samples": [],
+       "typeName": "float3",
+       "values": {},
+       "variability": "varying"
+      },
+      {
+       "connections": [],
+       "custom": false,
+       "default": "4.0",
+       "kind": "attribute",
+       "metadata": {
+        "custom": "false",
+        "typeName": "double",
+        "variability": "varying"
+       },
+       "name": "xformOp:translateX",
+       "samples": [],
+       "typeName": "double",
+       "values": {},
+       "variability": "varying"
+      },
+      {
+       "connections": [],
+       "custom": false,
+       "default": "[!resetXformStack!, xformOp:translateX, xformOp:rotateZYX, xformOp:rotateYXZ, xformOp:rotateY, !invert!xformOp:scale:half, xformOp:orient]",
+       "kind": "attribute",
+       "metadata": {
+        "custom": "false",
+        "typeName": "token[]",
+        "variability": "uniform"
+       },
+       "name": "xformOpOrder",
+       "samples": [],
+       "typeName": "token[]",
+       "values": {},
+       "variability": "uniform"
+      }
+     ],
+     "specifier": "def",
+     "transform": {
+      "ops": [
+       "xformOp:translateX",
+       "xformOp:rotateZYX",
+       "xformOp:rotateYXZ",
+       "xformOp:rotateY",
+       "!invert!xformOp:scale:half",
+       "xformOp:orient"
+      ],
+      "resets": true,
+      "values": {
+       "-1.0": "((-1.4061939833410322, -0.2612092115975709, -1.3979943594278401, 0.0), (-0.9396926207859083, 1.646345889291002, 0.6375915551943357, 0.0), (1.0675187397212251, 1.1051311960989951, -1.2802690263193948, 0.0), (4.0, 0.0, 0.0, 1.0))",
+       "0.0": "((-1.4061939833410322, -0.2612092115975709, -1.3979943594278401, 0.0), (-0.9396926207859083, 1.646345889291002, 0.6375915551943357, 0.0), (1.0675187397212251, 1.1051311960989951, -1.2802690263193948, 0.0), (4.0, 0.0, 0.0, 1.0))",
+       "10.0": "((-1.6275953305344384, -1.0876763413166695, 0.4097482355818949, 0.0), (0.6840402866513372, -0.32635182233306936, 1.850833156796647, 0.0), (-0.9396926764961235, 1.6463458520614276, 0.6375915692194202, 0.0), (4.0, 0.0, 0.0, 1.0))",
+       "11.0": "((-1.6275953305344384, -1.0876763413166695, 0.4097482355818949, 0.0), (0.6840402866513372, -0.32635182233306936, 1.850833156796647, 0.0), (-0.9396926764961235, 1.6463458520614276, 0.6375915692194202, 0.0), (4.0, 0.0, 0.0, 1.0))",
+       "5.0": "((-1.9698418290787358, -0.24402321657830522, -0.24530763987800563, 0.0), (-0.32530939520466123, 0.8230292346021458, 1.7935430511648678, 0.0), (-0.11788539266303266, 1.8063985022029285, -0.850310228937474, 0.0), (4.0, 0.0, 0.0, 1.0))",
+       "default": "((-1.4061939833410322, -0.2612092115975709, -1.3979943594278401, 0.0), (-0.9396926207859083, 1.646345889291002, 0.6375915551943357, 0.0), (1.0675187397212251, 1.1051311960989951, -1.2802690263193948, 0.0), (4.0, 0.0, 0.0, 1.0))"
+      }
+     },
+     "typeName": "Xform"
     }
    ],
    "timeCodeRange": [
@@ -2959,7 +3211,8 @@
     "/World/Internal/Piece",
     "/World/Internal/Piece/Geom",
     "/World/Internal/Loose",
-    "/World/Internal/Loose/Geom"
+    "/World/Internal/Loose/Geom",
+    "/Spun"
    ],
    "upAxis": "Y"
   },
@@ -3036,6 +3289,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -3052,6 +3306,7 @@
      "path": "/World/a",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -3069,6 +3324,7 @@
      "path": "/World/c",
      "properties": [],
      "specifier": "class",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -3085,6 +3341,7 @@
      "path": "/World/b",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -3181,6 +3438,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -3198,6 +3456,7 @@
      "path": "/World/Small/Tiny",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": "Sphere"
     },
     {
@@ -3215,6 +3474,7 @@
      "path": "/World/Small/FromClass",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": "Scope"
     },
     {
@@ -3258,6 +3518,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Mesh"
     },
     {
@@ -3274,6 +3535,7 @@
      "path": "/World/Small/FromRootClass",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -3369,6 +3631,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -3386,6 +3649,7 @@
      "path": "/World/Large/Extra",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": "Cube"
     },
     {
@@ -3403,6 +3667,7 @@
      "path": "/World/Large/FromClass",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": "Scope"
     },
     {
@@ -3445,6 +3710,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Mesh"
     },
     {
@@ -3461,6 +3727,7 @@
      "path": "/World/Large/FromRootClass",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -3483,6 +3750,7 @@
      "path": "/World/Group",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -3504,6 +3772,7 @@
      "path": "/World/Group/Piece",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -3521,6 +3790,7 @@
      "path": "/World/Group/Piece/Geom",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": "Cube"
     },
     {
@@ -3539,6 +3809,7 @@
      "path": "/World/Group/Loose",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -3556,6 +3827,7 @@
      "path": "/World/Group/Loose/Geom",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": "Cube"
     },
     {
@@ -3574,6 +3846,7 @@
      "path": "/World/Instance",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -3589,6 +3862,7 @@
      "path": "/World/Loaded",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -3608,6 +3882,7 @@
      "path": "/World/Special",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -3624,6 +3899,7 @@
      "path": "/World/Special/FromSpecial",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -3640,6 +3916,7 @@
      "path": "/World/Special/FromInherit",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -3662,6 +3939,7 @@
      "path": "/World/Internal",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -3683,6 +3961,7 @@
      "path": "/World/Internal/Piece",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -3700,6 +3979,7 @@
      "path": "/World/Internal/Piece/Geom",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": "Cube"
     },
     {
@@ -3718,6 +3998,7 @@
      "path": "/World/Internal/Loose",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -3735,6 +4016,7 @@
      "path": "/World/Internal/Loose/Geom",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": "Cube"
     },
     {
@@ -3751,6 +4033,7 @@
      "path": "/OnlyOver",
      "properties": [],
      "specifier": "over",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -3766,6 +4049,7 @@
      "path": "/OnlyOver/Child",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -3781,6 +4065,7 @@
      "path": "/Inactive",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -3800,6 +4085,7 @@
      "path": "/_Shared",
      "properties": [],
      "specifier": "class",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -3818,6 +4104,7 @@
      "path": "/_Shared/Geom",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": "Cube"
     },
     {
@@ -3837,6 +4124,7 @@
      "path": "/_Special",
      "properties": [],
      "specifier": "class",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -3854,6 +4142,7 @@
      "path": "/_Special/FromSpecial",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -3873,6 +4162,7 @@
      "path": "/_Inherited",
      "properties": [],
      "specifier": "class",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -3890,6 +4180,7 @@
      "path": "/_Inherited/FromInherit",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -3909,6 +4200,7 @@
      "path": "/_AssetClass",
      "properties": [],
      "specifier": "class",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -3926,7 +4218,182 @@
      "path": "/_AssetClass/FromRootClass",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": ""
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "metadata": {
+      "specifier": "def",
+      "typeName": "Xform"
+     },
+     "path": "/Spun",
+     "properties": [
+      {
+       "connections": [],
+       "custom": false,
+       "default": "30.0",
+       "kind": "attribute",
+       "metadata": {
+        "custom": "false",
+        "typeName": "float",
+        "variability": "varying"
+       },
+       "name": "rotateY:tilt",
+       "samples": [],
+       "typeName": "float",
+       "values": {},
+       "variability": "varying"
+      },
+      {
+       "connections": [],
+       "custom": false,
+       "default": "(0.7071067690849304, 0.0, 0.7071067690849304, 0.0)",
+       "kind": "attribute",
+       "metadata": {
+        "custom": "false",
+        "typeName": "quatf",
+        "variability": "varying"
+       },
+       "name": "xformOp:orient",
+       "samples": [],
+       "typeName": "quatf",
+       "values": {},
+       "variability": "varying"
+      },
+      {
+       "connections": [],
+       "custom": false,
+       "default": "30.0",
+       "kind": "attribute",
+       "metadata": {
+        "custom": "false",
+        "typeName": "float",
+        "variability": "varying"
+       },
+       "name": "xformOp:rotateY",
+       "samples": [],
+       "typeName": "float",
+       "values": {},
+       "variability": "varying"
+      },
+      {
+       "connections": [],
+       "custom": false,
+       "default": "nil",
+       "kind": "attribute",
+       "metadata": {
+        "custom": "false",
+        "typeName": "half3",
+        "variability": "varying"
+       },
+       "name": "xformOp:rotateYXZ",
+       "samples": [
+        "0.0",
+        "10.0"
+       ],
+       "typeName": "half3",
+       "values": {
+        "-1.0": "(0.0, 0.0, 0.0)",
+        "0.0": "(0.0, 0.0, 0.0)",
+        "10.0": "(90.0, 45.0, 15.0)",
+        "11.0": "(90.0, 45.0, 15.0)",
+        "5.0": "(45.0, 22.5, 7.5)"
+       },
+       "variability": "varying"
+      },
+      {
+       "connections": [],
+       "custom": false,
+       "default": "(10.0, 20.0, 30.0)",
+       "kind": "attribute",
+       "metadata": {
+        "custom": "false",
+        "typeName": "float3",
+        "variability": "varying"
+       },
+       "name": "xformOp:rotateZYX",
+       "samples": [],
+       "typeName": "float3",
+       "values": {},
+       "variability": "varying"
+      },
+      {
+       "connections": [],
+       "custom": false,
+       "default": "(0.5, 0.5, 0.5)",
+       "kind": "attribute",
+       "metadata": {
+        "custom": "false",
+        "typeName": "float3",
+        "variability": "varying"
+       },
+       "name": "xformOp:scale:half",
+       "samples": [],
+       "typeName": "float3",
+       "values": {},
+       "variability": "varying"
+      },
+      {
+       "connections": [],
+       "custom": false,
+       "default": "4.0",
+       "kind": "attribute",
+       "metadata": {
+        "custom": "false",
+        "typeName": "double",
+        "variability": "varying"
+       },
+       "name": "xformOp:translateX",
+       "samples": [],
+       "typeName": "double",
+       "values": {},
+       "variability": "varying"
+      },
+      {
+       "connections": [],
+       "custom": false,
+       "default": "[!resetXformStack!, xformOp:translateX, xformOp:rotateZYX, xformOp:rotateYXZ, xformOp:rotateY, !invert!xformOp:scale:half, xformOp:orient]",
+       "kind": "attribute",
+       "metadata": {
+        "custom": "false",
+        "typeName": "token[]",
+        "variability": "uniform"
+       },
+       "name": "xformOpOrder",
+       "samples": [],
+       "typeName": "token[]",
+       "values": {},
+       "variability": "uniform"
+      }
+     ],
+     "specifier": "def",
+     "transform": {
+      "ops": [
+       "xformOp:translateX",
+       "xformOp:rotateZYX",
+       "xformOp:rotateYXZ",
+       "xformOp:rotateY",
+       "!invert!xformOp:scale:half",
+       "xformOp:orient"
+      ],
+      "resets": true,
+      "values": {
+       "-1.0": "((-1.4061939833410322, -0.2612092115975709, -1.3979943594278401, 0.0), (-0.9396926207859083, 1.646345889291002, 0.6375915551943357, 0.0), (1.0675187397212251, 1.1051311960989951, -1.2802690263193948, 0.0), (4.0, 0.0, 0.0, 1.0))",
+       "0.0": "((-1.4061939833410322, -0.2612092115975709, -1.3979943594278401, 0.0), (-0.9396926207859083, 1.646345889291002, 0.6375915551943357, 0.0), (1.0675187397212251, 1.1051311960989951, -1.2802690263193948, 0.0), (4.0, 0.0, 0.0, 1.0))",
+       "10.0": "((-1.6275953305344384, -1.0876763413166695, 0.4097482355818949, 0.0), (0.6840402866513372, -0.32635182233306936, 1.850833156796647, 0.0), (-0.9396926764961235, 1.6463458520614276, 0.6375915692194202, 0.0), (4.0, 0.0, 0.0, 1.0))",
+       "11.0": "((-1.6275953305344384, -1.0876763413166695, 0.4097482355818949, 0.0), (0.6840402866513372, -0.32635182233306936, 1.850833156796647, 0.0), (-0.9396926764961235, 1.6463458520614276, 0.6375915692194202, 0.0), (4.0, 0.0, 0.0, 1.0))",
+       "5.0": "((-1.9698418290787358, -0.24402321657830522, -0.24530763987800563, 0.0), (-0.32530939520466123, 0.8230292346021458, 1.7935430511648678, 0.0), (-0.11788539266303266, 1.8063985022029285, -0.850310228937474, 0.0), (4.0, 0.0, 0.0, 1.0))",
+       "default": "((-1.4061939833410322, -0.2612092115975709, -1.3979943594278401, 0.0), (-0.9396926207859083, 1.646345889291002, 0.6375915551943357, 0.0), (1.0675187397212251, 1.1051311960989951, -1.2802690263193948, 0.0), (4.0, 0.0, 0.0, 1.0))"
+      }
+     },
+     "typeName": "Xform"
     }
    ],
    "timeCodeRange": [
@@ -3960,7 +4427,8 @@
     "/World/Internal/Piece",
     "/World/Internal/Piece/Geom",
     "/World/Internal/Loose",
-    "/World/Internal/Loose/Geom"
+    "/World/Internal/Loose/Geom",
+    "/Spun"
    ],
    "upAxis": "Y"
   }
@@ -3989,6 +4457,7 @@
      "path": "/World",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -4104,6 +4573,28 @@
       }
      ],
      "specifier": "def",
+     "transform": {
+      "ops": [
+       "xformOp:translate",
+       "xformOp:rotateXYZ",
+       "xformOp:scale"
+      ],
+      "resets": false,
+      "values": {
+       "-1.0": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.0, 0.0, 1.0))",
+       "0.0": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.0, 0.0, 1.0))",
+       "12.0": "((0.9238795325112867, 0.0, -0.3826834323650897, 0.0), (0.04995021125231483, 0.9914448613738104, 0.12059047744873964, 0.0), (0.3794095225512603, -0.13052619222005163, 0.9159756150367534, 0.0), (1.0, 0.0, 0.0, 1.0))",
+       "18.0": "((1.0393370153781816, 0.0, -0.6944627912745028, 0.0), (0.10838637566236964, 0.9807852804032304, 0.1622116744107289, 0.0), (0.4767832184288413, -0.17070403176411225, 0.7135565122428025, 0.0), (1.5, 0.0, 0.0, 1.0))",
+       "24.0": "((1.0606601717798212, 0.0, -1.0606601717798214, 0.0), (0.18301270189221933, 0.9659258262890683, 0.1830127018922193, 0.0), (0.5122595264191645, -0.19411428382689055, 0.5122595264191645, 0.0), (2.0, 0.0, 0.0, 1.0))",
+       "30.0": "((0.9722479077843038, 0.0, -1.4550718215294542, 0.0), (0.2672671475943572, 0.9469301294951057, 0.1785821986401738, 0.0), (0.49208976728055903, -0.200899665814476, 0.3288038704355487, 0.0), (2.0, 1.0, 0.0, 1.0))",
+       "36.0": "((0.7653668647301797, 0.0, -1.8477590650225733, 0.0), (0.3535533905932737, 0.9238795325112867, 0.14644660940672624, 0.0), (0.4267766952966368, -0.19134171618254486, 0.17677669529663692, 0.0), (2.0, 2.0, 0.0, 1.0))",
+       "42.0": "((0.3901806440322566, 0.0, -1.9615705608064609, 0.0), (0.4337902370556207, 0.8968727415326883, 0.08628624299891659, 0.0), (0.43981979164507584, -0.22114434510950065, 0.08748559597654998, 0.0), (2.0, 3.0, 0.0, 1.0))",
+       "48.0": "((4.440892098500626e-16, 0.0, -2.0, 0.0), (0.49999999999999994, 0.8660254037844387, 1.1102230246251564e-16, 0.0), (0.43301270189221935, -0.24999999999999997, 9.61481343191782e-17, 0.0), (2.0, 4.0, 0.0, 1.0))",
+       "49.0": "((4.440892098500626e-16, 0.0, -2.0, 0.0), (0.49999999999999994, 0.8660254037844387, 1.1102230246251564e-16, 0.0), (0.43301270189221935, -0.24999999999999997, 9.61481343191782e-17, 0.0), (2.0, 4.0, 0.0, 1.0))",
+       "6.0": "((0.9807852804032304, 0.0, -0.19509032201612828, 0.0), (0.012759517542371061, 0.9978589232386035, 0.06414642644123458, 0.0), (0.19467261866128618, -0.06540312923014306, 0.9786853438314393, 0.0), (0.5, 0.0, 0.0, 1.0))",
+       "default": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.0, 0.0, 1.0))"
+      }
+     },
      "typeName": "Xform"
     },
     {
@@ -4264,6 +4755,23 @@
       }
      ],
      "specifier": "def",
+     "transform": {
+      "ops": [
+       "xformOp:rotateX:tilt",
+       "xformOp:orient"
+      ],
+      "resets": false,
+      "values": {
+       "-1.0": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.0, 0.0, 1.0))",
+       "0.0": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.0, 0.0, 1.0))",
+       "12.0": "((0.7071066765757053, 0.1379497100500314, -0.6935200252618329, 0.0), (0.0, 0.9807852804032304, 0.19509032201612828, 0.0), (0.7071068857973744, -0.1379496692329086, 0.6935198200602994, 0.0), (0.0, 0.0, 0.0, 1.0))",
+       "24.0": "((-3.422854177870249e-08, 0.38268343236508945, -0.9238795325112861, 0.0), (0.0, 0.9238795325112867, 0.3826834323650897, 0.0), (0.9999999999999993, 1.3098695852725744e-08, -3.162304917705071e-08, 0.0), (0.0, 0.0, 0.0, 1.0))",
+       "36.0": "((-0.7071067907128405, 0.39284747390102637, -0.5879377932888563, 0.0), (0.0, 0.8314696123025452, 0.5555702330196023, 0.0), (0.7071067716602546, 0.392847484486076, -0.5879378091305025, 0.0), (0.0, 0.0, 0.0, 1.0))",
+       "48.0": "((-1.0, 8.659560562354934e-17, -8.659560562354932e-17, 0.0), (0.0, 0.7071067811865475, 0.7071067811865476, 0.0), (1.2246467991473532e-16, 0.7071067811865476, -0.7071067811865475, 0.0), (0.0, 0.0, 0.0, 1.0))",
+       "49.0": "((-1.0, 8.659560562354934e-17, -8.659560562354932e-17, 0.0), (0.0, 0.7071067811865475, 0.7071067811865476, 0.0), (1.2246467991473532e-16, 0.7071067811865476, -0.7071067811865475, 0.0), (0.0, 0.0, 0.0, 1.0))",
+       "default": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.0, 0.0, 1.0))"
+      }
+     },
      "typeName": "Mesh"
     },
     {
@@ -4325,6 +4833,20 @@
       }
      ],
      "specifier": "def",
+     "transform": {
+      "ops": [
+       "xformOp:translate"
+      ],
+      "resets": true,
+      "values": {
+       "-1.0": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 1.0, 0.0, 1.0))",
+       "0.0": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 1.0, 0.0, 1.0))",
+       "24.0": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 1.0, 3.0, 1.0))",
+       "48.0": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 1.0, 6.0, 1.0))",
+       "49.0": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 1.0, 6.0, 1.0))",
+       "default": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.0, 0.0, 1.0))"
+      }
+     },
      "typeName": "Xform"
     },
     {
@@ -4407,6 +4929,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Mesh"
     },
     {
@@ -4484,6 +5007,22 @@
       }
      ],
      "specifier": "def",
+     "transform": {
+      "ops": [
+       "xformOp:translate:pivot",
+       "xformOp:transform",
+       "!invert!xformOp:translate:pivot"
+      ],
+      "resets": false,
+      "values": {
+       "-1.0": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.0, 0.0, 1.0))",
+       "0.0": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.0, 0.0, 1.0))",
+       "24.0": "((0.5000000000000001, 0.5, 0.0, 0.0), (-0.5, 0.5000000000000001, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.4999999999999999, 1.0, 0.0, 1.0))",
+       "48.0": "((2.220446049250313e-16, 1.0, 0.0, 0.0), (-1.0, 2.220446049250313e-16, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.9999999999999998, 2.0, 0.0, 1.0))",
+       "49.0": "((2.220446049250313e-16, 1.0, 0.0, 0.0), (-1.0, 2.220446049250313e-16, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.9999999999999998, 2.0, 0.0, 1.0))",
+       "default": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.0, 0.0, 1.0))"
+      }
+     },
      "typeName": "Xform"
     },
     {
@@ -4598,6 +5137,15 @@
       }
      ],
      "specifier": "def",
+     "transform": {
+      "ops": [
+       "xformOp:rotateZ"
+      ],
+      "resets": false,
+      "values": {
+       "default": "((0.9659258262890683, 0.25881904510252074, 0.0, 0.0), (-0.25881904510252074, 0.9659258262890683, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.0, 0.0, 1.0))"
+      }
+     },
      "typeName": "Mesh"
     }
    ],
@@ -4640,6 +5188,7 @@
      "path": "/World",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -4755,6 +5304,28 @@
       }
      ],
      "specifier": "def",
+     "transform": {
+      "ops": [
+       "xformOp:translate",
+       "xformOp:rotateXYZ",
+       "xformOp:scale"
+      ],
+      "resets": false,
+      "values": {
+       "-1.0": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.0, 0.0, 1.0))",
+       "0.0": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.0, 0.0, 1.0))",
+       "12.0": "((0.9238795325112867, 0.0, -0.3826834323650897, 0.0), (0.04995021125231483, 0.9914448613738104, 0.12059047744873964, 0.0), (0.3794095225512603, -0.13052619222005163, 0.9159756150367534, 0.0), (1.0, 0.0, 0.0, 1.0))",
+       "18.0": "((1.0393370153781816, 0.0, -0.6944627912745028, 0.0), (0.10838637566236964, 0.9807852804032304, 0.1622116744107289, 0.0), (0.4767832184288413, -0.17070403176411225, 0.7135565122428025, 0.0), (1.5, 0.0, 0.0, 1.0))",
+       "24.0": "((1.0606601717798212, 0.0, -1.0606601717798214, 0.0), (0.18301270189221933, 0.9659258262890683, 0.1830127018922193, 0.0), (0.5122595264191645, -0.19411428382689055, 0.5122595264191645, 0.0), (2.0, 0.0, 0.0, 1.0))",
+       "30.0": "((0.9722479077843038, 0.0, -1.4550718215294542, 0.0), (0.2672671475943572, 0.9469301294951057, 0.1785821986401738, 0.0), (0.49208976728055903, -0.200899665814476, 0.3288038704355487, 0.0), (2.0, 1.0, 0.0, 1.0))",
+       "36.0": "((0.7653668647301797, 0.0, -1.8477590650225733, 0.0), (0.3535533905932737, 0.9238795325112867, 0.14644660940672624, 0.0), (0.4267766952966368, -0.19134171618254486, 0.17677669529663692, 0.0), (2.0, 2.0, 0.0, 1.0))",
+       "42.0": "((0.3901806440322566, 0.0, -1.9615705608064609, 0.0), (0.4337902370556207, 0.8968727415326883, 0.08628624299891659, 0.0), (0.43981979164507584, -0.22114434510950065, 0.08748559597654998, 0.0), (2.0, 3.0, 0.0, 1.0))",
+       "48.0": "((4.440892098500626e-16, 0.0, -2.0, 0.0), (0.49999999999999994, 0.8660254037844387, 1.1102230246251564e-16, 0.0), (0.43301270189221935, -0.24999999999999997, 9.61481343191782e-17, 0.0), (2.0, 4.0, 0.0, 1.0))",
+       "49.0": "((4.440892098500626e-16, 0.0, -2.0, 0.0), (0.49999999999999994, 0.8660254037844387, 1.1102230246251564e-16, 0.0), (0.43301270189221935, -0.24999999999999997, 9.61481343191782e-17, 0.0), (2.0, 4.0, 0.0, 1.0))",
+       "6.0": "((0.9807852804032304, 0.0, -0.19509032201612828, 0.0), (0.012759517542371061, 0.9978589232386035, 0.06414642644123458, 0.0), (0.19467261866128618, -0.06540312923014306, 0.9786853438314393, 0.0), (0.5, 0.0, 0.0, 1.0))",
+       "default": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.0, 0.0, 1.0))"
+      }
+     },
      "typeName": "Xform"
     },
     {
@@ -4915,6 +5486,23 @@
       }
      ],
      "specifier": "def",
+     "transform": {
+      "ops": [
+       "xformOp:rotateX:tilt",
+       "xformOp:orient"
+      ],
+      "resets": false,
+      "values": {
+       "-1.0": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.0, 0.0, 1.0))",
+       "0.0": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.0, 0.0, 1.0))",
+       "12.0": "((0.7071066765757053, 0.1379497100500314, -0.6935200252618329, 0.0), (0.0, 0.9807852804032304, 0.19509032201612828, 0.0), (0.7071068857973744, -0.1379496692329086, 0.6935198200602994, 0.0), (0.0, 0.0, 0.0, 1.0))",
+       "24.0": "((-3.422854177870249e-08, 0.38268343236508945, -0.9238795325112861, 0.0), (0.0, 0.9238795325112867, 0.3826834323650897, 0.0), (0.9999999999999993, 1.3098695852725744e-08, -3.162304917705071e-08, 0.0), (0.0, 0.0, 0.0, 1.0))",
+       "36.0": "((-0.7071067907128405, 0.39284747390102637, -0.5879377932888563, 0.0), (0.0, 0.8314696123025452, 0.5555702330196023, 0.0), (0.7071067716602546, 0.392847484486076, -0.5879378091305025, 0.0), (0.0, 0.0, 0.0, 1.0))",
+       "48.0": "((-1.0, 8.659560562354934e-17, -8.659560562354932e-17, 0.0), (0.0, 0.7071067811865475, 0.7071067811865476, 0.0), (1.2246467991473532e-16, 0.7071067811865476, -0.7071067811865475, 0.0), (0.0, 0.0, 0.0, 1.0))",
+       "49.0": "((-1.0, 8.659560562354934e-17, -8.659560562354932e-17, 0.0), (0.0, 0.7071067811865475, 0.7071067811865476, 0.0), (1.2246467991473532e-16, 0.7071067811865476, -0.7071067811865475, 0.0), (0.0, 0.0, 0.0, 1.0))",
+       "default": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.0, 0.0, 1.0))"
+      }
+     },
      "typeName": "Mesh"
     },
     {
@@ -4976,6 +5564,20 @@
       }
      ],
      "specifier": "def",
+     "transform": {
+      "ops": [
+       "xformOp:translate"
+      ],
+      "resets": true,
+      "values": {
+       "-1.0": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 1.0, 0.0, 1.0))",
+       "0.0": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 1.0, 0.0, 1.0))",
+       "24.0": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 1.0, 3.0, 1.0))",
+       "48.0": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 1.0, 6.0, 1.0))",
+       "49.0": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 1.0, 6.0, 1.0))",
+       "default": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.0, 0.0, 1.0))"
+      }
+     },
      "typeName": "Xform"
     },
     {
@@ -5058,6 +5660,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Mesh"
     },
     {
@@ -5135,6 +5738,22 @@
       }
      ],
      "specifier": "def",
+     "transform": {
+      "ops": [
+       "xformOp:translate:pivot",
+       "xformOp:transform",
+       "!invert!xformOp:translate:pivot"
+      ],
+      "resets": false,
+      "values": {
+       "-1.0": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.0, 0.0, 1.0))",
+       "0.0": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.0, 0.0, 1.0))",
+       "24.0": "((0.5000000000000001, 0.5, 0.0, 0.0), (-0.5, 0.5000000000000001, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.4999999999999999, 1.0, 0.0, 1.0))",
+       "48.0": "((2.220446049250313e-16, 1.0, 0.0, 0.0), (-1.0, 2.220446049250313e-16, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.9999999999999998, 2.0, 0.0, 1.0))",
+       "49.0": "((2.220446049250313e-16, 1.0, 0.0, 0.0), (-1.0, 2.220446049250313e-16, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.9999999999999998, 2.0, 0.0, 1.0))",
+       "default": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.0, 0.0, 1.0))"
+      }
+     },
      "typeName": "Xform"
     },
     {
@@ -5249,6 +5868,15 @@
       }
      ],
      "specifier": "def",
+     "transform": {
+      "ops": [
+       "xformOp:rotateZ"
+      ],
+      "resets": false,
+      "values": {
+       "default": "((0.9659258262890683, 0.25881904510252074, 0.0, 0.0), (-0.25881904510252074, 0.9659258262890683, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.0, 0.0, 1.0))"
+      }
+     },
      "typeName": "Mesh"
     }
    ],
@@ -5300,6 +5928,7 @@
      "path": "/World",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -5367,6 +5996,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "DistantLight"
     },
     {
@@ -5546,6 +6176,15 @@
       }
      ],
      "specifier": "def",
+     "transform": {
+      "ops": [
+       "xformOp:translate"
+      ],
+      "resets": false,
+      "values": {
+       "default": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 3.0, 0.0, 1.0))"
+      }
+     },
      "typeName": "SphereLight"
     },
     {
@@ -5596,6 +6235,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "SphereLight"
     },
     {
@@ -5662,6 +6302,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "RectLight"
     },
     {
@@ -5728,6 +6369,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "DiskLight"
     },
     {
@@ -5778,6 +6420,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "CylinderLight"
     },
     {
@@ -5828,6 +6471,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "DomeLight"
     },
     {
@@ -5978,6 +6622,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Mesh"
     },
     {
@@ -6015,6 +6660,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -6097,6 +6743,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Mesh"
     }
    ],
@@ -6147,6 +6794,7 @@
      "path": "/World",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -6214,6 +6862,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "DistantLight"
     },
     {
@@ -6393,6 +7042,15 @@
       }
      ],
      "specifier": "def",
+     "transform": {
+      "ops": [
+       "xformOp:translate"
+      ],
+      "resets": false,
+      "values": {
+       "default": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 3.0, 0.0, 1.0))"
+      }
+     },
      "typeName": "SphereLight"
     },
     {
@@ -6443,6 +7101,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "SphereLight"
     },
     {
@@ -6509,6 +7168,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "RectLight"
     },
     {
@@ -6575,6 +7235,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "DiskLight"
     },
     {
@@ -6625,6 +7286,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "CylinderLight"
     },
     {
@@ -6675,6 +7337,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "DomeLight"
     },
     {
@@ -6825,6 +7488,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Mesh"
     },
     {
@@ -6862,6 +7526,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -6944,6 +7609,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Mesh"
     }
    ],
@@ -7050,6 +7716,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -7067,6 +7734,7 @@
      "path": "/Model/Body",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": "Cube"
     }
    ],
@@ -7162,6 +7830,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -7179,6 +7848,7 @@
      "path": "/Model/Body",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": "Cube"
     }
    ],
@@ -7222,6 +7892,7 @@
      "path": "/World",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -7265,6 +7936,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -7315,6 +7987,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -7365,6 +8038,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -7433,6 +8107,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -7467,6 +8142,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -7517,6 +8193,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -7567,6 +8244,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -7587,6 +8265,7 @@
      "path": "/World/Forest",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -7655,6 +8334,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -7723,6 +8403,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -7766,6 +8447,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -7833,6 +8515,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -7879,6 +8562,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -7922,6 +8606,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -7972,6 +8657,7 @@
       }
      ],
      "specifier": "class",
+     "transform": null,
      "typeName": ""
     }
    ],
@@ -8029,6 +8715,7 @@
      "path": "/World",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -8072,6 +8759,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -8122,6 +8810,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -8172,6 +8861,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -8240,6 +8930,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -8274,6 +8965,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -8324,6 +9016,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -8374,6 +9067,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -8394,6 +9088,7 @@
      "path": "/World/Forest",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -8462,6 +9157,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -8530,6 +9226,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -8573,6 +9270,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -8640,6 +9338,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -8686,6 +9385,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -8729,6 +9429,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -8779,6 +9480,7 @@
       }
      ],
      "specifier": "class",
+     "transform": null,
      "typeName": ""
     }
    ],
@@ -8838,6 +9540,7 @@
      "path": "/World",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -8881,6 +9584,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -8931,6 +9635,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -8981,6 +9686,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -9049,6 +9755,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -9083,6 +9790,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -9133,6 +9841,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -9183,6 +9892,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -9203,6 +9913,7 @@
      "path": "/World/Forest",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -9271,6 +9982,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -9339,6 +10051,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -9382,6 +10095,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -9449,6 +10163,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -9495,6 +10210,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -9538,6 +10254,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -9588,6 +10305,7 @@
       }
      ],
      "specifier": "class",
+     "transform": null,
      "typeName": ""
     }
    ],
@@ -9645,6 +10363,7 @@
      "path": "/World",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -9688,6 +10407,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -9738,6 +10458,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -9788,6 +10509,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -9856,6 +10578,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -9890,6 +10613,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -9940,6 +10664,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -9990,6 +10715,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -10010,6 +10736,7 @@
      "path": "/World/Forest",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -10078,6 +10805,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -10146,6 +10874,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -10189,6 +10918,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -10256,6 +10986,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -10302,6 +11033,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -10345,6 +11077,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -10395,6 +11128,7 @@
       }
      ],
      "specifier": "class",
+     "transform": null,
      "typeName": ""
     }
    ],
@@ -10453,6 +11187,7 @@
      "path": "/World",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -10476,6 +11211,7 @@
      "path": "/World/Looks",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": "Scope"
     },
     {
@@ -10514,6 +11250,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Material"
     },
     {
@@ -10580,6 +11317,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Shader"
     },
     {
@@ -10634,6 +11372,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Material"
     },
     {
@@ -10672,6 +11411,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "NodeGraph"
     },
     {
@@ -10740,6 +11480,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Shader"
     },
     {
@@ -10778,6 +11519,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Material"
     },
     {
@@ -10844,6 +11586,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Shader"
     },
     {
@@ -10882,6 +11625,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Material"
     },
     {
@@ -10948,6 +11692,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Shader"
     },
     {
@@ -10986,6 +11731,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Material"
     },
     {
@@ -11036,6 +11782,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Shader"
     },
     {
@@ -11086,6 +11833,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -11168,6 +11916,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Mesh"
     },
     {
@@ -11250,6 +11999,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Mesh"
     },
     {
@@ -11345,6 +12095,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Mesh"
     },
     {
@@ -11427,6 +12178,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Mesh"
     },
     {
@@ -11447,6 +12199,7 @@
      "path": "/World/Purpose",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -11554,6 +12307,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Mesh"
     },
     {
@@ -11661,6 +12415,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Mesh"
     },
     {
@@ -11756,6 +12511,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Mesh"
     },
     {
@@ -11790,6 +12546,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -11885,6 +12642,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Mesh"
     },
     {
@@ -11999,6 +12757,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Mesh"
     },
     {
@@ -12078,6 +12837,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "GeomSubset"
     },
     {
@@ -12157,6 +12917,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "GeomSubset"
     },
     {
@@ -12179,6 +12940,7 @@
      "path": "/World/Purposes",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -12277,6 +13039,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Mesh"
     },
     {
@@ -12375,6 +13138,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Mesh"
     },
     {
@@ -12473,6 +13237,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Mesh"
     },
     {
@@ -12571,6 +13336,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Mesh"
     },
     {
@@ -12669,6 +13435,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Mesh"
     },
     {
@@ -12728,6 +13495,15 @@
       }
      ],
      "specifier": "def",
+     "transform": {
+      "ops": [
+       "xformOp:translate"
+      ],
+      "resets": false,
+      "values": {
+       "default": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 12.0, 0.0, 1.0))"
+      }
+     },
      "typeName": "Xform"
     },
     {
@@ -12762,6 +13538,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Cube"
     },
     {
@@ -12828,6 +13605,15 @@
       }
      ],
      "specifier": "def",
+     "transform": {
+      "ops": [
+       "xformOp:translate"
+      ],
+      "resets": false,
+      "values": {
+       "default": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (4.0, 0.0, 0.0, 1.0))"
+      }
+     },
      "typeName": "Sphere"
     },
     {
@@ -12894,6 +13680,15 @@
       }
      ],
      "specifier": "def",
+     "transform": {
+      "ops": [
+       "xformOp:translate"
+      ],
+      "resets": false,
+      "values": {
+       "default": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (8.0, 0.0, 0.0, 1.0))"
+      }
+     },
      "typeName": "Cylinder"
     },
     {
@@ -12960,6 +13755,15 @@
       }
      ],
      "specifier": "def",
+     "transform": {
+      "ops": [
+       "xformOp:translate"
+      ],
+      "resets": false,
+      "values": {
+       "default": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (12.0, 0.0, 0.0, 1.0))"
+      }
+     },
      "typeName": "Cone"
     },
     {
@@ -13042,6 +13846,15 @@
       }
      ],
      "specifier": "def",
+     "transform": {
+      "ops": [
+       "xformOp:translate"
+      ],
+      "resets": false,
+      "values": {
+       "default": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (16.0, 0.0, 0.0, 1.0))"
+      }
+     },
      "typeName": "Capsule"
     },
     {
@@ -13140,6 +13953,15 @@
       }
      ],
      "specifier": "def",
+     "transform": {
+      "ops": [
+       "xformOp:translate"
+      ],
+      "resets": false,
+      "values": {
+       "default": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (20.0, 0.0, 0.0, 1.0))"
+      }
+     },
      "typeName": "Cylinder_1"
     },
     {
@@ -13238,6 +14060,15 @@
       }
      ],
      "specifier": "def",
+     "transform": {
+      "ops": [
+       "xformOp:translate"
+      ],
+      "resets": false,
+      "values": {
+       "default": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (24.0, 0.0, 0.0, 1.0))"
+      }
+     },
      "typeName": "Plane"
     },
     {
@@ -13336,6 +14167,15 @@
       }
      ],
      "specifier": "def",
+     "transform": {
+      "ops": [
+       "xformOp:translate"
+      ],
+      "resets": false,
+      "values": {
+       "default": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (28.0, 0.0, 0.0, 1.0))"
+      }
+     },
      "typeName": "Plane"
     },
     {
@@ -13497,6 +14337,15 @@
       }
      ],
      "specifier": "def",
+     "transform": {
+      "ops": [
+       "xformOp:translate"
+      ],
+      "resets": false,
+      "values": {
+       "default": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 16.0, 0.0, 1.0))"
+      }
+     },
      "typeName": "PointInstancer"
     },
     {
@@ -13516,6 +14365,7 @@
      "path": "/World/Instancer/Prototypes",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -13568,6 +14418,15 @@
       }
      ],
      "specifier": "def",
+     "transform": {
+      "ops": [
+       "xformOp:translate"
+      ],
+      "resets": false,
+      "values": {
+       "default": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.5, 0.0, 1.0))"
+      }
+     },
      "typeName": "Xform"
     },
     {
@@ -13650,6 +14509,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Mesh"
     },
     {
@@ -13684,6 +14544,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Cube"
     }
    ],
@@ -13769,6 +14630,7 @@
      "path": "/World",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -13792,6 +14654,7 @@
      "path": "/World/Looks",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": "Scope"
     },
     {
@@ -13830,6 +14693,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Material"
     },
     {
@@ -13896,6 +14760,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Shader"
     },
     {
@@ -13950,6 +14815,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Material"
     },
     {
@@ -13988,6 +14854,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "NodeGraph"
     },
     {
@@ -14056,6 +14923,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Shader"
     },
     {
@@ -14094,6 +14962,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Material"
     },
     {
@@ -14160,6 +15029,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Shader"
     },
     {
@@ -14198,6 +15068,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Material"
     },
     {
@@ -14264,6 +15135,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Shader"
     },
     {
@@ -14302,6 +15174,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Material"
     },
     {
@@ -14352,6 +15225,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Shader"
     },
     {
@@ -14402,6 +15276,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -14484,6 +15359,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Mesh"
     },
     {
@@ -14566,6 +15442,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Mesh"
     },
     {
@@ -14661,6 +15538,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Mesh"
     },
     {
@@ -14743,6 +15621,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Mesh"
     },
     {
@@ -14763,6 +15642,7 @@
      "path": "/World/Purpose",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -14870,6 +15750,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Mesh"
     },
     {
@@ -14977,6 +15858,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Mesh"
     },
     {
@@ -15072,6 +15954,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Mesh"
     },
     {
@@ -15106,6 +15989,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -15201,6 +16085,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Mesh"
     },
     {
@@ -15315,6 +16200,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Mesh"
     },
     {
@@ -15394,6 +16280,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "GeomSubset"
     },
     {
@@ -15473,6 +16360,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "GeomSubset"
     },
     {
@@ -15495,6 +16383,7 @@
      "path": "/World/Purposes",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -15593,6 +16482,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Mesh"
     },
     {
@@ -15691,6 +16581,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Mesh"
     },
     {
@@ -15789,6 +16680,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Mesh"
     },
     {
@@ -15887,6 +16779,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Mesh"
     },
     {
@@ -15985,6 +16878,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Mesh"
     },
     {
@@ -16044,6 +16938,15 @@
       }
      ],
      "specifier": "def",
+     "transform": {
+      "ops": [
+       "xformOp:translate"
+      ],
+      "resets": false,
+      "values": {
+       "default": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 12.0, 0.0, 1.0))"
+      }
+     },
      "typeName": "Xform"
     },
     {
@@ -16078,6 +16981,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Cube"
     },
     {
@@ -16144,6 +17048,15 @@
       }
      ],
      "specifier": "def",
+     "transform": {
+      "ops": [
+       "xformOp:translate"
+      ],
+      "resets": false,
+      "values": {
+       "default": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (4.0, 0.0, 0.0, 1.0))"
+      }
+     },
      "typeName": "Sphere"
     },
     {
@@ -16210,6 +17123,15 @@
       }
      ],
      "specifier": "def",
+     "transform": {
+      "ops": [
+       "xformOp:translate"
+      ],
+      "resets": false,
+      "values": {
+       "default": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (8.0, 0.0, 0.0, 1.0))"
+      }
+     },
      "typeName": "Cylinder"
     },
     {
@@ -16276,6 +17198,15 @@
       }
      ],
      "specifier": "def",
+     "transform": {
+      "ops": [
+       "xformOp:translate"
+      ],
+      "resets": false,
+      "values": {
+       "default": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (12.0, 0.0, 0.0, 1.0))"
+      }
+     },
      "typeName": "Cone"
     },
     {
@@ -16358,6 +17289,15 @@
       }
      ],
      "specifier": "def",
+     "transform": {
+      "ops": [
+       "xformOp:translate"
+      ],
+      "resets": false,
+      "values": {
+       "default": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (16.0, 0.0, 0.0, 1.0))"
+      }
+     },
      "typeName": "Capsule"
     },
     {
@@ -16456,6 +17396,15 @@
       }
      ],
      "specifier": "def",
+     "transform": {
+      "ops": [
+       "xformOp:translate"
+      ],
+      "resets": false,
+      "values": {
+       "default": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (20.0, 0.0, 0.0, 1.0))"
+      }
+     },
      "typeName": "Cylinder_1"
     },
     {
@@ -16554,6 +17503,15 @@
       }
      ],
      "specifier": "def",
+     "transform": {
+      "ops": [
+       "xformOp:translate"
+      ],
+      "resets": false,
+      "values": {
+       "default": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (24.0, 0.0, 0.0, 1.0))"
+      }
+     },
      "typeName": "Plane"
     },
     {
@@ -16652,6 +17610,15 @@
       }
      ],
      "specifier": "def",
+     "transform": {
+      "ops": [
+       "xformOp:translate"
+      ],
+      "resets": false,
+      "values": {
+       "default": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (28.0, 0.0, 0.0, 1.0))"
+      }
+     },
      "typeName": "Plane"
     },
     {
@@ -16813,6 +17780,15 @@
       }
      ],
      "specifier": "def",
+     "transform": {
+      "ops": [
+       "xformOp:translate"
+      ],
+      "resets": false,
+      "values": {
+       "default": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 16.0, 0.0, 1.0))"
+      }
+     },
      "typeName": "PointInstancer"
     },
     {
@@ -16832,6 +17808,7 @@
      "path": "/World/Instancer/Prototypes",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": ""
     },
     {
@@ -16884,6 +17861,15 @@
       }
      ],
      "specifier": "def",
+     "transform": {
+      "ops": [
+       "xformOp:translate"
+      ],
+      "resets": false,
+      "values": {
+       "default": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.5, 0.0, 1.0))"
+      }
+     },
      "typeName": "Xform"
     },
     {
@@ -16966,6 +17952,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Mesh"
     },
     {
@@ -17000,6 +17987,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Cube"
     }
    ],
@@ -17156,6 +18144,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Mesh"
     },
     {
@@ -17194,6 +18183,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Material"
     },
     {
@@ -17292,6 +18282,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Shader"
     }
    ],
@@ -17402,6 +18393,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Mesh"
     },
     {
@@ -17440,6 +18432,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Material"
     },
     {
@@ -17538,6 +18531,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Shader"
     }
    ],
@@ -17572,6 +18566,7 @@
      "path": "/World",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     }
    ],
@@ -17602,6 +18597,7 @@
      "path": "/World",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     }
    ],
@@ -17636,6 +18632,7 @@
      "path": "/World",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -17688,6 +18685,15 @@
       }
      ],
      "specifier": "def",
+     "transform": {
+      "ops": [
+       "xformOp:translate"
+      ],
+      "resets": false,
+      "values": {
+       "default": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.0, -3.0, 1.0))"
+      }
+     },
      "typeName": "Xform"
     },
     {
@@ -17726,6 +18732,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "SkelRoot"
     },
     {
@@ -17839,6 +18846,15 @@
       }
      ],
      "specifier": "def",
+     "transform": {
+      "ops": [
+       "xformOp:translate"
+      ],
+      "resets": false,
+      "values": {
+       "default": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.5, 0.0, 1.0))"
+      }
+     },
      "typeName": "Skeleton"
     },
     {
@@ -17986,6 +19002,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "SkelAnimation"
     },
     {
@@ -18153,6 +19170,15 @@
       }
      ],
      "specifier": "def",
+     "transform": {
+      "ops": [
+       "xformOp:translate"
+      ],
+      "resets": false,
+      "values": {
+       "default": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (7.0, 7.0, 7.0, 1.0))"
+      }
+     },
      "typeName": "Mesh"
     },
     {
@@ -18272,6 +19298,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Mesh"
     },
     {
@@ -18391,6 +19418,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Mesh"
     },
     {
@@ -18526,6 +19554,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Mesh"
     },
     {
@@ -18677,6 +19706,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Mesh"
     },
     {
@@ -18744,6 +19774,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "BlendShape"
     },
     {
@@ -18778,6 +19809,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "BlendShape"
     }
    ],
@@ -18824,6 +19856,7 @@
      "path": "/World",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -18876,6 +19909,15 @@
       }
      ],
      "specifier": "def",
+     "transform": {
+      "ops": [
+       "xformOp:translate"
+      ],
+      "resets": false,
+      "values": {
+       "default": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.0, -3.0, 1.0))"
+      }
+     },
      "typeName": "Xform"
     },
     {
@@ -18914,6 +19956,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "SkelRoot"
     },
     {
@@ -19027,6 +20070,15 @@
       }
      ],
      "specifier": "def",
+     "transform": {
+      "ops": [
+       "xformOp:translate"
+      ],
+      "resets": false,
+      "values": {
+       "default": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.5, 0.0, 1.0))"
+      }
+     },
      "typeName": "Skeleton"
     },
     {
@@ -19174,6 +20226,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "SkelAnimation"
     },
     {
@@ -19341,6 +20394,15 @@
       }
      ],
      "specifier": "def",
+     "transform": {
+      "ops": [
+       "xformOp:translate"
+      ],
+      "resets": false,
+      "values": {
+       "default": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (7.0, 7.0, 7.0, 1.0))"
+      }
+     },
      "typeName": "Mesh"
     },
     {
@@ -19460,6 +20522,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Mesh"
     },
     {
@@ -19579,6 +20642,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Mesh"
     },
     {
@@ -19714,6 +20778,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Mesh"
     },
     {
@@ -19865,6 +20930,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Mesh"
     },
     {
@@ -19932,6 +20998,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "BlendShape"
     },
     {
@@ -19966,6 +21033,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "BlendShape"
     }
    ],
@@ -20047,6 +21115,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -20064,6 +21133,7 @@
      "path": "/Asset/Blue",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -20116,6 +21186,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -20133,6 +21204,7 @@
      "path": "/Plain/Red",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     }
    ],
@@ -20201,6 +21273,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -20218,6 +21291,7 @@
      "path": "/Asset/Blue",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -20270,6 +21344,7 @@
       }
      ],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     },
     {
@@ -20287,6 +21362,7 @@
      "path": "/Plain/Red",
      "properties": [],
      "specifier": "def",
+     "transform": null,
      "typeName": "Xform"
     }
    ],
