@@ -21,6 +21,17 @@ import Testing
 
     static let files = ((try? reference.get())?.keys.sorted()) ?? []
 
+    /// The Crate files `writesCrate` writes, one for each other file, which the reference records OpenUSD reading.
+    static let crateDirectory = "Tests/SceneUSDKitTests/Fixtures/sdf/crate/"
+
+    static let sources = files.filter { !$0.hasPrefix(crateDirectory) }
+
+    /// The Crate file written from `file`: its path under `Fixtures`, with `-` for `/` and `.`.
+    static func cratePath(_ file: String) -> String {
+        let name = file.split(separator: "/").drop { $0 != "Fixtures" }.dropFirst().joined(separator: "-")
+        return crateDirectory + name.replacingOccurrences(of: ".", with: "-") + ".usdc"
+    }
+
     /// The repository's root, from this file's path.
     static let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 
@@ -76,18 +87,71 @@ import Testing
         let crateOnly = Set(original.filter { ($0.type == "relationshipTarget" || $0.type == "connection")
             && implicit.contains(String($0.path.prefix { $0 != "[" })) }.map(\.path))
         #expect(Set(written.map(\.path)) == Set(original.map(\.path)).subtracting(crateOnly), "\(file): specs")
-        let fallbacks = ["custom": "false", "variability": "varying", "specifier": "over"]
         for var a in original {
             if implicit.contains(a.path) {
                 a.fields["targetChildren"] = nil
                 a.fields["connectionChildren"] = nil
             }
             guard let b = written.first(where: { $0.path == a.path }) else { continue }
-            let added = b.fields.filter { a.fields[$0.key] == nil }
-            #expect(added.allSatisfy { fallbacks[$0.key] == $0.value || ($0.key == "variability" && a.type == "relationship") },
-                    "\(file) \(a.path): added \(added)")
-            #expect(b.fields.filter { a.fields[$0.key] != nil } == a.fields, "\(file) \(a.path): \(b.fields) vs \(a.fields)")
+            Self.expectSameFields(a, b, file)
         }
+    }
+
+    /// What it writes as Crate reads back the same, and is the file checked in at `cratePath(file)`, which
+    /// `readsWhatOpenUSDReads` checks OpenUSD reads as SceneUSDKit does. Set `SCENE_USDKIT_WRITE_CRATE` to write those
+    /// files, then run `generate-sdf-reference.py`. A USDA layer gains Crate's fallbacks and target specs.
+    @Test(arguments: sources)
+    func writesCrate(_ file: String) throws {
+        let layer = try Self.load(file)
+        let bytes = try SdfCrateWriter.write(layer.data)
+        let url = Self.root.appendingPathComponent(Self.cratePath(file))
+        if ProcessInfo.processInfo.environment["SCENE_USDKIT_WRITE_CRATE"] != nil {
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(bytes).write(to: url)
+        }
+        #expect((try? Data(contentsOf: url)) == Data(bytes), "\(file): differs from \(Self.cratePath(file))")
+        let copy = try USDLayer(displayName: "Crate")
+        try SdfCrateReader.read(bytes, into: copy.data)
+        let original = Self.observed(layer), written = Self.observed(copy)
+        let added = Set(written.map(\.path)).subtracting(original.map(\.path))
+        #expect(Set(original.map(\.path)).isSubset(of: written.map(\.path)), "\(file): specs")
+        #expect(written.filter { added.contains($0.path) }.allSatisfy { $0.type == "relationshipTarget" || $0.type == "connection" },
+                "\(file): added \(added)")
+        for a in original {
+            guard let b = written.first(where: { $0.path == a.path }) else { continue }
+            Self.expectSameFields(a, b, file)
+        }
+    }
+
+    /// `b` has `a`'s fields, and maybe fallbacks USDA spells out and Crate supplies.
+    static func expectSameFields(_ a: Spec, _ b: Spec, _ file: String) {
+        let fallbacks = ["custom": "false", "variability": "varying", "specifier": "over"]
+        let added = b.fields.filter { a.fields[$0.key] == nil }
+        #expect(added.allSatisfy { fallbacks[$0.key] == $0.value || ($0.key == "variability" && a.type == "relationship") },
+                "\(file) \(a.path): added \(added)")
+        #expect(b.fields.filter { a.fields[$0.key] != nil } == a.fields, "\(file) \(a.path): \(b.fields) vs \(a.fields)")
+    }
+
+    /// Layers save `.usdc` as Crate and `.usda` as USDA; `.usd` as Crate, unless it's the layer's own file read as USDA.
+    @Test func savesInTheFormatTheExtensionNames() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("SdfReadingTests-\(UUID())")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        func file(_ name: String) -> URL { directory.appendingPathComponent(name) }
+        func magic(_ name: String) throws -> String { String(decoding: try Data(contentsOf: file(name)).prefix(8), as: UTF8.self) }
+
+        let layer = try Self.load("Tests/SceneUSDKitTests/Fixtures/sdf/layer.usda")
+        for name in ["a.usdc", "a.usd", "a.usda"] { try layer.export(to: file(name)) }
+        #expect(try magic("a.usdc") == "PXR-USDC" && magic("a.usd") == "PXR-USDC" && magic("a.usda") == "#usda 1.")
+        let reopened = try USDLayer.open(file("a.usdc").path)
+        #expect(Set(Self.observed(layer).map(\.path)).isSubset(of: Self.observed(reopened).map(\.path)))
+
+        try Data("#usda 1.0\n".utf8).write(to: file("text.usd"))
+        let text = try USDLayer.open(file("text.usd").path)
+        try text.save()
+        #expect(try magic("text.usd") == "#usda 1.")
+        _ = try USDLayer.open(file("new.usd").path, options: .createNew)
+        #expect(try magic("new.usd") == "PXR-USDC")
     }
 
     // MARK: Canonical text, as generate-sdf-reference.py's `canon` makes it
