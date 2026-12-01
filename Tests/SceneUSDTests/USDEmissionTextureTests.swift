@@ -40,7 +40,7 @@ import SceneUSD
         let archive = try USDZArchive(bytes)
         #expect(archive.entries.count == 2) // The same image is shared across slots.
         let stage = try USDStage(archive: archive)
-        let base = "/Scene/Root/Node_0/Mesh_0/Material"
+        let base = "/Scene/Root/Node_0/Mesh/Material"
         let shader = try #require(stage.prim(at: base + "/Shader"))
         #expect(shader[property: "inputs:emissiveColor.connect"]?.value == .path(base + "/EmissionTexture.outputs:rgb"))
         let texture = try #require(stage.prim(at: base + "/EmissionTexture"))
