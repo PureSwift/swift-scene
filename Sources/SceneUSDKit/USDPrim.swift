@@ -1,6 +1,3 @@
-#if !canImport(Darwin)
-
-
 /// A single node in a stage's scene hierarchy that holds attributes, relationships, metadata, and child prims.
 ///
 /// Stub: a prim is a handle to a path on a stage, and no prim exists, so every handle is invalid. Queries return
@@ -168,13 +165,13 @@ public struct USDPrim: Sendable, CustomStringConvertible {
     public enum ListPosition: Sendable { case frontOfPrependList, backOfPrependList, frontOfAppendList, backOfAppendList }
 
     /// A reference to an external layer or asset.
-    public struct Reference: Hashable, Sendable {
+    public struct Reference: Hashable, @unchecked Sendable {
         public var assetPath: String?
         public var primPath: USDLayer.Path?
         public var layerOffset: USDLayer.TimeOffset
         public private(set) var customData: [String: USDValue] = [:]
 
-        public init(assetPath: String? = nil, primPath: USDLayer.Path? = nil, layerOffset: USDLayer.TimeOffset = .identity) {
+        public init(assetPath: String? = nil, primPath: USDLayer.Path? = nil, layerOffset: USDLayer.TimeOffset = USDLayer.TimeOffset()) {
             self.assetPath = assetPath
             self.primPath = primPath
             self.layerOffset = layerOffset
@@ -193,12 +190,12 @@ public struct USDPrim: Sendable, CustomStringConvertible {
     }
 
     /// A payload: a reference that can be left unloaded.
-    public struct Payload: Hashable, Sendable {
+    public struct Payload: Hashable, @unchecked Sendable {
         public var assetPath: String?
         public var primPath: USDLayer.Path?
         public var layerOffset: USDLayer.TimeOffset
 
-        public init(assetPath: String? = nil, primPath: USDLayer.Path? = nil, layerOffset: USDLayer.TimeOffset = .identity) {
+        public init(assetPath: String? = nil, primPath: USDLayer.Path? = nil, layerOffset: USDLayer.TimeOffset = USDLayer.TimeOffset()) {
             self.assetPath = assetPath
             self.primPath = primPath
             self.layerOffset = layerOffset
@@ -326,93 +323,6 @@ public struct USDPrim: Sendable, CustomStringConvertible {
         /// Clears the authored value. Stub: returns false.
         public func clear() -> Bool { false }
 
-        /// A value that can be stored on an attribute in a USD file.
-        public protocol Value: Sendable {}
-
-        /// A type that describes the kind of value an attribute can store, such as `float3` or `token[]`.
-        public struct ValueType: Hashable, Sendable {
-            public let name: USDToken
-
-            fileprivate init(name: USDToken) { self.name = name }
-
-            public static let invalid = ValueType(name: "")
-
-            /// The type with the given USD name, such as `float3`.
-            public static func type(named name: USDToken) -> ValueType { ValueType(name: name) }
-
-            public var isArray: Bool { name.string.hasSuffix("[]") }
-            /// The array type of this type, or this type if it is already an array.
-            public var array: ValueType { isArray || name.isEmpty ? self : ValueType(name: USDToken(name.string + "[]")) }
-            /// The element type of an array type, or this type if it is not an array.
-            public var scalar: ValueType { isArray ? ValueType(name: USDToken(String(name.string.dropLast(2)))) : self }
-
-            /// The semantic role the type carries, such as `Point` for `point3f`, or an empty token.
-            public var role: USDToken {
-                let base = scalar.name.string
-                for (prefix, role) in [("color", "Color"), ("normal", "Normal"), ("point", "Point"), ("vector", "Vector"),
-                                       ("texCoord", "TextureCoordinate"), ("frame", "Frame"), ("group", "Group")]
-                    where base.hasPrefix(prefix) { return USDToken(role) }
-                return ""
-            }
-
-            public static let asset = ValueType(name: "asset")
-            public static let bool = ValueType(name: "bool")
-            public static let color3d = ValueType(name: "color3d")
-            public static let color3f = ValueType(name: "color3f")
-            public static let color3h = ValueType(name: "color3h")
-            public static let color4d = ValueType(name: "color4d")
-            public static let color4f = ValueType(name: "color4f")
-            public static let color4h = ValueType(name: "color4h")
-            public static let double = ValueType(name: "double")
-            public static let double2 = ValueType(name: "double2")
-            public static let double3 = ValueType(name: "double3")
-            public static let double4 = ValueType(name: "double4")
-            public static let float = ValueType(name: "float")
-            public static let float2 = ValueType(name: "float2")
-            public static let float3 = ValueType(name: "float3")
-            public static let float4 = ValueType(name: "float4")
-            public static let frame4d = ValueType(name: "frame4d")
-            public static let group = ValueType(name: "group")
-            public static let half = ValueType(name: "half")
-            public static let half2 = ValueType(name: "half2")
-            public static let half3 = ValueType(name: "half3")
-            public static let half4 = ValueType(name: "half4")
-            public static let int2 = ValueType(name: "int2")
-            public static let int3 = ValueType(name: "int3")
-            public static let int32 = ValueType(name: "int")
-            public static let int4 = ValueType(name: "int4")
-            public static let int64 = ValueType(name: "int64")
-            public static let matrix2d = ValueType(name: "matrix2d")
-            public static let matrix3d = ValueType(name: "matrix3d")
-            public static let matrix4d = ValueType(name: "matrix4d")
-            public static let normal3d = ValueType(name: "normal3d")
-            public static let normal3f = ValueType(name: "normal3f")
-            public static let normal3h = ValueType(name: "normal3h")
-            public static let opaque = ValueType(name: "opaque")
-            public static let pathExpression = ValueType(name: "pathExpression")
-            public static let point3d = ValueType(name: "point3d")
-            public static let point3f = ValueType(name: "point3f")
-            public static let point3h = ValueType(name: "point3h")
-            public static let quatd = ValueType(name: "quatd")
-            public static let quatf = ValueType(name: "quatf")
-            public static let quath = ValueType(name: "quath")
-            public static let string = ValueType(name: "string")
-            public static let textureCoordinate2d = ValueType(name: "texCoord2d")
-            public static let textureCoordinate2f = ValueType(name: "texCoord2f")
-            public static let textureCoordinate2h = ValueType(name: "texCoord2h")
-            public static let textureCoordinate3d = ValueType(name: "texCoord3d")
-            public static let textureCoordinate3f = ValueType(name: "texCoord3f")
-            public static let textureCoordinate3h = ValueType(name: "texCoord3h")
-            public static let timeCode = ValueType(name: "timecode")
-            public static let token = ValueType(name: "token")
-            public static let uchar = ValueType(name: "uchar")
-            public static let uint32 = ValueType(name: "uint")
-            public static let uint64 = ValueType(name: "uint64")
-            public static let vector3d = ValueType(name: "vector3d")
-            public static let vector3f = ValueType(name: "vector3f")
-            public static let vector3h = ValueType(name: "vector3h")
-        }
-
         /// A handle to an attribute definition stored in a layer.
         public struct Spec: Sendable {
             public let layer: USDLayer
@@ -479,4 +389,3 @@ public struct USDPrim: Sendable, CustomStringConvertible {
     }
 }
 
-#endif
