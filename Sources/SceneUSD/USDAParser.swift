@@ -133,22 +133,37 @@ struct USDAParser {
                 guard childNames.insert(child.name).inserted else { throw malformed("Duplicate child prim") }
                 children.append(child)
             } else {
-                let property = try property(depth: depth + 1)
+                // Reordering children, properties or targets changes nothing composed here.
+                guard let property = try property(depth: depth + 1) else { continue }
                 if propertyNames.insert(property.name).inserted {
                     properties.append(property)
                 } else if let index = properties.firstIndex(where: { $0.name == property.name }),
-                          properties[index].kind == .attribute, property.kind == .attribute,
-                          properties[index].timeSamples.isEmpty != property.timeSamples.isEmpty,
-                          properties[index].value == nil || property.value == nil {
-                    // A default and its time samples are authored as two statements of one attribute.
-                    var merged = properties[index]
-                    let other = property
-                    merged = USDProperty(name: merged.name, kind: merged.kind, typeName: merged.typeName ?? other.typeName,
-                                         isCustom: merged.isCustom || other.isCustom,
-                                         variability: merged.variability == .uniform || other.variability == .uniform ? .uniform : .varying,
-                                         value: merged.value ?? other.value, metadata: merged.metadata.merging(other.metadata) { a, _ in a },
-                                         timeSamples: merged.timeSamples.isEmpty ? other.timeSamples : merged.timeSamples)
+                          properties[index].kind == property.kind, property.kind == .relationship || property.name.hasSuffix(".connect"),
+                          !properties[index].listEdits.isEmpty, !property.listEdits.isEmpty {
+                    // One list operation's parts (`prepend`, `append`, `delete` …) are authored as separate statements.
+                    var edit = properties[index].listEdits[0]
+                    let other = property.listEdits[0]
+                    edit.added += other.added
+                    edit.prepended += other.prepended
+                    edit.appended += other.appended
+                    edit.deleted += other.deleted
+                    var merged = USDProperty(name: property.name, kind: property.kind, typeName: properties[index].typeName,
+                                             isCustom: properties[index].isCustom, variability: properties[index].variability,
+                                             value: .array(edit.applied(to: [])),
+                                             metadata: properties[index].metadata.merging(property.metadata) { a, _ in a })
+                    merged.listEdits = [edit]
                     properties[index] = merged
+                } else if let index = properties.firstIndex(where: { $0.name == property.name }),
+                          properties[index].kind == .attribute, property.kind == .attribute,
+                          properties[index].typeName == property.typeName, properties[index].variability == property.variability {
+                    // Statements of one attribute (its default and its time samples, or the same one again) make one
+                    // spec, the later statement's values and metadata winning, as OpenUSD's parser reads them.
+                    let earlier = properties[index]
+                    properties[index] = USDProperty(name: earlier.name, kind: earlier.kind, typeName: earlier.typeName,
+                                                    isCustom: earlier.isCustom || property.isCustom, variability: earlier.variability,
+                                                    value: property.value ?? earlier.value,
+                                                    metadata: earlier.metadata.merging(property.metadata) { _, later in later },
+                                                    timeSamples: property.timeSamples.isEmpty ? earlier.timeSamples : property.timeSamples)
                 } else {
                     throw malformed("Duplicate property")
                 }
@@ -197,12 +212,24 @@ struct USDAParser {
         return USDVariantSet(name: name, variants: variants)
     }
 
-    private mutating func property(depth: Int) throws(SceneFormatError) -> USDProperty {
+    /// A property statement, or nil for one that only reorders.
+    private mutating func property(depth: Int) throws(SceneFormatError) -> USDProperty? {
         var custom = false
         var variability = USDProperty.Variability.varying
         var sawVariability = false
+        var operation: String?
+        if case .identifier(let word) = token.kind, Self.listOperations.contains(word) {
+            operation = word
+            try advance()
+            if word == "reorder", token.kind == .identifier("nameChildren") || token.kind == .identifier("properties") {
+                try advance()
+                try require(61)
+                _ = try value(depth: depth)
+                _ = try accept(59)
+                return nil
+            }
+        }
         while case .identifier(let word) = token.kind {
-            if Self.listOperations.contains(word) { throw .unsupported("USDA list operations") }
             if word == "custom" {
                 guard !custom else { throw malformed("Duplicate custom qualifier") }
                 custom = true
@@ -239,8 +266,8 @@ struct USDAParser {
         let value: USDValue?
         if try accept(61) { value = try self.value(depth: depth) } else { value = nil }
         if connection, value == nil { throw malformed("Missing connection targets") }
+        var targets: [USDValue] = []
         if relationship || connection, let value {
-            let targets: [USDValue]
             if case .array(let array) = value { targets = array }
             else if value == .blocked { targets = [] }
             else { targets = [value] }
@@ -250,8 +277,25 @@ struct USDAParser {
         }
         let metadata = try metadata(depth: depth)
         _ = try accept(59)
-        return USDProperty(name: name, kind: relationship ? .relationship : .attribute,
-                           typeName: type, isCustom: custom, variability: variability, value: value, metadata: metadata)
+        guard let operation else {
+            return USDProperty(name: name, kind: relationship ? .relationship : .attribute,
+                               typeName: type, isCustom: custom, variability: variability, value: value, metadata: metadata)
+        }
+        guard relationship || connection, value != nil, value != .blocked else {
+            throw malformed("List operations apply to relationship and connection targets")
+        }
+        if operation == "reorder" { return nil }
+        var edit = USDListEdit()
+        switch operation {
+        case "prepend": edit.prepended = targets
+        case "append": edit.appended = targets
+        case "add": edit.added = targets
+        default: edit.deleted = targets
+        }
+        var result = USDProperty(name: name, kind: relationship ? .relationship : .attribute, typeName: type, isCustom: custom,
+                                 variability: variability, value: .array(edit.applied(to: [])), metadata: metadata)
+        result.listEdits = [edit]
+        return result
     }
 
     /// `{ time: value, ... }`, in time order.
@@ -280,6 +324,13 @@ struct USDAParser {
         var prepended: [String: [USDValue]] = [:], appended: [String: [USDValue]] = [:]
         var arcOps: [String: ArcOps] = [:]
         while token.kind != .punctuation(41) {
+            // A bare string is the documentation, as `doc = "…"`.
+            if case .string(let text) = token.kind {
+                try advance()
+                guard result.updateValue(.string(text), forKey: "doc") == nil else { throw malformed("Duplicate metadata key") }
+                _ = try accept(59)
+                continue
+            }
             var name = try identifier()
             var operation: String?
             if Self.listOperations.contains(name) {
