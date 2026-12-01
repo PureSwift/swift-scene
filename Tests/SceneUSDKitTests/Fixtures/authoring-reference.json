@@ -202,6 +202,53 @@
    }
   ]
  },
+ "inherits": {
+  "results": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   "{\"inherits\": [\"/_B\", \"/_C\"], \"inheritsAuthored\": true, \"payloads\": false, \"references\": false, \"specializes\": false}"
+  ],
+  "specs": [
+   {
+    "fields": {
+     "inheritPaths": "explicit[</_X>]",
+     "specializes": "prepend[</_S>]",
+     "specifier": "over"
+    },
+    "path": "/World/a",
+    "type": "prim"
+   },
+   {
+    "fields": {
+     "specifier": "over"
+    },
+    "path": "/World/c",
+    "type": "prim"
+   },
+   {
+    "fields": {
+     "inheritPaths": "delete[</_A>] prepend[</_B>] append[</_C>]",
+     "primChildren": "[a, c]",
+     "specifier": "over"
+    },
+    "path": "/World",
+    "type": "prim"
+   },
+   {
+    "fields": {
+     "primChildren": "[World]"
+    },
+    "path": "/",
+    "type": "pseudoRoot"
+   }
+  ]
+ },
  "metadata": {
   "results": [
    true,
@@ -289,6 +336,89 @@
    {
     "fields": {
      "primChildren": "[World, Fresh]"
+    },
+    "path": "/",
+    "type": "pseudoRoot"
+   }
+  ]
+ },
+ "payloads": {
+  "results": [
+   true,
+   true,
+   true,
+   true
+  ],
+  "specs": [
+   {
+    "fields": {
+     "payload": "explicit[@r.usda@</R>]",
+     "specifier": "over"
+    },
+    "path": "/World/a",
+    "type": "prim"
+   },
+   {
+    "fields": {
+     "payload": "delete[@p.usda@</P>(5.0, 1.0)] append[@q.usda@]",
+     "primChildren": "[a]",
+     "specifier": "over"
+    },
+    "path": "/World",
+    "type": "prim"
+   },
+   {
+    "fields": {
+     "primChildren": "[World]"
+    },
+    "path": "/",
+    "type": "pseudoRoot"
+   }
+  ]
+ },
+ "references": {
+  "results": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "specs": [
+   {
+    "fields": {
+     "references": "explicit[@y.usda@, </World/c>]",
+     "specifier": "over"
+    },
+    "path": "/World/a",
+    "type": "prim"
+   },
+   {
+    "fields": {
+     "specifier": "over"
+    },
+    "path": "/World/c",
+    "type": "prim"
+   },
+   {
+    "fields": {
+     "primChildren": "[a, c]",
+     "references": "delete[@b.usda@, @never.usda@] prepend[@a.usda@</A>] append[@c.usda@, </World/a>(10.0, 2.0), @a.usda@</A>]",
+     "specifier": "over"
+    },
+    "path": "/World",
+    "type": "prim"
+   },
+   {
+    "fields": {
+     "primChildren": "[World]"
     },
     "path": "/",
     "type": "pseudoRoot"
@@ -405,6 +535,200 @@
    }
   ]
  },
+ "schemas": {
+  "results": [
+   true,
+   true,
+   true,
+   true,
+   "{\"applied\": [\"MaterialBindingAPI\", \"CollectionAPI:parts\"], \"binding\": true, \"collection\": true, \"isXform\": true}",
+   true,
+   true,
+   "{\"applied\": [\"CollectionAPI:parts\"], \"binding\": false, \"collection\": true, \"isXform\": true}"
+  ],
+  "specs": [
+   {
+    "fields": {
+     "apiSchemas": "prepend[GeomModelAPI]",
+     "specifier": "over"
+    },
+    "path": "/World/a",
+    "type": "prim"
+   },
+   {
+    "fields": {
+     "apiSchemas": "delete[GeomModelAPI]",
+     "specifier": "over"
+    },
+    "path": "/World/c",
+    "type": "prim"
+   },
+   {
+    "fields": {
+     "apiSchemas": "delete[MaterialBindingAPI] prepend[CollectionAPI:parts]",
+     "primChildren": "[a, c]",
+     "specifier": "over"
+    },
+    "path": "/World",
+    "type": "prim"
+   },
+   {
+    "fields": {
+     "primChildren": "[World]"
+    },
+    "path": "/",
+    "type": "pseudoRoot"
+   }
+  ]
+ },
+ "stage": {
+  "results": [
+   true,
+   true,
+   "{\"metersPerUnit\": 0.5, \"muted\": false, \"prims\": [\"/World\", \"/World/a\", \"/World/c\", \"/OnlyOver\", \"/OnlyOver/Child\", \"/Inactive\"], \"upAxis\": \"Z\"}",
+   true,
+   "{\"metersPerUnit\": 0.5, \"muted\": true, \"prims\": [], \"upAxis\": \"Z\"}",
+   true,
+   "{\"metersPerUnit\": 0.5, \"muted\": false, \"prims\": [\"/World\", \"/World/a\", \"/World/c\", \"/OnlyOver\", \"/OnlyOver/Child\", \"/Inactive\"], \"upAxis\": \"Z\"}"
+  ],
+  "specs": [
+   {
+    "fields": {
+     "metersPerUnit": "0.5",
+     "upAxis": "Z"
+    },
+    "path": "/",
+    "type": "pseudoRoot"
+   }
+  ]
+ },
+ "transforms": {
+  "results": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   "{\"ops\": [\"xformOp:translate\", \"xformOp:rotateXYZ\", \"xformOp:scale\", \"xformOp:orient\", \"xformOp:transform\", \"xformOp:rotateY\"], \"transform\": [0.0, 0.0, -1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 2.0, 3.0, 1.0]}",
+   true,
+   true,
+   "{\"ops\": [], \"transform\": [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0]}"
+  ],
+  "specs": [
+   {
+    "fields": {
+     "custom": "false",
+     "default": "(1.0, 2.0, 3.0)",
+     "typeName": "double3",
+     "variability": "varying"
+    },
+    "path": "/World.xformOp:translate",
+    "type": "attribute"
+   },
+   {
+    "fields": {
+     "custom": "false",
+     "default": "[xformOp:translate, xformOp:rotateXYZ, xformOp:scale, xformOp:orient, xformOp:transform, xformOp:rotateY]",
+     "typeName": "token[]",
+     "variability": "uniform"
+    },
+    "path": "/World.xformOpOrder",
+    "type": "attribute"
+   },
+   {
+    "fields": {
+     "custom": "false",
+     "default": "(0.0, 90.0, 0.0)",
+     "typeName": "double3",
+     "variability": "varying"
+    },
+    "path": "/World.xformOp:rotateXYZ",
+    "type": "attribute"
+   },
+   {
+    "fields": {
+     "custom": "false",
+     "typeName": "double3",
+     "variability": "varying"
+    },
+    "path": "/World.xformOp:scale",
+    "type": "attribute"
+   },
+   {
+    "fields": {
+     "custom": "false",
+     "typeName": "quatd",
+     "variability": "varying"
+    },
+    "path": "/World.xformOp:orient",
+    "type": "attribute"
+   },
+   {
+    "fields": {
+     "custom": "false",
+     "typeName": "matrix4d",
+     "variability": "varying"
+    },
+    "path": "/World.xformOp:transform",
+    "type": "attribute"
+   },
+   {
+    "fields": {
+     "custom": "false",
+     "typeName": "double",
+     "variability": "varying"
+    },
+    "path": "/World.xformOp:rotateY",
+    "type": "attribute"
+   },
+   {
+    "fields": {
+     "custom": "false",
+     "typeName": "double",
+     "variability": "varying"
+    },
+    "path": "/World/a.xformOp:translateX",
+    "type": "attribute"
+   },
+   {
+    "fields": {
+     "custom": "false",
+     "default": "[]",
+     "typeName": "token[]",
+     "variability": "uniform"
+    },
+    "path": "/World/a.xformOpOrder",
+    "type": "attribute"
+   },
+   {
+    "fields": {
+     "properties": "[xformOp:translateX, xformOpOrder]",
+     "specifier": "over"
+    },
+    "path": "/World/a",
+    "type": "prim"
+   },
+   {
+    "fields": {
+     "primChildren": "[a]",
+     "properties": "[xformOp:translate, xformOpOrder, xformOp:rotateXYZ, xformOp:scale, xformOp:orient, xformOp:transform, xformOp:rotateY]",
+     "specifier": "over"
+    },
+    "path": "/World",
+    "type": "prim"
+   },
+   {
+    "fields": {
+     "primChildren": "[World]"
+    },
+    "path": "/",
+    "type": "pseudoRoot"
+   }
+  ]
+ },
  "values": {
   "results": [
    true,
@@ -473,6 +797,88 @@
      "primChildren": "[a]",
      "properties": "[size, spin, tint]",
      "specifier": "over"
+    },
+    "path": "/World",
+    "type": "prim"
+   },
+   {
+    "fields": {
+     "primChildren": "[World]"
+    },
+    "path": "/",
+    "type": "pseudoRoot"
+   }
+  ]
+ },
+ "variants": {
+  "results": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   "{\"names\": [\"look\", \"size\"], \"selection\": \"blue\", \"selections\": {\"look\": \"blue\"}, \"valid\": true, \"variants\": [\"blue\", \"red\"]}",
+   true,
+   "{\"names\": [\"look\", \"size\"], \"selection\": \"blue\", \"selections\": {\"look\": \"blue\"}, \"valid\": true, \"variants\": [\"blue\", \"red\"]}",
+   true,
+   true,
+   "{\"names\": [\"look\", \"size\"], \"selection\": \"\", \"selections\": {\"look\": \"\", \"size\": \"big\"}, \"valid\": true, \"variants\": [\"blue\", \"red\"]}",
+   true,
+   "{\"names\": [\"look\", \"size\"], \"selection\": \"\", \"selections\": {\"look\": \"\"}, \"valid\": true, \"variants\": []}"
+  ],
+  "specs": [
+   {
+    "fields": {
+     "specifier": "over"
+    },
+    "path": "/World{look=red}",
+    "type": "variant"
+   },
+   {
+    "fields": {
+     "specifier": "def",
+     "typeName": "Sphere"
+    },
+    "path": "/World{look=blue}Blue",
+    "type": "prim"
+   },
+   {
+    "fields": {
+     "custom": "false",
+     "default": "0.5",
+     "typeName": "float",
+     "variability": "varying"
+    },
+    "path": "/World{look=blue}.shade",
+    "type": "attribute"
+   },
+   {
+    "fields": {
+     "primChildren": "[Blue]",
+     "properties": "[shade]",
+     "specifier": "over"
+    },
+    "path": "/World{look=blue}",
+    "type": "variant"
+   },
+   {
+    "fields": {
+     "variantChildren": "[red, blue]"
+    },
+    "path": "/World{look=}",
+    "type": "variantSet"
+   },
+   {
+    "fields": {},
+    "path": "/World{size=}",
+    "type": "variantSet"
+   },
+   {
+    "fields": {
+     "specifier": "over",
+     "variantSelection": "{look: }",
+     "variantSetChildren": "[look, size]",
+     "variantSetNames": "prepend[look, size]"
     },
     "path": "/World",
     "type": "prim"
