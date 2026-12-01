@@ -1,7 +1,7 @@
 import SceneFormats
 import BinaryParsing
 
-/// Structural inspection of USDC Crate 0.4–0.8 files, without scene composition.
+/// Structural inspection of USDC Crate 0.4–0.9 files, without scene composition.
 /// Layout reference: OpenUSD v26.11, pxr/usd/sdf/crateFile.{h,cpp}.
 /// Decodes the bootstrap, section directory, tokens and strings. Values, paths and specs
 /// remain opaque; successfully inspecting a file does not imply it can be imported as a scene.
@@ -30,7 +30,7 @@ public struct USDCFile: Sendable {
         }
         let versionBytes = try reader.read(8)
         version = Version(major: versionBytes[8], minor: versionBytes[9], patch: versionBytes[10])
-        guard version.major == 0, (4...8).contains(version.minor) else {
+        guard version.major == 0, (4...9).contains(version.minor) else {
             throw .unsupported("USDC version \(version.major).\(version.minor).\(version.patch)")
         }
         let directory = try reader.count64()
