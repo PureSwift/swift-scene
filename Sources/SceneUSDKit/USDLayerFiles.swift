@@ -99,7 +99,7 @@ extension USDLayer {
         try parse(bytes, into: data, source: url.path)
     }
 
-    private static func parse(_ bytes: [UInt8], into data: SdfLayerData, source: String) throws {
+    static func parse(_ bytes: [UInt8], into data: SdfLayerData, source: String) throws {
         if bytes.starts(with: Array("PXR-USDC".utf8)) {
             do { try SdfCrateReader.read(bytes, into: data) } catch let error as USDLayerError { throw error } catch {
                 throw USDLayerError(errorDescription: "Failed to read layer '\(source)': \(error)")
@@ -127,6 +127,27 @@ extension USDLayer {
         } catch {
             throw USDLayerError(errorDescription: "Failed to read layer '\(source)': \(error)")
         }
+    }
+
+    /// The layer at `entry` in the package at `package`, opened as `identifier` (`package.usdz[entry]`) and registered.
+    static func openPackageEntry(package: String, entry: String, identifier: String) throws -> SdfLayerData {
+        let archive: USDZArchive
+        do { archive = try USDZArchive([UInt8](try Data(contentsOf: URL(fileURLWithPath: package)))) } catch {
+            throw USDLayerError(errorDescription: "Failed to find or open layer at '\(identifier)'.")
+        }
+        guard let file = archive[entry] else { throw USDLayerError(errorDescription: "Failed to find or open layer at '\(identifier)'.") }
+        let data = SdfLayerData(identifier: identifier, displayName: URL(fileURLWithPath: entry).lastPathComponent,
+                                isAnonymous: false, filePath: identifier)
+        try parse(Array(file.data), into: data, source: identifier)
+        data.isDirty = false
+        SdfLayerData.register(data)
+        return data
+    }
+
+    /// The path of a package's first file, which is its layer.
+    static func packageFirstEntry(_ package: String) -> String? {
+        guard let bytes = try? Data(contentsOf: URL(fileURLWithPath: package)), let archive = try? USDZArchive([UInt8](bytes)) else { return nil }
+        return archive.entries.first?.path
     }
 
     private static func isPackage(_ path: String) -> Bool { URL(fileURLWithPath: path).pathExtension.lowercased() == "usdz" }
