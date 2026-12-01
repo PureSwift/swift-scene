@@ -7,14 +7,23 @@ repository root:
 
 For each file listed below (by path from the repository root), opened as a stage with payloads loaded and unloaded,
 writes to `stage-reference.json` the stage's settings, every prim `TraverseAll` visits with its specifier, type name,
-flags and children, and the prims `Traverse` visits.
+flags, children, authored metadata and authored properties (each attribute's type, variability, sample times and values at its sample
+times, between them and beyond them; each relationship's targets), and the prims `Traverse` visits. Values are in
+the canonical text `generate-sdf-reference.py`'s `canon` gives.
 """
 from pathlib import Path
 import json
 
-from pxr import Usd, UsdGeom
+from pxr import Sdf, Usd, UsdGeom
 
 root = Path(__file__).resolve().parents[3]
+
+# `canon` and `number`, from the layer reference's script.
+_sdf = Path(__file__).with_name("generate-sdf-reference.py")
+_source = _sdf.read_text()
+_shared = {"__file__": str(_sdf)}
+exec(compile(_source[:_source.index("reference = {path")], str(_sdf), "exec"), _shared)
+canon, number = _shared["canon"], _shared["number"]
 FILES = [
     "Tests/SceneUSDKitTests/Fixtures/stage/root.usda",
     "Tests/SceneUSDKitTests/Fixtures/sdf/layer.usda",
@@ -34,6 +43,38 @@ FLAGS = ["IsDefined", "IsAbstract", "IsActive", "IsLoaded", "IsModel", "IsGroup"
          "HasDefiningSpecifier"]
 
 
+def probe_times(samples):
+    """The sample times, the midpoints between them, and a time before and after them."""
+    if not samples:
+        return []
+    times = set(samples) | {samples[0] - 1, samples[-1] + 1}
+    times |= {(a + b) / 2 for a, b in zip(samples, samples[1:])}
+    return sorted(times)
+
+
+def metadata(obj):
+    """An object's authored metadata, composed."""
+    return {key: canon(value) for key, value in obj.GetAllAuthoredMetadata().items()}
+
+
+def properties(prop):
+    result = {"name": prop.GetName(), "custom": prop.IsCustom(), "metadata": metadata(prop)}
+    if isinstance(prop, Usd.Attribute):
+        samples = prop.GetTimeSamples()
+        result.update({
+            "kind": "attribute",
+            "typeName": str(prop.GetTypeName()),
+            "variability": "uniform" if prop.GetVariability() == Sdf.VariabilityUniform else "varying",
+            "default": canon(prop.Get()),
+            "samples": [number(t) for t in samples],
+            "values": {number(t): canon(prop.Get(t)) for t in probe_times(samples)},
+            "connections": [str(path) for path in prop.GetConnections()],
+        })
+    else:
+        result.update({"kind": "relationship", "targets": [str(path) for path in prop.GetTargets()]})
+    return result
+
+
 def record(path, load):
     stage = Usd.Stage.Open(str(root / path), load=load)
     specifiers = {"Sdf.SpecifierDef": "def", "Sdf.SpecifierOver": "over", "Sdf.SpecifierClass": "class"}
@@ -45,6 +86,8 @@ def record(path, load):
             "typeName": str(prim.GetTypeName()),
             "flags": [name[0].lower() + name[1:] for name in FLAGS if getattr(prim, name)()],
             "children": [child.GetName() for child in prim.GetAllChildren()],
+            "properties": [properties(p) for p in prim.GetAuthoredProperties()],
+            "metadata": metadata(prim),
         })
     default = stage.GetDefaultPrim()
     range_ = (stage.GetStartTimeCode(), stage.GetEndTimeCode()) if stage.HasAuthoredTimeCodeRange() else None
