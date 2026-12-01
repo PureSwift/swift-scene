@@ -1,7 +1,7 @@
 # Plan: USDKit on SceneUSD
 
-Status: Phases 1 (values), 2 (layers) and 3 (reading stages) done; Phase 4 (authoring stages) in progress: everything
-but change notices is done (2026-12-01).
+Status: Phases 1 (values), 2 (layers), 3 (reading stages) and 4 (authoring stages) done; Phase 5 (export) is
+next (2026-12-01).
 
 ## Goal
 
@@ -47,8 +47,8 @@ traverse `descendants`, `definePrim`, `references.add`, `addTransformOperation` 
   prim index per prim, its specs strongest first, each with how its paths and times map to the stage's. The
   ordering rules (LIVRPS, implied inherits, variant selections that settle, layer offsets) are SceneUSD's composer's,
   ported; SceneUSD's composer itself flattens a stage into values and leaves out classes and `over`s, which a USDKit
-  stage keeps. Prims are composed as they're asked for and cached; an edit will drop the cache (later per changed
-  subtree) and post `ObjectsDidChange`.
+  stage keeps. Prims are composed as they're asked for and cached; an edit to one of the stage's layers drops the
+  cache (later per changed subtree), and an authoring call posts `ObjectsDidChange`.
 - **Authoring.** Edits go to the edit target's layer: defining a prim creates `def` specs and `over`s for missing
   ancestors, as OpenUSD does; property edits create the property spec with its type and variability.
 
@@ -95,8 +95,8 @@ traverse `descendants`, `definePrim`, `references.add`, `addTransformOperation` 
    (`generate-stage-reference.py`). Left for later: schema-defined properties and their fallbacks (nothing authors
    them, so `attributes` lists authored ones), instance prototypes, Apple's `USDStage.Object` and the generic
    `MetadataCollection`, and the metadata setters, which are authoring.
-4. **Authoring stages (in progress).** Done: stages compose again after any layer changes (a generation every
-   layer edit bumps); the edit target (the root layer, or a variant in a layer through `VariantSet.withEditTarget`);
+4. **Authoring stages (done).** Stages compose again after edits to their layers (each layer counts its
+   edits); the edit target (the root layer, or a variant in a layer through `VariantSet.withEditTarget`);
    `definePrim` (typeless `def`s for ancestors the stage doesn't define, stopping at a prim that doesn't come out
    valid), `overridePrim` and `removePrim`; `makeAttribute`, `makeRelationship`, values at the default and at times
    (checked against the attribute's type), `clear`, targets and connections (with their specs), and prim metadata
@@ -107,7 +107,12 @@ traverse `descendants`, `definePrim`, `references.add`, `addTransformOperation` 
    operation's and the prim's local transform as `UsdGeomXformOp` and `GetLocalTransformation` compute them, the
    `orient` through `GfRotation`); layer muting; and the up axis and units: 15 scenarios author what OpenUSD 26.11
    authors (`authoring/scenarios.json`, `generate-authoring-reference.py`), and 21 prims' transforms match OpenUSD's
-   in the stage reference. Left: `ObjectsDidChange` notices, and the schema registry (which schemas exist, their
+   in the stage reference. Change notices: each authoring call posts one `ObjectsDidChange` (OpenUSD may send
+   several) with the paths it resynced (new prims, property specs added or removed, composition fields, prims whose
+   composition reads a resynced one) and the paths whose information only changed (values, other metadata, targets,
+   stage metadata), matching OpenUSD's notices for every scenario's calls taken together. A stage composes again
+   only after edits to its own layers (each layer counts its edits). Left for later: notices for edits made
+   directly through `USDLayer` rather than the stage, and the schema registry (which schemas exist, their
    inheritance for `isSchema`, and which an `applyAPISchema` refuses).
 5. **Export.** `save`, `saveSessionLayers`, `exportFlattened` (the composed stage as one layer) and `exportPackage`
    (USDZ).
