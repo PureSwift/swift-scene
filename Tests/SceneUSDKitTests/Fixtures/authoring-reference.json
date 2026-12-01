@@ -1,5 +1,36 @@
 {
  "attributes": {
+  "notices": [
+   [
+    {
+     "changed": [
+      "/World"
+     ],
+     "resynced": [
+      "/World.size"
+     ]
+    }
+   ],
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/World.colors"
+     ]
+    }
+   ],
+   [
+    {
+     "changed": [
+      "/World/a"
+     ],
+     "resynced": [
+      "/World/a.radius"
+     ]
+    }
+   ],
+   []
+  ],
   "results": [
    true,
    true,
@@ -61,6 +92,78 @@
   ]
  },
  "clear": {
+  "notices": [
+   [
+    {
+     "changed": [
+      "/World"
+     ],
+     "resynced": [
+      "/World.spin"
+     ]
+    },
+    {
+     "changed": [
+      "/World.spin"
+     ],
+     "resynced": []
+    }
+   ],
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/World.tint"
+     ]
+    },
+    {
+     "changed": [
+      "/World.tint"
+     ],
+     "resynced": []
+    }
+   ],
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/World.wired"
+     ]
+    }
+   ],
+   [
+    {
+     "changed": [
+      "/World.wired"
+     ],
+     "resynced": []
+    }
+   ],
+   [
+    {
+     "changed": [
+      "/World.wired"
+     ],
+     "resynced": []
+    }
+   ],
+   [
+    {
+     "changed": [
+      "/World.spin"
+     ],
+     "resynced": []
+    }
+   ],
+   [
+    {
+     "changed": [
+      "/World.wired"
+     ],
+     "resynced": []
+    }
+   ]
+  ],
   "results": [
    true,
    true,
@@ -123,6 +226,60 @@
   ]
  },
  "define": {
+  "notices": [
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/A"
+     ]
+    },
+    {
+     "changed": [],
+     "resynced": [
+      "/A/B"
+     ]
+    },
+    {
+     "changed": [],
+     "resynced": [
+      "/A/B/C"
+     ]
+    }
+   ],
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/World"
+     ]
+    }
+   ],
+   [
+    {
+     "changed": [
+      "/Inactive"
+     ],
+     "resynced": [
+      "/Inactive/Below"
+     ]
+    }
+   ],
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/OnlyOver"
+     ]
+    },
+    {
+     "changed": [],
+     "resynced": [
+      "/OnlyOver/Child"
+     ]
+    }
+   ]
+  ],
   "results": [
    true,
    true,
@@ -203,6 +360,73 @@
   ]
  },
  "inherits": {
+  "notices": [
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/World"
+     ]
+    }
+   ],
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/World"
+     ]
+    }
+   ],
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/World"
+     ]
+    }
+   ],
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/World"
+     ]
+    }
+   ],
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/World/a"
+     ]
+    }
+   ],
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/World/c"
+     ]
+    }
+   ],
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/World/c"
+     ]
+    }
+   ],
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/World/a"
+     ]
+    }
+   ],
+   []
+  ],
   "results": [
    true,
    true,
@@ -250,6 +474,90 @@
   ]
  },
  "metadata": {
+  "notices": [
+   [
+    {
+     "changed": [
+      "/World"
+     ],
+     "resynced": []
+    },
+    {
+     "changed": [],
+     "resynced": [
+      "/World"
+     ]
+    }
+   ],
+   [
+    {
+     "changed": [
+      "/World/a"
+     ],
+     "resynced": []
+    },
+    {
+     "changed": [],
+     "resynced": [
+      "/World/a"
+     ]
+    }
+   ],
+   [
+    {
+     "changed": [
+      "/World"
+     ],
+     "resynced": []
+    }
+   ],
+   [
+    {
+     "changed": [
+      "/World/c"
+     ],
+     "resynced": []
+    },
+    {
+     "changed": [
+      "/World/c"
+     ],
+     "resynced": []
+    }
+   ],
+   [
+    {
+     "changed": [
+      "/World"
+     ],
+     "resynced": []
+    }
+   ],
+   [
+    {
+     "changed": [
+      "/World"
+     ],
+     "resynced": []
+    }
+   ],
+   [
+    {
+     "changed": [
+      "/World"
+     ],
+     "resynced": []
+    }
+   ],
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/World/a"
+     ]
+    }
+   ]
+  ],
   "results": [
    true,
    true,
@@ -297,6 +605,27 @@
   ]
  },
  "override": {
+  "notices": [
+   [],
+   [
+    {
+     "changed": [
+      "/World"
+     ],
+     "resynced": [
+      "/World/Missing"
+     ]
+    }
+   ],
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/Fresh"
+     ]
+    }
+   ]
+  ],
   "results": [
    true,
    true,
@@ -343,6 +672,40 @@
   ]
  },
  "payloads": {
+  "notices": [
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/World"
+     ]
+    }
+   ],
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/World"
+     ]
+    }
+   ],
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/World"
+     ]
+    }
+   ],
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/World/a"
+     ]
+    }
+   ]
+  ],
   "results": [
    true,
    true,
@@ -377,6 +740,106 @@
   ]
  },
  "references": {
+  "notices": [
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/World"
+     ]
+    }
+   ],
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/World"
+     ]
+    }
+   ],
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/World"
+     ]
+    }
+   ],
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/World"
+     ]
+    }
+   ],
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/World"
+     ]
+    }
+   ],
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/World"
+     ]
+    }
+   ],
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/World"
+     ]
+    }
+   ],
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/World/a"
+     ]
+    }
+   ],
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/World/a"
+     ]
+    }
+   ],
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/World/a"
+     ]
+    }
+   ],
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/World/a",
+      "/World/c"
+     ]
+    }
+   ],
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/World/a",
+      "/World/c"
+     ]
+    }
+   ]
+  ],
   "results": [
    true,
    true,
@@ -426,6 +889,60 @@
   ]
  },
  "relationships": {
+  "notices": [
+   [
+    {
+     "changed": [
+      "/World"
+     ],
+     "resynced": [
+      "/World.look"
+     ]
+    }
+   ],
+   [
+    {
+     "changed": [
+      "/World.look"
+     ],
+     "resynced": []
+    }
+   ],
+   [
+    {
+     "changed": [
+      "/World/a"
+     ],
+     "resynced": [
+      "/World/a.plain"
+     ]
+    }
+   ],
+   [
+    {
+     "changed": [
+      "/World/a.plain"
+     ],
+     "resynced": []
+    }
+   ],
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/World.input"
+     ]
+    }
+   ],
+   [
+    {
+     "changed": [
+      "/World.input"
+     ],
+     "resynced": []
+    }
+   ]
+  ],
   "results": [
    true,
    true,
@@ -510,6 +1027,50 @@
   ]
  },
  "remove": {
+  "notices": [
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/Gone"
+     ]
+    },
+    {
+     "changed": [],
+     "resynced": [
+      "/Gone/Child"
+     ]
+    }
+   ],
+   [
+    {
+     "changed": [
+      "/World"
+     ],
+     "resynced": [
+      "/World/Extra"
+     ]
+    }
+   ],
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/Gone"
+     ]
+    }
+   ],
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/World/Extra"
+     ]
+    }
+   ],
+   [],
+   []
+  ],
   "results": [
    true,
    true,
@@ -536,6 +1097,69 @@
   ]
  },
  "schemas": {
+  "notices": [
+   [
+    {
+     "changed": [
+      "/World"
+     ],
+     "resynced": []
+    },
+    {
+     "changed": [],
+     "resynced": [
+      "/World"
+     ]
+    }
+   ],
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/World"
+     ]
+    }
+   ],
+   [],
+   [
+    {
+     "changed": [
+      "/World/a"
+     ],
+     "resynced": []
+    },
+    {
+     "changed": [],
+     "resynced": [
+      "/World/a"
+     ]
+    }
+   ],
+   [],
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/World"
+     ]
+    }
+   ],
+   [
+    {
+     "changed": [
+      "/World/c"
+     ],
+     "resynced": []
+    },
+    {
+     "changed": [],
+     "resynced": [
+      "/World/c"
+     ]
+    }
+   ],
+   []
+  ],
   "results": [
    true,
    true,
@@ -582,6 +1206,51 @@
   ]
  },
  "stage": {
+  "notices": [
+   [
+    {
+     "changed": [
+      "/"
+     ],
+     "resynced": []
+    }
+   ],
+   [
+    {
+     "changed": [
+      "/"
+     ],
+     "resynced": []
+    }
+   ],
+   [],
+   [
+    {
+     "changed": [
+      "/"
+     ],
+     "resynced": [
+      "/Inactive",
+      "/OnlyOver",
+      "/World"
+     ]
+    }
+   ],
+   [],
+   [
+    {
+     "changed": [
+      "/"
+     ],
+     "resynced": [
+      "/Inactive",
+      "/OnlyOver",
+      "/World"
+     ]
+    }
+   ],
+   []
+  ],
   "results": [
    true,
    true,
@@ -603,6 +1272,148 @@
   ]
  },
  "transforms": {
+  "notices": [
+   [
+    {
+     "changed": [
+      "/World"
+     ],
+     "resynced": [
+      "/World.xformOp:translate"
+     ]
+    },
+    {
+     "changed": [],
+     "resynced": [
+      "/World.xformOpOrder"
+     ]
+    },
+    {
+     "changed": [
+      "/World.xformOpOrder"
+     ],
+     "resynced": []
+    }
+   ],
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/World.xformOp:rotateXYZ"
+     ]
+    },
+    {
+     "changed": [
+      "/World.xformOpOrder"
+     ],
+     "resynced": []
+    }
+   ],
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/World.xformOp:scale"
+     ]
+    },
+    {
+     "changed": [
+      "/World.xformOpOrder"
+     ],
+     "resynced": []
+    }
+   ],
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/World.xformOp:orient"
+     ]
+    },
+    {
+     "changed": [
+      "/World.xformOpOrder"
+     ],
+     "resynced": []
+    }
+   ],
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/World.xformOp:transform"
+     ]
+    },
+    {
+     "changed": [
+      "/World.xformOpOrder"
+     ],
+     "resynced": []
+    }
+   ],
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/World.xformOp:rotateY"
+     ]
+    },
+    {
+     "changed": [
+      "/World.xformOpOrder"
+     ],
+     "resynced": []
+    }
+   ],
+   [
+    {
+     "changed": [
+      "/World.xformOp:translate"
+     ],
+     "resynced": []
+    }
+   ],
+   [
+    {
+     "changed": [
+      "/World.xformOp:rotateXYZ"
+     ],
+     "resynced": []
+    }
+   ],
+   [],
+   [
+    {
+     "changed": [
+      "/World/a"
+     ],
+     "resynced": [
+      "/World/a.xformOp:translateX"
+     ]
+    },
+    {
+     "changed": [],
+     "resynced": [
+      "/World/a.xformOpOrder"
+     ]
+    },
+    {
+     "changed": [
+      "/World/a.xformOpOrder"
+     ],
+     "resynced": []
+    }
+   ],
+   [
+    {
+     "changed": [
+      "/World/a.xformOpOrder"
+     ],
+     "resynced": []
+    }
+   ],
+   []
+  ],
   "results": [
    true,
    true,
@@ -730,6 +1541,90 @@
   ]
  },
  "values": {
+  "notices": [
+   [
+    {
+     "changed": [
+      "/World"
+     ],
+     "resynced": [
+      "/World.size"
+     ]
+    }
+   ],
+   [
+    {
+     "changed": [
+      "/World.size"
+     ],
+     "resynced": []
+    }
+   ],
+   [
+    {
+     "changed": [
+      "/World.size"
+     ],
+     "resynced": []
+    }
+   ],
+   [
+    {
+     "changed": [
+      "/World.size"
+     ],
+     "resynced": []
+    }
+   ],
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/World.spin"
+     ]
+    },
+    {
+     "changed": [
+      "/World.spin"
+     ],
+     "resynced": []
+    }
+   ],
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/World.tint"
+     ]
+    },
+    {
+     "changed": [
+      "/World.tint"
+     ],
+     "resynced": []
+    }
+   ],
+   [],
+   [
+    {
+     "changed": [
+      "/World/a"
+     ],
+     "resynced": [
+      "/World/a.points"
+     ]
+    }
+   ],
+   [
+    {
+     "changed": [
+      "/World/a.points"
+     ],
+     "resynced": []
+    }
+   ],
+   []
+  ],
   "results": [
    true,
    true,
@@ -811,6 +1706,114 @@
   ]
  },
  "variants": {
+  "notices": [
+   [
+    {
+     "changed": [
+      "/World"
+     ],
+     "resynced": []
+    },
+    {
+     "changed": [],
+     "resynced": [
+      "/World"
+     ]
+    },
+    {
+     "changed": [],
+     "resynced": [
+      "/World"
+     ]
+    }
+   ],
+   [
+    {
+     "changed": [
+      "/World"
+     ],
+     "resynced": []
+    }
+   ],
+   [
+    {
+     "changed": [
+      "/World"
+     ],
+     "resynced": []
+    }
+   ],
+   [
+    {
+     "changed": [
+      "/World"
+     ],
+     "resynced": []
+    },
+    {
+     "changed": [],
+     "resynced": [
+      "/World"
+     ]
+    }
+   ],
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/World"
+     ]
+    }
+   ],
+   [],
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/World/Blue"
+     ]
+    },
+    {
+     "changed": [],
+     "resynced": [
+      "/World.shade"
+     ]
+    },
+    {
+     "changed": [
+      "/World.shade"
+     ],
+     "resynced": []
+    }
+   ],
+   [],
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/World"
+     ]
+    }
+   ],
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/World"
+     ]
+    }
+   ],
+   [],
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/World"
+     ]
+    }
+   ],
+   []
+  ],
   "results": [
    true,
    true,
