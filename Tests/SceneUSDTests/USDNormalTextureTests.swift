@@ -99,7 +99,7 @@ import SceneUSD
         ] {
             let text = String(decoding: layer.data, as: UTF8.self).replacingOccurrences(of: old, with: new)
             let bytes = try USDZArchive(entries: [.init(path: "scene.usda", data: Array(text.utf8))] + archive.entries.dropFirst()).encoded()
-            #expect(throws: SceneFormatError.self) { try USDSceneDecoder().decodeScene(bytes) }
+            #expect(throws: SceneFormatError.self) { try USDSceneDecoder(strict: true).decodeScene(bytes) }
             _ = try USDSceneDecoder(geometryOnly: true).decodeScene(bytes)
         }
     }
