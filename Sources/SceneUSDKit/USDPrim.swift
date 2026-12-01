@@ -141,11 +141,16 @@ public struct USDPrim: Sendable, CustomStringConvertible {
 
     // MARK: Properties
 
-    public var attributes: [Attribute] { [] }
-    public var authoredAttributes: [Attribute] { [] }
-    public var properties: [Property] { [] }
-    public var authoredProperties: [Property] { [] }
-    public var propertyNames: [USDToken] { [] }
+    /// The attributes its specs author; schema-defined attributes nothing authors aren't included yet.
+    public var attributes: [Attribute] { authoredAttributes }
+    public var authoredAttributes: [Attribute] {
+        authoredProperties.filter { $0.isAttribute }.map { Attribute(stage: stage, path: $0.path) }
+    }
+    public var properties: [Property] { authoredProperties }
+    /// The properties its specs author, in dictionary order.
+    public var authoredProperties: [Property] { propertyNames.map { property(named: $0) } }
+    public var propertyNames: [USDToken] { entry.map { $0.propertyNames.map { USDToken($0) } } ?? [] }
+    public func hasAttribute(named name: USDToken) -> Bool { attribute(named: name).isValid }
 
     public func attribute(named name: USDToken) -> Attribute { Attribute(stage: stage, path: path.appending(property: name)) }
     public func property(named name: USDToken) -> Property { Property(stage: stage, path: path.appending(property: name)) }
@@ -166,39 +171,61 @@ public struct USDPrim: Sendable, CustomStringConvertible {
 
     /// A named attribute's value at the default time. Stub: reads nil and ignores writes.
     public subscript<T: Attribute.Value>(attributeName: USDToken, as type: T.Type) -> T? {
-        get { nil }
+        get { attribute(named: attributeName).value(at: .default) }
         nonmutating set {}
     }
 
     // MARK: Metadata
 
+    /// The metadata its specs author, composed; `specifier` as the prim resolves it.
+    internal var authoredMetadata: [String: USDValue] {
+        guard let entry, path.kind == .prim else { return [:] }
+        var result = UsdMetadata.all(entry.index.nodes)
+        if result["specifier"] != nil { result["specifier"] = USDValue(entry.flags.specifier) }
+        return result
+    }
+
+    /// Setting metadata is authoring, which isn't done yet: setters have no effect.
     public var displayName: String {
-        get { "" }
+        get { metadata("displayName")?.value(as: String.self) ?? "" }
         set {}
     }
     public var documentation: String {
-        get { "" }
+        get { metadata("documentation")?.value(as: String.self) ?? "" }
         set {}
     }
     public var isHidden: Bool {
-        get { false }
+        get { metadata("hidden")?.value(as: Bool.self) ?? false }
         set {}
     }
     public var customData: [String: USDValue] {
-        get { [:] }
+        get { metadata("customData")?.dictionaryValue ?? [:] }
         set {}
     }
     public var assetInfo: [String: USDValue] {
-        get { [:] }
+        get { metadata("assetInfo")?.dictionaryValue ?? [:] }
         set {}
     }
-    public func customDataByKey(_ key: String) -> USDValue? { nil }
-    public func assetInfoByKey(_ key: String) -> USDValue? { nil }
-    public func metadata(_ key: USDToken) -> USDValue? { nil }
+    /// An entry of `customData`, by a `:`-separated path into nested dictionaries.
+    public func customDataByKey(_ key: String) -> USDValue? { Self.entry(customData, key) }
+    public func assetInfoByKey(_ key: String) -> USDValue? { Self.entry(assetInfo, key) }
+    public func metadata(_ key: USDToken) -> USDValue? { authoredMetadata[key.string] }
     public func setMetadata(_ key: USDToken, value: USDValue) {}
-    public func hasMetadata(_ key: USDToken) -> Bool { false }
-    public func hasAuthoredMetadata(_ key: USDToken) -> Bool { false }
+    public func hasMetadata(_ key: USDToken) -> Bool { metadata(key) != nil }
+    public func hasAuthoredMetadata(_ key: USDToken) -> Bool { metadata(key) != nil }
     public func clearMetadata(_ key: USDToken) {}
+
+    private static func entry(_ dictionary: [String: USDValue], _ keyPath: String) -> USDValue? {
+        var current = dictionary
+        let keys = keyPath.split(separator: ":").map(String.init)
+        for (index, key) in keys.enumerated() {
+            guard let value = current[key] else { return nil }
+            if index == keys.count - 1 { return value }
+            guard let inner = value.dictionaryValue else { return nil }
+            current = inner
+        }
+        return nil
+    }
 
     // MARK: Schemas
 
@@ -355,13 +382,28 @@ public struct USDPrim: Sendable, CustomStringConvertible {
     public struct Property: Sendable {
         public let stage: USDStage
         public let path: USDLayer.Path
-        public var isValid: Bool { false }
+        public var isValid: Bool { !nodes.isEmpty }
         public var name: USDToken { USDToken(path.text.split(separator: ".").last.map(String.init) ?? "") }
         public var primPath: USDLayer.Path { path.primPath }
         public var prim: USDPrim { USDPrim(stage: stage, path: path.primPath) }
 
         /// Whether a property's value can change over time.
         public enum Variability: Sendable, Hashable { case varying, uniform }
+
+        /// The property's specs, strongest first; none when it or its prim doesn't exist.
+        internal var nodes: [UsdNode] {
+            guard path.kind == .property, let entry = prim.entry else { return [] }
+            return entry.propertyNodes(name.string)
+        }
+
+        internal var isAttribute: Bool { nodes.first?.spec?.type == .attribute }
+        internal var isRelationship: Bool { nodes.first?.spec?.type == .relationship }
+
+        /// The metadata its specs author, composed.
+        internal var authoredMetadata: [String: USDValue] { UsdMetadata.all(nodes) }
+
+        /// Whether the strongest opinion declares it custom rather than part of a schema.
+        public var isCustom: Bool { nodes.lazy.compactMap { $0.field("custom")?.value(as: Bool.self) }.first ?? false }
     }
 
     /// A property that stores a typed, possibly animated value.
@@ -369,21 +411,47 @@ public struct USDPrim: Sendable, CustomStringConvertible {
         public let stage: USDStage
         public let path: USDLayer.Path
 
-        public var isValid: Bool { false }
+        private var property: Property { Property(stage: stage, path: path) }
+        internal var nodes: [UsdNode] { property.isAttribute ? property.nodes : [] }
+
+        public var isValid: Bool { !nodes.isEmpty }
         public var name: USDToken { USDToken(path.text.split(separator: ".").last.map(String.init) ?? "") }
         public var primPath: USDLayer.Path { path.primPath }
         public var prim: USDPrim { USDPrim(stage: stage, path: path.primPath) }
-        public var connections: [USDLayer.Path] { [] }
-        public var roleName: USDToken { typeName.role }
-        public var timeSamples: [USDStage.TimeCode] { [] }
-        public var typeName: ValueType { .invalid }
-        public var variability: Property.Variability { .varying }
+        public var isCustom: Bool { property.isCustom }
 
-        /// The attribute's value at a time, or nil if unauthored. Stub: always nil.
-        public func value<T>(at time: USDStage.TimeCode) -> T? { nil }
-        /// Sets the attribute's value at a time. Stub: returns false.
-        public func setValue<T>(_ value: T, at time: USDStage.TimeCode) -> Bool { false }
-        /// Clears the authored value. Stub: returns false.
+        /// The paths its connections name, composed across its specs and in the stage's namespace.
+        public var connections: [USDLayer.Path] { UsdValueResolution.paths(nodes, "connectionPaths") }
+        public var roleName: USDToken { typeName.role }
+
+        /// The times of its samples, in the stage's time.
+        public var timeSamples: [USDStage.TimeCode] {
+            UsdValueResolution.sampleTimes(nodes, clips: stage.data.clipSamples(path)).map { USDStage.TimeCode($0) }
+        }
+
+        public var typeName: ValueType {
+            guard let name = nodes.lazy.compactMap({ $0.field("typeName")?.value(as: USDToken.self) }).first else { return .invalid }
+            return ValueType.type(named: name)
+        }
+
+        public var variability: Property.Variability {
+            nodes.lazy.compactMap { $0.field("variability")?.value(as: Property.Variability.self) }.first ?? .varying
+        }
+
+        /// The value at a time, as the stage resolves it, or nil when nothing is authored (or it's blocked).
+        internal func resolvedValue(at time: USDStage.TimeCode) -> USDValue? {
+            guard let numeric = time.value else { return UsdValueResolution.value(nodes, at: nil) }
+            return UsdValueResolution.value(nodes, at: numeric, clips: stage.data.clipSamples(path))
+        }
+
+        /// The attribute's value at a time, or nil if it has none or holds another type.
+        public func value<T: Value>(at time: USDStage.TimeCode = .default) -> T? {
+            resolvedValue(at: time)?.stored.flatMap(T._attributeLoad)
+        }
+
+        /// Sets the attribute's value at a time. Authoring isn't done yet: returns false.
+        public func setValue<T: Value>(_ value: T, at time: USDStage.TimeCode = .default) -> Bool { false }
+        /// Clears the authored value. Authoring isn't done yet: returns false.
         public func clear() -> Bool { false }
     }
 
@@ -391,11 +459,16 @@ public struct USDPrim: Sendable, CustomStringConvertible {
     public struct Relationship: Sendable {
         public let stage: USDStage
         public let path: USDLayer.Path
-        public var isValid: Bool { false }
+        private var property: Property { Property(stage: stage, path: path) }
+        internal var nodes: [UsdNode] { property.isRelationship ? property.nodes : [] }
+
+        public var isValid: Bool { !nodes.isEmpty }
         public var name: USDToken { USDToken(path.text.split(separator: ".").last.map(String.init) ?? "") }
         public var primPath: USDLayer.Path { path.primPath }
         public var prim: USDPrim { USDPrim(stage: stage, path: path.primPath) }
-        public var targets: [USDLayer.Path] { [] }
+        public var isCustom: Bool { property.isCustom }
+        /// The paths it targets, composed across its specs and in the stage's namespace.
+        public var targets: [USDLayer.Path] { UsdValueResolution.paths(nodes, "targetPaths") }
     }
 }
 
