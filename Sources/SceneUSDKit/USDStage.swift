@@ -72,8 +72,8 @@ public struct USDStage: Sendable {
 
     // MARK: Layers and editing
 
-    /// The stage's root layer. Stub: an unloaded layer with an empty identifier.
-    public var rootLayer: USDLayer { USDLayer(identifier: "") }
+    /// The stage's root layer. Stub: a new anonymous layer.
+    public var rootLayer: USDLayer { USDLayer(data: SdfLayerData.anonymous(displayName: "")) }
     public var sessionLayer: USDLayer? { nil }
 
     /// Where authoring operations on the stage write. Stub: assigning has no effect.
@@ -83,7 +83,7 @@ public struct USDStage: Sendable {
     }
 
     /// The destination for authoring operations on the stage.
-    public struct EditTarget: Sendable {
+    public struct EditTarget: @unchecked Sendable {
         public let layer: USDLayer?
     }
 
