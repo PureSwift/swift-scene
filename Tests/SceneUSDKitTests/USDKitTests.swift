@@ -99,10 +99,10 @@ import SceneUSDKit
 
     // MARK: Everything else is a stub
 
-    @Test func openingAndAuthoringThrowUnimplemented() {
+    @Test func openingAndAuthoringThrowUnimplemented() throws {
         let url = URL(fileURLWithPath: "/tmp/none.usda")
-        #expect(throws: USDKitError.unimplemented("USDStage.open(_:loadingPayloads:)")) { try USDStage.open(url) }
-        #expect(throws: USDKitError.self) { try USDStage(string: "#usda 1.0") }
+        #expect(throws: USDLayerError.self) { try USDStage.open(url) }
+        #expect(try USDStage(string: "#usda 1.0\ndef \"A\"\n{\n}\n").prim(at: "/A").isValid)
         #expect(throws: USDLayerError.self) { try USDLayer.open("/tmp/none.usda") }
         let stage = USDStage(displayName: "Memory")
         #expect(throws: USDKitError.self) { try stage.save() }
