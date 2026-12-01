@@ -35,7 +35,7 @@ side by side. Codecs read files into scenes, physics moves `EntityStore` transfo
 | `SceneUSD` | Pure-Swift USDA and USDC (Crate) reading and writing, USDZ I/O, and composition of sublayers, inherits, variants, references, payloads and specializes, with instancing, layer offsets and value clips; scene import with time-sampled animation, UsdSkel skinning, every UsdLux light type and display colors; static triangle export |
 | `SceneModel` | *(in progress)* A Swift-first Model I/O: assets, meshes, materials, textures and animation with Model I/O's conventions, the engine under Perry's Model I/O provider. So far: its error type and the Model I/O reference data it will be tested against. Like everything it links, it imports FoundationEssentials at most; see [the plan](Docs/ModelIOPlan.md) |
 | `SceneModelGraph` | *(in progress)* Conversions between SceneModel assets and SceneGraph scenes |
-| `SceneUSDKit` | Apple's USDKit API (`USDLayer`, `USDStage`, `USDPrim`, `USDToken`, `USDValue`) on SceneUSD, checked against Apple's framework; values and layers work (layers read USDA and Crate and write USDA), stages are in progress |
+| `SceneUSDKit` | Apple's USDKit API (`USDLayer`, `USDStage`, `USDPrim`, `USDToken`, `USDValue`) on SceneUSD, checked against Apple's framework; values and layers work (layers read and write USDA and Crate), stages are in progress |
 | `USDKit` | `SceneUSDKit`, re-exported, on platforms without Apple's USDKit; empty on Apple platforms, where `import USDKit` is Apple's framework |
 | `ScenePhysics` | `PhysicsWorld`, `PhysicsBody`, `PhysicsShape` (spheres, capsules, boxes, convex hulls, triangle meshes) and joints (hinge, slider, ball and socket, distance, weld) over [Box3D](https://github.com/erincatto/box3d); `PhysicsBodyComponent` keeps `EntityStore` transforms in step, and `Scene.physicsWorld` and `Node.makePhysicsBody` give SceneGraph SceneKit's physics; on Linux and macOS |
 | `SceneSDL` | `SDLRenderBackend`: an SDL3 window with an OpenGL 3.3 Core / ES 3.0 context, and `OpenGLRenderer`, which draws `SceneCore` frames in any current GL context |
@@ -407,7 +407,7 @@ OpenUSD 26.11 opens, that the scene draws the gprims OpenUSD draws, with the sam
 materials. Only one is expected to fail: a projective matrix. `USDHardeningTests` checks the same against a fixture
 of its own, `hardening/`. Viewer cameras and lights remain outside the USD unit/axis transform.
 Standalone USD image dependencies are watched for changes; USDZ watches its package. Layers composed from files are tracked as dependencies too.
-`USDCFile` provides pure-Swift structural inspection of Crate versions 0.4–0.8:
+`USDCFile` provides pure-Swift structural inspection of Crate versions 0.4–0.9 (0.9 adds time codes):
 bootstrap/version checks, bounded section-directory reads, LZ4 token decoding and
 string-table resolution. Token decompression defaults to a 64 MiB limit. The reader
 uses Apple’s `swift-binary-parsing` (`ParserSpan` and checked little-endian integer
@@ -458,7 +458,8 @@ beside Apple's framework too. On platforms without Apple's framework, the `USDKi
 - **Layers (in progress):** anonymous and registered layers, specs and their fields as `SdfData` keeps them, every
   spec handle, time samples, traversal, list operations and `USDLayer.Path`. Layers open, reload and import from
   USDA and Crate, read into the same specs and fields OpenUSD reads (`Fixtures/generate-sdf-reference.py` records
-  OpenUSD's), and save and export as USDA; writing Crate and USDZ, and reading USDZ layers, throw `unimplemented`.
+  OpenUSD's), and save and export as USDA or Crate (`.usdc`, and `.usd` unless the layer was read from USDA), which
+  OpenUSD reads back the same; USDZ layers throw `unimplemented`.
 - **Still a stub:** stages and prims. Anything that would open, parse, compose, author, save or export
   throws `USDKitError.unimplemented`; handles and queries that can't throw return invalid handles and empty
   collections, as USDKit does for a missing object.
