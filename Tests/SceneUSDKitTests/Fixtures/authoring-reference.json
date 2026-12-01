@@ -1,0 +1,489 @@
+{
+ "attributes": {
+  "results": [
+   true,
+   true,
+   true,
+   false
+  ],
+  "specs": [
+   {
+    "fields": {
+     "custom": "false",
+     "typeName": "float",
+     "variability": "varying"
+    },
+    "path": "/World.size",
+    "type": "attribute"
+   },
+   {
+    "fields": {
+     "custom": "true",
+     "typeName": "color3f[]",
+     "variability": "uniform"
+    },
+    "path": "/World.colors",
+    "type": "attribute"
+   },
+   {
+    "fields": {
+     "custom": "true",
+     "typeName": "double",
+     "variability": "varying"
+    },
+    "path": "/World/a.radius",
+    "type": "attribute"
+   },
+   {
+    "fields": {
+     "properties": "[radius]",
+     "specifier": "over"
+    },
+    "path": "/World/a",
+    "type": "prim"
+   },
+   {
+    "fields": {
+     "primChildren": "[a]",
+     "properties": "[size, colors]",
+     "specifier": "over"
+    },
+    "path": "/World",
+    "type": "prim"
+   },
+   {
+    "fields": {
+     "primChildren": "[World]"
+    },
+    "path": "/",
+    "type": "pseudoRoot"
+   }
+  ]
+ },
+ "clear": {
+  "results": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "specs": [
+   {
+    "fields": {
+     "custom": "false",
+     "typeName": "double",
+     "variability": "varying"
+    },
+    "path": "/World.spin",
+    "type": "attribute"
+   },
+   {
+    "fields": {
+     "custom": "false",
+     "default": "(0.0, 1.0, 0.0)",
+     "typeName": "color3f",
+     "variability": "varying"
+    },
+    "path": "/World.tint",
+    "type": "attribute"
+   },
+   {
+    "fields": {},
+    "path": "/World.wired[/World/a.out]",
+    "type": "connection"
+   },
+   {
+    "fields": {
+     "connectionPaths": "explicit[</World/a.out>]",
+     "custom": "true",
+     "typeName": "float",
+     "variability": "varying"
+    },
+    "path": "/World.wired",
+    "type": "attribute"
+   },
+   {
+    "fields": {
+     "properties": "[spin, tint, wired]",
+     "specifier": "over"
+    },
+    "path": "/World",
+    "type": "prim"
+   },
+   {
+    "fields": {
+     "primChildren": "[World]"
+    },
+    "path": "/",
+    "type": "pseudoRoot"
+   }
+  ]
+ },
+ "define": {
+  "results": [
+   true,
+   true,
+   false,
+   true
+  ],
+  "specs": [
+   {
+    "fields": {
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    "path": "/A/B/C",
+    "type": "prim"
+   },
+   {
+    "fields": {
+     "primChildren": "[C]",
+     "specifier": "def"
+    },
+    "path": "/A/B",
+    "type": "prim"
+   },
+   {
+    "fields": {
+     "primChildren": "[B]",
+     "specifier": "def"
+    },
+    "path": "/A",
+    "type": "prim"
+   },
+   {
+    "fields": {
+     "specifier": "def",
+     "typeName": "Scope"
+    },
+    "path": "/World",
+    "type": "prim"
+   },
+   {
+    "fields": {
+     "specifier": "def"
+    },
+    "path": "/Inactive/Below",
+    "type": "prim"
+   },
+   {
+    "fields": {
+     "primChildren": "[Below]",
+     "specifier": "over"
+    },
+    "path": "/Inactive",
+    "type": "prim"
+   },
+   {
+    "fields": {
+     "specifier": "def",
+     "typeName": "Cube"
+    },
+    "path": "/OnlyOver/Child",
+    "type": "prim"
+   },
+   {
+    "fields": {
+     "primChildren": "[Child]",
+     "specifier": "def"
+    },
+    "path": "/OnlyOver",
+    "type": "prim"
+   },
+   {
+    "fields": {
+     "primChildren": "[A, World, Inactive, OnlyOver]"
+    },
+    "path": "/",
+    "type": "pseudoRoot"
+   }
+  ]
+ },
+ "metadata": {
+  "results": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "specs": [
+   {
+    "fields": {
+     "specifier": "over"
+    },
+    "path": "/World/a",
+    "type": "prim"
+   },
+   {
+    "fields": {
+     "hidden": "true",
+     "specifier": "over"
+    },
+    "path": "/World/c",
+    "type": "prim"
+   },
+   {
+    "fields": {
+     "customData": "{a: {b: 5, c: x}, top: 1.5}",
+     "documentation": "The world.",
+     "kind": "assembly",
+     "primChildren": "[a, c]",
+     "specifier": "over"
+    },
+    "path": "/World",
+    "type": "prim"
+   },
+   {
+    "fields": {
+     "primChildren": "[World]"
+    },
+    "path": "/",
+    "type": "pseudoRoot"
+   }
+  ]
+ },
+ "override": {
+  "results": [
+   true,
+   true,
+   true
+  ],
+  "specs": [
+   {
+    "fields": {
+     "specifier": "over"
+    },
+    "path": "/World/Missing/Over",
+    "type": "prim"
+   },
+   {
+    "fields": {
+     "primChildren": "[Over]",
+     "specifier": "over"
+    },
+    "path": "/World/Missing",
+    "type": "prim"
+   },
+   {
+    "fields": {
+     "primChildren": "[Missing]",
+     "specifier": "over"
+    },
+    "path": "/World",
+    "type": "prim"
+   },
+   {
+    "fields": {
+     "specifier": "over"
+    },
+    "path": "/Fresh",
+    "type": "prim"
+   },
+   {
+    "fields": {
+     "primChildren": "[World, Fresh]"
+    },
+    "path": "/",
+    "type": "pseudoRoot"
+   }
+  ]
+ },
+ "relationships": {
+  "results": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "specs": [
+   {
+    "fields": {
+     "custom": "false",
+     "targetPaths": "explicit[]",
+     "variability": "uniform"
+    },
+    "path": "/World/a.plain",
+    "type": "relationship"
+   },
+   {
+    "fields": {
+     "properties": "[plain]",
+     "specifier": "over"
+    },
+    "path": "/World/a",
+    "type": "prim"
+   },
+   {
+    "fields": {},
+    "path": "/World.look[/World/a]",
+    "type": "relationshipTarget"
+   },
+   {
+    "fields": {},
+    "path": "/World.look[/World/c]",
+    "type": "relationshipTarget"
+   },
+   {
+    "fields": {
+     "custom": "true",
+     "targetPaths": "explicit[</World/a>, </World/c>]",
+     "variability": "uniform"
+    },
+    "path": "/World.look",
+    "type": "relationship"
+   },
+   {
+    "fields": {},
+    "path": "/World.input[/World.tint]",
+    "type": "connection"
+   },
+   {
+    "fields": {},
+    "path": "/World.input[/World/a.output]",
+    "type": "connection"
+   },
+   {
+    "fields": {
+     "connectionPaths": "explicit[</World/a.output>, </World.tint>]",
+     "custom": "false",
+     "typeName": "float",
+     "variability": "varying"
+    },
+    "path": "/World.input",
+    "type": "attribute"
+   },
+   {
+    "fields": {
+     "primChildren": "[a]",
+     "properties": "[look, input]",
+     "specifier": "over"
+    },
+    "path": "/World",
+    "type": "prim"
+   },
+   {
+    "fields": {
+     "primChildren": "[World]"
+    },
+    "path": "/",
+    "type": "pseudoRoot"
+   }
+  ]
+ },
+ "remove": {
+  "results": [
+   true,
+   true,
+   true,
+   true,
+   false,
+   false
+  ],
+  "specs": [
+   {
+    "fields": {
+     "specifier": "over"
+    },
+    "path": "/World",
+    "type": "prim"
+   },
+   {
+    "fields": {
+     "primChildren": "[World]"
+    },
+    "path": "/",
+    "type": "pseudoRoot"
+   }
+  ]
+ },
+ "values": {
+  "results": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   false,
+   true,
+   true,
+   false
+  ],
+  "specs": [
+   {
+    "fields": {
+     "custom": "false",
+     "default": "2.5",
+     "timeSamples": "{0.0: 6.0, 10.0: 4.0}",
+     "typeName": "float",
+     "variability": "varying"
+    },
+    "path": "/World.size",
+    "type": "attribute"
+   },
+   {
+    "fields": {
+     "custom": "false",
+     "timeSamples": "{5.0: 45.0}",
+     "typeName": "double",
+     "variability": "varying"
+    },
+    "path": "/World.spin",
+    "type": "attribute"
+   },
+   {
+    "fields": {
+     "custom": "false",
+     "default": "(0.0, 1.0, 0.0)",
+     "typeName": "color3f",
+     "variability": "varying"
+    },
+    "path": "/World.tint",
+    "type": "attribute"
+   },
+   {
+    "fields": {
+     "custom": "false",
+     "default": "[(0.0, 0.0, 0.0), (1.0, 2.0, 3.0)]",
+     "typeName": "point3f[]",
+     "variability": "varying"
+    },
+    "path": "/World/a.points",
+    "type": "attribute"
+   },
+   {
+    "fields": {
+     "properties": "[points]",
+     "specifier": "over"
+    },
+    "path": "/World/a",
+    "type": "prim"
+   },
+   {
+    "fields": {
+     "primChildren": "[a]",
+     "properties": "[size, spin, tint]",
+     "specifier": "over"
+    },
+    "path": "/World",
+    "type": "prim"
+   },
+   {
+    "fields": {
+     "primChildren": "[World]"
+    },
+    "path": "/",
+    "type": "pseudoRoot"
+   }
+  ]
+ }
+}
