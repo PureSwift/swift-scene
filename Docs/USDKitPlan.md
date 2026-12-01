@@ -1,6 +1,6 @@
 # Plan: USDKit on SceneUSD
 
-Status: Phase 1 (values) done; Phase 2 (layers) in progress: the in-memory layer, specs and paths, reading and writing USDA and Crate layers are done; USDZ layers are not (2026-12-01).
+Status: Phase 1 (values) and Phase 2 (layers) done; Phase 3 (reading stages) is next (2026-12-01).
 
 ## Goal
 
@@ -66,7 +66,7 @@ traverse `descendants`, `definePrim`, `references.add`, `addTransformOperation` 
    asset paths, time codes and offsets, path expressions, and `Attribute.ValueType`, matching 939 observations of
    Apple's. Left for Phase 2: `USDValue`s holding arrays (from layer fields), the `Spatial` and `simd` matrix
    conversions, and the `Permission`, `Specifier`, `Variability` and `ListOperation` values.
-2. **Layers (in progress).** Done, in memory, matching Apple's observations: anonymous layers and the registry,
+2. **Layers (done).** In memory, matching Apple's observations: anonymous layers and the registry,
    `SdfData`-style specs with their fields (children lists, specifiers, variability and list operations with the
    C++ type names Apple reports), every spec handle (`USDLayer.Spec`, prim, pseudo-root, property, attribute,
    relationship, variant set and variant), time samples, post-order traversal, `ListOperation`, and `USDLayer.Path`
@@ -76,7 +76,8 @@ traverse `descendants`, `definePrim`, `references.add`, `addTransformOperation` 
    `save`, `reload`, `export` and `importContents`: 23 layers read into the specs and fields OpenUSD 26.11 reads
    (`generate-sdf-reference.py`), read back the same once written as USDA or Crate, and OpenUSD reads the Crate
    SceneUSDKit writes as SceneUSDKit does. On macOS 27.0.1 Apple's USDKit can't parse USDA with typed values, so
-   OpenUSD's Python API is the reference for reading. Left: reading and writing layers in USDZ packages.
+   OpenUSD's Python API is the reference for reading. A USDZ package reads as its first file's layer; as in OpenUSD,
+   creating, saving or exporting a layer as `.usdz` is refused, and Phase 5's `exportPackage` writes packages.
 3. **Reading stages.** Open from a URL, file path, string, data or layers; prims, traversal with predicates,
    properties, attributes (values at time codes, interpolated as USD does), relationships and connections, metadata
    collections, default prim, up axis, units and time range.
