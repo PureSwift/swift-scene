@@ -95,15 +95,35 @@ public struct USDStage: Sendable {
     public var rootLayer: USDLayer { USDLayer(data: data.rootLayer) }
     public var sessionLayer: USDLayer? { data.sessionLayer.map { USDLayer(data: $0) } }
 
-    /// Where authoring operations on the stage write. Stub: assigning has no effect.
+    /// Where authoring operations on the stage write: the root layer, unless set to another target.
     public var editTarget: EditTarget {
-        get { EditTarget(layer: nil) }
-        nonmutating set {}
+        get { data.editTarget }
+        nonmutating set { data.editTarget = newValue }
     }
 
-    /// The destination for authoring operations on the stage.
-    public struct EditTarget: @unchecked Sendable {
-        public let layer: USDLayer?
+    /// The destination for authoring operations on the stage: a layer, or a variant in one.
+    public struct EditTarget: @unchecked Sendable, Equatable, CustomStringConvertible {
+        internal let data: SdfLayerData?
+        /// For a variant: the prim on the stage, and the variant's spec path it maps to.
+        internal let variant: Variant?
+
+        internal struct Variant: Equatable {
+            let prim: String
+            let spec: String
+        }
+
+        internal init(data: SdfLayerData?, variant: Variant? = nil) {
+            self.data = data
+            self.variant = variant
+        }
+
+        public var layer: USDLayer? { data.map { USDLayer(data: $0) } }
+
+        public var description: String {
+            "EditTarget(" + (data?.identifier ?? "none") + (variant.map { ", " + $0.prim + " -> " + $0.spec } ?? "") + ")"
+        }
+
+        public static func == (lhs: EditTarget, rhs: EditTarget) -> Bool { lhs.data === rhs.data && lhs.variant == rhs.variant }
     }
 
     // MARK: Accessing prims and properties
@@ -152,11 +172,42 @@ public struct USDStage: Sendable {
 
     /// Defines a prim, and any missing ancestors, on the edit target.
     @discardableResult
-    public func definePrim(at path: USDLayer.Path, type: USDToken = "") -> USDPrim { USDPrim(stage: self, path: path) }
+    public func definePrim(at path: USDLayer.Path, type: USDToken = "") -> USDPrim {
+        let prim = USDPrim(stage: self, path: path)
+        guard path.isAbsolute, path.kind == .prim else { return prim }
+        // As OpenUSD does: each ancestor the stage doesn't define, from the top, is defined as a typeless `def`, and
+        // defining stops at the first prim that isn't then on the stage (one under an inactive prim, say).
+        for ancestor in path.ancestors.reversed() + [path] {
+            let target = USDPrim(stage: self, path: ancestor)
+            let isTarget = ancestor == path
+            if isTarget || !target.isDefined {
+                guard let spec = data.primSpec(ancestor.text, specifier: .def) else { return prim }
+                let specPath = USDLayer.Path(unchecked: spec)
+                data.targetLayer.setField(specPath, "specifier", USDValue(USDPrim.Specifier.def))
+                if isTarget, !type.isEmpty { data.targetLayer.setField(specPath, "typeName", USDValue(type)) }
+            }
+            guard target.isValid else { return prim }
+        }
+        return prim
+    }
 
-    /// Authors an override prim, if no prim exists at the path.
+    /// Returns the prim at the path, authoring `over`s for it and any missing ancestors if the stage has none.
     @discardableResult
-    public func overridePrim(at path: USDLayer.Path) -> USDPrim { USDPrim(stage: self, path: path) }
+    public func overridePrim(at path: USDLayer.Path) -> USDPrim {
+        let prim = USDPrim(stage: self, path: path)
+        if !prim.isValid, path.isAbsolute, path.kind == .prim { _ = data.primSpec(path.text, specifier: .over) }
+        return prim
+    }
+
+    /// Removes the edit target's spec for the prim, and everything under it; false when it has none.
+    @discardableResult
+    public func removePrim(at path: USDLayer.Path) -> Bool {
+        let layer = data.targetLayer
+        let spec = USDLayer.Path(unchecked: editTarget.specPath(path.text))
+        guard path.kind == .prim, layer.specs[spec.text] != nil else { return false }
+        layer.removeSpec(spec, listedIn: "primChildren", parent: spec.owner)
+        return true
+    }
 
     // MARK: Saving and reloading
 
