@@ -3,44 +3,51 @@ import FoundationEssentials
 #else
 import Foundation
 #endif
+#if canImport(System)
+import System
+#endif
 
 
 /// A 3D scene composed from one or more Universal Scene Description (USD) documents.
 ///
-/// Stub: a stage holds no prims. Opening or parsing throws `USDKitError.unimplemented`; a memory-backed stage
-/// can be created but stays empty, and lookups return invalid handles.
+/// A stage is a handle: copies share the same composed scene. Its prims are composed from its layers as they are
+/// asked for (`UsdStageData`).
 public struct USDStage: Sendable {
-    private let storage: Storage
+    internal let data: UsdStageData
 
-    private final class Storage: Sendable {
-        let displayName: String?
-        let loadRule: InitialLoadRule
-        init(displayName: String?, loadRule: InitialLoadRule) {
-            self.displayName = displayName
-            self.loadRule = loadRule
-        }
-    }
+    internal init(data: UsdStageData) { self.data = data }
 
-    /// Creates a new memory-backed stage.
+    /// Creates a new memory-backed stage, on an anonymous root layer, with an anonymous session layer.
     public init(displayName: String? = nil, loadingPayloads: InitialLoadRule = .all) {
-        storage = Storage(displayName: displayName, loadRule: loadingPayloads)
+        data = UsdStageData(rootLayer: SdfLayerData.anonymous(displayName: displayName ?? ""),
+                            sessionLayer: SdfLayerData.anonymous(displayName: "session.usda"), loadRule: loadingPayloads)
     }
 
     /// Creates a stage from the text of a `.usda` document.
     public init(string: String, loadingPayloads: InitialLoadRule = .all) throws {
-        throw USDKitError.unimplemented("USDStage.init(string:loadingPayloads:)")
+        let layer = SdfLayerData.anonymous(displayName: "")
+        try USDLayer.parse(Array(string.utf8), into: layer, source: layer.identifier)
+        data = UsdStageData(rootLayer: layer, sessionLayer: SdfLayerData.anonymous(displayName: "session.usda"), loadRule: loadingPayloads)
     }
 
     // MARK: Opening a stage
 
     /// Opens a stage using the file at a URL as its root layer.
     public static func open(_ url: URL, loadingPayloads: InitialLoadRule = .all) throws -> USDStage {
-        throw USDKitError.unimplemented("USDStage.open(_:loadingPayloads:)")
+        try open(rootLayer: USDLayer.open(url.path), options: .loadRule(loadingPayloads))
     }
 
-    /// Opens a stage rooted at a given layer.
+    /// Opens a stage using the file at a path as its root layer; with `.createNew`, a new layer written there.
+    public static func open(_ path: FilePath, sessionLayer: USDLayer? = nil, options: OpenOptions = []) throws -> USDStage {
+        let layer = try USDLayer.open(path.description, options: options.createsNew ? .createNew : [])
+        return try open(rootLayer: layer, sessionLayer: sessionLayer, options: options)
+    }
+
+    /// Opens a stage rooted at a given layer, with a new anonymous session layer if none is given.
     public static func open(rootLayer: USDLayer, sessionLayer: USDLayer? = nil, options: OpenOptions = []) throws -> USDStage {
-        throw USDKitError.unimplemented("USDStage.open(rootLayer:sessionLayer:options:)")
+        USDStage(data: UsdStageData(rootLayer: rootLayer.data,
+                                    sessionLayer: sessionLayer?.data ?? SdfLayerData.anonymous(displayName: "session.usda"),
+                                    loadRule: options.loadRule ?? .all))
     }
 
     /// Whether payloads are loaded when a stage is opened.
@@ -72,9 +79,8 @@ public struct USDStage: Sendable {
 
     // MARK: Layers and editing
 
-    /// The stage's root layer. Stub: a new anonymous layer.
-    public var rootLayer: USDLayer { USDLayer(data: SdfLayerData.anonymous(displayName: "")) }
-    public var sessionLayer: USDLayer? { nil }
+    public var rootLayer: USDLayer { USDLayer(data: data.rootLayer) }
+    public var sessionLayer: USDLayer? { data.sessionLayer.map { USDLayer(data: $0) } }
 
     /// Where authoring operations on the stage write. Stub: assigning has no effect.
     public var editTarget: EditTarget {
@@ -90,8 +96,31 @@ public struct USDStage: Sendable {
     // MARK: Accessing prims and properties
 
     public var pseudoRoot: USDPrim { USDPrim(stage: self, path: .absoluteRoot) }
-    public var defaultPrim: USDPrim? { nil }
-    public var hasDefaultPrim: Bool { false }
+
+    /// The root prim the root layer names as its default, if it exists.
+    public var defaultPrim: USDPrim? {
+        guard let name = data.rootLayer.specs["/"]?.field("defaultPrim")?.value(as: USDToken.self), !name.isEmpty else { return nil }
+        let prim = USDPrim(stage: self, path: USDLayer.Path(unchecked: name.string.hasPrefix("/") ? name.string : "/" + name.string))
+        return prim.isValid ? prim : nil
+    }
+
+    public var hasDefaultPrim: Bool { defaultPrim != nil }
+
+    /// The stage's up axis: the strongest `upAxis` its layer stack authors, else `fallbackUpAxis`.
+    public var upAxis: USDToken { stageMetadata("upAxis")?.value(as: USDToken.self) ?? Self.fallbackUpAxis }
+
+    public static var fallbackUpAxis: USDToken { "Y" }
+
+    /// Meters per unit of distance: the strongest `metersPerUnit` its layer stack authors, else 0.01.
+    public var metersPerUnit: Double { stageMetadata("metersPerUnit")?.value(as: Double.self) ?? 0.01 }
+
+    public var hasAuthoredMetersPerUnit: Bool { stageMetadata("metersPerUnit") != nil }
+
+    /// Stage metadata: the session layer's, then the root layer's.
+    internal func stageMetadata(_ key: String) -> USDValue? {
+        if let value = data.sessionLayer?.specs["/"]?.field(key) { return value }
+        return data.rootLayer.specs["/"]?.field(key)
+    }
 
     public func prim(at path: USDLayer.Path) -> USDPrim { USDPrim(stage: self, path: path) }
     public func property(at path: USDLayer.Path) -> USDPrim.Property { USDPrim.Property(stage: self, path: path) }
@@ -101,10 +130,10 @@ public struct USDStage: Sendable {
     // MARK: Traversing the scene
 
     /// The active, loaded, defined, non-abstract descendant prims of the pseudo-root.
-    public var descendants: [USDPrim] { [] }
+    public var descendants: [USDPrim] { pseudoRoot.descendants }
     /// All descendant prims of the pseudo-root.
-    public var allDescendants: [USDPrim] { [] }
-    public func descendants(where predicate: USDPrim.Predicate) -> [USDPrim] { [] }
+    public var allDescendants: [USDPrim] { pseudoRoot.allDescendants }
+    public func descendants(where predicate: USDPrim.Predicate) -> [USDPrim] { pseudoRoot.descendants(where: predicate) }
 
     // MARK: Authoring
 
@@ -170,8 +199,13 @@ public struct USDStage: Sendable {
     // MARK: Time
 
     /// The time range of authored animation, or nil if there is none.
-    public var timeCodeRange: ClosedRange<TimeCode>? { nil }
-    public var timeCodesPerSecond: Double { 24 }
+    public var timeCodeRange: ClosedRange<TimeCode>? {
+        guard let start = stageMetadata("startTimeCode")?.value(as: Double.self),
+              let end = stageMetadata("endTimeCode")?.value(as: Double.self), start <= end else { return nil }
+        return TimeCode(start)...TimeCode(end)
+    }
+
+    public var timeCodesPerSecond: Double { stageMetadata("timeCodesPerSecond")?.value(as: Double.self) ?? 24 }
 
     /// A unitless point in time, used with time-varying values.
     public struct TimeCode: Hashable, Comparable, Sendable, ExpressibleByFloatLiteral, ExpressibleByIntegerLiteral {
