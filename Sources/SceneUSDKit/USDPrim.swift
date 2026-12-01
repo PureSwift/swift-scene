@@ -163,6 +163,11 @@ public struct USDPrim: Sendable, CustomStringConvertible {
     @discardableResult
     public func makeAttribute(named name: USDToken, as type: Attribute.ValueType, custom: Bool = true,
                               variability: Property.Variability = .varying) -> Attribute {
+        stage.data.changing { _makeAttribute(named: name, as: type, custom: custom, variability: variability) }
+    }
+
+    private func _makeAttribute(named name: USDToken, as type: Attribute.ValueType, custom: Bool = true,
+                              variability: Property.Variability = .varying) -> Attribute {
         let attribute = attribute(named: name)
         guard isValid, path.kind == .prim, !type.name.isEmpty else { return attribute }
         _ = stage.data.propertySpec(attribute.path.text, type: .attribute, fields: [
@@ -174,6 +179,10 @@ public struct USDPrim: Sendable, CustomStringConvertible {
     /// Authors a relationship in the edit target, unless it authors one there already, and returns it.
     @discardableResult
     public func makeRelationship(named name: USDToken, custom: Bool = true) -> Relationship {
+        stage.data.changing { _makeRelationship(named: name, custom: custom) }
+    }
+
+    private func _makeRelationship(named name: USDToken, custom: Bool = true) -> Relationship {
         let relationship = relationship(named: name)
         guard isValid, path.kind == .prim else { return relationship }
         _ = stage.data.propertySpec(relationship.path.text, type: .relationship, fields: [
@@ -230,6 +239,10 @@ public struct USDPrim: Sendable, CustomStringConvertible {
     public func clearCustomDataByKey(_ key: String) { setDictionaryEntry("customData", key, nil) }
 
     private func setDictionaryEntry(_ field: String, _ key: String, _ value: USDValue?) {
+        stage.data.changing { _setDictionaryEntry(field, key, value) }
+    }
+
+    private func _setDictionaryEntry(_ field: String, _ key: String, _ value: USDValue?) {
         guard isValid else { return }
         let spec = USDLayer.Path(unchecked: stage.editTarget.specPath(path.text))
         let authored = stage.data.targetLayer.field(spec, field)?.dictionaryValue ?? [:]
@@ -241,12 +254,20 @@ public struct USDPrim: Sendable, CustomStringConvertible {
     public func assetInfoByKey(_ key: String) -> USDValue? { Self.entry(assetInfo, key) }
     public func metadata(_ key: USDToken) -> USDValue? { authoredMetadata[key.string] }
     public func setMetadata(_ key: USDToken, value: USDValue) {
+        stage.data.changing { _setMetadata(key, value: value) }
+    }
+
+    private func _setMetadata(_ key: USDToken, value: USDValue) {
         guard isValid, path.kind == .prim else { return }
         stage.data.setPrimField(path.text, key.string, value)
     }
     public func hasMetadata(_ key: USDToken) -> Bool { metadata(key) != nil }
     public func hasAuthoredMetadata(_ key: USDToken) -> Bool { metadata(key) != nil }
     public func clearMetadata(_ key: USDToken) {
+        stage.data.changing { _clearMetadata(key) }
+    }
+
+    private func _clearMetadata(_ key: USDToken) {
         guard isValid else { return }
         stage.data.setPrimField(path.text, key.string, nil)
     }
@@ -286,6 +307,10 @@ public struct USDPrim: Sendable, CustomStringConvertible {
     public func applyAPISchema(_ name: USDToken, instanceName: USDToken) throws { try apply(USDToken(name.string + ":" + instanceName.string)) }
 
     private func apply(_ schema: USDToken) throws {
+        try stage.data.changing { try _apply(schema) }
+    }
+
+    private func _apply(_ schema: USDToken) throws {
         try editList("apiSchemas", USDToken.self) { current in
             var operation = current ?? USDLayer.ListOperation<USDToken>()
             if operation.explicit != nil {
@@ -404,8 +429,10 @@ public struct USDPrim: Sendable, CustomStringConvertible {
         public var connections: [USDLayer.Path] {
             get { UsdValueResolution.paths(nodes, "connectionPaths") }
             nonmutating set {
-                guard isValid, let spec = authoredSpec() else { return }
-                stage.data.targetLayer.setTargets(USDLayer.Path(unchecked: spec), "connectionPaths", newValue)
+                stage.data.changing {
+                    guard isValid, let spec = authoredSpec() else { return }
+                    stage.data.targetLayer.setTargets(USDLayer.Path(unchecked: spec), "connectionPaths", newValue)
+                }
             }
         }
         public var roleName: USDToken { typeName.role }
@@ -443,6 +470,10 @@ public struct USDPrim: Sendable, CustomStringConvertible {
 
         /// Sets a value already in the form `USDValue` keeps it.
         internal func setStoredValue(_ stored: USDValue._Stored, at time: USDStage.TimeCode) -> Bool {
+            stage.data.changing { _setStoredValue(stored, at: time) }
+        }
+
+        private func _setStoredValue(_ stored: USDValue._Stored, at time: USDStage.TimeCode) -> Bool {
             guard isValid, stored.typeName == Self.cppName(typeName) else { return false }
             guard let spec = authoredSpec() else { return false }
             let layer = stage.data.targetLayer
@@ -458,7 +489,9 @@ public struct USDPrim: Sendable, CustomStringConvertible {
         }
 
         /// Clears its value (default and samples) in the edit target, keeping the spec and its connections.
-        public func clear() -> Bool {
+        public func clear() -> Bool { stage.data.changing { _clear() } }
+
+        private func _clear() -> Bool {
             guard isValid else { return false }
             let path = USDLayer.Path(unchecked: stage.editTarget.specPath(self.path.text))
             stage.data.targetLayer.clearField(path, "default")
@@ -496,10 +529,12 @@ public struct USDPrim: Sendable, CustomStringConvertible {
         public var targets: [USDLayer.Path] {
             get { UsdValueResolution.paths(nodes, "targetPaths") }
             nonmutating set {
-                guard isValid, let spec = stage.data.propertySpec(path.text, type: .relationship, fields: [
-                    ("custom", USDValue(isCustom)), ("variability", USDValue(Property.Variability.uniform)),
-                ]) else { return }
-                stage.data.targetLayer.setTargets(USDLayer.Path(unchecked: spec), "targetPaths", newValue)
+                stage.data.changing {
+                    guard isValid, let spec = stage.data.propertySpec(path.text, type: .relationship, fields: [
+                        ("custom", USDValue(isCustom)), ("variability", USDValue(Property.Variability.uniform)),
+                    ]) else { return }
+                    stage.data.targetLayer.setTargets(USDLayer.Path(unchecked: spec), "targetPaths", newValue)
+                }
             }
         }
     }
