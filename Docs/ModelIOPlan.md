@@ -74,6 +74,10 @@ Phase 3 gaps:
   wrap-up, in SceneUSD's composer.
 - Textures inside a USDZ package are named `<package>[<member>]`, as Model I/O names them, and `loadTextures`
   reads them from the package.
+- A hardening pass (2026-11-30) checked SceneUSD's scene import against the USD Working Group's sample assets
+  and OpenUSD: list-edited targets, purposes, collection and preview bindings, subsets, implicit surfaces, point
+  instancers and blend shapes. `ModelAsset` import shares the composer and schema readers, so it reads those files'
+  layers too; what Model I/O itself makes of purposes, subsets and instancers isn't recorded yet.
 
 Phase 4 delivered textures, against 643 records of Model I/O's:
 - **`ModelTexture`:** a class, with Model I/O's channel encodings, storage from the top left, both origins, cube
