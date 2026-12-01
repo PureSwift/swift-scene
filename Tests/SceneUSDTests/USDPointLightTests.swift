@@ -68,7 +68,7 @@ import SceneUSD
             let name = attribute.split(separator: " ")[1]
             let attributes = valid.filter { $0.split(separator: " ")[1] != name } + [attribute]
             let bytes = Array(("#usda 1.0\ndef SphereLight \"Light\" {\n" + attributes.joined(separator: "\n") + "\n}").utf8)
-            #expect(throws: SceneFormatError.self) { try USDSceneDecoder().decodeScene(bytes) }
+            #expect(throws: SceneFormatError.self) { try USDSceneDecoder(strict: true).decodeScene(bytes) }
             _ = try USDSceneDecoder(geometryOnly: true).decodeScene(bytes)
         }
         let node = Node()
