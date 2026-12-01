@@ -1,6 +1,8 @@
 # Plan: USDKit on SceneUSD
 
-Status: Phases 1 (values), 2 (layers) and 3 (reading stages) done; Phase 4 (authoring stages) is next (2026-12-01).
+Status: Phases 1 (values), 2 (layers) and 3 (reading stages) done; Phase 4 (authoring stages) in progress: prims,
+attributes, values, relationships, connections and prim metadata are done; composition arcs, variant sets, API
+schemas, transform operations, layer muting, stage metadata and notices are next (2026-12-01).
 
 ## Goal
 
@@ -94,8 +96,14 @@ traverse `descendants`, `definePrim`, `references.add`, `addTransformOperation` 
    (`generate-stage-reference.py`). Left for later: schema-defined properties and their fallbacks (nothing authors
    them, so `attributes` lists authored ones), instance prototypes, Apple's `USDStage.Object` and the generic
    `MetadataCollection`, and the metadata setters, which are authoring.
-4. **Authoring stages.** Edit targets, define/override/remove prims, attributes and relationships, composition arc and
-   variant collections, API schemas, transform operations, metadata setters, layer muting and notices.
+4. **Authoring stages (in progress).** Done: stages compose again after any layer changes (a generation every
+   layer edit bumps); the edit target (the root layer, or a variant in a layer through `VariantSet.withEditTarget`);
+   `definePrim` (typeless `def`s for ancestors the stage doesn't define, stopping at a prim that doesn't come out
+   valid), `overridePrim` and `removePrim`; `makeAttribute`, `makeRelationship`, values at the default and at times
+   (checked against the attribute's type), `clear`, targets and connections (with their specs), and prim metadata
+   (documentation, hidden, custom data by key path): 8 scenarios author what OpenUSD 26.11 authors
+   (`authoring/scenarios.json`, `generate-authoring-reference.py`). Left: composition arc and variant set
+   collections, API schemas, transform operations, layer muting, stage metadata setters and notices.
 5. **Export.** `save`, `saveSessionLayers`, `exportFlattened` (the composed stage as one layer) and `exportPackage`
    (USDZ).
 
