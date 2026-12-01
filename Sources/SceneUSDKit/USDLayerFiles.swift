@@ -156,16 +156,21 @@ extension USDLayer {
 
     /// Writes `.usdc` as Crate and `.usda` as USDA; `.usd` in the format its layer was read in when it's the layer's
     /// own file, else as Crate, as OpenUSD does.
-    private static func write(_ data: SdfLayerData, to url: URL) throws {
+    static func write(_ data: SdfLayerData, to url: URL) throws {
         let ext = url.pathExtension.lowercased()
         let ownFile = data.filePath.map { URL(fileURLWithPath: $0).pathExtension.lowercased() == "usd" } ?? false
         let crate = ext == "usdc" || (ext == "usd" && (ownFile ? data.isCrate : true))
         let bytes: [UInt8]
-        do { bytes = crate ? try SdfCrateWriter.write(data) : Array(SdfTextWriter.write(data).utf8) } catch let error as USDLayerError {
+        do { bytes = try encode(data, crate: crate) } catch let error as USDLayerError {
             throw USDLayerError(errorDescription: "Failed to write layer at '\(url.path)': \(error.errorDescription ?? "")")
         }
         do { try Data(bytes).write(to: url) } catch {
             throw USDLayerError(errorDescription: "Failed to write layer at '\(url.path)'.")
         }
+    }
+
+    /// A layer's file: Crate, or USDA.
+    static func encode(_ data: SdfLayerData, crate: Bool) throws -> [UInt8] {
+        crate ? try SdfCrateWriter.write(data) : Array(SdfTextWriter.write(data).utf8)
     }
 }
