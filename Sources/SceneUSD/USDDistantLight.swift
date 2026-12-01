@@ -44,7 +44,9 @@ enum USDDistantLight {
     /// - **Color.** `color`, with `colorTemperature` when enabled. `shadow:enable` (on by default) casts shadows.
     /// - **Unsupported.** Dome textures, IES profiles, `shaping:focus`, diffuse or specular multipliers other than 1
     ///   and properties outside UsdLux throw.
-    static func decode(_ prim: USDPrim) throws(SceneFormatError) -> Light {
+    ///
+    /// Unless `strict`, the unsupported features are left out instead.
+    static func decode(_ prim: USDPrim, strict: Bool = true) throws(SceneFormatError) -> Light {
         let type = prim.typeName ?? ""
         var allowed: Set<String> = ["inputs:color", "inputs:intensity", "inputs:exposure", "inputs:normalize",
             "inputs:enableColorTemperature", "inputs:colorTemperature", "inputs:shadow:enable", "inputs:shadow:color",
@@ -62,7 +64,7 @@ enum USDDistantLight {
         }
         for property in prim.properties {
             // Light filters and light linking would change what a light reaches, so they aren't dropped.
-            guard allowed.contains(property.name) || property.name.hasPrefix("xformOp") else {
+            guard !strict || allowed.contains(property.name) || property.name.hasPrefix("xformOp") else {
                 throw .unsupported("USD light property \(property.name)")
             }
         }
@@ -72,10 +74,11 @@ enum USDDistantLight {
         func boolean(_ name: String, _ fallback: Bool) throws(SceneFormatError) -> Bool {
             try USDRead.boolean(USDRead.attribute(prim, name, types: ["bool"]) ?? .boolean(fallback))
         }
-        guard try scalar("inputs:diffuse", 1) == 1, try scalar("inputs:specular", 1) == 1 else {
+        let multipliers = (try scalar("inputs:diffuse", 1), try scalar("inputs:specular", 1))
+        guard !strict || (multipliers.0 == 1 && multipliers.1 == 1) else {
             throw .unsupported("USD light diffuse or specular multipliers")
         }
-        guard try scalar("inputs:shaping:focus", 0) == 0 else { throw .unsupported("USD light shaping focus") }
+        guard try scalar("inputs:shaping:focus", 0) == 0 || !strict else { throw .unsupported("USD light shaping focus") }
         let normalize = try boolean("inputs:normalize", false)
         var kind = LightDescriptor.Kind.omni
         var area: Float = 1
@@ -98,7 +101,7 @@ enum USDDistantLight {
         case "RectLight":
             let width = try scalar("inputs:width", 1), height = try scalar("inputs:height", 1)
             guard width >= 0, height >= 0 else { throw USDRead.invalid("Invalid USD light size") }
-            if try USDRead.attribute(prim, "inputs:texture:file", types: ["asset"]) != nil { throw .unsupported("USD rect light textures") }
+            if try USDRead.attribute(prim, "inputs:texture:file", types: ["asset"]) != nil, strict { throw .unsupported("USD rect light textures") }
             if !normalize { area = width * height }
             kind = .spot
         case "CylinderLight":
@@ -106,10 +109,10 @@ enum USDDistantLight {
             guard radius >= 0, length >= 0 else { throw USDRead.invalid("Invalid USD light size") }
             if !normalize, try !boolean("treatAsLine", false) { area = 2 * radius * length }
         default:
-            if prim[property: "inputs:texture:file"] != nil { throw .unsupported("USD dome light textures") }
+            if prim[property: "inputs:texture:file"] != nil, strict { throw .unsupported("USD dome light textures") }
             kind = .ambient
         }
-        if prim[property: "inputs:shaping:ies:file"] != nil { throw .unsupported("USD IES light profiles") }
+        if prim[property: "inputs:shaping:ies:file"] != nil, strict { throw .unsupported("USD IES light profiles") }
         let coneAngle = try scalar("inputs:shaping:cone:angle", 90)
         guard coneAngle >= 0 else { throw USDRead.invalid("Invalid USD light cone angle") }
         if coneAngle < 90, kind == .omni || kind == .spot {
