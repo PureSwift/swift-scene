@@ -3,7 +3,8 @@ import Foundation
 import Testing
 
 /// Stages composed from layers, against how OpenUSD 26.11 composes them (`generate-stage-reference.py` writes
-/// `stage-reference.json`): every prim with its specifier, type name, flags and children, the default traversal,
+/// `stage-reference.json`): every prim with its specifier, type name, flags, children and authored properties with
+/// their resolved values, the default traversal,
 /// and the stage's settings, with payloads loaded and not.
 @Suite struct StageReadingTests {
     struct Stage: Decodable {
@@ -13,6 +14,21 @@ import Testing
             var typeName: String
             var flags: [String]
             var children: [String]
+            var properties: [Property]
+            var metadata: [String: String]
+        }
+        struct Property: Decodable {
+            var name: String
+            var kind: String
+            var custom: Bool
+            var metadata: [String: String]
+            var typeName: String?
+            var variability: String?
+            var `default`: String?
+            var samples: [String]?
+            var values: [String: String]?
+            var connections: [String]?
+            var targets: [String]?
         }
         var defaultPrim: String?
         var upAxis: String
@@ -37,6 +53,28 @@ import Testing
          ("hasDefiningSpecifier", prim.hasDefiningSpecifier)].filter(\.1).map(\.0)
     }
 
+    static func expectSame(_ expected: Stage.Property, _ property: USDPrim.Property, _ label: String) {
+        let label = label + "." + expected.name
+        #expect(property.isCustom == expected.custom, "\(label): custom")
+        #expect(property.authoredMetadata.mapValues { SdfReadingTests.canon($0) } == expected.metadata, "\(label): metadata")
+        if expected.kind == "relationship" {
+            let relationship = USDPrim.Relationship(stage: property.stage, path: property.path)
+            #expect(relationship.isValid, "\(label): relationship")
+            #expect(relationship.targets.map(\.description) == expected.targets, "\(label): targets")
+            return
+        }
+        let attribute = USDPrim.Attribute(stage: property.stage, path: property.path)
+        #expect(attribute.isValid, "\(label): attribute")
+        #expect(attribute.typeName.name == expected.typeName, "\(label): type")
+        #expect("\(attribute.variability)" == expected.variability, "\(label): variability")
+        #expect(SdfReadingTests.canon(attribute.resolvedValue(at: .default)) == expected.default, "\(label): default")
+        #expect(attribute.timeSamples.map { "\($0.value!)" } == expected.samples, "\(label): samples")
+        for (time, value) in expected.values ?? [:] {
+            #expect(SdfReadingTests.canon(attribute.resolvedValue(at: USDStage.TimeCode(Double(time)!))) == value, "\(label) at \(time)")
+        }
+        #expect(attribute.connections.map(\.description) == expected.connections, "\(label): connections")
+    }
+
     @Test(arguments: files)
     func composesWhatOpenUSDComposes(_ file: String) throws {
         let url = SdfReadingTests.root.appendingPathComponent(file)
@@ -53,6 +91,9 @@ import Testing
                 #expect(ours.typeName.string == prim.typeName, "\(label) \(prim.path): type")
                 #expect(Self.flags(ours) == prim.flags, "\(label) \(prim.path): flags")
                 #expect(ours.allChildren.map(\.path.name.string) == prim.children, "\(label) \(prim.path): children")
+                #expect(ours.authoredMetadata.mapValues { SdfReadingTests.canon($0) } == prim.metadata, "\(label) \(prim.path): metadata")
+                #expect(ours.authoredProperties.map(\.name.string) == prim.properties.map(\.name), "\(label) \(prim.path): properties")
+                for property in prim.properties { Self.expectSame(property, ours.property(named: USDToken(property.name)), "\(label) \(prim.path)") }
             }
             #expect(stage.descendants.map(\.path.description) == expected.traverse, "\(label): traversal")
             #expect(stage.defaultPrim?.path.description == expected.defaultPrim, "\(label): default prim")
@@ -61,5 +102,17 @@ import Testing
                     && stage.timeCodesPerSecond == expected.timeCodesPerSecond, "\(label): settings")
             #expect(stage.timeCodeRange.map { [$0.lowerBound.value!, $0.upperBound.value!] } == expected.timeCodeRange, "\(label): time range")
         }
+    }
+
+    /// A stage from a document in memory composes as the file does (one whose arcs name no other files).
+    @Test(arguments: ["Tests/SceneUSDKitTests/Fixtures/sdf/package.usdz", "Tests/SceneUSDTests/Fixtures/reference.usdz",
+                      "Tests/SceneUSDTests/Fixtures/variants-values.usdc", "Tests/SceneUSDTests/Fixtures/skinning.usda"])
+    func opensFromData(_ file: String) throws {
+        let url = SdfReadingTests.root.appendingPathComponent(file)
+        let type = try #require(UTType(filenameExtension: url.pathExtension))
+        let stage = try USDStage(Data(contentsOf: url), type: type)
+        let expected = try USDStage.open(url)
+        #expect(stage.allDescendants.map(\.path) == expected.allDescendants.map(\.path) && !expected.allDescendants.isEmpty)
+        #expect(stage.allDescendants.flatMap(\.propertyNames) == expected.allDescendants.flatMap(\.propertyNames))
     }
 }
