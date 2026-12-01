@@ -32,7 +32,12 @@ final class SdfLayerData: @unchecked Sendable {
     var isMuted = false
     /// Whether the layer's file is Crate, which a `.usd` file may be: saving it keeps the format it was read in.
     var isCrate = false
-    var specs: [String: SpecData] = ["/": SpecData(type: .pseudoRoot)]
+    var specs: [String: SpecData] = ["/": SpecData(type: .pseudoRoot)] {
+        didSet { Self.generation.add(1, ordering: .relaxed) }
+    }
+
+    /// Counts every change to any layer's specs, so a stage composed from layers knows to compose again.
+    static let generation = Atomic<Int>(0)
 
     init(identifier: String, displayName: String, isAnonymous: Bool, filePath: String?) {
         self.identifier = identifier
@@ -125,6 +130,23 @@ final class SdfLayerData: @unchecked Sendable {
         }
         specs.merge(moved) { _, new in new }
         isDirty = true
+    }
+
+    /// Sets a property's `targetPaths` or `connectionPaths` to an explicit list, with a spec for each path, listed
+    /// in path order, as OpenUSD's list editor leaves them.
+    func setTargets(_ property: USDLayer.Path, _ field: String, _ paths: [USDLayer.Path]) {
+        guard let spec = specs[property.text] else { return }
+        let childField = field == "targetPaths" ? "targetChildren" : "connectionChildren"
+        let childType: USDLayer.SpecType = spec.type == .relationship ? .relationshipTarget : .connection
+        for old in names(property, childField) where !paths.contains(where: { $0.text == old.string }) {
+            specs[property.appending(target: USDLayer.Path(unchecked: old.string)).text] = nil
+        }
+        setField(property, field, USDValue(USDLayer.ListOperation(explicitItems: paths)))
+        for path in paths where specs[property.appending(target: path).text] == nil {
+            specs[property.appending(target: path).text] = SpecData(type: childType)
+        }
+        let sorted = Set(paths.map(\.text)).sorted().map { USDToken($0) }
+        if sorted.isEmpty { clearField(property, childField) } else { setField(property, childField, .tokens(sorted)) }
     }
 
     /// Every spec's path under `path`, as OpenUSD's `SdfLayer::Traverse` visits them: each list of children in the
