@@ -125,7 +125,11 @@ def canon(value):
 
 
 def record(path):
-    layer = Sdf.Layer.OpenAsAnonymous(str(root / path))
+    return record_layer(Sdf.Layer.OpenAsAnonymous(str(root / path)))
+
+
+def record_layer(layer):
+    """Every spec `Sdf.Layer.Traverse` visits in the layer, in order, with its type and fields."""
     specs = []
 
     def visit(spec_path):
