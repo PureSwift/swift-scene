@@ -117,3 +117,19 @@ class "_AssetClass"
     {
     }
 }
+
+def Xform "Spun"
+{
+    float rotateY:tilt = 30
+    float3 xformOp:rotateZYX = (10, 20, 30)
+    half3 xformOp:rotateYXZ.timeSamples = {
+        0: (0, 0, 0),
+        10: (90, 45, 15),
+    }
+    float xformOp:rotateY = 30
+    double xformOp:translateX = 4
+    float3 xformOp:scale:half = (0.5, 0.5, 0.5)
+    quatf xformOp:orient = (0.70710677, 0, 0.70710677, 0)
+    uniform token[] xformOpOrder = ["!resetXformStack!", "xformOp:translateX", "xformOp:rotateZYX", "xformOp:rotateYXZ", "xformOp:rotateY", "!invert!xformOp:scale:half", "xformOp:orient"]
+}
+
