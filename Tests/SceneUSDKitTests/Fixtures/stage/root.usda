@@ -20,10 +20,15 @@ over "World" (
     {
     }
 
+    double spin.timeSamples = {
+        50: 180,
+    }
+
     def "Small" (
-        references = @./asset.usda@
+        references = @./asset.usda@ (offset = 100; scale = 0.5)
     )
     {
+        prepend rel look = </World/b>
     }
 
     def "Large" (
