@@ -20,7 +20,7 @@ public struct USDPrim: Sendable, CustomStringConvertible {
     public var description: String { "USDPrim(\(path))" }
 
     /// How a prim definition behaves in composition.
-    public enum Specifier: Sendable { case def, over, `class` }
+    public enum Specifier: Sendable, Hashable { case def, over, `class` }
 
     // MARK: Traversing the hierarchy
 
@@ -290,15 +290,7 @@ public struct USDPrim: Sendable, CustomStringConvertible {
         public var prim: USDPrim { USDPrim(stage: stage, path: path.primPath) }
 
         /// Whether a property's value can change over time.
-        public enum Variability: Sendable { case varying, uniform, config }
-
-        /// A handle to a property definition (attribute or relationship) stored in a layer.
-        public struct Spec: Sendable {
-            public let layer: USDLayer
-            public let path: USDLayer.Path
-            public var name: USDToken { USDToken(path.text.split(separator: ".").last.map(String.init) ?? "") }
-            public var isCustom: Bool { false }
-        }
+        public enum Variability: Sendable, Hashable { case varying, uniform }
     }
 
     /// A property that stores a typed, possibly animated value.
@@ -322,26 +314,6 @@ public struct USDPrim: Sendable, CustomStringConvertible {
         public func setValue<T>(_ value: T, at time: USDStage.TimeCode) -> Bool { false }
         /// Clears the authored value. Stub: returns false.
         public func clear() -> Bool { false }
-
-        /// A handle to an attribute definition stored in a layer.
-        public struct Spec: Sendable {
-            public let layer: USDLayer
-            public let path: USDLayer.Path
-
-            /// Creates an attribute spec under a prim spec. Stub: authoring is unimplemented, so this is nil.
-            public init?(owner: USDPrim.Spec, name: USDToken, typeName: ValueType,
-                         variability: Property.Variability = .varying, isCustom: Bool = false) { return nil }
-
-            public init?(layer: USDLayer, attributePath: USDLayer.Path, typeName: ValueType,
-                         variability: Property.Variability = .varying, isCustom: Bool = false) { return nil }
-
-            public var name: USDToken { USDToken(path.text.split(separator: ".").last.map(String.init) ?? "") }
-            public var defaultValue: USDValue? {
-                get { nil }
-                nonmutating set {}
-            }
-            public var connectionPaths: [USDLayer.Path]? { nil }
-        }
     }
 
     /// A property that connects a prim to other objects in the stage by their paths.
@@ -353,39 +325,6 @@ public struct USDPrim: Sendable, CustomStringConvertible {
         public var primPath: USDLayer.Path { path.primPath }
         public var prim: USDPrim { USDPrim(stage: stage, path: path.primPath) }
         public var targets: [USDLayer.Path] { [] }
-
-        /// A handle to a relationship definition stored in a layer.
-        public struct Spec: Sendable {
-            public let layer: USDLayer
-            public let path: USDLayer.Path
-
-            public init?(owner: USDPrim.Spec, name: USDToken, variability: Property.Variability = .uniform, isCustom: Bool = false) { return nil }
-            public var name: USDToken { USDToken(path.text.split(separator: ".").last.map(String.init) ?? "") }
-            public var targetPaths: [USDLayer.Path]? { nil }
-        }
-    }
-
-    // MARK: Specs
-
-    /// A handle to a prim definition stored in a layer.
-    public struct Spec: Sendable {
-        public let layer: USDLayer
-        public let path: USDLayer.Path
-
-        /// Creates a top-level prim spec in a layer. Stub: authoring is unimplemented, so this is nil.
-        public init?(parentLayer: USDLayer, name: USDToken, specifier: Specifier, typeName: USDToken = "") { return nil }
-        /// Creates a prim spec under another. Stub: authoring is unimplemented, so this is nil.
-        public init?(parentPrimSpec: Spec, name: USDToken, specifier: Specifier, typeName: USDToken = "") { return nil }
-        public init?(layer: USDLayer, primPath: USDLayer.Path) { return nil }
-
-        public var name: USDToken { USDToken(path.text.split(separator: "/").last.map(String.init) ?? "") }
-        public var typeName: USDToken { "" }
-        public var specifier: Specifier { .over }
-        public var parent: Spec? { nil }
-        public var children: [Spec] { [] }
-        public var properties: [Property.Spec] { [] }
-        public var attributes: [Attribute.Spec] { [] }
-        public var relationships: [Relationship.Spec] { [] }
     }
 }
 
