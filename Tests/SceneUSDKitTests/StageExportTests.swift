@@ -133,8 +133,11 @@ import Testing
 
     /// A package holds the stage's layers as the stage has them, unsaved edits included.
     @Test func packagesUnsavedEdits() throws {
-        let stage = try USDStage.open(Self.url("Tests/SceneUSDKitTests/Fixtures/package/proj/root.usda"))
-        defer { try? stage.reload() }
+        // A copy, since layers are shared: an edit to the fixture would show in packages other tests make from it.
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("StageExportTests-\(UUID())")
+        try FileManager.default.copyItem(at: Self.url("Tests/SceneUSDKitTests/Fixtures/package"), to: directory)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let stage = try USDStage.open(directory.appendingPathComponent("proj/root.usda"))
         stage.definePrim(at: "/World/Added", type: "Sphere")
         let archive = try USDZArchive([UInt8](stage.exportPackage()))
         let packaged = try USDStage(archive.entries[0].data.withUnsafeBufferPointer { Data($0) }, type: .usd)
