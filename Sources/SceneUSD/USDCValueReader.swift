@@ -119,7 +119,8 @@ public struct USDCValueReader: Sendable {
             guard bits <= UInt16.max else { throw .malformed("Invalid USDC half", offset: nil) }
             return try number(Double(Float16(bitPattern: UInt16(bits))))
         case 8: return try number(Double(Float(bitPattern: bits)))
-        case 9: return try number(inline ? Double(Float(bitPattern: bits)) : Double(bitPattern: reader.uint64()))
+        // A double, or (Crate 0.9) a time code.
+        case 9, 56: return try number(inline ? Double(Float(bitPattern: bits)) : Double(bitPattern: reader.uint64()))
         case 13...15:
             let dimension = type - 11
             var rows: [USDValue] = []
@@ -203,6 +204,7 @@ public struct USDCValueReader: Sendable {
         case 19...30:
             base = ["double", "float", "half", "int"][(type - 19) % 4] + String((type - 19) / 4 + 2)
         case 31: base = "dictionary"
+        case 56: base = "timecode"
         default: throw .unsupported("USDC dictionary value type \(type)")
         }
         return representation & 0x8000_0000_0000_0000 != 0 ? base + "[]" : base
@@ -363,7 +365,7 @@ public struct USDCValueReader: Sendable {
         let strides = [1:1, 2:1, 3:4, 4:4, 5:8, 6:8, 7:2, 8:4, 9:8,
                        10:4, 11:4, 12:4, 13:32, 14:72, 15:128, 16:32, 17:16, 18:8,
                        19:16, 20:8, 21:4, 22:8, 23:24, 24:12, 25:6, 26:12,
-                       27:32, 28:16, 29:8, 30:16]
+                       27:32, 28:16, 29:8, 30:16, 56:8]
         guard let stride = strides[type] else { throw .unsupported("USDC array element type \(type)") }
         let payload = representation & 0x0000_ffff_ffff_ffff
         let compressed = representation & 0x2000_0000_0000_0000 != 0
