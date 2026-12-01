@@ -56,6 +56,25 @@ import Testing
     struct Expected: Decodable {
         var results: [Outcome]
         var specs: [SdfReadingTests.Spec]
+        var notices: [[Notice]]
+    }
+
+    struct Notice: Decodable, Equatable {
+        var resynced: [String]
+        var changed: [String]
+    }
+
+    /// Notices merged as one: the resynced paths not under another resynced path, and the changed paths not at or
+    /// under a resynced one, each sorted; nil when there's nothing.
+    static func merged(_ notices: [Notice]) -> Notice? {
+        func covers(_ ancestor: String, _ path: String) -> Bool {
+            ancestor == "/" ? path != "/" : path.hasPrefix(ancestor + "/") || path.hasPrefix(ancestor + ".")
+        }
+        let resynced = Set(notices.flatMap(\.resynced))
+        let minimal = resynced.filter { path in !resynced.contains { covers($0, path) } }
+        let changed = Set(notices.flatMap(\.changed)).filter { path in !minimal.contains { $0 == path || covers($0, path) } }
+        guard !minimal.isEmpty || !changed.isEmpty else { return nil }
+        return Notice(resynced: minimal.sorted(), changed: changed.sorted())
     }
 
     /// An operation's result: whether it succeeded, or for one that reads, JSON text of what it read.
@@ -262,7 +281,21 @@ import Testing
         let root = try USDLayer(displayName: "root.usda")
         root.subLayerPaths = [USDLayer.AssetPath(Self.fixtures.appendingPathComponent("stage/weak.usda").path)]
         let stage = try USDStage.open(rootLayer: root)
-        let results = try scenario.ops.map { try Self.perform($0, on: stage) }
+        // Each operation's notices: one per authoring call, as many as an operation makes calls.
+        nonisolated(unsafe) var received: [Notice] = []
+        let token = stage.addObserver(for: USDStage.ObjectsDidChange.self) { notice in
+            received.append(Notice(resynced: notice.resyncedPaths.map(\.description), changed: notice.changedPaths.map(\.description)))
+        }
+        var results: [Outcome] = []
+        for (index, operation) in scenario.ops.enumerated() {
+            received = []
+            results.append(try Self.perform(operation, on: stage))
+            if operation.op != "inVariant" { #expect(received.count <= 1, "\(name) #\(index) \(operation.op): \(received.count) notices") }
+            let expectedNotice = Self.merged(expected.notices[index])
+            #expect(Self.merged(received) == expectedNotice,
+                    "\(name) #\(index) \(operation.op) \(operation.path): \(String(describing: Self.merged(received))) vs \(String(describing: expectedNotice))")
+        }
+        withExtendedLifetime(token) {}
         #expect(results == expected.results, "\(name): results \(results) vs \(expected.results)")
         var specs = SdfReadingTests.observed(root)
         if let index = specs.firstIndex(where: { $0.path == "/" }) {
