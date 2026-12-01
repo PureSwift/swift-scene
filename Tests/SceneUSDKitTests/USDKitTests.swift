@@ -103,7 +103,7 @@ import SceneUSDKit
         let url = URL(fileURLWithPath: "/tmp/none.usda")
         #expect(throws: USDKitError.unimplemented("USDStage.open(_:loadingPayloads:)")) { try USDStage.open(url) }
         #expect(throws: USDKitError.self) { try USDStage(string: "#usda 1.0") }
-        #expect(throws: USDKitError.self) { try USDLayer.open("/tmp/none.usda") }
+        #expect(throws: USDLayerError.self) { try USDLayer.open("/tmp/none.usda") }
         let stage = USDStage(displayName: "Memory")
         #expect(throws: USDKitError.self) { try stage.save() }
         #expect(throws: USDKitError.self) { try stage.exportFlattened(to: url) }
