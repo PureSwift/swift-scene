@@ -16,6 +16,12 @@ import Testing
             var children: [String]
             var properties: [Property]
             var metadata: [String: String]
+            var transform: Transform?
+        }
+        struct Transform: Decodable {
+            var ops: [String]
+            var resets: Bool
+            var values: [String: String]
         }
         struct Property: Decodable {
             var name: String
@@ -51,6 +57,29 @@ import Testing
         [("isDefined", prim.isDefined), ("isAbstract", prim.isAbstract), ("isActive", prim.isActive), ("isLoaded", prim.isLoaded),
          ("isModel", prim.isModel), ("isGroup", prim.isGroup), ("isComponent", prim.isComponent), ("isInstance", prim.isInstance),
          ("hasDefiningSpecifier", prim.hasDefiningSpecifier)].filter(\.1).map(\.0)
+    }
+
+    /// The numbers in canonical text.
+    static func numbers(_ text: String) -> [Double] {
+        text.split(whereSeparator: { "(), ".contains($0) }).compactMap { Double($0) }
+    }
+
+    static func expectSameTransform(_ expected: Stage.Transform?, _ prim: USDPrim, _ label: String) {
+        guard let expected else {
+            #expect(prim.transform(at: .default) == nil, "\(label): no transform")
+            return
+        }
+        let names = prim.transformOperations.map { ($0.isInverse ? "!invert!" : "") + $0.name.string }
+        #expect(names == expected.ops && prim.resetsTransformStack == expected.resets, "\(label): operations \(names)")
+        let defined = prim.transformOperations.allSatisfy { $0.isDefined }
+        #expect(defined, "\(label): operations defined")
+        for (time, value) in expected.values {
+            let ours = prim.transform(at: time == "default" ? .default : USDStage.TimeCode(Double(time)!))
+            let got = ours.map { SdfReadingTests.canon(USDValue($0)) } ?? "nil"
+            let (a, b) = (numbers(got), numbers(value))
+            #expect(a.count == b.count && zip(a, b).allSatisfy { abs($0 - $1) <= 1e-9 * max(1, abs($1)) },
+                    "\(label) transform at \(time): \(got) vs \(value)")
+        }
     }
 
     static func expectSame(_ expected: Stage.Property, _ property: USDPrim.Property, _ label: String) {
@@ -93,6 +122,7 @@ import Testing
                 #expect(ours.allChildren.map(\.path.name.string) == prim.children, "\(label) \(prim.path): children")
                 #expect(ours.authoredMetadata.mapValues { SdfReadingTests.canon($0) } == prim.metadata, "\(label) \(prim.path): metadata")
                 #expect(ours.authoredProperties.map(\.name.string) == prim.properties.map(\.name), "\(label) \(prim.path): properties")
+                Self.expectSameTransform(prim.transform, ours, "\(label) \(prim.path)")
                 for property in prim.properties { Self.expectSame(property, ours.property(named: USDToken(property.name)), "\(label) \(prim.path)") }
             }
             #expect(stage.descendants.map(\.path.description) == expected.traverse, "\(label): traversal")
