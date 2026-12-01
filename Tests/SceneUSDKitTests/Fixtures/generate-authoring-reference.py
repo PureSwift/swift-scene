@@ -6,7 +6,8 @@ repository root:
     python3 Tests/SceneUSDKitTests/Fixtures/generate-authoring-reference.py
 
 Each scenario in `authoring/scenarios.json` opens a stage on a new root layer whose sublayer is `stage/weak.usda`,
-performs its operations through `Usd`, and records each operation's result and the root layer's specs and fields
+performs its operations through `Usd`, and records each operation's result, the `ObjectsChanged` notices it
+sends (resynced and changed-info-only paths), the root layer's specs and fields
 afterwards (as `generate-sdf-reference.py` records a layer, without the root's `subLayers`) to
 `authoring-reference.json`. Values are USDA literals of the operation's type; an operation that reads gives JSON text.
 """
@@ -167,8 +168,14 @@ for scenario in json.loads((here / "authoring" / "scenarios.json").read_text()):
     root = Sdf.Layer.CreateAnonymous("root.usda")
     root.subLayerPaths.append(str(WEAK))
     stage = Usd.Stage.Open(root)
+    notices = []
+    def listen(notice, sender):
+        notices[-1].append({"resynced": sorted(str(p) for p in notice.GetResyncedPaths()),
+                            "changed": sorted(str(p) for p in notice.GetChangedInfoOnlyPaths())})
+    listener = Tf.Notice.Register(Usd.Notice.ObjectsChanged, listen, stage)
     results = []
     for op in scenario["ops"]:
+        notices.append([])
         # An operation OpenUSD refuses (defining a prim under an inactive one, say) reports an error: a false result.
         try:
             result = perform(stage, op)
@@ -180,6 +187,7 @@ for scenario in json.loads((here / "authoring" / "scenarios.json").read_text()):
         if spec["path"] == "/":
             spec["fields"].pop("subLayers", None)
             spec["fields"].pop("subLayerOffsets", None)
-    reference[scenario["name"]] = {"results": results, "specs": specs}
+    listener.Revoke()
+    reference[scenario["name"]] = {"results": results, "specs": specs, "notices": notices}
 (here / "authoring-reference.json").write_text(json.dumps(reference, indent=1, sort_keys=True) + "\n")
 print(f"wrote authoring-reference.json: {len(reference)} scenarios")
