@@ -1,0 +1,66 @@
+[
+ {"name": "define", "ops": [
+  {"op": "definePrim", "path": "/A/B/C", "type": "Mesh"},
+  {"op": "definePrim", "path": "/World", "type": "Scope"},
+  {"op": "definePrim", "path": "/Inactive/Below/Deep", "type": ""},
+  {"op": "definePrim", "path": "/OnlyOver/Child", "type": "Cube"}
+ ]},
+ {"name": "override", "ops": [
+  {"op": "overridePrim", "path": "/World/a"},
+  {"op": "overridePrim", "path": "/World/Missing/Over"},
+  {"op": "overridePrim", "path": "/Fresh"}
+ ]},
+ {"name": "remove", "ops": [
+  {"op": "definePrim", "path": "/Gone/Child", "type": ""},
+  {"op": "overridePrim", "path": "/World/Extra"},
+  {"op": "removePrim", "path": "/Gone"},
+  {"op": "removePrim", "path": "/World/Extra"},
+  {"op": "removePrim", "path": "/World/a"},
+  {"op": "removePrim", "path": "/Nothing"}
+ ]},
+ {"name": "attributes", "ops": [
+  {"op": "makeAttribute", "path": "/World", "name": "size", "type": "float", "custom": false, "variability": "varying"},
+  {"op": "makeAttribute", "path": "/World", "name": "colors", "type": "color3f[]", "custom": true, "variability": "uniform"},
+  {"op": "makeAttribute", "path": "/World/a", "name": "radius", "type": "double", "custom": true, "variability": "varying"},
+  {"op": "makeAttribute", "path": "/Missing", "name": "x", "type": "float", "custom": true, "variability": "varying"}
+ ]},
+ {"name": "values", "ops": [
+  {"op": "makeAttribute", "path": "/World", "name": "size", "type": "float", "custom": false, "variability": "varying"},
+  {"op": "setValue", "path": "/World.size", "type": "float", "value": "2.5"},
+  {"op": "setValue", "path": "/World.size", "type": "float", "value": "4", "time": 10},
+  {"op": "setValue", "path": "/World.size", "type": "float", "value": "6", "time": 0},
+  {"op": "setValue", "path": "/World.spin", "type": "double", "value": "45", "time": 5},
+  {"op": "setValue", "path": "/World.tint", "type": "color3f", "value": "(0, 1, 0)"},
+  {"op": "setValue", "path": "/World.tint", "type": "double", "value": "1"},
+  {"op": "makeAttribute", "path": "/World/a", "name": "points", "type": "point3f[]", "custom": false, "variability": "varying"},
+  {"op": "setValue", "path": "/World/a.points", "type": "point3f[]", "value": "[(0, 0, 0), (1, 2, 3)]"},
+  {"op": "setValue", "path": "/World/a.missing", "type": "float", "value": "1"}
+ ]},
+ {"name": "clear", "ops": [
+  {"op": "setValue", "path": "/World.spin", "type": "double", "value": "45", "time": 5},
+  {"op": "setValue", "path": "/World.tint", "type": "color3f", "value": "(0, 1, 0)"},
+  {"op": "makeAttribute", "path": "/World", "name": "wired", "type": "float", "custom": true, "variability": "varying"},
+  {"op": "setConnections", "path": "/World.wired", "targets": ["/World/a.out"]},
+  {"op": "setValue", "path": "/World.wired", "type": "float", "value": "3"},
+  {"op": "clear", "path": "/World.spin"},
+  {"op": "clear", "path": "/World.wired"}
+ ]},
+ {"name": "relationships", "ops": [
+  {"op": "makeRelationship", "path": "/World", "name": "look", "custom": true},
+  {"op": "setTargets", "path": "/World.look", "targets": ["/World/a", "/World/c"]},
+  {"op": "makeRelationship", "path": "/World/a", "name": "plain", "custom": false},
+  {"op": "setTargets", "path": "/World/a.plain", "targets": []},
+  {"op": "makeAttribute", "path": "/World", "name": "input", "type": "float", "custom": false, "variability": "varying"},
+  {"op": "setConnections", "path": "/World.input", "targets": ["/World/a.output", "/World.tint"]}
+ ]},
+ {"name": "metadata", "ops": [
+  {"op": "setMetadata", "path": "/World", "key": "kind", "type": "token", "value": "\"assembly\""},
+  {"op": "setMetadata", "path": "/World/a", "key": "active", "type": "bool", "value": "false"},
+  {"op": "setDocumentation", "path": "/World", "value": "The world."},
+  {"op": "setHidden", "path": "/World/c", "value": true},
+  {"op": "setCustomDataByKey", "path": "/World", "key": "a:b", "type": "int", "value": "5"},
+  {"op": "setCustomDataByKey", "path": "/World", "key": "a:c", "type": "string", "value": "\"x\""},
+  {"op": "setCustomDataByKey", "path": "/World", "key": "top", "type": "double", "value": "1.5"},
+  {"op": "clearMetadata", "path": "/World/a", "key": "active"}
+ ]}
+]
