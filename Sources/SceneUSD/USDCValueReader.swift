@@ -237,6 +237,11 @@ public struct USDCValueReader: Sendable {
     /// Token (32/41), string (33/50), path (34/40), reference (35) and payload (47/55) vectors and list operations.
     /// References and payloads become `.tuple([.asset(assetPath), .path(primPath)])`, with an empty path for none.
     private func decodeIndexed(type: Int, reader: inout USDCBinaryReader, depth: Int) throws(SceneFormatError) -> USDValue {
+        try decodeIndexedEdit(type: type, reader: &reader, depth: depth).value
+    }
+
+    /// A vector or list operation, with the list operation's edit when it doesn't replace weaker lists.
+    private func decodeIndexedEdit(type: Int, reader: inout USDCBinaryReader, depth: Int) throws(SceneFormatError) -> (value: USDValue, edit: USDListEdit?) {
         func element(_ reader: inout USDCBinaryReader) throws(SceneFormatError) -> USDValue {
             func tableString(_ table: [String]) throws(SceneFormatError) -> String {
                 let index = Int(try reader.uint32())
@@ -288,23 +293,33 @@ public struct USDCValueReader: Sendable {
             for _ in 0..<count { values.append(try element(&reader)) }
             return values
         }
-        if [40, 41, 49, 50].contains(type) { return .array(try items(&reader)) }
-        if type == 47 { return try element(&reader) }
+        if [40, 41, 49, 50].contains(type) { return (.array(try items(&reader)), nil) }
+        if type == 47 { return (try element(&reader), nil) }
         let header = try reader.uint8()
         guard header & 0x80 == 0 else { throw .malformed("Invalid USDC list operation header", offset: nil) }
-        var explicit: [USDValue] = [], added: [USDValue] = [], prepended: [USDValue] = [], appended: [USDValue] = []
+        var explicit: [USDValue] = []
+        var edit = USDListEdit()
         // Header bits (crateFile.cpp _ListOpHeader): explicit 1, explicit items 2, added 4, deleted 8,
         // ordered 16, prepended 32, appended 64. Vectors are stored in the order below.
         if header & 0x02 != 0 { explicit = try items(&reader) }
-        if header & 0x04 != 0 { added = try items(&reader) }
-        if header & 0x20 != 0 { prepended = try items(&reader) }
-        if header & 0x40 != 0 { appended = try items(&reader) }
-        if header & 0x08 != 0 { _ = try items(&reader) } // Deleting from an empty list has no effect.
-        if header & 0x10 != 0 { _ = try items(&reader) } // Ordering an empty list has no effect.
-        if header & 0x01 != 0 { return .array(explicit) }
-        var result = prepended
-        for value in added + appended where !result.contains(value) { result.append(value) }
-        return .array(result)
+        if header & 0x04 != 0 { edit.added = try items(&reader) }
+        if header & 0x20 != 0 { edit.prepended = try items(&reader) }
+        if header & 0x40 != 0 { edit.appended = try items(&reader) }
+        if header & 0x08 != 0 { edit.deleted = try items(&reader) }
+        if header & 0x10 != 0 { _ = try items(&reader) } // Reordering isn't applied.
+        if header & 0x01 != 0 { return (.array(explicit), nil) }
+        return (.array(edit.applied(to: [])), edit)
+    }
+
+    /// A list operation's edit of weaker lists, or nil when it replaces them.
+    public func listEdit(_ representation: UInt64) throws(SceneFormatError) -> USDListEdit? {
+        let type = Int((representation >> 48) & 255)
+        guard [32, 33, 34, 35, 55].contains(type), representation & 0xf000_0000_0000_0000 == 0,
+              let offset = Int(exactly: representation & 0x0000_ffff_ffff_ffff), offset >= 88, offset < dataEnd else {
+            throw .malformed("Not a USDC list operation", offset: nil)
+        }
+        var reader = USDCBinaryReader(bytes: bytes[offset..<dataEnd])
+        return try decodeIndexedEdit(type: type, reader: &reader, depth: 0).edit
     }
 
     /// An attribute's time samples (type 46): a forward offset to the times' representation, a vector of doubles,
@@ -338,16 +353,6 @@ public struct USDCValueReader: Sendable {
             samples.append(USDTimeSample(time: value, value: try decode(try reader.uint64())))
         }
         return samples
-    }
-
-    /// Whether a list operation replaces weaker opinions, rather than adding to or deleting from them.
-    public func listOpIsExplicit(_ representation: UInt64) throws(SceneFormatError) -> Bool {
-        let type = Int((representation >> 48) & 255)
-        guard [32, 33, 34, 35, 55].contains(type), representation & 0xf000_0000_0000_0000 == 0,
-              let offset = Int(exactly: representation & 0x0000_ffff_ffff_ffff), offset >= 88, offset < dataEnd else {
-            throw .malformed("Not a USDC list operation", offset: nil)
-        }
-        return bytes[offset] & 1 != 0
     }
 
     private func decodeArray(_ representation: UInt64) throws(SceneFormatError) -> USDValue {
