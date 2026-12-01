@@ -58,7 +58,7 @@ import SceneUSD
     @Test func constantOpacityDoesNotMultiplyImageAlpha() throws {
         let archive = try package()
         let bytes = try modified(archive,
-            replacing: "float inputs:opacity.connect = </Scene/Root/Node_0/Mesh_0/Material/DiffuseTexture.outputs:a>",
+            replacing: "float inputs:opacity.connect = </Scene/Root/Node_0/Mesh/Material/DiffuseTexture.outputs:a>",
             with: "float inputs:opacity = 0.25")
         let value = try material(bytes)
         #expect(value.alphaMode == .blend)
