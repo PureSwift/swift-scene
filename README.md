@@ -35,7 +35,8 @@ side by side. Codecs read files into scenes, physics moves `EntityStore` transfo
 | `SceneUSD` | Pure-Swift USDA and USDC (Crate) reading and writing, USDZ I/O, and composition of sublayers, inherits, variants, references, payloads and specializes, with instancing, layer offsets and value clips; scene import with time-sampled animation, UsdSkel skinning, every UsdLux light type and display colors; static triangle export |
 | `SceneModel` | *(in progress)* A Swift-first Model I/O: assets, meshes, materials, textures and animation with Model I/O's conventions, the engine under Perry's Model I/O provider. So far: its error type and the Model I/O reference data it will be tested against. Like everything it links, it imports FoundationEssentials at most; see [the plan](Docs/ModelIOPlan.md) |
 | `SceneModelGraph` | *(in progress)* Conversions between SceneModel assets and SceneGraph scenes |
-| `USDKit` | A stub of Apple's USDKit (`USDLayer`, `USDStage`, `USDPrim`, `USDToken`, `USDValue`) for platforms without it; empty on Apple platforms, where `import USDKit` is Apple's framework |
+| `SceneUSDKit` | Apple's USDKit API (`USDLayer`, `USDStage`, `USDPrim`, `USDToken`, `USDValue`) on SceneUSD, checked against Apple's framework; values work, layers and stages are in progress |
+| `USDKit` | `SceneUSDKit`, re-exported, on platforms without Apple's USDKit; empty on Apple platforms, where `import USDKit` is Apple's framework |
 | `ScenePhysics` | `PhysicsWorld`, `PhysicsBody`, `PhysicsShape` (spheres, capsules, boxes, convex hulls, triangle meshes) and joints (hinge, slider, ball and socket, distance, weld) over [Box3D](https://github.com/erincatto/box3d); `PhysicsBodyComponent` keeps `EntityStore` transforms in step, and `Scene.physicsWorld` and `Node.makePhysicsBody` give SceneGraph SceneKit's physics; on Linux and macOS |
 | `SceneSDL` | `SDLRenderBackend`: an SDL3 window with an OpenGL 3.3 Core / ES 3.0 context, and `OpenGLRenderer`, which draws `SceneCore` frames in any current GL context |
 
@@ -445,23 +446,23 @@ layer-offset fields are read; relocates are rejected, as are fields whose value 
 
 ### USDKit
 
-The `USDKit` module declares the API surface of Apple's USDKit framework (documented for macOS) for
-platforms that don't ship it, so code written against USDKit can compile elsewhere. It is a **stub**:
-- Working: `USDToken` (namespaces and identifier checks), `USDLayer.Path` (building, parents, prefixes, variant
-  stripping), `USDLayer.AssetPath`, both `TimeCode` types, `USDValue` and the vector and matrix value types,
-  `USDPrim.Attribute.ValueType` (names, arrays, roles), `USDPrim.Predicate`, and the option sets.
-- Throwing `USDKitError.unimplemented`: everything that would open, parse, compose, author, save or export: `USDStage.open`,
-  `USDStage(string:)`, `USDLayer.open`, `save`, `exportFlattened`, `exportPackage`, and the reference, payload and
-  variant authoring calls.
-- Invalid or empty: handles and queries that can't throw return invalid handles (`isValid == false`) and empty collections, as
-  USDKit does for a missing object. A stage can be created in memory, but holds no prims.
+`SceneUSDKit` is Apple's USDKit API built on SceneUSD, under its own module name so it builds on every platform,
+beside Apple's framework too. On platforms without Apple's framework, the `USDKit` module re-exports it, so
+`import USDKit` works unchanged; on Apple platforms `USDKit` is empty and `import USDKit` is Apple's framework.
+`Docs/USDKitPlan.md` has the plan; the API follows the macOS 27.2 SDK's `USDKit.swiftinterface`.
 
-Not yet declared: `FilePath` overloads (they need swift-system), `USDPrim.Spec`'s property surface beyond names and
-children, change notices, `USDStage.Object`, `USDPlayer` and `USDStageComponent` (RealityKit), and relative path
-conversion. The `SpecType`, `ListPosition` and `PathExpression` cases follow USD, not Apple's documentation, and are
-unverified. The module defines `USDStage`, `USDPrim` and `USDLayer` types of its own, so a file that imports both
-`USDKit` and `SceneUSD` must qualify the names. `SceneUSD` holds the pure-Swift reader and composer a real
-implementation would sit on.
+- **Values (done):** `USDValue` (with OpenUSD's C++ type names, as Apple's reports them), `USDArray`, the vector,
+  quaternion and matrix types, `USDLayer.AssetPath`, `TimeCode`, `TimeOffset` and `PathExpression`, and
+  `USDPrim.Attribute.ValueType` with its arrays and roles. Values are kept in SIMD storage; matrix rows and columns
+  are `InlineArray`s, as in USDKit, so those subscripts need an OS with `InlineArray`.
+- **Still a stub:** layers, stages and prims. Anything that would open, parse, compose, author, save or export
+  throws `USDKitError.unimplemented`; handles and queries that can't throw return invalid handles and empty
+  collections, as USDKit does for a missing object.
+
+Its tests run scenarios (`Tests/SceneUSDKitTests/Scenarios`) that compile against both `SceneUSDKit` and Apple's
+USDKit: `Tools/usdkit-oracle/run.sh` runs them on Apple's (macOS 27) and records what they observe, and the tests
+compare `SceneUSDKit`'s observations with those records on every platform. On macOS 27.0.1, Apple's static value types
+(`.float3` and the rest) fail to register and are invalid, so the scenarios use `ValueType.type(named:)`.
 
 ### Composition
 
