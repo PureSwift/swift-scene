@@ -16,21 +16,54 @@ final class UsdStageData: @unchecked Sendable {
     let loadRule: USDStage.InitialLoadRule
 
     private struct State {
-        /// The layers' generation the cached prims and stacks were composed at.
+        /// The layers' versions (summed) the cached prims and stacks were composed at.
         var generation = -1
         var muted: Set<String> = []
         var editTarget: USDStage.EditTarget?
         var stacks: [String: [UsdStackLayer]] = [:]
+        /// Every layer the stage has opened, kept open (the registry holds layers weakly) so composing again
+        /// after an edit doesn't read them again.
+        var opened: [String: SdfLayerData] = [:]
         var rootStack: [UsdStackLayer]?
         var prims: [String: UsdPrimEntry?] = [:]
+        /// While an authoring call records its edits: the prims composed before its first edit, and the layers'
+        /// generation then.
+        var snapshot: [String: UsdPrimEntry?]?
+        /// The specs each prim composed so far reads (its layer, and the spec path there), kept when edits drop the
+        /// composed prims: which prims a change in a layer affects.
+        var reads: [String: [(layer: ObjectIdentifier, path: String)]] = [:]
+        var snapshotGeneration = 0
     }
     private let state = Mutex(State())
+    let notices = UsdStageObservers()
 
     init(rootLayer: SdfLayerData, sessionLayer: SdfLayerData?, loadRule: USDStage.InitialLoadRule) {
         self.rootLayer = rootLayer
         self.sessionLayer = sessionLayer
         self.loadRule = loadRule
     }
+
+    /// Starts keeping the prims composed before an authoring call's first edit.
+    func beginSnapshot() {
+        refresh()
+        state.withLock {
+            $0.snapshot = [:]
+            $0.snapshotGeneration = $0.generation
+        }
+    }
+
+    /// The prims composed before the call's first edit.
+    func endSnapshot() -> [String: UsdPrimEntry?] {
+        state.withLock {
+            var result = $0.snapshot ?? [:]
+            if $0.generation == $0.snapshotGeneration { for (path, entry) in $0.prims where result[path] == nil { result[path] = entry } }
+            $0.snapshot = nil
+            return result
+        }
+    }
+
+    /// The specs each prim composed so far reads.
+    var primReads: [String: [(layer: ObjectIdentifier, path: String)]] { state.withLock { $0.reads } }
 
     /// Where edits go; the root layer unless set.
     var editTarget: USDStage.EditTarget {
@@ -41,10 +74,22 @@ final class UsdStageData: @unchecked Sendable {
     // MARK: Layers
 
     /// Drops what was composed when any layer changed since.
+    /// The sum of its layers' versions: changes when any of them is edited.
+    private var layersVersion: Int {
+        var layers = state.withLock { Array($0.opened.values) }
+        layers.append(rootLayer)
+        if let sessionLayer { layers.append(sessionLayer) }
+        var seen = Set<ObjectIdentifier>()
+        return layers.reduce(0) { seen.insert(ObjectIdentifier($1)).inserted ? $0 &+ $1.version.load(ordering: .relaxed) : $0 }
+    }
+
     private func refresh() {
-        let current = SdfLayerData.generation.load(ordering: .relaxed)
+        let current = layersVersion
         state.withLock {
             guard $0.generation != current else { return }
+            if $0.snapshot != nil, $0.generation == $0.snapshotGeneration {
+                for (path, entry) in $0.prims where $0.snapshot![path] == nil { $0.snapshot![path] = entry }
+            }
             $0.generation = current
             $0.stacks = [:]
             $0.rootStack = nil
@@ -78,7 +123,10 @@ final class UsdStageData: @unchecked Sendable {
                 UsdStackLayer(layer: $0.layer, offset: offset.after($0.offset))
             }
         }
-        state.withLock { $0.stacks[layer.identifier] = result }
+        state.withLock {
+            $0.stacks[layer.identifier] = result
+            for entry in result { $0.opened[entry.layer.identifier] = entry.layer }
+        }
         return result
     }
 
@@ -173,7 +221,11 @@ final class UsdStageData: @unchecked Sendable {
         refresh()
         if let cached = state.withLock({ $0.prims[path] }) { return cached }
         let entry = compose(path)
-        state.withLock { $0.prims[path] = .some(entry) }
+        let reads = entry?.index.nodes.map { (layer: ObjectIdentifier($0.layer), path: $0.path) }
+        state.withLock {
+            $0.prims[path] = .some(entry)
+            $0.reads[path] = reads
+        }
         return entry
     }
 
