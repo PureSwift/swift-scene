@@ -157,15 +157,25 @@ public struct USDStage: Sendable {
 
     /// Sets stage metadata on the edit target's layer when it's the session layer, else on the root layer.
     internal func setStageMetadata(_ key: String, _ value: USDValue) {
-        let layer = data.targetLayer === data.sessionLayer ? data.targetLayer : data.rootLayer
-        layer.setField(.absoluteRoot, key, value)
+        data.changing {
+            let layer = data.targetLayer === data.sessionLayer ? data.targetLayer : data.rootLayer
+            layer.setField(.absoluteRoot, key, value)
+        }
     }
 
     // MARK: Muting layers
 
     /// Leaves a layer out of the stage's composition until it's unmuted.
-    public func muteLayer(_ identifier: String) { data.setMuted(identifier, true) }
-    public func unmuteLayer(_ identifier: String) { data.setMuted(identifier, false) }
+    public func muteLayer(_ identifier: String) { setMuted(identifier, true) }
+    public func unmuteLayer(_ identifier: String) { setMuted(identifier, false) }
+
+    /// Mutes or unmutes a layer: its root prims are resynced, and the stage's metadata changes.
+    private func setMuted(_ identifier: String, _ muted: Bool) {
+        guard data.isMuted(identifier) != muted else { return }
+        let roots = SdfLayerData.find(identifier).map { $0.names(.absoluteRoot, "primChildren").map { "/" + $0.string } } ?? []
+        data.setMuted(identifier, muted)
+        data.post((roots.sorted(), ["/"]))
+    }
     public func isLayerMuted(_ identifier: String) -> Bool { data.isMuted(identifier) }
 
     /// Stage metadata: the session layer's, then the root layer's.
@@ -192,6 +202,10 @@ public struct USDStage: Sendable {
     /// Defines a prim, and any missing ancestors, on the edit target.
     @discardableResult
     public func definePrim(at path: USDLayer.Path, type: USDToken = "") -> USDPrim {
+        data.changing { _definePrim(at: path, type: type) }
+    }
+
+    private func _definePrim(at path: USDLayer.Path, type: USDToken = "") -> USDPrim {
         let prim = USDPrim(stage: self, path: path)
         guard path.isAbsolute, path.kind == .prim else { return prim }
         // As OpenUSD does: each ancestor the stage doesn't define, from the top, is defined as a typeless `def`, and
@@ -213,6 +227,10 @@ public struct USDStage: Sendable {
     /// Returns the prim at the path, authoring `over`s for it and any missing ancestors if the stage has none.
     @discardableResult
     public func overridePrim(at path: USDLayer.Path) -> USDPrim {
+        data.changing { _overridePrim(at: path) }
+    }
+
+    private func _overridePrim(at path: USDLayer.Path) -> USDPrim {
         let prim = USDPrim(stage: self, path: path)
         if !prim.isValid, path.isAbsolute, path.kind == .prim { _ = data.primSpec(path.text, specifier: .over) }
         return prim
@@ -221,6 +239,10 @@ public struct USDStage: Sendable {
     /// Removes the edit target's spec for the prim, and everything under it; false when it has none.
     @discardableResult
     public func removePrim(at path: USDLayer.Path) -> Bool {
+        data.changing { _removePrim(at: path) }
+    }
+
+    private func _removePrim(at path: USDLayer.Path) -> Bool {
         let layer = data.targetLayer
         let spec = USDLayer.Path(unchecked: editTarget.specPath(path.text))
         guard path.kind == .prim, layer.specs[spec.text] != nil else { return false }
