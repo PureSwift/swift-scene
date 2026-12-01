@@ -1,66 +1,755 @@
 [
- {"name": "define", "ops": [
-  {"op": "definePrim", "path": "/A/B/C", "type": "Mesh"},
-  {"op": "definePrim", "path": "/World", "type": "Scope"},
-  {"op": "definePrim", "path": "/Inactive/Below/Deep", "type": ""},
-  {"op": "definePrim", "path": "/OnlyOver/Child", "type": "Cube"}
- ]},
- {"name": "override", "ops": [
-  {"op": "overridePrim", "path": "/World/a"},
-  {"op": "overridePrim", "path": "/World/Missing/Over"},
-  {"op": "overridePrim", "path": "/Fresh"}
- ]},
- {"name": "remove", "ops": [
-  {"op": "definePrim", "path": "/Gone/Child", "type": ""},
-  {"op": "overridePrim", "path": "/World/Extra"},
-  {"op": "removePrim", "path": "/Gone"},
-  {"op": "removePrim", "path": "/World/Extra"},
-  {"op": "removePrim", "path": "/World/a"},
-  {"op": "removePrim", "path": "/Nothing"}
- ]},
- {"name": "attributes", "ops": [
-  {"op": "makeAttribute", "path": "/World", "name": "size", "type": "float", "custom": false, "variability": "varying"},
-  {"op": "makeAttribute", "path": "/World", "name": "colors", "type": "color3f[]", "custom": true, "variability": "uniform"},
-  {"op": "makeAttribute", "path": "/World/a", "name": "radius", "type": "double", "custom": true, "variability": "varying"},
-  {"op": "makeAttribute", "path": "/Missing", "name": "x", "type": "float", "custom": true, "variability": "varying"}
- ]},
- {"name": "values", "ops": [
-  {"op": "makeAttribute", "path": "/World", "name": "size", "type": "float", "custom": false, "variability": "varying"},
-  {"op": "setValue", "path": "/World.size", "type": "float", "value": "2.5"},
-  {"op": "setValue", "path": "/World.size", "type": "float", "value": "4", "time": 10},
-  {"op": "setValue", "path": "/World.size", "type": "float", "value": "6", "time": 0},
-  {"op": "setValue", "path": "/World.spin", "type": "double", "value": "45", "time": 5},
-  {"op": "setValue", "path": "/World.tint", "type": "color3f", "value": "(0, 1, 0)"},
-  {"op": "setValue", "path": "/World.tint", "type": "double", "value": "1"},
-  {"op": "makeAttribute", "path": "/World/a", "name": "points", "type": "point3f[]", "custom": false, "variability": "varying"},
-  {"op": "setValue", "path": "/World/a.points", "type": "point3f[]", "value": "[(0, 0, 0), (1, 2, 3)]"},
-  {"op": "setValue", "path": "/World/a.missing", "type": "float", "value": "1"}
- ]},
- {"name": "clear", "ops": [
-  {"op": "setValue", "path": "/World.spin", "type": "double", "value": "45", "time": 5},
-  {"op": "setValue", "path": "/World.tint", "type": "color3f", "value": "(0, 1, 0)"},
-  {"op": "makeAttribute", "path": "/World", "name": "wired", "type": "float", "custom": true, "variability": "varying"},
-  {"op": "setConnections", "path": "/World.wired", "targets": ["/World/a.out"]},
-  {"op": "setValue", "path": "/World.wired", "type": "float", "value": "3"},
-  {"op": "clear", "path": "/World.spin"},
-  {"op": "clear", "path": "/World.wired"}
- ]},
- {"name": "relationships", "ops": [
-  {"op": "makeRelationship", "path": "/World", "name": "look", "custom": true},
-  {"op": "setTargets", "path": "/World.look", "targets": ["/World/a", "/World/c"]},
-  {"op": "makeRelationship", "path": "/World/a", "name": "plain", "custom": false},
-  {"op": "setTargets", "path": "/World/a.plain", "targets": []},
-  {"op": "makeAttribute", "path": "/World", "name": "input", "type": "float", "custom": false, "variability": "varying"},
-  {"op": "setConnections", "path": "/World.input", "targets": ["/World/a.output", "/World.tint"]}
- ]},
- {"name": "metadata", "ops": [
-  {"op": "setMetadata", "path": "/World", "key": "kind", "type": "token", "value": "\"assembly\""},
-  {"op": "setMetadata", "path": "/World/a", "key": "active", "type": "bool", "value": "false"},
-  {"op": "setDocumentation", "path": "/World", "value": "The world."},
-  {"op": "setHidden", "path": "/World/c", "value": true},
-  {"op": "setCustomDataByKey", "path": "/World", "key": "a:b", "type": "int", "value": "5"},
-  {"op": "setCustomDataByKey", "path": "/World", "key": "a:c", "type": "string", "value": "\"x\""},
-  {"op": "setCustomDataByKey", "path": "/World", "key": "top", "type": "double", "value": "1.5"},
-  {"op": "clearMetadata", "path": "/World/a", "key": "active"}
- ]}
+ {
+  "name": "define",
+  "ops": [
+   {
+    "op": "definePrim",
+    "path": "/A/B/C",
+    "type": "Mesh"
+   },
+   {
+    "op": "definePrim",
+    "path": "/World",
+    "type": "Scope"
+   },
+   {
+    "op": "definePrim",
+    "path": "/Inactive/Below/Deep",
+    "type": ""
+   },
+   {
+    "op": "definePrim",
+    "path": "/OnlyOver/Child",
+    "type": "Cube"
+   }
+  ]
+ },
+ {
+  "name": "override",
+  "ops": [
+   {
+    "op": "overridePrim",
+    "path": "/World/a"
+   },
+   {
+    "op": "overridePrim",
+    "path": "/World/Missing/Over"
+   },
+   {
+    "op": "overridePrim",
+    "path": "/Fresh"
+   }
+  ]
+ },
+ {
+  "name": "remove",
+  "ops": [
+   {
+    "op": "definePrim",
+    "path": "/Gone/Child",
+    "type": ""
+   },
+   {
+    "op": "overridePrim",
+    "path": "/World/Extra"
+   },
+   {
+    "op": "removePrim",
+    "path": "/Gone"
+   },
+   {
+    "op": "removePrim",
+    "path": "/World/Extra"
+   },
+   {
+    "op": "removePrim",
+    "path": "/World/a"
+   },
+   {
+    "op": "removePrim",
+    "path": "/Nothing"
+   }
+  ]
+ },
+ {
+  "name": "attributes",
+  "ops": [
+   {
+    "op": "makeAttribute",
+    "path": "/World",
+    "name": "size",
+    "type": "float",
+    "custom": false,
+    "variability": "varying"
+   },
+   {
+    "op": "makeAttribute",
+    "path": "/World",
+    "name": "colors",
+    "type": "color3f[]",
+    "custom": true,
+    "variability": "uniform"
+   },
+   {
+    "op": "makeAttribute",
+    "path": "/World/a",
+    "name": "radius",
+    "type": "double",
+    "custom": true,
+    "variability": "varying"
+   },
+   {
+    "op": "makeAttribute",
+    "path": "/Missing",
+    "name": "x",
+    "type": "float",
+    "custom": true,
+    "variability": "varying"
+   }
+  ]
+ },
+ {
+  "name": "values",
+  "ops": [
+   {
+    "op": "makeAttribute",
+    "path": "/World",
+    "name": "size",
+    "type": "float",
+    "custom": false,
+    "variability": "varying"
+   },
+   {
+    "op": "setValue",
+    "path": "/World.size",
+    "type": "float",
+    "value": "2.5"
+   },
+   {
+    "op": "setValue",
+    "path": "/World.size",
+    "type": "float",
+    "value": "4",
+    "time": 10
+   },
+   {
+    "op": "setValue",
+    "path": "/World.size",
+    "type": "float",
+    "value": "6",
+    "time": 0
+   },
+   {
+    "op": "setValue",
+    "path": "/World.spin",
+    "type": "double",
+    "value": "45",
+    "time": 5
+   },
+   {
+    "op": "setValue",
+    "path": "/World.tint",
+    "type": "color3f",
+    "value": "(0, 1, 0)"
+   },
+   {
+    "op": "setValue",
+    "path": "/World.tint",
+    "type": "double",
+    "value": "1"
+   },
+   {
+    "op": "makeAttribute",
+    "path": "/World/a",
+    "name": "points",
+    "type": "point3f[]",
+    "custom": false,
+    "variability": "varying"
+   },
+   {
+    "op": "setValue",
+    "path": "/World/a.points",
+    "type": "point3f[]",
+    "value": "[(0, 0, 0), (1, 2, 3)]"
+   },
+   {
+    "op": "setValue",
+    "path": "/World/a.missing",
+    "type": "float",
+    "value": "1"
+   }
+  ]
+ },
+ {
+  "name": "clear",
+  "ops": [
+   {
+    "op": "setValue",
+    "path": "/World.spin",
+    "type": "double",
+    "value": "45",
+    "time": 5
+   },
+   {
+    "op": "setValue",
+    "path": "/World.tint",
+    "type": "color3f",
+    "value": "(0, 1, 0)"
+   },
+   {
+    "op": "makeAttribute",
+    "path": "/World",
+    "name": "wired",
+    "type": "float",
+    "custom": true,
+    "variability": "varying"
+   },
+   {
+    "op": "setConnections",
+    "path": "/World.wired",
+    "targets": [
+     "/World/a.out"
+    ]
+   },
+   {
+    "op": "setValue",
+    "path": "/World.wired",
+    "type": "float",
+    "value": "3"
+   },
+   {
+    "op": "clear",
+    "path": "/World.spin"
+   },
+   {
+    "op": "clear",
+    "path": "/World.wired"
+   }
+  ]
+ },
+ {
+  "name": "relationships",
+  "ops": [
+   {
+    "op": "makeRelationship",
+    "path": "/World",
+    "name": "look",
+    "custom": true
+   },
+   {
+    "op": "setTargets",
+    "path": "/World.look",
+    "targets": [
+     "/World/a",
+     "/World/c"
+    ]
+   },
+   {
+    "op": "makeRelationship",
+    "path": "/World/a",
+    "name": "plain",
+    "custom": false
+   },
+   {
+    "op": "setTargets",
+    "path": "/World/a.plain",
+    "targets": []
+   },
+   {
+    "op": "makeAttribute",
+    "path": "/World",
+    "name": "input",
+    "type": "float",
+    "custom": false,
+    "variability": "varying"
+   },
+   {
+    "op": "setConnections",
+    "path": "/World.input",
+    "targets": [
+     "/World/a.output",
+     "/World.tint"
+    ]
+   }
+  ]
+ },
+ {
+  "name": "metadata",
+  "ops": [
+   {
+    "op": "setMetadata",
+    "path": "/World",
+    "key": "kind",
+    "type": "token",
+    "value": "\"assembly\""
+   },
+   {
+    "op": "setMetadata",
+    "path": "/World/a",
+    "key": "active",
+    "type": "bool",
+    "value": "false"
+   },
+   {
+    "op": "setDocumentation",
+    "path": "/World",
+    "value": "The world."
+   },
+   {
+    "op": "setHidden",
+    "path": "/World/c",
+    "value": true
+   },
+   {
+    "op": "setCustomDataByKey",
+    "path": "/World",
+    "key": "a:b",
+    "type": "int",
+    "value": "5"
+   },
+   {
+    "op": "setCustomDataByKey",
+    "path": "/World",
+    "key": "a:c",
+    "type": "string",
+    "value": "\"x\""
+   },
+   {
+    "op": "setCustomDataByKey",
+    "path": "/World",
+    "key": "top",
+    "type": "double",
+    "value": "1.5"
+   },
+   {
+    "op": "clearMetadata",
+    "path": "/World/a",
+    "key": "active"
+   }
+  ]
+ },
+ {
+  "name": "references",
+  "ops": [
+   {
+    "op": "addReference",
+    "path": "/World",
+    "asset": "a.usda",
+    "prim": "/A",
+    "position": "backOfPrependList"
+   },
+   {
+    "op": "addReference",
+    "path": "/World",
+    "asset": "b.usda",
+    "position": "frontOfPrependList"
+   },
+   {
+    "op": "addReference",
+    "path": "/World",
+    "prim": "/World/a",
+    "offset": [
+     10,
+     2
+    ],
+    "position": "backOfAppendList"
+   },
+   {
+    "op": "addReference",
+    "path": "/World",
+    "asset": "c.usda",
+    "position": "frontOfAppendList"
+   },
+   {
+    "op": "addReference",
+    "path": "/World",
+    "asset": "a.usda",
+    "prim": "/A",
+    "position": "backOfAppendList"
+   },
+   {
+    "op": "removeReference",
+    "path": "/World",
+    "asset": "b.usda"
+   },
+   {
+    "op": "removeReference",
+    "path": "/World",
+    "asset": "never.usda"
+   },
+   {
+    "op": "setReferences",
+    "path": "/World/a",
+    "items": [
+     {
+      "asset": "x.usda"
+     },
+     {
+      "prim": "/World/c"
+     }
+    ]
+   },
+   {
+    "op": "addReference",
+    "path": "/World/a",
+    "asset": "y.usda",
+    "position": "frontOfPrependList"
+   },
+   {
+    "op": "removeReference",
+    "path": "/World/a",
+    "asset": "x.usda"
+   },
+   {
+    "op": "setReferences",
+    "path": "/World/c",
+    "items": [
+     {
+      "asset": "z.usda"
+     }
+    ]
+   },
+   {
+    "op": "clearReferences",
+    "path": "/World/c"
+   }
+  ]
+ },
+ {
+  "name": "payloads",
+  "ops": [
+   {
+    "op": "addPayload",
+    "path": "/World",
+    "asset": "p.usda",
+    "prim": "/P",
+    "offset": [
+     5,
+     1
+    ],
+    "position": "backOfPrependList"
+   },
+   {
+    "op": "addPayload",
+    "path": "/World",
+    "asset": "q.usda",
+    "position": "backOfAppendList"
+   },
+   {
+    "op": "removePayload",
+    "path": "/World",
+    "asset": "p.usda",
+    "prim": "/P",
+    "offset": [
+     5,
+     1
+    ]
+   },
+   {
+    "op": "setPayloads",
+    "path": "/World/a",
+    "items": [
+     {
+      "asset": "r.usda",
+      "prim": "/R"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "inherits",
+  "ops": [
+   {
+    "op": "addInherit",
+    "path": "/World",
+    "target": "/_A",
+    "position": "backOfPrependList"
+   },
+   {
+    "op": "addInherit",
+    "path": "/World",
+    "target": "/_B",
+    "position": "frontOfPrependList"
+   },
+   {
+    "op": "addInherit",
+    "path": "/World",
+    "target": "/_C",
+    "position": "backOfAppendList"
+   },
+   {
+    "op": "removeInherit",
+    "path": "/World",
+    "target": "/_A"
+   },
+   {
+    "op": "addSpecialize",
+    "path": "/World/a",
+    "target": "/_S",
+    "position": "backOfPrependList"
+   },
+   {
+    "op": "setSpecializes",
+    "path": "/World/c",
+    "targets": [
+     "/_T",
+     "/_U"
+    ]
+   },
+   {
+    "op": "clearSpecializes",
+    "path": "/World/c"
+   },
+   {
+    "op": "setInherits",
+    "path": "/World/a",
+    "targets": [
+     "/_X"
+    ]
+   },
+   {
+    "op": "readArcs",
+    "path": "/World"
+   }
+  ]
+ },
+ {
+  "name": "variants",
+  "ops": [
+   {
+    "op": "addVariantSet",
+    "path": "/World",
+    "set": "look"
+   },
+   {
+    "op": "addVariant",
+    "path": "/World",
+    "set": "look",
+    "variant": "red"
+   },
+   {
+    "op": "addVariant",
+    "path": "/World",
+    "set": "look",
+    "variant": "blue"
+   },
+   {
+    "op": "addVariantSet",
+    "path": "/World",
+    "set": "size"
+   },
+   {
+    "op": "setSelection",
+    "path": "/World",
+    "set": "look",
+    "variant": "blue"
+   },
+   {
+    "op": "readVariants",
+    "path": "/World",
+    "set": "look"
+   },
+   {
+    "op": "inVariant",
+    "path": "/World",
+    "set": "look",
+    "ops": [
+     {
+      "op": "definePrim",
+      "path": "/World/Blue",
+      "type": "Sphere"
+     },
+     {
+      "op": "makeAttribute",
+      "path": "/World",
+      "name": "shade",
+      "type": "float",
+      "custom": false,
+      "variability": "varying"
+     },
+     {
+      "op": "setValue",
+      "path": "/World.shade",
+      "type": "float",
+      "value": "0.5"
+     }
+    ]
+   },
+   {
+    "op": "readVariants",
+    "path": "/World",
+    "set": "look"
+   },
+   {
+    "op": "setSelection",
+    "path": "/World",
+    "set": "size",
+    "variant": "big"
+   },
+   {
+    "op": "blockSelection",
+    "path": "/World",
+    "set": "look"
+   },
+   {
+    "op": "readVariants",
+    "path": "/World",
+    "set": "look"
+   },
+   {
+    "op": "clearSelection",
+    "path": "/World",
+    "set": "size"
+   },
+   {
+    "op": "readVariants",
+    "path": "/World",
+    "set": "size"
+   }
+  ]
+ },
+ {
+  "name": "schemas",
+  "ops": [
+   {
+    "op": "applyAPI",
+    "path": "/World",
+    "schema": "MaterialBindingAPI"
+   },
+   {
+    "op": "applyAPI",
+    "path": "/World",
+    "schema": "CollectionAPI",
+    "instance": "parts"
+   },
+   {
+    "op": "applyAPI",
+    "path": "/World",
+    "schema": "MaterialBindingAPI"
+   },
+   {
+    "op": "applyAPI",
+    "path": "/World/a",
+    "schema": "GeomModelAPI"
+   },
+   {
+    "op": "readSchemas",
+    "path": "/World"
+   },
+   {
+    "op": "removeAPI",
+    "path": "/World",
+    "schema": "MaterialBindingAPI"
+   },
+   {
+    "op": "removeAPI",
+    "path": "/World/c",
+    "schema": "GeomModelAPI"
+   },
+   {
+    "op": "readSchemas",
+    "path": "/World"
+   }
+  ]
+ },
+ {
+  "name": "stage",
+  "ops": [
+   {
+    "op": "setUpAxis",
+    "path": "/",
+    "value": "Z"
+   },
+   {
+    "op": "setMetersPerUnit",
+    "path": "/",
+    "number": 0.5
+   },
+   {
+    "op": "readStage",
+    "path": "/"
+   },
+   {
+    "op": "muteWeak",
+    "path": "/"
+   },
+   {
+    "op": "readStage",
+    "path": "/"
+   },
+   {
+    "op": "unmuteWeak",
+    "path": "/"
+   },
+   {
+    "op": "readStage",
+    "path": "/"
+   }
+  ]
+ },
+ {
+  "name": "transforms",
+  "ops": [
+   {
+    "op": "addTransformOp",
+    "path": "/World",
+    "kind": "translate"
+   },
+   {
+    "op": "addTransformOp",
+    "path": "/World",
+    "kind": "rotateXYZ"
+   },
+   {
+    "op": "addTransformOp",
+    "path": "/World",
+    "kind": "scale"
+   },
+   {
+    "op": "addTransformOp",
+    "path": "/World",
+    "kind": "orient"
+   },
+   {
+    "op": "addTransformOp",
+    "path": "/World",
+    "kind": "transform"
+   },
+   {
+    "op": "addTransformOp",
+    "path": "/World",
+    "kind": "rotateY"
+   },
+   {
+    "op": "setValue",
+    "path": "/World.xformOp:translate",
+    "type": "double3",
+    "value": "(1, 2, 3)"
+   },
+   {
+    "op": "setValue",
+    "path": "/World.xformOp:rotateXYZ",
+    "type": "double3",
+    "value": "(0, 90, 0)"
+   },
+   {
+    "op": "readTransform",
+    "path": "/World"
+   },
+   {
+    "op": "addTransformOp",
+    "path": "/World/a",
+    "kind": "translateX"
+   },
+   {
+    "op": "clearTransformOps",
+    "path": "/World/a"
+   },
+   {
+    "op": "readTransform",
+    "path": "/World/a"
+   }
+  ]
+ }
 ]
