@@ -24,7 +24,10 @@ enum USDMesh {
     /// - A subdivision surface (`catmullClark` or `loop`) is its control cage with smooth normals, each point's the
     ///   average of its faces' area-weighted normals; authored normals don't apply to it, as in USD. `bilinear`
     ///   has flat normals.
-    static func build(_ prim: USDPrim, points override: [SIMD3<Float>]? = nil, inherited: [USDPrim] = []) throws(SceneFormatError) -> Built {
+    /// - With `faceMaterials` (a material index per face), faces are grouped into a submesh per material, in index
+    ///   order.
+    static func build(_ prim: USDPrim, points override: [SIMD3<Float>]? = nil, inherited: [USDPrim] = [],
+                      faceMaterials: [Int]? = nil) throws(SceneFormatError) -> Built {
         let topology = try USDMeshTopology(prim)
         let subdivided = topology.subdivisionScheme != "none"
         guard ["none", "catmullClark", "loop", "bilinear"].contains(topology.subdivisionScheme) else {
@@ -79,14 +82,26 @@ enum USDMesh {
                 for k in 0..<count { pointNormals[indices[start + k]] += n }
             }
         }
-        var offset = 0
-        for (face, count) in counts.enumerated() {
-            defer { offset += count }
+        var starts: [Int] = []
+        var start = 0
+        for count in counts { starts.append(start); start += count }
+        if let faceMaterials, faceMaterials.count != counts.count { throw USDRead.invalid("USD face material count") }
+        let order = faceMaterials.map { materials in counts.indices.sorted { (materials[$0], $0) < (materials[$1], $1) } } ?? Array(counts.indices)
+        var submeshes: [Submesh] = []
+        for face in order {
+            let count = counts[face], offset = starts[face]
             guard !holeSet.contains(face) else { continue }
+            let material = faceMaterials?[face] ?? 0
+            if submeshes.last?.materialIndex != material {
+                submeshes.append(Submesh(range: positions.count..<positions.count, materialIndex: material))
+            }
+            defer { submeshes[submeshes.count - 1].range = submeshes[submeshes.count - 1].range.lowerBound..<positions.count }
             let polygon = (0..<count).map { points[indices[offset + $0]] }
             // A triangle needs no triangulation, and zero-area triangles are valid authored topology.
-            let triangles = count == 3 ? [SIMD3<Int>(0, 1, 2)] : Triangulation.triangulate([polygon])
-            guard triangles.count == count - 2 else { throw USDRead.invalid("Degenerate USD polygon") }
+            var triangles = count == 3 ? [SIMD3<Int>(0, 1, 2)] : Triangulation.triangulate([polygon])
+            // A polygon ear clipping can't take apart (non-planar, self-touching or degenerate) is a fan, as
+            // OpenUSD's renderers triangulate every polygon.
+            if triangles.count != count - 2 { triangles = (1..<count - 1).map { SIMD3(0, $0, $0 + 1) } }
             let faceNormal = Triangulation.newellNormal(polygon) * (leftHanded ? -1 : 1)
             for triangle in triangles {
                 let corners = leftHanded ? [triangle.x, triangle.z, triangle.y] : [triangle.x, triangle.y, triangle.z]
@@ -130,7 +145,7 @@ enum USDMesh {
             streams.append(VertexStream(semantic: .jointWeights, componentCount: joints.elementSize, data: weightData))
         }
         let mesh = MeshBuffer(vertexCount: positions.count, streams: streams,
-                              submeshes: positions.isEmpty ? [] : [Submesh(range: 0..<positions.count, materialIndex: 0)])
+                              submeshes: submeshes)
         return Built(mesh: mesh, pointIndices: pointIndices, faceNormals: normals == nil)
     }
 
