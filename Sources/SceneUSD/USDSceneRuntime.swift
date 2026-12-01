@@ -54,6 +54,9 @@ public final class USDSceneRuntime: SceneSystem {
         var skeleton: Int
         var geometryBind: Matrix4x4
         var faceNormals: Bool
+        /// The mesh's blend shapes, each with its index among the animation's, and each vertex's point.
+        var blendShapes: [(shape: USDBlendShape, channel: Int?)] = []
+        var pointIndices: [Int] = []
     }
 
     var transforms: [TransformTrack] = []
@@ -113,7 +116,7 @@ public final class USDSceneRuntime: SceneSystem {
         }
         let skinning = skeletons.map { skinningTransforms($0, at: timeCode) }
         for skin in skins {
-            track(skin, skinning[skin.skeleton], skeleton: skeletons[skin.skeleton].node)
+            track(skin, skinning[skin.skeleton], skeleton: skeletons[skin.skeleton].node, timeCode: timeCode)
         }
     }
 
@@ -143,8 +146,25 @@ public final class USDSceneRuntime: SceneSystem {
         return zip(world, skeleton.inverseBinds).map { $0 * $1 }
     }
 
-    private func track(_ skin: Skin, _ transforms: [Matrix4x4], skeleton: Node) {
+    private func track(_ skin: Skin, _ transforms: [Matrix4x4], skeleton: Node, timeCode: Double) {
         var mesh = skin.base
+        // Blend shapes move the rest points before skinning.
+        if !skin.blendShapes.isEmpty, let animation = skeletons[skin.skeleton].animation,
+           let weights = Self.sample(animation.blendShapeWeights, at: timeCode, slerp: false),
+           let index = mesh.streams.firstIndex(where: { $0.semantic == .position }) {
+            var offsets: [Int: SIMD3<Float>] = [:]
+            for (shape, channel) in skin.blendShapes {
+                guard let channel, weights.indices.contains(channel), weights[channel][0] != 0 else { continue }
+                let weight = weights[channel][0]
+                for slot in shape.offsets.indices {
+                    offsets[shape.pointIndices?[slot] ?? slot, default: .zero] += shape.offset(slot, weight: weight)
+                }
+            }
+            for (vertex, point) in skin.pointIndices.enumerated() {
+                guard let offset = offsets[point] else { continue }
+                for axis in 0..<3 { mesh.streams[index].data[vertex * 3 + axis] += offset[axis] }
+            }
+        }
         guard let indices = mesh.stream(.jointIndices), let weights = mesh.stream(.jointWeights),
               let inverse = skin.node.worldTransform.inverse else { return }
         // Skinned points are in the skeleton's space; the mesh's node shows them from its own.
