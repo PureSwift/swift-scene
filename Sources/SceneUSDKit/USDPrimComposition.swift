@@ -24,6 +24,11 @@ extension USDPrim {
     /// `edit` gives nil.
     func editList<T: USDLayer._ListOperationElement>(_ field: String, _ type: T.Type,
                                                                  _ edit: (USDLayer.ListOperation<T>?) -> USDLayer.ListOperation<T>?) throws {
+        try stage.data.changing { try _editList(field, type, edit) }
+    }
+
+    private func _editList<T: USDLayer._ListOperationElement>(_ field: String, _ type: T.Type,
+                                                               _ edit: (USDLayer.ListOperation<T>?) -> USDLayer.ListOperation<T>?) throws {
         guard isValid, path.kind == .prim else { throw USDLayerError(errorDescription: "No prim at \(path)") }
         let specPath = USDLayer.Path(unchecked: stage.editTarget.specPath(path.text))
         let current = stage.data.targetLayer.field(specPath, field)?.value(as: USDLayer.ListOperation<T>.self)
@@ -31,6 +36,8 @@ extension USDPrim {
             stage.data.targetLayer.clearField(specPath, field)
             return
         }
+        // An edit that leaves the list as it was writes nothing.
+        guard current.map({ USDValue($0) != USDValue(edited) }) ?? true else { return }
         stage.data.setPrimField(path.text, field, USDValue(edited))
     }
 
@@ -162,6 +169,10 @@ extension USDPrim {
         /// Adds a variant set: its spec, and its name at the back of the prepended `variantSets` list.
         @discardableResult
         public func add(_ name: String) throws -> VariantSet {
+            try prim.stage.data.changing { try _add(name) }
+        }
+
+        private func _add(_ name: String) throws -> VariantSet {
             try prim.add(name, "variantSetNames", .backOfPrependList)
             _ = try VariantSet(prim: prim, name: name).setSpec()
             return VariantSet(prim: prim, name: name)
@@ -210,7 +221,9 @@ extension USDPrim {
         }
 
         /// Adds a variant: its spec, an `over`, in the edit target's variant set spec.
-        public func add(_ variant: String) throws {
+        public func add(_ variant: String) throws { try prim.stage.data.changing { try _add(variant) } }
+
+        private func _add(_ variant: String) throws {
             let set = try setSpec()
             let layer = prim.stage.data.targetLayer
             let path = set.appendingVariant(USDToken(variant))
@@ -225,7 +238,9 @@ extension USDPrim {
         /// Selects no variant, hiding weaker selections.
         public func blockSelection() throws { try select("") }
 
-        private func select(_ variant: String?) throws {
+        private func select(_ variant: String?) throws { try prim.stage.data.changing { try _select(variant) } }
+
+        private func _select(_ variant: String?) throws {
             guard prim.isValid else { throw USDLayerError(errorDescription: "No prim at \(prim.path)") }
             let spec = USDLayer.Path(unchecked: prim.stage.editTarget.specPath(prim.path.text))
             var selections = prim.stage.data.targetLayer.field(spec, "variantSelection")?.variantSelectionValue ?? [:]
