@@ -15,32 +15,96 @@ public struct FilePath: Hashable, Sendable, CustomStringConvertible, Expressible
 }
 #endif
 
-// Reading and writing layer files. Phase 2 of Docs/USDKitPlan.md: reading USDA and Crate into specs and writing
-// them back is in progress, so these throw `USDKitError.unimplemented` but for creating a new, empty layer.
+// Reading and writing layer files: USDA through `SdfTextReader` and `SdfTextWriter`, and reading Crate through
+// `SdfCrateReader`. Writing Crate, and USDZ packages, isn't done yet.
 
 extension USDLayer {
     /// The file the layer reads from and saves to; nil for an anonymous layer.
     public var resolvedPath: FilePath? { data.filePath.map { FilePath($0) } }
 
-    /// The open layer with this identifier, or the layer read from the file it names.
+    /// The open layer with this identifier, or the layer read from the file it names; with `.createNew`, a new,
+    /// empty layer written there.
     public static func open(_ identifier: String, options: OpenOptions = []) throws -> USDLayer {
         if !options.createsNew, let open = find(identifier: identifier) { return open }
+        let data = SdfLayerData(identifier: identifier, displayName: URL(fileURLWithPath: identifier).lastPathComponent,
+                                isAnonymous: false, filePath: identifier)
         if options.createsNew {
-            let data = SdfLayerData(identifier: identifier, displayName: URL(fileURLWithPath: identifier).lastPathComponent,
-                                    isAnonymous: false, filePath: identifier)
-            do { try Data("#usda 1.0\n".utf8).write(to: URL(fileURLWithPath: identifier)) } catch {
-                throw USDLayerError(errorDescription: "Failed to create layer at '\(identifier)'.")
-            }
-            SdfLayerData.register(data)
-            return USDLayer(data: data)
+            try write(data, to: URL(fileURLWithPath: identifier))
+        } else {
+            try read(URL(fileURLWithPath: identifier), into: data)
         }
-        throw USDKitError.unimplemented("USDLayer.open(_:options:)")
+        data.isDirty = false
+        SdfLayerData.register(data)
+        return USDLayer(data: data)
     }
 
-    public func save() throws { throw USDKitError.unimplemented("USDLayer.save()") }
-    public func reload() throws { throw USDKitError.unimplemented("USDLayer.reload()") }
-    public func export(to url: URL) throws { throw USDKitError.unimplemented("USDLayer.export(to:)") }
-    public func export(to path: FilePath) throws { throw USDKitError.unimplemented("USDLayer.export(to:)") }
-    public func importContents(from string: String) throws { throw USDKitError.unimplemented("USDLayer.importContents(from:)") }
-    public func importContents(from path: FilePath) throws { throw USDKitError.unimplemented("USDLayer.importContents(from:)") }
+    /// Writes the layer to its file.
+    public func save() throws {
+        guard let path = data.filePath else { throw USDLayerError(errorDescription: "Cannot save anonymous layer '\(identifier)'.") }
+        try Self.write(data, to: URL(fileURLWithPath: path))
+        data.isDirty = false
+    }
+
+    /// Reads the layer's file again, dropping unsaved edits.
+    public func reload() throws {
+        guard let path = data.filePath else { return }
+        let fresh = SdfLayerData(identifier: identifier, displayName: displayName, isAnonymous: false, filePath: path)
+        try Self.read(URL(fileURLWithPath: path), into: fresh)
+        data.replaceContents(with: fresh)
+        data.isDirty = false
+    }
+
+    /// Writes the layer to another file, leaving the layer as it is.
+    public func export(to url: URL) throws { try Self.write(data, to: url) }
+
+    public func export(to path: FilePath) throws { try export(to: URL(fileURLWithPath: path.description)) }
+
+    /// Replaces the layer's contents with the layer USDA text describes.
+    public func importContents(from string: String) throws {
+        let fresh = SdfLayerData(identifier: identifier, displayName: displayName, isAnonymous: isAnonymous, filePath: data.filePath)
+        try Self.parse(Array(string.utf8), into: fresh, source: identifier)
+        data.replaceContents(with: fresh)
+        data.isDirty = true
+    }
+
+    /// Replaces the layer's contents with the layer in a file.
+    public func importContents(from path: FilePath) throws {
+        let fresh = SdfLayerData(identifier: identifier, displayName: displayName, isAnonymous: isAnonymous, filePath: data.filePath)
+        try Self.read(URL(fileURLWithPath: path.description), into: fresh)
+        data.replaceContents(with: fresh)
+        data.isDirty = true
+    }
+
+    // MARK: Formats
+
+    private static func read(_ url: URL, into data: SdfLayerData) throws {
+        let bytes: [UInt8]
+        do { bytes = [UInt8](try Data(contentsOf: url)) } catch {
+            throw USDLayerError(errorDescription: "Failed to find or open layer at '\(url.path)'.")
+        }
+        try parse(bytes, into: data, source: url.path)
+    }
+
+    private static func parse(_ bytes: [UInt8], into data: SdfLayerData, source: String) throws {
+        if bytes.starts(with: Array("PXR-USDC".utf8)) {
+            do { try SdfCrateReader.read(bytes, into: data) } catch let error as USDLayerError { throw error } catch {
+                throw USDLayerError(errorDescription: "Failed to read layer '\(source)': \(error)")
+            }
+            return
+        }
+        if bytes.starts(with: [0x50, 0x4b, 3, 4]) { throw USDKitError.unimplemented("Reading USDZ layers") }
+        do { try SdfTextReader.read(bytes, into: data) } catch let error as USDLayerError {
+            throw USDLayerError(errorDescription: "Failed to read layer '\(source)': \(error.errorDescription ?? "")")
+        } catch {
+            throw USDLayerError(errorDescription: "Failed to read layer '\(source)': \(error)")
+        }
+    }
+
+    private static func write(_ data: SdfLayerData, to url: URL) throws {
+        let ext = url.pathExtension.lowercased()
+        if ext == "usdc" || ext == "usdz" { throw USDKitError.unimplemented("Writing .\(ext) layers") }
+        do { try Data(SdfTextWriter.write(data).utf8).write(to: url) } catch {
+            throw USDLayerError(errorDescription: "Failed to write layer at '\(url.path)'.")
+        }
+    }
 }
