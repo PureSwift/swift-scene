@@ -41,13 +41,19 @@ public struct USDSkelAnimation: Sendable {
     public let translations: Channel
     public let rotations: Channel
     public let scales: Channel
+    /// The blend shapes the animation weights, by name.
+    public let blendShapes: [String]
+    /// Each blend shape's weight, one component each.
+    public let blendShapeWeights: Channel
 
     public init(_ prim: USDPrim) throws(SceneFormatError) {
-        joints = try USDSkelRead.tokens(prim, "joints")
+        joints = prim[property: "joints"] == nil ? [] : try USDSkelRead.tokens(prim, "joints")
         let count = joints.count
         translations = try Self.channel(prim, "translations", types: ["float3[]"], width: 3, count: count)
         rotations = try Self.channel(prim, "rotations", types: ["quatf[]"], width: 4, count: count)
         scales = try Self.channel(prim, "scales", types: ["half3[]"], width: 3, count: count)
+        blendShapes = prim[property: "blendShapes"] == nil ? [] : try USDSkelRead.tokens(prim, "blendShapes")
+        blendShapeWeights = try Self.channel(prim, "blendShapeWeights", types: ["float[]"], width: 1, count: blendShapes.count)
     }
 
     static func channel(_ prim: USDPrim, _ name: String, types: [String], width: Int, count: Int) throws(SceneFormatError) -> Channel {
@@ -58,7 +64,7 @@ public struct USDSkelAnimation: Sendable {
         func elements(_ value: USDValue) throws(SceneFormatError) -> [[Float]] {
             var result: [[Float]] = []
             for element in try USDRead.array(value) {
-                var components = try USDRead.tuple(element, count: width)
+                var components = width == 1 ? [try USDRead.scalar(element)] : try USDRead.tuple(element, count: width)
                 // USD writes a quaternion's real part first.
                 if width == 4 { components = [components[1], components[2], components[3], components[0]] }
                 result.append(components)
@@ -155,5 +161,52 @@ enum USDSkelRead {
             return path
         default: return nil
         }
+    }
+}
+
+/// A `BlendShape`: offsets of some or all of a mesh's points, and in-between shapes at other weights.
+public struct USDBlendShape: Sendable {
+    /// The points the offsets move; nil for all of them, in order.
+    public let pointIndices: [Int]?
+    public let offsets: [SIMD3<Float>]
+    /// In-between shapes, by weight, each with offsets for the same points.
+    public let inbetweens: [(weight: Float, offsets: [SIMD3<Float>])]
+
+    public init(_ prim: USDPrim) throws(SceneFormatError) {
+        func vectors(_ value: USDValue) throws(SceneFormatError) -> [SIMD3<Float>] {
+            var result: [SIMD3<Float>] = []
+            for element in try USDRead.array(value) {
+                let v = try USDRead.tuple(element, count: 3)
+                result.append(SIMD3(v[0], v[1], v[2]))
+            }
+            return result
+        }
+        offsets = try USDRead.attribute(prim, "offsets", types: ["vector3f[]"]).map(vectors) ?? []
+        pointIndices = try USDRead.attribute(prim, "pointIndices", types: ["int[]"]).map(USDRead.integers)
+        if let pointIndices, pointIndices.count != offsets.count {
+            throw USDRead.invalid("USD blend shape \(prim.path) has \(offsets.count) offsets for \(pointIndices.count) points")
+        }
+        var inbetweens: [(weight: Float, offsets: [SIMD3<Float>])] = []
+        for property in prim.properties where property.name.hasPrefix("inbetweens:") && !property.name.hasSuffix(":normalOffsets") {
+            guard let value = try USDRead.attribute(prim, property.name, types: ["point3f[]"]) else { continue }
+            let weight = try USDRead.scalar(property.metadata["weight"] ?? .number("0"))
+            let shape = try vectors(value)
+            guard shape.count == offsets.count else { throw USDRead.invalid("USD in-between \(property.name) of \(prim.path) has the wrong count") }
+            inbetweens.append((weight, shape))
+        }
+        self.inbetweens = inbetweens.sorted { $0.weight < $1.weight }
+    }
+
+    /// The offset of the shape's `slot`-th point at `weight`: the shapes from weight 0 (none) through the
+    /// in-betweens to 1 (`offsets`), interpolated linearly, and extrapolated past either end, as UsdSkel blends.
+    public func offset(_ slot: Int, weight: Float) -> SIMD3<Float> {
+        guard !inbetweens.isEmpty else { return offsets[slot] * weight }
+        let keys: [(weight: Float, offset: SIMD3<Float>)] = [(0, .zero)] + inbetweens.map { ($0.weight, $0.offsets[slot]) }
+            + [(1, offsets[slot])]
+        var lower = 0
+        while lower < keys.count - 2, weight > keys[lower + 1].weight { lower += 1 }
+        let a = keys[lower], b = keys[lower + 1]
+        guard b.weight != a.weight else { return a.offset }
+        return a.offset + (b.offset - a.offset) * ((weight - a.weight) / (b.weight - a.weight))
     }
 }
