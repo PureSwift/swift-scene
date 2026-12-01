@@ -252,25 +252,56 @@ public struct USDStage: Sendable {
 
     // MARK: Saving and reloading
 
-    public func save() throws { throw USDKitError.unimplemented("USDStage.save()") }
-    public func saveSessionLayers() throws { throw USDKitError.unimplemented("USDStage.saveSessionLayers()") }
-    public func reload() throws { throw USDKitError.unimplemented("USDStage.reload()") }
+    /// Saves every edited layer the stage uses, except the session layer and its sublayers, as `UsdStage::Save`.
+    public func save() throws {
+        let session = Set(sessionStack.map(\.identifier))
+        for layer in data.allUsedLayers where !session.contains(layer.identifier) { try Self.saveIfEdited(layer) }
+    }
+
+    /// Saves the session layer and its sublayers, where edited, as `UsdStage::SaveSessionLayers`.
+    public func saveSessionLayers() throws {
+        for layer in sessionStack { try Self.saveIfEdited(layer) }
+    }
+
+    /// Reads every layer the stage uses from its file again, dropping unsaved edits.
+    public func reload() throws {
+        for layer in data.allUsedLayers where !layer.isAnonymous { try USDLayer(data: layer).reload() }
+    }
+
+    private var sessionStack: [SdfLayerData] { data.sessionLayer.map { data.layerStack($0, ancestors: []).map(\.layer) } ?? [] }
+
+    private static func saveIfEdited(_ layer: SdfLayerData) throws {
+        guard layer.isDirty, !layer.isAnonymous else { return }
+        try USDLayer(data: layer).save()
+    }
 
     // MARK: Exporting
 
-    /// Composes all layers into one and writes it as `.usda`, `.usdc` or `.usd`, by the URL's extension.
+    /// Composes all layers into one and writes it as `.usda`, `.usdc` or `.usd` (Crate), by the URL's extension, as
+    /// `UsdStage::Export` does: with documentation naming the root layer.
     public func exportFlattened(to url: URL) throws {
-        throw USDKitError.unimplemented("USDStage.exportFlattened(to:)")
+        if url.pathExtension.lowercased() == "usdz" {
+            throw USDLayerError(errorDescription: "Cannot export a flattened stage to '\(url.path)': writing package usdz layer is not allowed through this API.")
+        }
+        try USDLayer.write(data.flattened(sourceComment: true), to: url)
     }
 
-    /// Bundles the stage and its referenced assets into a `.usdz` archive, preserving its layers.
+    public func exportFlattened(to path: FilePath) throws { try exportFlattened(to: URL(fileURLWithPath: path.description)) }
+
+    /// Bundles the stage's root layer and the layers and files it depends on into a `.usdz` archive, keeping its
+    /// layers as they are on the stage. Mesh and texture compression options are preferences, and aren't applied.
     public func exportPackage(to url: URL, options: ExportOptions = []) throws {
-        throw USDKitError.unimplemented("USDStage.exportPackage(to:options:)")
+        let bytes = try exportPackage(options: options)
+        do { try bytes.write(to: url) } catch { throw USDLayerError(errorDescription: "Failed to write package at '\(url.path)'.") }
     }
 
-    /// Bundles the stage and its referenced assets into a USDZ archive in memory.
+    public func exportPackage(to path: FilePath, options: ExportOptions = []) throws {
+        try exportPackage(to: URL(fileURLWithPath: path.description), options: options)
+    }
+
+    /// Bundles the stage into a USDZ archive in memory.
     public func exportPackage(options: ExportOptions = []) throws -> Data {
-        throw USDKitError.unimplemented("USDStage.exportPackage(options:)")
+        Data(try UsdPackaging.package(data))
     }
 
     /// Options for packaging a stage into a USDZ file.
