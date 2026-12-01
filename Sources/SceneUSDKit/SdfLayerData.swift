@@ -1,4 +1,11 @@
 import Synchronization
+#if canImport(Darwin)
+import Darwin
+#elseif canImport(Glibc)
+import Glibc
+#elseif canImport(Musl)
+import Musl
+#endif
 
 /// A layer's scene description as OpenUSD's `SdfData` holds it: specs at paths, each with its fields in the order they
 /// were first set. A prim's children and properties are fields too (`primChildren`, `properties`), as are a variant
@@ -33,11 +40,66 @@ final class SdfLayerData: @unchecked Sendable {
     /// Whether the layer's file is Crate, which a `.usd` file may be: saving it keeps the format it was read in.
     var isCrate = false
     var specs: [String: SpecData] = ["/": SpecData(type: .pseudoRoot)] {
-        didSet { Self.generation.add(1, ordering: .relaxed) }
+        didSet { version.add(1, ordering: .relaxed) }
     }
 
-    /// Counts every change to any layer's specs, so a stage composed from layers knows to compose again.
-    static let generation = Atomic<Int>(0)
+    /// Counts every change to the layer's specs, so a stage composed from it knows to compose again.
+    let version = Atomic<Int>(0)
+
+    /// An edit of a layer, as a stage's change notices classify them.
+    struct Change {
+        enum Kind { case created(USDLayer.SpecType), removed(USDLayer.SpecType), field(String) }
+        let layer: SdfLayerData
+        let path: String
+        let kind: Kind
+    }
+
+    /// The edits each thread is recording while a stage authors on it (`UsdStageData.changing`): an authoring call
+    /// runs on one thread, and records only what it edits there.
+    private static let changes = Mutex<[UInt: (depth: Int, log: [Change])]>([:])
+
+    /// The calling thread.
+    private static var thread: UInt {
+        #if canImport(Darwin)
+        UInt(bitPattern: pthread_self())
+        #else
+        UInt(pthread_self())
+        #endif
+    }
+
+    static func beginRecording() {
+        let thread = Self.thread
+        changes.withLock { $0[thread, default: (0, [])].depth += 1 }
+    }
+
+    /// Whether this thread isn't recording.
+    static var isRecordingIdle: Bool {
+        let thread = Self.thread
+        return changes.withLock { $0[thread] == nil }
+    }
+
+    /// The edits since this thread's outermost `beginRecording`, when this ends it.
+    static func endRecording() -> [Change]? {
+        let thread = Self.thread
+        return changes.withLock { recordings -> [Change]? in
+            guard var recording = recordings[thread] else { return nil }
+            recording.depth -= 1
+            guard recording.depth == 0 else {
+                recordings[thread] = recording
+                return nil
+            }
+            recordings[thread] = nil
+            return recording.log
+        }
+    }
+
+    private func record(_ path: String, _ kind: Change.Kind) {
+        let thread = Self.thread
+        Self.changes.withLock { recordings in
+            guard recordings[thread] != nil else { return }
+            recordings[thread]!.log.append(Change(layer: self, path: path, kind: kind))
+        }
+    }
 
     init(identifier: String, displayName: String, isAnonymous: Bool, filePath: String?) {
         self.identifier = identifier
@@ -79,12 +141,14 @@ final class SdfLayerData: @unchecked Sendable {
         guard specs[path.text] != nil else { return }
         if value.isEmpty { clearField(path, name); return }
         specs[path.text]!.set(name, value)
+        record(path.text, .field(name))
         isDirty = true
     }
 
     @discardableResult
     func clearField(_ path: USDLayer.Path, _ name: String) -> Bool {
         guard specs[path.text]?.clear(name) == true else { return false }
+        record(path.text, .field(name))
         isDirty = true
         return true
     }
@@ -105,6 +169,7 @@ final class SdfLayerData: @unchecked Sendable {
     func createSpec(_ path: USDLayer.Path, type: USDLayer.SpecType, listedIn listField: String?, parent: USDLayer.Path) -> Bool {
         guard specs[path.text] == nil, specs[parent.text] != nil else { return false }
         specs[path.text] = SpecData(type: type)
+        record(path.text, .created(type))
         if let listField { setNames(parent, listField, names(parent, listField) + [path.specName]) }
         isDirty = true
         return true
@@ -113,6 +178,7 @@ final class SdfLayerData: @unchecked Sendable {
     /// Removes the spec at `path`, everything under it, and its entry in its parent's list.
     func removeSpec(_ path: USDLayer.Path, listedIn listField: String?, parent: USDLayer.Path) {
         let prefix = path.text
+        if let type = specs[prefix]?.type { record(prefix, .removed(type)) }
         for key in specs.keys where key == prefix || key.hasPrefix(prefix + "/") || key.hasPrefix(prefix + ".") || key.hasPrefix(prefix + "{") {
             specs[key] = nil
         }
@@ -139,11 +205,14 @@ final class SdfLayerData: @unchecked Sendable {
         let childField = field == "targetPaths" ? "targetChildren" : "connectionChildren"
         let childType: USDLayer.SpecType = spec.type == .relationship ? .relationshipTarget : .connection
         for old in names(property, childField) where !paths.contains(where: { $0.text == old.string }) {
-            specs[property.appending(target: USDLayer.Path(unchecked: old.string)).text] = nil
+            let target = property.appending(target: USDLayer.Path(unchecked: old.string)).text
+            if let type = specs[target]?.type { record(target, .removed(type)) }
+            specs[target] = nil
         }
         setField(property, field, USDValue(USDLayer.ListOperation(explicitItems: paths)))
         for path in paths where specs[property.appending(target: path).text] == nil {
             specs[property.appending(target: path).text] = SpecData(type: childType)
+            record(property.appending(target: path).text, .created(childType))
         }
         let sorted = Set(paths.map(\.text)).sorted().map { USDToken($0) }
         if sorted.isEmpty { clearField(property, childField) } else { setField(property, childField, .tokens(sorted)) }
