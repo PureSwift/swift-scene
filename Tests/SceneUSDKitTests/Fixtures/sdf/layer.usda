@@ -1,0 +1,137 @@
+#usda 1.0
+(
+    defaultPrim = "World"
+    doc = "A layer."
+    endTimeCode = 48
+    metersPerUnit = 0.01
+    startTimeCode = 1
+    timeCodesPerSecond = 24
+    upAxis = "Z"
+    subLayers = [
+        @sub.usda@ (offset = 2; scale = 0.5),
+        @other.usda@
+    ]
+)
+
+def Xform "World" (
+    kind = "assembly"
+    customData = {
+        string note = "hello"
+        int count = 3
+    }
+    variants = {
+        string look = "red"
+    }
+    prepend variantSets = "look"
+)
+{
+    double3 xformOp:translate = (1, 2, 3)
+    uniform token[] xformOpOrder = ["xformOp:translate"]
+
+    def Mesh "Body" (
+        prepend references = @lib.usda@</Model>
+        inherits = </_class_Body>
+        active = true
+        instanceable = false
+    )
+    {
+        point3f[] points = [(0, 0, 0), (1, 0, 0), (0, 1, 0)]
+        int[] faceVertexCounts = [3]
+        int[] faceVertexIndices = [0, 1, 2]
+        color3f[] primvars:displayColor = [(1, 0, 0)] (
+            interpolation = "constant"
+        )
+        custom float opacity = 0.5 (
+            doc = "How opaque."
+        )
+        float opacity.timeSamples = {
+            1: 0,
+            24: 1,
+        }
+        rel material:binding = </World/Looks/Red>
+        uniform bool doubleSided = 1
+        asset texture = @textures/color.png@
+        string label = "body"
+        matrix4d xformOp:transform = ( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1) )
+    }
+
+    def Scope "Looks"
+    {
+        def Material "Red"
+        {
+            token outputs:surface.connect = </World/Looks/Red/Surface.outputs:surface>
+        }
+    }
+
+    variantSet "look" = {
+        "red" {
+            over "Body"
+            {
+                color3f[] primvars:displayColor = [(1, 0, 0)]
+            }
+        }
+        "blue" {
+        }
+    }
+}
+
+class "_class_Body"
+{
+}
+
+over "Extra"
+{
+}
+
+def "Values" (
+    prepend apiSchemas = ["MaterialBindingAPI"]
+    append inherits = </_class_Body>
+    delete references = @gone.usda@
+    payload = @p.usda@</P> (offset = 5)
+    specializes = </_class_Body>
+    clipSets = ["default"]
+    customData = {
+        dictionary inner = {
+            double[] list = [1.5, 2]
+            token t = "x"
+        }
+        bool flag = 1
+        asset a = @x.usda@
+        float3 v = (1, 2.5, 3)
+    }
+)
+{
+    asset[] textures = [@a.png@, @b.png@]
+    timecode t = 12.5
+    timecode[] times = [1, 2.5]
+    int64 big = 9000000000
+    uint64 huge = 18000000000000000000
+    uint word = 4000000000
+    uchar byte = 200
+    half h = 0.5
+    double precise = 0.1
+    double whole = 3
+    string quoted = "say \"hi\"\nbye"
+    string[] names = ["a", "b"]
+    bool[] flags = [1, 0, 1]
+    half[] halves = [0.5, 1.5]
+    int2 pair = (-3, 4)
+    half3 h3 = (0.5, 1, 2)
+    double4 d4 = (0.1, 2, 3, 4)
+    float3 small = (1, 2, 3)
+    quatf q = (1, 0, 0, 0)
+    quatd qd = (0.5, 0.5, 0.5, 0.5)
+    quath qh = (1, 0, 0, 0)
+    quatf[] qs = [(1, 0, 0, 0), (0, 1, 0, 0)]
+    matrix2d m2 = ( (1, 2), (3, 4) )
+    matrix3d m3 = ( (2, 0, 0), (0, 2, 0), (0, 0, 2) )
+    matrix4d[] ms = [( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (5, 6, 7, 1) )]
+    int[] empty = []
+    float blocked = None
+    custom float tagged = 1 (
+        customData = {
+        }
+    )
+    prepend rel targets = [</World>, </World/Body>]
+    append rel more = </Extra>
+}

@@ -16,6 +16,8 @@ public struct SCNArchiveDecoder: SceneAssetDecoder {
     public var resourceLoader: SceneResourceLoader?
     /// Root archive path relative to the resource loader, used to resolve nested references.
     public var sourcePath: String = "scene.scn"
+    /// Leaves out a texture whose file can't be read or decoded, instead of throwing, as SceneKit renders it.
+    public var skipsMissingTextures = false
 
     public init(resourceLoader: SceneResourceLoader? = nil) { self.resourceLoader = resourceLoader }
 
@@ -23,12 +25,14 @@ public struct SCNArchiveDecoder: SceneAssetDecoder {
 
     public func decodeScene(_ bytes: [UInt8]) throws(SceneFormatError) -> Scene {
         let context = SCNArchiveContext(loader: resourceLoader)
+        context.skipsMissingTextures = skipsMissingTextures
         return try context.decode(bytes, path: context.path(sourcePath, relativeTo: "scene.scn"))
     }
 }
 
 private final class SCNArchiveContext {
     let loader: SceneResourceLoader?
+    var skipsMissingTextures = false
     // Bound synchronous recursion across archive boundaries as well as within each hierarchy.
     var nodeDepth = 0
     var active: Set<String> = []
@@ -363,17 +367,21 @@ private final class SCNArchive {
             let values = try array(image["NS.objects"])
             guard keys.count == values.count else { throw .malformed("Invalid archived image dictionary", offset: nil) }
             for (key, value) in zip(keys, values) {
-                if try string(key) == "path", let path = try string(value) {
-                    return .texture(.image(try TextureImageLoader.decodeImage(resource(path))))
-                }
+                if try string(key) == "path", let path = try string(value) { return try texture(path) }
             }
             throw .unsupported("Embedded SCN image representation")
         }
-        if let path = try string(source["path"]) {
-            return .texture(.image(try TextureImageLoader.decodeImage(resource(path))))
-        }
+        if let path = try string(source["path"]) { return try texture(path) }
         if let number = source["float"]?.number ?? source["number"]?.number { return .scalar(Float(number)) }
         return nil
+    }
+
+    /// A texture from an image file; none when it can't be read and missing textures are skipped.
+    func texture(_ path: String) throws(SceneFormatError) -> MaterialProperty? {
+        do { return .texture(.image(try TextureImageLoader.decodeImage(resource(path)))) } catch {
+            if context.skipsMissingTextures { return nil }
+            throw error
+        }
     }
 
     func resource(_ reference: String) throws(SceneFormatError) -> [UInt8] {

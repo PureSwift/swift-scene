@@ -41,7 +41,7 @@ import SceneUSD
         let archive = try USDZArchive(bytes)
         #expect(archive.entries.count == 2)
         let stage = try USDStage(archive: archive)
-        let base = "/Scene/Root/Node_0/Mesh_0/Material"
+        let base = "/Scene/Root/Node_0/Mesh/Material"
         let surface = try #require(stage.prim(at: base + "/Shader"))
         #expect(surface[property: "inputs:metallic.connect"]?.value == .path(base + "/MetallicRoughnessTexture.outputs:b"))
         #expect(surface[property: "inputs:roughness.connect"]?.value == .path(base + "/MetallicRoughnessTexture.outputs:g"))

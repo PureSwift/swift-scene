@@ -25,6 +25,7 @@ let package = Package(
         .library(name: "SceneFormats", targets: ["SceneFormats"]),
         .library(name: "SceneUSD", targets: ["SceneUSD"]),
         .library(name: "USDKit", targets: ["USDKit"]),
+        .library(name: "SceneUSDKit", targets: ["SceneUSDKit"]),
         .library(name: "SceneModel", targets: ["SceneModel"]),
         .library(name: "SceneModelGraph", targets: ["SceneModelGraph"]),
         .library(name: "ScenePhysics", targets: ["ScenePhysics"]),
@@ -80,10 +81,18 @@ let package = Package(
             ],
             swiftSettings: swiftSettings
         ),
-        // A stand-in for Apple's USDKit framework (USDLayer, USDStage, USDPrim) on platforms without it: a stub API
-        // surface. The target is empty on Apple platforms, where `import USDKit` is Apple's framework.
+        // Apple's USDKit API (USDLayer, USDStage, USDPrim) on SceneUSD, under its own module name so it builds on
+        // every platform, beside Apple's framework too.
+        .target(
+            name: "SceneUSDKit",
+            dependencies: ["SceneUSD"],
+            swiftSettings: swiftSettings
+        ),
+        // USDKit on platforms without Apple's framework: SceneUSDKit, re-exported. Empty on Apple platforms, where
+        // `import USDKit` is Apple's framework.
         .target(
             name: "USDKit",
+            dependencies: [.target(name: "SceneUSDKit", condition: .when(platforms: [.linux, .windows, .android, .wasi, .openbsd]))],
             swiftSettings: swiftSettings
         ),
         // Model I/O, Swift-first: assets, meshes, materials, textures and animation with Model I/O's conventions. Perry's
@@ -172,8 +181,9 @@ let package = Package(
             swiftSettings: swiftSettings
         ),
         .testTarget(
-            name: "USDKitTests",
-            dependencies: ["USDKit"],
+            name: "SceneUSDKitTests",
+            dependencies: ["SceneUSDKit"],
+            resources: [.copy("Fixtures")],
             swiftSettings: swiftSettings
         ),
         .testTarget(

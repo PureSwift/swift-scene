@@ -1,0 +1,135 @@
+#usda 1.0
+(
+    defaultPrim = "World"
+    startTimeCode = 1
+    endTimeCode = 24
+    subLayers = [
+        @./weak.usda@ (offset = 10)
+    ]
+)
+
+over "World" (
+    kind = "assembly"
+)
+{
+    def "b"
+    {
+    }
+
+    class "c"
+    {
+    }
+
+    double spin.timeSamples = {
+        50: 180,
+    }
+
+    def "Small" (
+        references = @./asset.usda@ (offset = 100; scale = 0.5)
+    )
+    {
+        prepend rel look = </World/b>
+    }
+
+    def "Large" (
+        references = @./asset.usda@
+        variants = {
+            string size = "large"
+        }
+    )
+    {
+        over "Body" (
+            active = false
+        )
+        {
+        }
+    }
+
+    def "Group" (
+        kind = "group"
+    )
+    {
+        def "Piece" (
+            kind = "component"
+            references = </_Shared>
+        )
+        {
+        }
+
+        def "Loose" (
+            references = </_Shared>
+        )
+        {
+        }
+    }
+
+    def "Instance" (
+        instanceable = true
+        references = </_Shared>
+    )
+    {
+    }
+
+    def "Loaded" (
+        payload = @./asset.usda@</Asset>
+    )
+    {
+    }
+
+    def "Special" (
+        specializes = </_Special>
+        inherits = </_Inherited>
+    )
+    {
+    }
+
+    def "Internal" (
+        references = </World/Group>
+    )
+    {
+    }
+}
+
+class "_Shared"
+{
+    def Cube "Geom"
+    {
+    }
+}
+
+class "_Special"
+{
+    def "FromSpecial"
+    {
+    }
+}
+
+class "_Inherited"
+{
+    def "FromInherit"
+    {
+    }
+}
+
+class "_AssetClass"
+{
+    def "FromRootClass"
+    {
+    }
+}
+
+def Xform "Spun"
+{
+    float rotateY:tilt = 30
+    float3 xformOp:rotateZYX = (10, 20, 30)
+    half3 xformOp:rotateYXZ.timeSamples = {
+        0: (0, 0, 0),
+        10: (90, 45, 15),
+    }
+    float xformOp:rotateY = 30
+    double xformOp:translateX = 4
+    float3 xformOp:scale:half = (0.5, 0.5, 0.5)
+    quatf xformOp:orient = (0.70710677, 0, 0.70710677, 0)
+    uniform token[] xformOpOrder = ["!resetXformStack!", "xformOp:translateX", "xformOp:rotateZYX", "xformOp:rotateYXZ", "xformOp:rotateY", "!invert!xformOp:scale:half", "xformOp:orient"]
+}
+

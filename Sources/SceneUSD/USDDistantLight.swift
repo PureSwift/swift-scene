@@ -2,30 +2,56 @@ import SceneCore
 import SceneFormats
 import SceneGraph
 
-/// Shared validation for zero-angle distant lights and normalized point-source approximations.
+/// SceneGraph lights as UsdLux lights, and back.
 enum USDDistantLight {
-    static func attributes(_ light: Light, point: Bool = false) throws(SceneFormatError) -> [String] {
+    /// A light's UsdLux prim: its type, API schemas and attributes, as `decode` reads them back.
+    ///
+    /// - A directional light is a `DistantLight` of no angle; an omnidirectional light a `SphereLight` treated as
+    ///   a point; a spot a point `SphereLight` with `ShapingAPI`, its cone's half angle and softness from the outer
+    ///   and inner angles; an ambient light a `DomeLight` without a texture.
+    /// - Color temperature and shadows are written as they are.
+    /// - What UsdLux can't hold (a falloff other than inverse-square on a point or spot light, attenuation
+    ///   distances) throws unless `approximating`, which writes the light without them.
+    static func prim(_ light: Light, approximating: Bool = false) throws(SceneFormatError) -> (type: String, schemas: [String], attributes: [String]) {
         let l = light.descriptor
-        guard l.kind == (point ? .omni : .directional) else { throw .unsupported("USD export supports directional and inverse-square point lights") }
-        if point, l.falloffModel != .inverseSquare { throw .unsupported("USD point lights require inverse-square falloff") }
-        guard l.temperature == 6500, !l.castsShadow, l.attenuationStartDistance == 0,
-              l.attenuationEndDistance == 0, l.attenuationFalloffExponent == 2 else {
-            throw .unsupported("USD light temperature, shadows or attenuation")
+        if l.kind == .omni || l.kind == .spot, l.falloffModel != .inverseSquare, !approximating {
+            throw .unsupported("USD point and spot lights require inverse-square falloff")
         }
-        guard l.intensity.isFinite, l.intensity >= 0,
+        guard approximating || (l.attenuationStartDistance == 0 && l.attenuationEndDistance == 0 && l.attenuationFalloffExponent == 2) else {
+            throw .unsupported("USD light attenuation distances")
+        }
+        guard l.intensity.isFinite, l.intensity >= 0, l.temperature.isFinite, l.temperature > 0,
               [l.color.x,l.color.y,l.color.z].allSatisfy({ $0.isFinite && (0...1).contains($0) }) else {
-            throw USDRead.invalid("Invalid USD light color or intensity")
+            throw USDRead.invalid("Invalid USD light color, intensity or temperature")
         }
         var attributes = [
             "color3f inputs:color = (\(l.color.x), \(l.color.y), \(l.color.z))",
             "float inputs:intensity = \(l.intensity / 1000)",
             "float inputs:exposure = 0",
             "bool inputs:normalize = true",
-            "bool inputs:enableColorTemperature = false",
-            "bool inputs:shadow:enable = false"
         ]
-        attributes += point ? ["bool treatAsPoint = true", "float inputs:radius = 0"] : ["float inputs:angle = 0"]
-        return attributes
+        if l.temperature != 6500 {
+            attributes += ["bool inputs:enableColorTemperature = true", "float inputs:colorTemperature = \(l.temperature)"]
+        } else {
+            attributes.append("bool inputs:enableColorTemperature = false")
+        }
+        attributes.append("bool inputs:shadow:enable = \(l.castsShadow && l.kind != .ambient)")
+        switch l.kind {
+        case .directional:
+            return ("DistantLight", ["ShadowAPI"], attributes + ["float inputs:angle = 0"])
+        case .omni:
+            return ("SphereLight", ["ShadowAPI"], attributes + ["bool treatAsPoint = true", "float inputs:radius = 0"])
+        case .spot:
+            let outer = min(max(l.spotOuterAngle, 0), 179.99), inner = min(max(l.spotInnerAngle, 0), outer)
+            guard outer.isFinite, inner.isFinite else { throw USDRead.invalid("Invalid USD spot light cone") }
+            let softness = outer > 0 ? 1 - inner / outer : 0
+            return ("SphereLight", ["ShadowAPI", "ShapingAPI"], attributes + [
+                "bool treatAsPoint = true", "float inputs:radius = 0",
+                "float inputs:shaping:cone:angle = \(outer / 2)", "float inputs:shaping:cone:softness = \(softness)",
+            ])
+        case .ambient:
+            return ("DomeLight", [], attributes)
+        }
     }
 
     static let types: Set<String> = ["DistantLight", "SphereLight", "RectLight", "DiskLight", "CylinderLight", "DomeLight"]

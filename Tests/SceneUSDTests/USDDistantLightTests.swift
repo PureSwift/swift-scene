@@ -75,13 +75,20 @@ import SceneUSD
         }
         let node = Node()
         let scene = Scene { node }
-        for kind in [LightDescriptor.Kind.ambient, .omni, .spot] {
+        // Point and spot lights without inverse-square falloff aren't UsdLux lights, unless approximated.
+        for kind in [LightDescriptor.Kind.omni, .spot] {
             node.light = Light(kind: kind)
             #expect(throws: SceneFormatError.self) { try USDSceneEncoder().encodeScene(scene) }
+            #expect(try !USDSceneEncoder(approximating: true).encodeScene(scene).isEmpty)
         }
+        // An ambient light is a dome light, and a shadow is written as one.
+        node.light = Light(kind: .ambient)
+        let ambient = try USDSceneDecoder().decodeScene(USDSceneEncoder().encodeScene(scene))
+        #expect(ambient.rootNode.childNodes(passingTest: { $0.light?.kind == .ambient }).count == 1)
         node.light = Light(kind: .directional)
         node.light?.castsShadow = true
-        #expect(throws: SceneFormatError.self) { try USDSceneEncoder().encodeScene(scene) }
+        let shadowed = try USDSceneDecoder().decodeScene(USDSceneEncoder().encodeScene(scene))
+        #expect(shadowed.rootNode.childNodes(passingTest: { $0.light?.castsShadow == true }).count == 1)
         node.light?.castsShadow = false
         node.light?.intensity = .nan
         #expect(throws: SceneFormatError.self) { try USDSceneEncoder().encodeScene(scene) }

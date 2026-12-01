@@ -1,0 +1,38 @@
+#usda 1.0
+(
+    metersPerUnit = 1
+    upAxis = "Z"
+)
+
+def Xform "World"
+{
+    double spin.timeSamples = {
+        0: 0,
+        10: 90,
+    }
+    color3f tint = (1, 0, 0)
+
+    def "a"
+    {
+    }
+
+    def "c"
+    {
+    }
+}
+
+over "OnlyOver"
+{
+    def "Child"
+    {
+    }
+}
+
+def "Inactive" (
+    active = false
+)
+{
+    def "Below"
+    {
+    }
+}

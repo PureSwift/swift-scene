@@ -1,20 +1,20 @@
 import SceneFormats
 
 /// A streaming UTF-8 lexer. Offsets are bytes in the original file, including its header.
-struct USDALexer {
-    enum Kind: Equatable {
+package struct USDALexer {
+    package enum Kind: Equatable {
         case identifier(String), number(String), string(String), asset(String), path(String)
         case punctuation(UInt8), end
     }
-    struct Token {
-        let kind: Kind
-        let offset: Int
+    package struct Token {
+        package let kind: Kind
+        package let offset: Int
     }
 
-    let bytes: [UInt8]
-    private(set) var cursor: Int
+    package let bytes: [UInt8]
+    package private(set) var cursor: Int
 
-    init(bytes: [UInt8]) throws(SceneFormatError) {
+    package init(bytes: [UInt8]) throws(SceneFormatError) {
         guard String(validating: bytes, as: UTF8.self) != nil else {
             throw .malformed("USDA is not valid UTF-8", offset: nil)
         }
@@ -28,7 +28,7 @@ struct USDALexer {
         cursor = min(end + 1, bytes.count)
     }
 
-    mutating func next() throws(SceneFormatError) -> Token {
+    package mutating func next() throws(SceneFormatError) -> Token {
         while cursor < bytes.count {
             if [9, 10, 13, 32].contains(bytes[cursor]) { cursor += 1 }
             else if bytes[cursor] == 35 {
@@ -86,7 +86,7 @@ struct USDALexer {
 
     static func isContinue(_ byte: UInt8) -> Bool { isStart(byte) || (48...57).contains(byte) }
 
-    static func isIdentifier(_ name: String, namespaced: Bool = false) -> Bool {
+    package static func isIdentifier(_ name: String, namespaced: Bool = false) -> Bool {
         let parts = namespaced ? name.split(separator: ":", omittingEmptySubsequences: false) : [Substring(name)]
         return parts.allSatisfy { part in
             guard let first = part.utf8.first, isStart(first) else { return false }

@@ -1,0 +1,50 @@
+#usda 1.0
+(
+    defaultPrim = "Asset"
+)
+
+def Xform "Asset" (
+    kind = "component"
+    inherits = </_AssetClass>
+    variants = {
+        string size = "small"
+    }
+    prepend variantSets = "size"
+)
+{
+    float3 offset.timeSamples = {
+        0: (0, 0, 0),
+        4: (4, 8, 12),
+    }
+    rel look = <Body>
+    token info:id = "UsdPreviewSurface"
+    float inputs:roughness.connect = <../_AssetClass.inputs:value>
+
+    def Mesh "Body"
+    {
+        quatf orient.timeSamples = {
+            0: (1, 0, 0, 0),
+            8: (0, 1, 0, 0),
+        }
+    }
+
+    variantSet "size" = {
+        "large" {
+            def Cube "Extra"
+            {
+            }
+        }
+        "small" {
+            def Sphere "Tiny"
+            {
+            }
+        }
+    }
+}
+
+class "_AssetClass"
+{
+    def Scope "FromClass"
+    {
+    }
+}

@@ -16,6 +16,8 @@ public final class SceneAssetFile {
     public private(set) var dependencies: Set<URL> = []
     private let resourceDecoders: [String: ResourceDecoder]
     private let decoders: [String: Decoder]
+    /// Load an SCN archive whose textures can't be read without them.
+    public var skipsMissingTextures = false
 
     public init(url: URL, decoders: [String: Decoder] = [:], resourceDecoders: [String: ResourceDecoder] = [:]) {
         self.url = url.standardizedFileURL
@@ -40,6 +42,7 @@ public final class SceneAssetFile {
         case "dae": return try ColladaDecoder(resourceLoader: loader).decodeScene(bytes)
         case "scn":
             var decoder = SCNArchiveDecoder(resourceLoader: loader)
+            decoder.skipsMissingTextures = skipsMissingTextures
             decoder.sourcePath = url.lastPathComponent.percentEncoded(allowing: .urlPath)
             return try decoder.decodeScene(bytes)
         case "obj":

@@ -35,7 +35,8 @@ side by side. Codecs read files into scenes, physics moves `EntityStore` transfo
 | `SceneUSD` | Pure-Swift USDA and USDC (Crate) reading and writing, USDZ I/O, and composition of sublayers, inherits, variants, references, payloads and specializes, with instancing, layer offsets and value clips; scene import with time-sampled animation, UsdSkel skinning, every UsdLux light type and display colors; static triangle export |
 | `SceneModel` | *(in progress)* A Swift-first Model I/O: assets, meshes, materials, textures and animation with Model I/O's conventions, the engine under Perry's Model I/O provider. So far: its error type and the Model I/O reference data it will be tested against. Like everything it links, it imports FoundationEssentials at most; see [the plan](Docs/ModelIOPlan.md) |
 | `SceneModelGraph` | *(in progress)* Conversions between SceneModel assets and SceneGraph scenes |
-| `USDKit` | A stub of Apple's USDKit (`USDLayer`, `USDStage`, `USDPrim`, `USDToken`, `USDValue`) for platforms without it; empty on Apple platforms, where `import USDKit` is Apple's framework |
+| `SceneUSDKit` | Apple's USDKit API (`USDLayer`, `USDStage`, `USDPrim`, `USDToken`, `USDValue`) on SceneUSD, checked against Apple's framework; values and layers work (layers read USDA, Crate and USDZ, and write USDA and Crate), stages read, compose, author (with change notices), save, flatten and package as USDZ |
+| `USDKit` | `SceneUSDKit`, re-exported, on platforms without Apple's USDKit; empty on Apple platforms, where `import USDKit` is Apple's framework |
 | `ScenePhysics` | `PhysicsWorld`, `PhysicsBody`, `PhysicsShape` (spheres, capsules, boxes, convex hulls, triangle meshes) and joints (hinge, slider, ball and socket, distance, weld) over [Box3D](https://github.com/erincatto/box3d); `PhysicsBodyComponent` keeps `EntityStore` transforms in step, and `Scene.physicsWorld` and `Node.makePhysicsBody` give SceneGraph SceneKit's physics; on Linux and macOS |
 | `SceneSDL` | `SDLRenderBackend`: an SDL3 window with an OpenGL 3.3 Core / ES 3.0 context, and `OpenGLRenderer`, which draws `SceneCore` frames in any current GL context |
 
@@ -220,10 +221,18 @@ described below.
 
 USD export writes `.usda`, text `.usd`, or `.usdz` containing `scene.usda`. It preserves static
 visible hierarchy, affine transforms (including pivots), triangle geometry, normals and UV0.
-Constant materials are exported as Preview Surface shaders; USDZ also embeds diffuse and emissive textures.
-Unsupported texture features, cameras,
-lights and node opacity require `--geometry-only` to explicitly discard them. Other unsupported
-vertex streams are also discarded with that option; double-sided surfaces are retained.
+Constant materials are exported as Preview Surface shaders; USDZ embeds their textures, and `.usda`/`.usd`
+write them beside the layer in `<name>_textures/`. Directional, point, spot and ambient lights become UsdLux
+distant, sphere (shaped for a spot) and dome lights, with color temperature and shadows.
+
+Like Xcode's `xcrun scntool --convert … --format usda`, `scene-convert` approximates what USD can't hold exactly:
+cameras without an aspect ratio get a square aperture, point and spot lights lose a legacy falloff and attenuation
+distances, textures of meshes without UV0 are dropped, and SCN textures that can't be read are skipped. `--strict`
+refuses all of these instead. On the repository's SCN fixtures its geometry matches scntool's triangle for triangle;
+unlike scntool it follows SCN reference nodes and exports lights as UsdLux lights. Materials differ by convention:
+colors are linear, as UsdPreviewSurface defines them (scntool writes SceneKit's sRGB values), and SceneKit's
+constant lighting becomes emission. Animation isn't exported (scntool's `--append-animation`). `--geometry-only`
+still discards materials, cameras, lights, opacity and unsupported vertex streams; double-sided surfaces are retained.
 
 Existing outputs are protected unless `--force` is supplied; the input cannot be overwritten.
 Encoding completes before writing. New output publication requires a filesystem with hard-link
@@ -406,7 +415,7 @@ OpenUSD 26.11 opens, that the scene draws the gprims OpenUSD draws, with the sam
 materials. Only one is expected to fail: a projective matrix. `USDHardeningTests` checks the same against a fixture
 of its own, `hardening/`. Viewer cameras and lights remain outside the USD unit/axis transform.
 Standalone USD image dependencies are watched for changes; USDZ watches its package. Layers composed from files are tracked as dependencies too.
-`USDCFile` provides pure-Swift structural inspection of Crate versions 0.4–0.8:
+`USDCFile` provides pure-Swift structural inspection of Crate versions 0.4–0.9 (0.9 adds time codes):
 bootstrap/version checks, bounded section-directory reads, LZ4 token decoding and
 string-table resolution. Token decompression defaults to a 64 MiB limit. The reader
 uses Apple’s `swift-binary-parsing` (`ParserSpan` and checked little-endian integer
@@ -445,23 +454,47 @@ layer-offset fields are read; relocates are rejected, as are fields whose value 
 
 ### USDKit
 
-The `USDKit` module declares the API surface of Apple's USDKit framework (documented for macOS) for
-platforms that don't ship it, so code written against USDKit can compile elsewhere. It is a **stub**:
-- Working: `USDToken` (namespaces and identifier checks), `USDLayer.Path` (building, parents, prefixes, variant
-  stripping), `USDLayer.AssetPath`, both `TimeCode` types, `USDValue` and the vector and matrix value types,
-  `USDPrim.Attribute.ValueType` (names, arrays, roles), `USDPrim.Predicate`, and the option sets.
-- Throwing `USDKitError.unimplemented`: everything that would open, parse, compose, author, save or export: `USDStage.open`,
-  `USDStage(string:)`, `USDLayer.open`, `save`, `exportFlattened`, `exportPackage`, and the reference, payload and
-  variant authoring calls.
-- Invalid or empty: handles and queries that can't throw return invalid handles (`isValid == false`) and empty collections, as
-  USDKit does for a missing object. A stage can be created in memory, but holds no prims.
+`SceneUSDKit` is Apple's USDKit API built on SceneUSD, under its own module name so it builds on every platform,
+beside Apple's framework too. On platforms without Apple's framework, the `USDKit` module re-exports it, so
+`import USDKit` works unchanged; on Apple platforms `USDKit` is empty and `import USDKit` is Apple's framework.
+`Docs/USDKitPlan.md` has the plan; the API follows the macOS 27.2 SDK's `USDKit.swiftinterface`.
 
-Not yet declared: `FilePath` overloads (they need swift-system), `USDPrim.Spec`'s property surface beyond names and
-children, change notices, `USDStage.Object`, `USDPlayer` and `USDStageComponent` (RealityKit), and relative path
-conversion. The `SpecType`, `ListPosition` and `PathExpression` cases follow USD, not Apple's documentation, and are
-unverified. The module defines `USDStage`, `USDPrim` and `USDLayer` types of its own, so a file that imports both
-`USDKit` and `SceneUSD` must qualify the names. `SceneUSD` holds the pure-Swift reader and composer a real
-implementation would sit on.
+- **Values (done):** `USDValue` (with OpenUSD's C++ type names, as Apple's reports them), `USDArray`, the vector,
+  quaternion and matrix types, `USDLayer.AssetPath`, `TimeCode`, `TimeOffset` and `PathExpression`, and
+  `USDPrim.Attribute.ValueType` with its arrays and roles. Values are kept in SIMD storage; matrix rows and columns
+  are `InlineArray`s, as in USDKit, so those subscripts need an OS with `InlineArray`.
+- **Layers (done):** anonymous and registered layers, specs and their fields as `SdfData` keeps them, every
+  spec handle, time samples, traversal, list operations and `USDLayer.Path`. Layers open, reload and import from
+  USDA, Crate and USDZ (the package's first file), read into the same specs and fields OpenUSD reads
+  (`Fixtures/generate-sdf-reference.py` records OpenUSD's), and save and export as USDA or Crate (`.usdc`, and `.usd`
+  unless the layer was read from USDA), which OpenUSD reads back the same. As in OpenUSD, a layer can't be created,
+  saved or exported as `.usdz`.
+- **Stages (reading done):** stages open from files, text, data or layers and compose as OpenUSD does
+  (sublayers, references, payloads, inherits, specializes, variants, layer offsets and value clips): prims with
+  their flags and traversal, authored properties with values at time codes, targets, connections and metadata,
+  checked against OpenUSD 26.11 (`Fixtures/generate-stage-reference.py`). Schema-defined properties nothing
+  authors aren't listed yet.
+- **Authoring stages (done):** prims, attributes and values, relationships, connections, metadata,
+  composition arcs, variant sets, API schemas, transform operations, layer muting, up axis and units, in the edit
+  target (the root layer, or a variant), checked against OpenUSD 26.11 (`Fixtures/authoring/scenarios.json`). Each
+  authoring call posts one `ObjectsDidChange` with the paths it resynced and those whose information changed, as
+  OpenUSD's notices report them; edits made directly through `USDLayer` aren't notified.
+- **Saving and exporting stages (done):** `save` and `saveSessionLayers` write the edited layers the stage uses,
+  and `reload` reads them again. `exportFlattened` writes the composed stage as one USDA or Crate layer, as
+  OpenUSD's `UsdStage::Export` does: prims in composed order with their resolved values (samples in stage time),
+  arcs, variants and clips resolved away, inactive prims left out, and instances referencing `Flattened_Prototype_N`
+  prims. `exportPackage` writes a USDZ with the root layer first and every layer and file it depends on, laid out as
+  OpenUSD's `UsdUtils.CreateNewUsdzPackage` lays them out, each layer as the stage holds it, unsaved edits included.
+  Both are checked against OpenUSD 26.11 (`Fixtures/generate-export-reference.py`). Mesh and texture compression
+  options aren't applied.
+
+Handles and queries that can't throw return invalid handles and empty collections, as USDKit does for a missing
+object.
+
+Its tests run scenarios (`Tests/SceneUSDKitTests/Scenarios`) that compile against both `SceneUSDKit` and Apple's
+USDKit: `Tools/usdkit-oracle/run.sh` runs them on Apple's (macOS 27) and records what they observe, and the tests
+compare `SceneUSDKit`'s observations with those records on every platform. On macOS 27.0.1, Apple's static value types
+(`.float3` and the rest) fail to register and are invalid, so the scenarios use `ValueType.type(named:)`.
 
 ### Composition
 
@@ -506,9 +539,10 @@ Apple SwiftUsd is not a dependency.
 `USDSceneEncoder` exports the current visible pose to deterministic USDA or a USDZ with a
 `scene.usda` default layer and optional PNG textures. It authors a `Scene` default prim,
 Y-up coordinates and metre units. Stable
-prim identifiers avoid name collisions; original names are stored in `displayName` and restored
-by the decoder. Each submesh becomes a separate Mesh child, so reimport preserves the visual
-hierarchy rather than exact node topology. Indexed and nonindexed triangle lists/strips are
+prims take their nodes' names (as RealityKit names entities after prims) where those are identifiers no sibling
+has, else stable `Node_N` names; original names are also stored in `displayName` and restored by the decoder. Each
+geometry becomes one Mesh child, its identical vertices welded, with a `materialBind` subset per material (submeshes
+sharing a material share one); materials that disagree on double-sidedness get separate meshes. Indexed and nonindexed triangle lists/strips are
 supported; degenerate triangles are omitted. Normals and UV0 use vertex interpolation, with
 UV V converted back to USD's bottom-origin convention. Hierarchies are limited to 25 node levels.
 
@@ -516,8 +550,8 @@ UV V converted back to USD's bottom-origin convention. Hierarchies are limited t
 let bytes = try USDSceneEncoder(encoding: .usdz, geometryOnly: true).encodeScene(scene)
 ```
 
-The encoder emits per-submesh `MaterialBindingAPI` bindings and `UsdPreviewSurface` shaders for
-nondefault constant materials. It preserves linear diffuse/emissive colors, metallic/roughness
+The encoder emits `MaterialBindingAPI` bindings, on the mesh or its subsets, and a `UsdPreviewSurface` shader for
+every material, the default one too (SceneKit draws it white). It preserves linear diffuse/emissive colors, metallic/roughness
 constants and factors, and material alpha (opaque, blend/legacy, or positive mask thresholds).
 Legacy Phong/Blinn/Lambert surfaces become fully rough nonmetallic PBR; their ambient/specular
 terms and shininess are not retained. Unlit surfaces are approximated using emission, zero diffuse
