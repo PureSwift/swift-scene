@@ -15,8 +15,8 @@ public struct FilePath: Hashable, Sendable, CustomStringConvertible, Expressible
 }
 #endif
 
-// Reading and writing layer files: USDA through `SdfTextReader` and `SdfTextWriter`, and reading Crate through
-// `SdfCrateReader`. Writing Crate, and USDZ packages, isn't done yet.
+// Reading and writing layer files: USDA through `SdfTextReader` and `SdfTextWriter`, Crate through `SdfCrateReader`
+// and `SdfCrateWriter`. USDZ packages aren't done yet.
 
 extension USDLayer {
     /// The file the layer reads from and saves to; nil for an anonymous layer.
@@ -29,6 +29,8 @@ extension USDLayer {
         let data = SdfLayerData(identifier: identifier, displayName: URL(fileURLWithPath: identifier).lastPathComponent,
                                 isAnonymous: false, filePath: identifier)
         if options.createsNew {
+            // A new `.usd` layer is Crate, OpenUSD's default format.
+            data.isCrate = URL(fileURLWithPath: identifier).pathExtension.lowercased() == "usd"
             try write(data, to: URL(fileURLWithPath: identifier))
         } else {
             try read(URL(fileURLWithPath: identifier), into: data)
@@ -51,6 +53,7 @@ extension USDLayer {
         let fresh = SdfLayerData(identifier: identifier, displayName: displayName, isAnonymous: false, filePath: path)
         try Self.read(URL(fileURLWithPath: path), into: fresh)
         data.replaceContents(with: fresh)
+        data.isCrate = fresh.isCrate
         data.isDirty = false
     }
 
@@ -90,6 +93,7 @@ extension USDLayer {
             do { try SdfCrateReader.read(bytes, into: data) } catch let error as USDLayerError { throw error } catch {
                 throw USDLayerError(errorDescription: "Failed to read layer '\(source)': \(error)")
             }
+            data.isCrate = true
             return
         }
         if bytes.starts(with: [0x50, 0x4b, 3, 4]) { throw USDKitError.unimplemented("Reading USDZ layers") }
@@ -100,10 +104,18 @@ extension USDLayer {
         }
     }
 
+    /// Writes `.usdc` as Crate and `.usda` as USDA; `.usd` in the format its layer was read in when it's the layer's
+    /// own file, else as Crate, as OpenUSD does.
     private static func write(_ data: SdfLayerData, to url: URL) throws {
         let ext = url.pathExtension.lowercased()
-        if ext == "usdc" || ext == "usdz" { throw USDKitError.unimplemented("Writing .\(ext) layers") }
-        do { try Data(SdfTextWriter.write(data).utf8).write(to: url) } catch {
+        if ext == "usdz" { throw USDKitError.unimplemented("Writing .usdz layers") }
+        let ownFile = data.filePath.map { URL(fileURLWithPath: $0).pathExtension.lowercased() == "usd" } ?? false
+        let crate = ext == "usdc" || (ext == "usd" && (ownFile ? data.isCrate : true))
+        let bytes: [UInt8]
+        do { bytes = crate ? try SdfCrateWriter.write(data) : Array(SdfTextWriter.write(data).utf8) } catch let error as USDLayerError {
+            throw USDLayerError(errorDescription: "Failed to write layer at '\(url.path)': \(error.errorDescription ?? "")")
+        }
+        do { try Data(bytes).write(to: url) } catch {
             throw USDLayerError(errorDescription: "Failed to write layer at '\(url.path)'.")
         }
     }
