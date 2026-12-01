@@ -40,7 +40,7 @@ extension USDMaterialReader {
         guard try USDRead.attribute(texture, "info:id", types: ["token"]) == .string("UsdUVTexture") else {
             throw .unsupported("USD color source must be UsdUVTexture")
         }
-        let allowed: Set<String> = ["info:id", "inputs:file", "inputs:st.connect", "inputs:sourceColorSpace",
+        let allowed: Set<String> = ["info:id", "inputs:file", "inputs:st.connect", "inputs:sourceColorSpace", "inputs:fallback",
             "inputs:wrapS", "inputs:wrapT", "inputs:scale", "inputs:bias", "outputs:rgb", "outputs:a", "outputs:g", "outputs:b", "outputs:r"]
         // Unauthored filters are UsdUVTexture's default, linear without mipmapping.
         var sampler = TextureSampler()
@@ -62,9 +62,11 @@ extension USDMaterialReader {
             throw .unsupported("USD texture graph has unsupported inputs")
         }
         let isDataSlot = [.metallicRoughness, .metallic, .roughness, .normal, .occlusion].contains(slot)
-        let colorSpace = try USDRead.attribute(texture, "inputs:sourceColorSpace", types: ["token"])
+        let authoredColorSpace = try USDRead.attribute(texture, "inputs:sourceColorSpace", types: ["token"])
             .map(USDRead.string) ?? "auto"
-        guard ["auto", "raw", "sRGB"].contains(colorSpace) else { throw USDRead.invalid("Invalid USD source color space") }
+        // Color spaces beyond these (OpenColorIO names) read as `auto` unless strict.
+        guard ["auto", "raw", "sRGB"].contains(authoredColorSpace) || !strict else { throw USDRead.invalid("Invalid USD source color space") }
+        let colorSpace = ["auto", "raw", "sRGB"].contains(authoredColorSpace) ? authoredColorSpace : "auto"
         let biasValues: [Float]
         if let bias = try USDRead.attribute(texture, "inputs:bias", types: ["float4"]) {
             biasValues = try USDRead.tuple(bias, count: 4)
@@ -122,7 +124,7 @@ extension USDMaterialReader {
         }
         guard try USDRead.attribute(reader, "info:id", types: ["token"]) == .string("UsdPrimvarReader_float2"),
               try USDRead.attribute(reader, "inputs:varname", types: ["string", "token"]) == .string("st"),
-              reader.properties.allSatisfy({ ["info:id", "inputs:varname", "outputs:result"].contains($0.name) }) else {
+              reader.properties.allSatisfy({ ["info:id", "inputs:varname", "inputs:fallback", "outputs:result"].contains($0.name) }) else {
             throw .unsupported("USD texture requires a direct st primvar reader")
         }
         let alphaConnection = (slot != .diffuse && slot != .unlit) ? nil : try USDRead.attribute(surface, "inputs:opacity.connect", types: ["float"])
@@ -130,7 +132,7 @@ extension USDMaterialReader {
             throw .unsupported("USD opacity must use the diffuse texture alpha")
         }
         guard let file = try USDRead.attribute(texture, "inputs:file", types: ["asset"]), case .asset(let assetPath) = file else {
-            throw USDRead.invalid("USD texture requires an asset file")
+            throw .unsupported("USD texture without a file")
         }
         let bytes: [UInt8]
         if let archive, let layer = archive.defaultLayer {
@@ -151,7 +153,7 @@ extension USDMaterialReader {
         }
         // "auto" is sRGB for 8-bit images with three or four channels and linear otherwise, as OpenUSD resolves it.
         let resolvedColorSpace = colorSpace == "auto" ? (Self.isEightBitColor(bytes) ? "sRGB" : "raw") : colorSpace
-        guard resolvedColorSpace == (isDataSlot ? "raw" : "sRGB") else {
+        guard !strict || resolvedColorSpace == (isDataSlot ? "raw" : "sRGB") else {
             throw .unsupported("USD color textures require sRGB and data textures require raw color space")
         }
         var image = try TextureImageLoader.decodeImage(bytes)
