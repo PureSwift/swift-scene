@@ -1,7 +1,6 @@
 # Plan: USDKit on SceneUSD
 
-Status: Phases 1 (values), 2 (layers), 3 (reading stages) and 4 (authoring stages) done; Phase 5 (export) is
-next (2026-12-01).
+Status: all five phases done: values, layers, reading stages, authoring stages and export (2026-12-01).
 
 ## Goal
 
@@ -114,8 +113,24 @@ traverse `descendants`, `definePrim`, `references.add`, `addTransformOperation` 
    only after edits to its own layers (each layer counts its edits). Left for later: notices for edits made
    directly through `USDLayer` rather than the stage, and the schema registry (which schemas exist, their
    inheritance for `isSchema`, and which an `applyAPISchema` refuses).
-5. **Export.** `save`, `saveSessionLayers`, `exportFlattened` (the composed stage as one layer) and `exportPackage`
-   (USDZ).
+5. **Export (done).** `save` writes every edited, non-anonymous layer the stage uses outside the session layer's
+   stack (each layer knows whether it has unsaved edits), `saveSessionLayers` those in it, and `reload` reads them
+   all again. `exportFlattened` (and the `FilePath` overload) writes the stage as `UsdStage::Export` does: one layer
+   with the root and session layers' metadata (not sublayers) and a `doc` naming the root layer; every active prim
+   in composed order with its composed specifier, type and metadata (list operations applied); its authored
+   properties in dictionary order with their metadata, the strongest default (a block included) and the value at
+   each sample time in stage time (layer offsets and value clips applied), targets and connections in the stage's
+   namespace, and `./` and `../` asset paths made absolute; instances as `append references` to
+   `Flattened_Prototype_N` overs at the root, written first, composed from the instance's arcs without its own
+   opinions on its descendants. `exportPackage` writes the root layer first under its own name, then the layers
+   and files its sublayers, references, payloads, clips and asset values name, below the root layer's directory
+   where they are, else (and for search paths) in a directory numbered per source directory, as
+   `UsdUtils.CreateNewUsdzPackage` lays them out; each layer is written as the stage holds it (Crate unless
+   `.usda`) with its asset paths renamed, and other files are copied. 13 stages flatten (payloads loaded and not)
+   and 5 package as OpenUSD 26.11 does (`generate-export-reference.py`), except that OpenUSD's packager drops the
+   offsets of sublayers it renames, which the package keeps. Reading USDA now makes relative inherits,
+   specializes, targets and connections absolute, as OpenUSD's parser does. Left for later: texture and mesh
+   compression (the options are accepted and ignored) and the session layer in packages (OpenUSD leaves it out).
 
 Each phase ends with its differential tests passing on macOS, its recorded tests on Linux, and the Foundation check.
 
