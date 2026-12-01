@@ -1,8 +1,8 @@
 #!/bin/sh
 # Regenerates every OpenUSD-written fixture and reference in Tests/SceneUSDTests/Fixtures (and SceneUSDKit's
-# references of how OpenUSD reads layers, composes stages and authors, in Tests/SceneUSDKitTests/Fixtures) with OpenUSD's
-# Python API (Tests/SceneUSDTests/Fixtures/requirements.txt), from the USD Working Group samples in the given directory
-# (Tools/fetch-usd-wg-assets.sh fetches them):
+# references of how OpenUSD reads layers and composes, authors, flattens and packages stages, in
+# Tests/SceneUSDKitTests/Fixtures) with OpenUSD's Python API (Tests/SceneUSDTests/Fixtures/requirements.txt), from
+# the USD Working Group samples in the given directory (Tools/fetch-usd-wg-assets.sh fetches them):
 #
 #     python3 -m pip install -r Tests/SceneUSDTests/Fixtures/requirements.txt
 #     Tools/generate-usd-references.sh <directory>
@@ -23,3 +23,4 @@ done
 "$python" ../../SceneUSDKitTests/Fixtures/generate-sdf-reference.py
 "$python" ../../SceneUSDKitTests/Fixtures/generate-stage-reference.py
 "$python" ../../SceneUSDKitTests/Fixtures/generate-authoring-reference.py
+"$python" ../../SceneUSDKitTests/Fixtures/generate-export-reference.py
