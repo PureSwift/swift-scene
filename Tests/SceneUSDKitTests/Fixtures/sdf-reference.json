@@ -1,0 +1,5673 @@
+{
+ "Tests/SceneUSDKitTests/Fixtures/sdf/layer.usda": [
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[(1.0, 0.0, 0.0)]",
+    "typeName": "color3f[]",
+    "variability": "varying"
+   },
+   "path": "/World{look=red}Body.primvars:displayColor",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[primvars:displayColor]",
+    "specifier": "over"
+   },
+   "path": "/World{look=red}Body",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "primChildren": "[Body]",
+    "specifier": "over"
+   },
+   "path": "/World{look=red}",
+   "type": "variant"
+  },
+  {
+   "fields": {
+    "specifier": "over"
+   },
+   "path": "/World{look=blue}",
+   "type": "variant"
+  },
+  {
+   "fields": {
+    "variantChildren": "[red, blue]"
+   },
+   "path": "/World{look=}",
+   "type": "variantSet"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[(0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0)]",
+    "typeName": "point3f[]",
+    "variability": "varying"
+   },
+   "path": "/World/Body.points",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[3]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Body.faceVertexCounts",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[0, 1, 2]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Body.faceVertexIndices",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[(1.0, 0.0, 0.0)]",
+    "interpolation": "constant",
+    "typeName": "color3f[]",
+    "variability": "varying"
+   },
+   "path": "/World/Body.primvars:displayColor",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "true",
+    "default": "0.5",
+    "documentation": "How opaque.",
+    "timeSamples": "{1.0: 0.0, 24.0: 1.0}",
+    "typeName": "float",
+    "variability": "varying"
+   },
+   "path": "/World/Body.opacity",
+   "type": "attribute"
+  },
+  {
+   "fields": {},
+   "path": "/World/Body.material:binding[/World/Looks/Red]",
+   "type": "relationshipTarget"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "targetPaths": "explicit[</World/Looks/Red>]",
+    "variability": "uniform"
+   },
+   "path": "/World/Body.material:binding",
+   "type": "relationship"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "true",
+    "typeName": "bool",
+    "variability": "uniform"
+   },
+   "path": "/World/Body.doubleSided",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "@textures/color.png@",
+    "typeName": "asset",
+    "variability": "varying"
+   },
+   "path": "/World/Body.texture",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "body",
+    "typeName": "string",
+    "variability": "varying"
+   },
+   "path": "/World/Body.label",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.0, 0.0, 1.0))",
+    "typeName": "matrix4d",
+    "variability": "varying"
+   },
+   "path": "/World/Body.xformOp:transform",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "active": "true",
+    "inheritPaths": "explicit[</_class_Body>]",
+    "instanceable": "false",
+    "properties": "[points, faceVertexCounts, faceVertexIndices, primvars:displayColor, opacity, material:binding, doubleSided, texture, label, xformOp:transform]",
+    "references": "prepend[@lib.usda@</Model>]",
+    "specifier": "def",
+    "typeName": "Mesh"
+   },
+   "path": "/World/Body",
+   "type": "prim"
+  },
+  {
+   "fields": {},
+   "path": "/World/Looks/Red.outputs:surface[/World/Looks/Red/Surface.outputs:surface]",
+   "type": "connection"
+  },
+  {
+   "fields": {
+    "connectionPaths": "explicit[</World/Looks/Red/Surface.outputs:surface>]",
+    "custom": "false",
+    "typeName": "token",
+    "variability": "varying"
+   },
+   "path": "/World/Looks/Red.outputs:surface",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[outputs:surface]",
+    "specifier": "def",
+    "typeName": "Material"
+   },
+   "path": "/World/Looks/Red",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "primChildren": "[Red]",
+    "specifier": "def",
+    "typeName": "Scope"
+   },
+   "path": "/World/Looks",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "(1.0, 2.0, 3.0)",
+    "typeName": "double3",
+    "variability": "varying"
+   },
+   "path": "/World.xformOp:translate",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[xformOp:translate]",
+    "typeName": "token[]",
+    "variability": "uniform"
+   },
+   "path": "/World.xformOpOrder",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "customData": "{count: 3, note: hello}",
+    "kind": "assembly",
+    "primChildren": "[Body, Looks]",
+    "properties": "[xformOp:translate, xformOpOrder]",
+    "specifier": "def",
+    "typeName": "Xform",
+    "variantSelection": "{look: red}",
+    "variantSetChildren": "[look]",
+    "variantSetNames": "prepend[look]"
+   },
+   "path": "/World",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "specifier": "class"
+   },
+   "path": "/_class_Body",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "specifier": "over"
+   },
+   "path": "/Extra",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "defaultPrim": "World",
+    "documentation": "A layer.",
+    "endTimeCode": "48.0",
+    "metersPerUnit": "0.01",
+    "primChildren": "[World, _class_Body, Extra]",
+    "startTimeCode": "1.0",
+    "timeCodesPerSecond": "24.0",
+    "upAxis": "Z"
+   },
+   "path": "/",
+   "type": "pseudoRoot"
+  }
+ ],
+ "Tests/SceneUSDTests/Fixtures/animation.usda": [
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[4]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Mover/Box.faceVertexCounts",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[0, 3, 2, 1]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Mover/Box.faceVertexIndices",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[(-1.0, 0.0, -1.0), (1.0, 0.0, -1.0), (1.0, 0.0, 1.0), (-1.0, 0.0, 1.0)]",
+    "timeSamples": "{0.0: [(-1.0, 0.0, -1.0), (1.0, 0.0, -1.0), (1.0, 0.0, 1.0), (-1.0, 0.0, 1.0)], 48.0: [(-2.0, 0.0, -2.0), (2.0, 1.0, -2.0), (2.0, 0.0, 2.0), (-2.0, -1.0, 2.0)]}",
+    "typeName": "point3f[]",
+    "variability": "varying"
+   },
+   "path": "/World/Mover/Box.points",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "none",
+    "typeName": "token",
+    "variability": "uniform"
+   },
+   "path": "/World/Mover/Box.subdivisionScheme",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "timeSamples": "{0.0: (1.0, 0.0, 0.0, 0.0), 24.0: (0.7071067690849304, 0.0, 0.7071067690849304, 0.0), 48.0: (0.0, 0.0, 1.0, 0.0)}",
+    "typeName": "quatf",
+    "variability": "varying"
+   },
+   "path": "/World/Mover/Box.xformOp:orient",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "timeSamples": "{0.0: 0.0, 48.0: 45.0}",
+    "typeName": "float",
+    "variability": "varying"
+   },
+   "path": "/World/Mover/Box.xformOp:rotateX:tilt",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[xformOp:rotateX:tilt, xformOp:orient]",
+    "typeName": "token[]",
+    "variability": "uniform"
+   },
+   "path": "/World/Mover/Box.xformOpOrder",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[faceVertexCounts, faceVertexIndices, points, subdivisionScheme, xformOp:orient, xformOp:rotateX:tilt, xformOpOrder]",
+    "specifier": "def",
+    "typeName": "Mesh"
+   },
+   "path": "/World/Mover/Box",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[4]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Mover/Detached/Plate.faceVertexCounts",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[0, 3, 2, 1]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Mover/Detached/Plate.faceVertexIndices",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[(-0.25, 0.0, -0.25), (0.25, 0.0, -0.25), (0.25, 0.0, 0.25), (-0.25, 0.0, 0.25)]",
+    "typeName": "point3f[]",
+    "variability": "varying"
+   },
+   "path": "/World/Mover/Detached/Plate.points",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "none",
+    "typeName": "token",
+    "variability": "uniform"
+   },
+   "path": "/World/Mover/Detached/Plate.subdivisionScheme",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[faceVertexCounts, faceVertexIndices, points, subdivisionScheme]",
+    "specifier": "def",
+    "typeName": "Mesh"
+   },
+   "path": "/World/Mover/Detached/Plate",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "timeSamples": "{0.0: (0.0, 1.0, 0.0), 48.0: (0.0, 1.0, 6.0)}",
+    "typeName": "double3",
+    "variability": "varying"
+   },
+   "path": "/World/Mover/Detached.xformOp:translate",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[!resetXformStack!, xformOp:translate]",
+    "typeName": "token[]",
+    "variability": "uniform"
+   },
+   "path": "/World/Mover/Detached.xformOpOrder",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "primChildren": "[Plate]",
+    "properties": "[xformOp:translate, xformOpOrder]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/World/Mover/Detached",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "timeSamples": "{0.0: (0.0, 0.0, 0.0), 48.0: (30.0, 90.0, 0.0)}",
+    "typeName": "float3",
+    "variability": "varying"
+   },
+   "path": "/World/Mover.xformOp:rotateXYZ",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "(1.0, 1.0, 1.0)",
+    "timeSamples": "{12.0: (1.0, 1.0, 1.0), 36.0: (2.0, 1.0, 0.5)}",
+    "typeName": "float3",
+    "variability": "varying"
+   },
+   "path": "/World/Mover.xformOp:scale",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "timeSamples": "{0.0: (0.0, 0.0, 0.0), 24.0: (2.0, 0.0, 0.0), 48.0: (2.0, 4.0, 0.0)}",
+    "typeName": "double3",
+    "variability": "varying"
+   },
+   "path": "/World/Mover.xformOp:translate",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[xformOp:translate, xformOp:rotateXYZ, xformOp:scale]",
+    "typeName": "token[]",
+    "variability": "uniform"
+   },
+   "path": "/World/Mover.xformOpOrder",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "primChildren": "[Box, Detached]",
+    "properties": "[xformOp:rotateXYZ, xformOp:scale, xformOp:translate, xformOpOrder]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/World/Mover",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[4]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Spinner/Panel.faceVertexCounts",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[0, 3, 2, 1]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Spinner/Panel.faceVertexIndices",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[(-0.5, 0.0, -0.5), (0.5, 0.0, -0.5), (0.5, 0.0, 0.5), (-0.5, 0.0, 0.5)]",
+    "typeName": "point3f[]",
+    "variability": "varying"
+   },
+   "path": "/World/Spinner/Panel.points",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "none",
+    "typeName": "token",
+    "variability": "uniform"
+   },
+   "path": "/World/Spinner/Panel.subdivisionScheme",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "15.0",
+    "typeName": "float",
+    "variability": "varying"
+   },
+   "path": "/World/Spinner/Panel.xformOp:rotateZ",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[xformOp:rotateZ]",
+    "typeName": "token[]",
+    "variability": "uniform"
+   },
+   "path": "/World/Spinner/Panel.xformOpOrder",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[faceVertexCounts, faceVertexIndices, points, subdivisionScheme, xformOp:rotateZ, xformOpOrder]",
+    "specifier": "def",
+    "typeName": "Mesh"
+   },
+   "path": "/World/Spinner/Panel",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "timeSamples": "{0.0: ((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.0, 0.0, 1.0)), 48.0: ((2.220446049250313e-16, 1.0, 0.0, 0.0), (-1.0, 2.220446049250313e-16, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 3.0, 0.0, 1.0))}",
+    "typeName": "matrix4d",
+    "variability": "varying"
+   },
+   "path": "/World/Spinner.xformOp:transform",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "(1.0, 0.0, 0.0)",
+    "typeName": "double3",
+    "variability": "varying"
+   },
+   "path": "/World/Spinner.xformOp:translate:pivot",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[xformOp:translate:pivot, xformOp:transform, !invert!xformOp:translate:pivot]",
+    "typeName": "token[]",
+    "variability": "uniform"
+   },
+   "path": "/World/Spinner.xformOpOrder",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "primChildren": "[Panel]",
+    "properties": "[xformOp:transform, xformOp:translate:pivot, xformOpOrder]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/World/Spinner",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "primChildren": "[Mover, Spinner]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/World",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "defaultPrim": "World",
+    "endTimeCode": "48.0",
+    "metersPerUnit": "1.0",
+    "primChildren": "[World]",
+    "startTimeCode": "0.0",
+    "timeCodesPerSecond": "24.0",
+    "upAxis": "Y"
+   },
+   "path": "/",
+   "type": "pseudoRoot"
+  }
+ ],
+ "Tests/SceneUSDTests/Fixtures/breadth.usda": [
+  {
+   "fields": {
+    "custom": "false",
+    "default": "2.0",
+    "typeName": "float",
+    "variability": "varying"
+   },
+   "path": "/World/Sun.inputs:angle",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "3.0",
+    "typeName": "float",
+    "variability": "varying"
+   },
+   "path": "/World/Sun.inputs:intensity",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "true",
+    "typeName": "bool",
+    "variability": "varying"
+   },
+   "path": "/World/Sun.inputs:shadow:enable",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "apiSchemas": "prepend[ShadowAPI]",
+    "properties": "[inputs:angle, inputs:intensity, inputs:shadow:enable]",
+    "specifier": "def",
+    "typeName": "DistantLight"
+   },
+   "path": "/World/Sun",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "(1.0, 0.5, 0.25)",
+    "typeName": "color3f",
+    "variability": "varying"
+   },
+   "path": "/World/Spot.inputs:color",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "3000.0",
+    "typeName": "float",
+    "variability": "varying"
+   },
+   "path": "/World/Spot.inputs:colorTemperature",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "true",
+    "typeName": "bool",
+    "variability": "varying"
+   },
+   "path": "/World/Spot.inputs:enableColorTemperature",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "1.0",
+    "typeName": "float",
+    "variability": "varying"
+   },
+   "path": "/World/Spot.inputs:exposure",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "0.25",
+    "typeName": "float",
+    "variability": "varying"
+   },
+   "path": "/World/Spot.inputs:radius",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "false",
+    "typeName": "bool",
+    "variability": "varying"
+   },
+   "path": "/World/Spot.inputs:shadow:enable",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "30.0",
+    "typeName": "float",
+    "variability": "varying"
+   },
+   "path": "/World/Spot.inputs:shaping:cone:angle",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "0.5",
+    "typeName": "float",
+    "variability": "varying"
+   },
+   "path": "/World/Spot.inputs:shaping:cone:softness",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "(0.0, 3.0, 0.0)",
+    "typeName": "double3",
+    "variability": "varying"
+   },
+   "path": "/World/Spot.xformOp:translate",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[xformOp:translate]",
+    "typeName": "token[]",
+    "variability": "uniform"
+   },
+   "path": "/World/Spot.xformOpOrder",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "apiSchemas": "prepend[ShapingAPI, ShadowAPI]",
+    "properties": "[inputs:color, inputs:colorTemperature, inputs:enableColorTemperature, inputs:exposure, inputs:radius, inputs:shadow:enable, inputs:shaping:cone:angle, inputs:shaping:cone:softness, xformOp:translate, xformOpOrder]",
+    "specifier": "def",
+    "typeName": "SphereLight"
+   },
+   "path": "/World/Spot",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "20.0",
+    "typeName": "float",
+    "variability": "varying"
+   },
+   "path": "/World/Bulb.inputs:intensity",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "true",
+    "typeName": "bool",
+    "variability": "varying"
+   },
+   "path": "/World/Bulb.treatAsPoint",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[inputs:intensity, treatAsPoint]",
+    "specifier": "def",
+    "typeName": "SphereLight"
+   },
+   "path": "/World/Bulb",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "0.5",
+    "typeName": "float",
+    "variability": "varying"
+   },
+   "path": "/World/Panel.inputs:height",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "4.0",
+    "typeName": "float",
+    "variability": "varying"
+   },
+   "path": "/World/Panel.inputs:intensity",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "2.0",
+    "typeName": "float",
+    "variability": "varying"
+   },
+   "path": "/World/Panel.inputs:width",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[inputs:height, inputs:intensity, inputs:width]",
+    "specifier": "def",
+    "typeName": "RectLight"
+   },
+   "path": "/World/Panel",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "6.0",
+    "typeName": "float",
+    "variability": "varying"
+   },
+   "path": "/World/Disk.inputs:intensity",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "true",
+    "typeName": "bool",
+    "variability": "varying"
+   },
+   "path": "/World/Disk.inputs:normalize",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "0.30000001192092896",
+    "typeName": "float",
+    "variability": "varying"
+   },
+   "path": "/World/Disk.inputs:radius",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[inputs:intensity, inputs:normalize, inputs:radius]",
+    "specifier": "def",
+    "typeName": "DiskLight"
+   },
+   "path": "/World/Disk",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "3.0",
+    "typeName": "float",
+    "variability": "varying"
+   },
+   "path": "/World/Tube.inputs:length",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "0.10000000149011612",
+    "typeName": "float",
+    "variability": "varying"
+   },
+   "path": "/World/Tube.inputs:radius",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[inputs:length, inputs:radius]",
+    "specifier": "def",
+    "typeName": "CylinderLight"
+   },
+   "path": "/World/Tube",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "(0.5, 0.699999988079071, 1.0)",
+    "typeName": "color3f",
+    "variability": "varying"
+   },
+   "path": "/World/Sky.inputs:color",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "0.5",
+    "typeName": "float",
+    "variability": "varying"
+   },
+   "path": "/World/Sky.inputs:intensity",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[inputs:color, inputs:intensity]",
+    "specifier": "def",
+    "typeName": "DomeLight"
+   },
+   "path": "/World/Sky",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[4, 4, 4, 4, 4, 4]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Cube.faceVertexCounts",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[0, 3, 2, 1, 4, 5, 6, 7, 0, 1, 5, 4, 1, 2, 6, 5, 2, 3, 7, 6, 3, 0, 4, 7]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Cube.faceVertexIndices",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[(0.0, 0.0, 1.0), (0.0, 0.0, 1.0), (0.0, 0.0, 1.0), (0.0, 0.0, 1.0), (0.0, 0.0, 1.0), (0.0, 0.0, 1.0), (0.0, 0.0, 1.0), (0.0, 0.0, 1.0)]",
+    "interpolation": "vertex",
+    "typeName": "normal3f[]",
+    "variability": "varying"
+   },
+   "path": "/World/Cube.normals",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[(-1.0, -1.0, -1.0), (1.0, -1.0, -1.0), (1.0, 1.0, -1.0), (-1.0, 1.0, -1.0), (-1.0, -1.0, 1.0), (1.0, -1.0, 1.0), (1.0, 1.0, 1.0), (-1.0, 1.0, 1.0)]",
+    "typeName": "point3f[]",
+    "variability": "varying"
+   },
+   "path": "/World/Cube.points",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[(0.0, 1.0, 0.5), (0.1428571492433548, 0.8571428656578064, 0.5), (0.2857142984867096, 0.7142857313156128, 0.5), (0.4285714328289032, 0.5714285969734192, 0.5), (0.5714285969734192, 0.4285714328289032, 0.5), (0.7142857313156128, 0.2857142984867096, 0.5), (0.8571428656578064, 0.1428571492433548, 0.5), (1.0, 0.0, 0.5)]",
+    "interpolation": "vertex",
+    "typeName": "color3f[]",
+    "variability": "varying"
+   },
+   "path": "/World/Cube.primvars:displayColor",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[0.75]",
+    "interpolation": "constant",
+    "typeName": "float[]",
+    "variability": "varying"
+   },
+   "path": "/World/Cube.primvars:displayOpacity",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]",
+    "interpolation": "vertex",
+    "typeName": "float[]",
+    "variability": "varying"
+   },
+   "path": "/World/Cube.primvars:foo",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "catmullClark",
+    "typeName": "token",
+    "variability": "uniform"
+   },
+   "path": "/World/Cube.subdivisionScheme",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[faceVertexCounts, faceVertexIndices, normals, points, primvars:displayColor, primvars:displayOpacity, primvars:foo, subdivisionScheme]",
+    "specifier": "def",
+    "typeName": "Mesh"
+   },
+   "path": "/World/Cube",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[4]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Group/Tile.faceVertexCounts",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[0, 3, 2, 1]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Group/Tile.faceVertexIndices",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[(0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (1.0, 0.0, 1.0), (0.0, 0.0, 1.0)]",
+    "typeName": "point3f[]",
+    "variability": "varying"
+   },
+   "path": "/World/Group/Tile.points",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "none",
+    "typeName": "token",
+    "variability": "uniform"
+   },
+   "path": "/World/Group/Tile.subdivisionScheme",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[faceVertexCounts, faceVertexIndices, points, subdivisionScheme]",
+    "specifier": "def",
+    "typeName": "Mesh"
+   },
+   "path": "/World/Group/Tile",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[(0.20000000298023224, 0.4000000059604645, 0.6000000238418579)]",
+    "interpolation": "constant",
+    "typeName": "color3f[]",
+    "variability": "varying"
+   },
+   "path": "/World/Group.primvars:displayColor",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "primChildren": "[Tile]",
+    "properties": "[primvars:displayColor]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/World/Group",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "primChildren": "[Sun, Spot, Bulb, Panel, Disk, Tube, Sky, Cube, Group]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/World",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "defaultPrim": "World",
+    "metersPerUnit": "1.0",
+    "primChildren": "[World]",
+    "upAxis": "Y"
+   },
+   "path": "/",
+   "type": "pseudoRoot"
+  }
+ ],
+ "Tests/SceneUSDTests/Fixtures/compose-model.usdc": [
+  {
+   "fields": {
+    "specifier": "def",
+    "typeName": "Cube"
+   },
+   "path": "/Model/Body",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "true",
+    "default": "5.0",
+    "typeName": "float",
+    "variability": "varying"
+   },
+   "path": "/Model.size",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "true",
+    "default": "1.0",
+    "typeName": "float",
+    "variability": "varying"
+   },
+   "path": "/Model.keep",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "true",
+    "default": "@./tex.png@",
+    "typeName": "asset",
+    "variability": "varying"
+   },
+   "path": "/Model.texture",
+   "type": "attribute"
+  },
+  {
+   "fields": {},
+   "path": "/Model.look[/Model/Body]",
+   "type": "relationshipTarget"
+  },
+  {
+   "fields": {
+    "custom": "true",
+    "targetPaths": "prepend[</Model/Body>]",
+    "variability": "uniform"
+   },
+   "path": "/Model.look",
+   "type": "relationship"
+  },
+  {
+   "fields": {
+    "customData": "{lib: 1}",
+    "primChildren": "[Body]",
+    "properties": "[size, keep, texture, look]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/Model",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "defaultPrim": "Model",
+    "primChildren": "[Model]"
+   },
+   "path": "/",
+   "type": "pseudoRoot"
+  }
+ ],
+ "Tests/SceneUSDTests/Fixtures/compose-over.usdc": [
+  {
+   "fields": {
+    "custom": "true",
+    "default": "7.0",
+    "typeName": "float",
+    "variability": "varying"
+   },
+   "path": "/Asset.size",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "true",
+    "default": "@./skin.png@",
+    "typeName": "asset",
+    "variability": "varying"
+   },
+   "path": "/Asset.skin",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "customData": "{over: 2}",
+    "properties": "[size, skin]",
+    "specifier": "over"
+   },
+   "path": "/Asset",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "primChildren": "[Asset]"
+   },
+   "path": "/",
+   "type": "pseudoRoot"
+  }
+ ],
+ "Tests/SceneUSDTests/Fixtures/composition-crate/anim.usd": [
+  {
+   "fields": {
+    "custom": "false",
+    "timeSamples": "{0.0: 0.0, 10.0: 10.0}",
+    "typeName": "double",
+    "variability": "varying"
+   },
+   "path": "/World/Ticker.tick",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[tick]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/World/Ticker",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "primChildren": "[Ticker]",
+    "specifier": "over"
+   },
+   "path": "/World",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "timeSamples": "{0.0: 1.0, 4.0: 3.0}",
+    "typeName": "double",
+    "variability": "varying"
+   },
+   "path": "/Ticker.tock",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[tock]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/Ticker",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "primChildren": "[World, Ticker]"
+   },
+   "path": "/",
+   "type": "pseudoRoot"
+  }
+ ],
+ "Tests/SceneUSDTests/Fixtures/composition-crate/asset.usd": [
+  {
+   "fields": {
+    "custom": "false",
+    "default": "1.0",
+    "typeName": "double",
+    "variability": "varying"
+   },
+   "path": "/_class_Tree.height",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "2.0",
+    "typeName": "double",
+    "variability": "varying"
+   },
+   "path": "/_class_Tree.width",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[height, width]",
+    "specifier": "class"
+   },
+   "path": "/_class_Tree",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "1.5",
+    "typeName": "double",
+    "variability": "varying"
+   },
+   "path": "/Tree/Trunk.girth",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[girth]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/Tree/Trunk",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "50.0",
+    "typeName": "double",
+    "variability": "varying"
+   },
+   "path": "/Tree.leaves",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "inheritPaths": "explicit[</_class_Tree>]",
+    "primChildren": "[Trunk]",
+    "properties": "[leaves]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/Tree",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "0.9",
+    "typeName": "double",
+    "variability": "varying"
+   },
+   "path": "/Coating.roughness",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[roughness]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/Coating",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "defaultPrim": "Tree",
+    "primChildren": "[_class_Tree, Tree, Coating]"
+   },
+   "path": "/",
+   "type": "pseudoRoot"
+  }
+ ],
+ "Tests/SceneUSDTests/Fixtures/composition-crate/clip1.usd": [
+  {
+   "fields": {
+    "custom": "false",
+    "timeSamples": "{0.0: 0.0, 10.0: 90.0}",
+    "typeName": "double",
+    "variability": "varying"
+   },
+   "path": "/Model/Part.spin",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[spin]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/Model/Part",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "timeSamples": "{0.0: 0.0, 5.0: 10.0, 10.0: 0.0}",
+    "typeName": "double",
+    "variability": "varying"
+   },
+   "path": "/Model.pulse",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "primChildren": "[Part]",
+    "properties": "[pulse]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/Model",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "primChildren": "[Model]"
+   },
+   "path": "/",
+   "type": "pseudoRoot"
+  }
+ ],
+ "Tests/SceneUSDTests/Fixtures/composition-crate/root.usd": [
+  {
+   "fields": {
+    "custom": "false",
+    "default": "3.0",
+    "typeName": "double",
+    "variability": "varying"
+   },
+   "path": "/_class_Tree.height",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "100.0",
+    "typeName": "double",
+    "variability": "varying"
+   },
+   "path": "/_class_Tree.leaves",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[height, leaves]",
+    "specifier": "class"
+   },
+   "path": "/_class_Tree",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "inheritPaths": "explicit[</_class_Tree>]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/World/Oak",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "5.0",
+    "typeName": "double",
+    "variability": "varying"
+   },
+   "path": "/World/Pine.height",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "inheritPaths": "explicit[</_class_Tree>]",
+    "properties": "[height]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/World/Pine",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "references": "explicit[@asset.usd@]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/World/Birch",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "references": "explicit[@asset.usd@</Coating>]",
+    "specializes": "explicit[</World/Material>]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/World/Shiny",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "0.5",
+    "typeName": "double",
+    "variability": "varying"
+   },
+   "path": "/World/Material.roughness",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "0.25",
+    "typeName": "double",
+    "variability": "varying"
+   },
+   "path": "/World/Material.sheen",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[roughness, sheen]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/World/Material",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "9.0",
+    "typeName": "double",
+    "variability": "varying"
+   },
+   "path": "/World/Forest/First/Trunk.girth",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[girth]",
+    "specifier": "over"
+   },
+   "path": "/World/Forest/First/Trunk",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "instanceable": "true",
+    "primChildren": "[Trunk]",
+    "references": "explicit[@asset.usd@]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/World/Forest/First",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "7.0",
+    "typeName": "double",
+    "variability": "varying"
+   },
+   "path": "/World/Forest/Second.leaves",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "instanceable": "true",
+    "properties": "[leaves]",
+    "references": "explicit[@asset.usd@]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/World/Forest/Second",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "primChildren": "[First, Second]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/World/Forest",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "references": "explicit[@anim.usd@</Ticker>(5.0, 0.5)]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/World/Clock",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "typeName": "double",
+    "variability": "varying"
+   },
+   "path": "/World/Clipped/Part.spin",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[spin]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/World/Clipped/Part",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "4.0",
+    "typeName": "double",
+    "variability": "varying"
+   },
+   "path": "/World/Clipped.still",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "typeName": "double",
+    "variability": "varying"
+   },
+   "path": "/World/Clipped.pulse",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "clips": "{default: {active: [(0.0, 0.0), (12.0, 1.0)], assetPaths: [@clip1.usd@, @clip2.usd@], primPath: /Model, times: [(0.0, 0.0), (40.0, 20.0)]}}",
+    "primChildren": "[Part]",
+    "properties": "[still, pulse]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/World/Clipped",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "primChildren": "[Oak, Pine, Birch, Shiny, Material, Forest, Clock, Clipped]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/World",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "defaultPrim": "World",
+    "endTimeCode": "40.0",
+    "primChildren": "[_class_Tree, World]",
+    "startTimeCode": "0.0",
+    "subLayerOffsets": "[(10.0, 2.0)]",
+    "subLayers": "[anim.usd]"
+   },
+   "path": "/",
+   "type": "pseudoRoot"
+  }
+ ],
+ "Tests/SceneUSDTests/Fixtures/composition-text/anim.usd": [
+  {
+   "fields": {
+    "custom": "false",
+    "timeSamples": "{0.0: 0.0, 10.0: 10.0}",
+    "typeName": "double",
+    "variability": "varying"
+   },
+   "path": "/World/Ticker.tick",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[tick]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/World/Ticker",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "primChildren": "[Ticker]",
+    "specifier": "over"
+   },
+   "path": "/World",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "timeSamples": "{0.0: 1.0, 4.0: 3.0}",
+    "typeName": "double",
+    "variability": "varying"
+   },
+   "path": "/Ticker.tock",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[tock]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/Ticker",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "primChildren": "[World, Ticker]"
+   },
+   "path": "/",
+   "type": "pseudoRoot"
+  }
+ ],
+ "Tests/SceneUSDTests/Fixtures/composition-text/asset.usd": [
+  {
+   "fields": {
+    "custom": "false",
+    "default": "1.0",
+    "typeName": "double",
+    "variability": "varying"
+   },
+   "path": "/_class_Tree.height",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "2.0",
+    "typeName": "double",
+    "variability": "varying"
+   },
+   "path": "/_class_Tree.width",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[height, width]",
+    "specifier": "class"
+   },
+   "path": "/_class_Tree",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "1.5",
+    "typeName": "double",
+    "variability": "varying"
+   },
+   "path": "/Tree/Trunk.girth",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[girth]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/Tree/Trunk",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "50.0",
+    "typeName": "double",
+    "variability": "varying"
+   },
+   "path": "/Tree.leaves",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "inheritPaths": "explicit[</_class_Tree>]",
+    "primChildren": "[Trunk]",
+    "properties": "[leaves]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/Tree",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "0.9",
+    "typeName": "double",
+    "variability": "varying"
+   },
+   "path": "/Coating.roughness",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[roughness]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/Coating",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "defaultPrim": "Tree",
+    "primChildren": "[_class_Tree, Tree, Coating]"
+   },
+   "path": "/",
+   "type": "pseudoRoot"
+  }
+ ],
+ "Tests/SceneUSDTests/Fixtures/composition-text/clip1.usd": [
+  {
+   "fields": {
+    "custom": "false",
+    "timeSamples": "{0.0: 0.0, 10.0: 90.0}",
+    "typeName": "double",
+    "variability": "varying"
+   },
+   "path": "/Model/Part.spin",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[spin]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/Model/Part",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "timeSamples": "{0.0: 0.0, 5.0: 10.0, 10.0: 0.0}",
+    "typeName": "double",
+    "variability": "varying"
+   },
+   "path": "/Model.pulse",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "primChildren": "[Part]",
+    "properties": "[pulse]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/Model",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "primChildren": "[Model]"
+   },
+   "path": "/",
+   "type": "pseudoRoot"
+  }
+ ],
+ "Tests/SceneUSDTests/Fixtures/composition-text/root.usd": [
+  {
+   "fields": {
+    "custom": "false",
+    "default": "3.0",
+    "typeName": "double",
+    "variability": "varying"
+   },
+   "path": "/_class_Tree.height",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "100.0",
+    "typeName": "double",
+    "variability": "varying"
+   },
+   "path": "/_class_Tree.leaves",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[height, leaves]",
+    "specifier": "class"
+   },
+   "path": "/_class_Tree",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "inheritPaths": "explicit[</_class_Tree>]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/World/Oak",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "5.0",
+    "typeName": "double",
+    "variability": "varying"
+   },
+   "path": "/World/Pine.height",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "inheritPaths": "explicit[</_class_Tree>]",
+    "properties": "[height]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/World/Pine",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "references": "explicit[@asset.usd@]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/World/Birch",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "references": "explicit[@asset.usd@</Coating>]",
+    "specializes": "explicit[</World/Material>]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/World/Shiny",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "0.5",
+    "typeName": "double",
+    "variability": "varying"
+   },
+   "path": "/World/Material.roughness",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "0.25",
+    "typeName": "double",
+    "variability": "varying"
+   },
+   "path": "/World/Material.sheen",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[roughness, sheen]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/World/Material",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "9.0",
+    "typeName": "double",
+    "variability": "varying"
+   },
+   "path": "/World/Forest/First/Trunk.girth",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[girth]",
+    "specifier": "over"
+   },
+   "path": "/World/Forest/First/Trunk",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "instanceable": "true",
+    "primChildren": "[Trunk]",
+    "references": "explicit[@asset.usd@]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/World/Forest/First",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "7.0",
+    "typeName": "double",
+    "variability": "varying"
+   },
+   "path": "/World/Forest/Second.leaves",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "instanceable": "true",
+    "properties": "[leaves]",
+    "references": "explicit[@asset.usd@]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/World/Forest/Second",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "primChildren": "[First, Second]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/World/Forest",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "references": "explicit[@anim.usd@</Ticker>(5.0, 0.5)]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/World/Clock",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "typeName": "double",
+    "variability": "varying"
+   },
+   "path": "/World/Clipped/Part.spin",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[spin]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/World/Clipped/Part",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "typeName": "double",
+    "variability": "varying"
+   },
+   "path": "/World/Clipped.pulse",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "4.0",
+    "typeName": "double",
+    "variability": "varying"
+   },
+   "path": "/World/Clipped.still",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "clips": "{default: {active: [(0.0, 0.0), (12.0, 1.0)], assetPaths: [@clip1.usd@, @clip2.usd@], primPath: /Model, times: [(0.0, 0.0), (40.0, 20.0)]}}",
+    "primChildren": "[Part]",
+    "properties": "[pulse, still]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/World/Clipped",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "primChildren": "[Oak, Pine, Birch, Shiny, Material, Forest, Clock, Clipped]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/World",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "defaultPrim": "World",
+    "endTimeCode": "40.0",
+    "primChildren": "[_class_Tree, World]",
+    "startTimeCode": "0.0",
+    "subLayerOffsets": "[(10.0, 2.0)]",
+    "subLayers": "[anim.usd]"
+   },
+   "path": "/",
+   "type": "pseudoRoot"
+  }
+ ],
+ "Tests/SceneUSDTests/Fixtures/hardening/base.usda": [
+  {
+   "fields": {
+    "custom": "false",
+    "default": "UsdPreviewSurface",
+    "typeName": "token",
+    "variability": "uniform"
+   },
+   "path": "/World/Looks/Red/Surface.info:id",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "(1.0, 0.0, 0.0)",
+    "typeName": "color3f",
+    "variability": "varying"
+   },
+   "path": "/World/Looks/Red/Surface.inputs:diffuseColor",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "typeName": "token",
+    "variability": "varying"
+   },
+   "path": "/World/Looks/Red/Surface.outputs:surface",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[info:id, inputs:diffuseColor, outputs:surface]",
+    "specifier": "def",
+    "typeName": "Shader"
+   },
+   "path": "/World/Looks/Red/Surface",
+   "type": "prim"
+  },
+  {
+   "fields": {},
+   "path": "/World/Looks/Red.outputs:surface[/World/Looks/Red/Surface.outputs:surface]",
+   "type": "connection"
+  },
+  {
+   "fields": {
+    "connectionPaths": "explicit[</World/Looks/Red/Surface.outputs:surface>]",
+    "custom": "false",
+    "typeName": "token",
+    "variability": "varying"
+   },
+   "path": "/World/Looks/Red.outputs:surface",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "primChildren": "[Surface]",
+    "properties": "[outputs:surface]",
+    "specifier": "def",
+    "typeName": "Material"
+   },
+   "path": "/World/Looks/Red",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "UsdPreviewSurface",
+    "typeName": "token",
+    "variability": "uniform"
+   },
+   "path": "/World/Looks/Green/Graph/Surface.info:id",
+   "type": "attribute"
+  },
+  {
+   "fields": {},
+   "path": "/World/Looks/Green/Graph/Surface.inputs:diffuseColor[/World/Looks/Green.inputs:tint]",
+   "type": "connection"
+  },
+  {
+   "fields": {
+    "connectionPaths": "explicit[</World/Looks/Green.inputs:tint>]",
+    "custom": "false",
+    "typeName": "color3f",
+    "variability": "varying"
+   },
+   "path": "/World/Looks/Green/Graph/Surface.inputs:diffuseColor",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "typeName": "token",
+    "variability": "varying"
+   },
+   "path": "/World/Looks/Green/Graph/Surface.outputs:surface",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[info:id, inputs:diffuseColor, outputs:surface]",
+    "specifier": "def",
+    "typeName": "Shader"
+   },
+   "path": "/World/Looks/Green/Graph/Surface",
+   "type": "prim"
+  },
+  {
+   "fields": {},
+   "path": "/World/Looks/Green/Graph.outputs:surface[/World/Looks/Green/Graph/Surface.outputs:surface]",
+   "type": "connection"
+  },
+  {
+   "fields": {
+    "connectionPaths": "explicit[</World/Looks/Green/Graph/Surface.outputs:surface>]",
+    "custom": "false",
+    "typeName": "token",
+    "variability": "varying"
+   },
+   "path": "/World/Looks/Green/Graph.outputs:surface",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "primChildren": "[Surface]",
+    "properties": "[outputs:surface]",
+    "specifier": "def",
+    "typeName": "NodeGraph"
+   },
+   "path": "/World/Looks/Green/Graph",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "(0.0, 1.0, 0.0)",
+    "typeName": "color3f",
+    "variability": "varying"
+   },
+   "path": "/World/Looks/Green.inputs:tint",
+   "type": "attribute"
+  },
+  {
+   "fields": {},
+   "path": "/World/Looks/Green.outputs:surface[/World/Looks/Green/Graph.outputs:surface]",
+   "type": "connection"
+  },
+  {
+   "fields": {
+    "connectionPaths": "explicit[</World/Looks/Green/Graph.outputs:surface>]",
+    "custom": "false",
+    "typeName": "token",
+    "variability": "varying"
+   },
+   "path": "/World/Looks/Green.outputs:surface",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "primChildren": "[Graph]",
+    "properties": "[inputs:tint, outputs:surface]",
+    "specifier": "def",
+    "typeName": "Material"
+   },
+   "path": "/World/Looks/Green",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "UsdPreviewSurface",
+    "typeName": "token",
+    "variability": "uniform"
+   },
+   "path": "/World/Looks/Blue/Surface.info:id",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "(0.0, 0.0, 1.0)",
+    "typeName": "color3f",
+    "variability": "varying"
+   },
+   "path": "/World/Looks/Blue/Surface.inputs:diffuseColor",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "typeName": "token",
+    "variability": "varying"
+   },
+   "path": "/World/Looks/Blue/Surface.outputs:surface",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[info:id, inputs:diffuseColor, outputs:surface]",
+    "specifier": "def",
+    "typeName": "Shader"
+   },
+   "path": "/World/Looks/Blue/Surface",
+   "type": "prim"
+  },
+  {
+   "fields": {},
+   "path": "/World/Looks/Blue.outputs:surface[/World/Looks/Blue/Surface.outputs:surface]",
+   "type": "connection"
+  },
+  {
+   "fields": {
+    "connectionPaths": "explicit[</World/Looks/Blue/Surface.outputs:surface>]",
+    "custom": "false",
+    "typeName": "token",
+    "variability": "varying"
+   },
+   "path": "/World/Looks/Blue.outputs:surface",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "primChildren": "[Surface]",
+    "properties": "[outputs:surface]",
+    "specifier": "def",
+    "typeName": "Material"
+   },
+   "path": "/World/Looks/Blue",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "UsdPreviewSurface",
+    "typeName": "token",
+    "variability": "uniform"
+   },
+   "path": "/World/Looks/Gold/Surface.info:id",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "(1.0, 0.800000011920929, 0.0)",
+    "typeName": "color3f",
+    "variability": "varying"
+   },
+   "path": "/World/Looks/Gold/Surface.inputs:diffuseColor",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "typeName": "token",
+    "variability": "varying"
+   },
+   "path": "/World/Looks/Gold/Surface.outputs:surface",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[info:id, inputs:diffuseColor, outputs:surface]",
+    "specifier": "def",
+    "typeName": "Shader"
+   },
+   "path": "/World/Looks/Gold/Surface",
+   "type": "prim"
+  },
+  {
+   "fields": {},
+   "path": "/World/Looks/Gold.outputs:surface[/World/Looks/Gold/Surface.outputs:surface]",
+   "type": "connection"
+  },
+  {
+   "fields": {
+    "connectionPaths": "explicit[</World/Looks/Gold/Surface.outputs:surface>]",
+    "custom": "false",
+    "typeName": "token",
+    "variability": "varying"
+   },
+   "path": "/World/Looks/Gold.outputs:surface",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "primChildren": "[Surface]",
+    "properties": "[outputs:surface]",
+    "specifier": "def",
+    "typeName": "Material"
+   },
+   "path": "/World/Looks/Gold",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "ND_standard_surface_surfaceshader",
+    "typeName": "token",
+    "variability": "uniform"
+   },
+   "path": "/World/Looks/Other/Surface.info:id",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "typeName": "token",
+    "variability": "varying"
+   },
+   "path": "/World/Looks/Other/Surface.outputs:out",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[info:id, outputs:out]",
+    "specifier": "def",
+    "typeName": "Shader"
+   },
+   "path": "/World/Looks/Other/Surface",
+   "type": "prim"
+  },
+  {
+   "fields": {},
+   "path": "/World/Looks/Other.outputs:mtlx:surface[/World/Looks/Other/Surface.outputs:out]",
+   "type": "connection"
+  },
+  {
+   "fields": {
+    "connectionPaths": "explicit[</World/Looks/Other/Surface.outputs:out>]",
+    "custom": "false",
+    "typeName": "token",
+    "variability": "varying"
+   },
+   "path": "/World/Looks/Other.outputs:mtlx:surface",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "primChildren": "[Surface]",
+    "properties": "[outputs:mtlx:surface]",
+    "specifier": "def",
+    "typeName": "Material"
+   },
+   "path": "/World/Looks/Other",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "primChildren": "[Red, Green, Blue, Gold, Other]",
+    "specifier": "def",
+    "typeName": "Scope"
+   },
+   "path": "/World/Looks",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[4]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Props/A.faceVertexCounts",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[0, 1, 2, 3]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Props/A.faceVertexIndices",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[(0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (1.0, 1.0, 0.0), (0.0, 1.0, 0.0)]",
+    "typeName": "point3f[]",
+    "variability": "varying"
+   },
+   "path": "/World/Props/A.points",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "none",
+    "typeName": "token",
+    "variability": "uniform"
+   },
+   "path": "/World/Props/A.subdivisionScheme",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[faceVertexCounts, faceVertexIndices, points, subdivisionScheme]",
+    "specifier": "def",
+    "typeName": "Mesh"
+   },
+   "path": "/World/Props/A",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[4]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Props/B.faceVertexCounts",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[0, 1, 2, 3]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Props/B.faceVertexIndices",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[(2.0, 0.0, 0.0), (3.0, 0.0, 0.0), (3.0, 1.0, 0.0), (2.0, 1.0, 0.0)]",
+    "typeName": "point3f[]",
+    "variability": "varying"
+   },
+   "path": "/World/Props/B.points",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "none",
+    "typeName": "token",
+    "variability": "uniform"
+   },
+   "path": "/World/Props/B.subdivisionScheme",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[faceVertexCounts, faceVertexIndices, points, subdivisionScheme]",
+    "specifier": "def",
+    "typeName": "Mesh"
+   },
+   "path": "/World/Props/B",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[4]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Props/C.faceVertexCounts",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[0, 1, 2, 3]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Props/C.faceVertexIndices",
+   "type": "attribute"
+  },
+  {
+   "fields": {},
+   "path": "/World/Props/C.material:binding[/World/Looks/Blue]",
+   "type": "relationshipTarget"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "targetPaths": "explicit[</World/Looks/Blue>]",
+    "variability": "uniform"
+   },
+   "path": "/World/Props/C.material:binding",
+   "type": "relationship"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[(4.0, 0.0, 0.0), (5.0, 0.0, 0.0), (5.0, 1.0, 0.0), (4.0, 1.0, 0.0)]",
+    "typeName": "point3f[]",
+    "variability": "varying"
+   },
+   "path": "/World/Props/C.points",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "none",
+    "typeName": "token",
+    "variability": "uniform"
+   },
+   "path": "/World/Props/C.subdivisionScheme",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "apiSchemas": "prepend[MaterialBindingAPI]",
+    "properties": "[faceVertexCounts, faceVertexIndices, material:binding, points, subdivisionScheme]",
+    "specifier": "def",
+    "typeName": "Mesh"
+   },
+   "path": "/World/Props/C",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[4]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Props/D.faceVertexCounts",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[0, 1, 2, 3]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Props/D.faceVertexIndices",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[(6.0, 0.0, 0.0), (7.0, 0.0, 0.0), (7.0, 1.0, 0.0), (6.0, 1.0, 0.0)]",
+    "typeName": "point3f[]",
+    "variability": "varying"
+   },
+   "path": "/World/Props/D.points",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "none",
+    "typeName": "token",
+    "variability": "uniform"
+   },
+   "path": "/World/Props/D.subdivisionScheme",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[faceVertexCounts, faceVertexIndices, points, subdivisionScheme]",
+    "specifier": "def",
+    "typeName": "Mesh"
+   },
+   "path": "/World/Props/D",
+   "type": "prim"
+  },
+  {
+   "fields": {},
+   "path": "/World/Props.collection:reds:includes[/World/Props/A]",
+   "type": "relationshipTarget"
+  },
+  {
+   "fields": {},
+   "path": "/World/Props.collection:reds:includes[/World/Props/B]",
+   "type": "relationshipTarget"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "targetPaths": "explicit[</World/Props/A>, </World/Props/B>]",
+    "variability": "uniform"
+   },
+   "path": "/World/Props.collection:reds:includes",
+   "type": "relationship"
+  },
+  {
+   "fields": {},
+   "path": "/World/Props.material:binding:collection:reds[/World/Props.collection:reds]",
+   "type": "relationshipTarget"
+  },
+  {
+   "fields": {},
+   "path": "/World/Props.material:binding:collection:reds[/World/Looks/Red]",
+   "type": "relationshipTarget"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "targetPaths": "explicit[</World/Props.collection:reds>, </World/Looks/Red>]",
+    "variability": "uniform"
+   },
+   "path": "/World/Props.material:binding:collection:reds",
+   "type": "relationship"
+  },
+  {
+   "fields": {
+    "apiSchemas": "prepend[CollectionAPI:reds, MaterialBindingAPI]",
+    "primChildren": "[A, B, C, D]",
+    "properties": "[collection:reds:includes, material:binding:collection:reds]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/World/Props",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "primChildren": "[Looks, Props]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/World",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "primChildren": "[World]"
+   },
+   "path": "/",
+   "type": "pseudoRoot"
+  }
+ ],
+ "Tests/SceneUSDTests/Fixtures/hardening/root.usda": [
+  {
+   "fields": {
+    "custom": "false",
+    "targetPaths": "delete[</World/Props/B>] prepend[</World/Props/C>]",
+    "variability": "uniform"
+   },
+   "path": "/World/Props.collection:reds:includes",
+   "type": "relationship"
+  },
+  {
+   "fields": {
+    "properties": "[collection:reds:includes]",
+    "specifier": "over"
+   },
+   "path": "/World/Props",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[4]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Purpose/Preview.faceVertexCounts",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[0, 1, 2, 3]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Purpose/Preview.faceVertexIndices",
+   "type": "attribute"
+  },
+  {
+   "fields": {},
+   "path": "/World/Purpose/Preview.material:binding[/World/Looks/Red]",
+   "type": "relationshipTarget"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "targetPaths": "explicit[</World/Looks/Red>]",
+    "variability": "uniform"
+   },
+   "path": "/World/Purpose/Preview.material:binding",
+   "type": "relationship"
+  },
+  {
+   "fields": {},
+   "path": "/World/Purpose/Preview.material:binding:preview[/World/Looks/Green]",
+   "type": "relationshipTarget"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "targetPaths": "explicit[</World/Looks/Green>]",
+    "variability": "uniform"
+   },
+   "path": "/World/Purpose/Preview.material:binding:preview",
+   "type": "relationship"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[(0.0, 2.0, 0.0), (1.0, 2.0, 0.0), (1.0, 3.0, 0.0), (0.0, 3.0, 0.0)]",
+    "typeName": "point3f[]",
+    "variability": "varying"
+   },
+   "path": "/World/Purpose/Preview.points",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "none",
+    "typeName": "token",
+    "variability": "uniform"
+   },
+   "path": "/World/Purpose/Preview.subdivisionScheme",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "apiSchemas": "prepend[MaterialBindingAPI]",
+    "properties": "[faceVertexCounts, faceVertexIndices, material:binding, material:binding:preview, points, subdivisionScheme]",
+    "specifier": "def",
+    "typeName": "Mesh"
+   },
+   "path": "/World/Purpose/Preview",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[4]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Purpose/Full.faceVertexCounts",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[0, 1, 2, 3]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Purpose/Full.faceVertexIndices",
+   "type": "attribute"
+  },
+  {
+   "fields": {},
+   "path": "/World/Purpose/Full.material:binding[/World/Looks/Red]",
+   "type": "relationshipTarget"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "targetPaths": "explicit[</World/Looks/Red>]",
+    "variability": "uniform"
+   },
+   "path": "/World/Purpose/Full.material:binding",
+   "type": "relationship"
+  },
+  {
+   "fields": {},
+   "path": "/World/Purpose/Full.material:binding:full[/World/Looks/Blue]",
+   "type": "relationshipTarget"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "targetPaths": "explicit[</World/Looks/Blue>]",
+    "variability": "uniform"
+   },
+   "path": "/World/Purpose/Full.material:binding:full",
+   "type": "relationship"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[(2.0, 2.0, 0.0), (3.0, 2.0, 0.0), (3.0, 3.0, 0.0), (2.0, 3.0, 0.0)]",
+    "typeName": "point3f[]",
+    "variability": "varying"
+   },
+   "path": "/World/Purpose/Full.points",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "none",
+    "typeName": "token",
+    "variability": "uniform"
+   },
+   "path": "/World/Purpose/Full.subdivisionScheme",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "apiSchemas": "prepend[MaterialBindingAPI]",
+    "properties": "[faceVertexCounts, faceVertexIndices, material:binding, material:binding:full, points, subdivisionScheme]",
+    "specifier": "def",
+    "typeName": "Mesh"
+   },
+   "path": "/World/Purpose/Full",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[4]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Purpose/MaterialX.faceVertexCounts",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[0, 1, 2, 3]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Purpose/MaterialX.faceVertexIndices",
+   "type": "attribute"
+  },
+  {
+   "fields": {},
+   "path": "/World/Purpose/MaterialX.material:binding[/World/Looks/Other]",
+   "type": "relationshipTarget"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "targetPaths": "explicit[</World/Looks/Other>]",
+    "variability": "uniform"
+   },
+   "path": "/World/Purpose/MaterialX.material:binding",
+   "type": "relationship"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[(4.0, 2.0, 0.0), (5.0, 2.0, 0.0), (5.0, 3.0, 0.0), (4.0, 3.0, 0.0)]",
+    "typeName": "point3f[]",
+    "variability": "varying"
+   },
+   "path": "/World/Purpose/MaterialX.points",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "none",
+    "typeName": "token",
+    "variability": "uniform"
+   },
+   "path": "/World/Purpose/MaterialX.subdivisionScheme",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "apiSchemas": "prepend[MaterialBindingAPI]",
+    "properties": "[faceVertexCounts, faceVertexIndices, material:binding, points, subdivisionScheme]",
+    "specifier": "def",
+    "typeName": "Mesh"
+   },
+   "path": "/World/Purpose/MaterialX",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "primChildren": "[Preview, Full, MaterialX]",
+    "specifier": "def"
+   },
+   "path": "/World/Purpose",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[4]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Strong/Child.faceVertexCounts",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[0, 1, 2, 3]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Strong/Child.faceVertexIndices",
+   "type": "attribute"
+  },
+  {
+   "fields": {},
+   "path": "/World/Strong/Child.material:binding[/World/Looks/Blue]",
+   "type": "relationshipTarget"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "targetPaths": "explicit[</World/Looks/Blue>]",
+    "variability": "uniform"
+   },
+   "path": "/World/Strong/Child.material:binding",
+   "type": "relationship"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[(0.0, 4.0, 0.0), (1.0, 4.0, 0.0), (1.0, 5.0, 0.0), (0.0, 5.0, 0.0)]",
+    "typeName": "point3f[]",
+    "variability": "varying"
+   },
+   "path": "/World/Strong/Child.points",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "none",
+    "typeName": "token",
+    "variability": "uniform"
+   },
+   "path": "/World/Strong/Child.subdivisionScheme",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "apiSchemas": "prepend[MaterialBindingAPI]",
+    "properties": "[faceVertexCounts, faceVertexIndices, material:binding, points, subdivisionScheme]",
+    "specifier": "def",
+    "typeName": "Mesh"
+   },
+   "path": "/World/Strong/Child",
+   "type": "prim"
+  },
+  {
+   "fields": {},
+   "path": "/World/Strong.material:binding[/World/Looks/Gold]",
+   "type": "relationshipTarget"
+  },
+  {
+   "fields": {
+    "bindMaterialAs": "strongerThanDescendants",
+    "custom": "false",
+    "targetPaths": "explicit[</World/Looks/Gold>]",
+    "variability": "uniform"
+   },
+   "path": "/World/Strong.material:binding",
+   "type": "relationship"
+  },
+  {
+   "fields": {
+    "apiSchemas": "prepend[MaterialBindingAPI]",
+    "primChildren": "[Child]",
+    "properties": "[material:binding]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/World/Strong",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "face",
+    "typeName": "token",
+    "variability": "uniform"
+   },
+   "path": "/World/Subsets/Left.elementType",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "materialBind",
+    "typeName": "token",
+    "variability": "uniform"
+   },
+   "path": "/World/Subsets/Left.familyName",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[0]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Subsets/Left.indices",
+   "type": "attribute"
+  },
+  {
+   "fields": {},
+   "path": "/World/Subsets/Left.material:binding[/World/Looks/Red]",
+   "type": "relationshipTarget"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "targetPaths": "explicit[</World/Looks/Red>]",
+    "variability": "uniform"
+   },
+   "path": "/World/Subsets/Left.material:binding",
+   "type": "relationship"
+  },
+  {
+   "fields": {
+    "apiSchemas": "prepend[MaterialBindingAPI]",
+    "properties": "[elementType, familyName, indices, material:binding]",
+    "specifier": "def",
+    "typeName": "GeomSubset"
+   },
+   "path": "/World/Subsets/Left",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "face",
+    "typeName": "token",
+    "variability": "uniform"
+   },
+   "path": "/World/Subsets/Right.elementType",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "materialBind",
+    "typeName": "token",
+    "variability": "uniform"
+   },
+   "path": "/World/Subsets/Right.familyName",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[2]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Subsets/Right.indices",
+   "type": "attribute"
+  },
+  {
+   "fields": {},
+   "path": "/World/Subsets/Right.material:binding[/World/Looks/Green]",
+   "type": "relationshipTarget"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "targetPaths": "explicit[</World/Looks/Green>]",
+    "variability": "uniform"
+   },
+   "path": "/World/Subsets/Right.material:binding",
+   "type": "relationship"
+  },
+  {
+   "fields": {
+    "apiSchemas": "prepend[MaterialBindingAPI]",
+    "properties": "[elementType, familyName, indices, material:binding]",
+    "specifier": "def",
+    "typeName": "GeomSubset"
+   },
+   "path": "/World/Subsets/Right",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[4, 4, 4, 4]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Subsets.faceVertexCounts",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Subsets.faceVertexIndices",
+   "type": "attribute"
+  },
+  {
+   "fields": {},
+   "path": "/World/Subsets.material:binding[/World/Looks/Blue]",
+   "type": "relationshipTarget"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "targetPaths": "explicit[</World/Looks/Blue>]",
+    "variability": "uniform"
+   },
+   "path": "/World/Subsets.material:binding",
+   "type": "relationship"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[(0.0, 6.0, 0.0), (1.0, 6.0, 0.0), (1.0, 7.0, 0.0), (0.0, 7.0, 0.0), (1.0, 6.0, 0.0), (2.0, 6.0, 0.0), (2.0, 7.0, 0.0), (1.0, 7.0, 0.0), (2.0, 6.0, 0.0), (3.0, 6.0, 0.0), (3.0, 7.0, 0.0), (2.0, 7.0, 0.0), (3.0, 6.0, 0.0), (4.0, 6.0, 0.0), (4.0, 7.0, 0.0), (3.0, 7.0, 0.0)]",
+    "typeName": "point3f[]",
+    "variability": "varying"
+   },
+   "path": "/World/Subsets.points",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "none",
+    "typeName": "token",
+    "variability": "uniform"
+   },
+   "path": "/World/Subsets.subdivisionScheme",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "nonOverlapping",
+    "typeName": "token",
+    "variability": "uniform"
+   },
+   "path": "/World/Subsets.subsetFamily:materialBind:familyType",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "apiSchemas": "prepend[MaterialBindingAPI]",
+    "primChildren": "[Left, Right]",
+    "properties": "[faceVertexCounts, faceVertexIndices, material:binding, points, subdivisionScheme, subsetFamily:materialBind:familyType]",
+    "specifier": "def",
+    "typeName": "Mesh"
+   },
+   "path": "/World/Subsets",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[4]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Purposes/Default.faceVertexCounts",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[0, 1, 2, 3]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Purposes/Default.faceVertexIndices",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[(0.0, 8.0, 0.0), (1.0, 8.0, 0.0), (1.0, 9.0, 0.0), (0.0, 9.0, 0.0)]",
+    "typeName": "point3f[]",
+    "variability": "varying"
+   },
+   "path": "/World/Purposes/Default.points",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "default",
+    "typeName": "token",
+    "variability": "uniform"
+   },
+   "path": "/World/Purposes/Default.purpose",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "none",
+    "typeName": "token",
+    "variability": "uniform"
+   },
+   "path": "/World/Purposes/Default.subdivisionScheme",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[faceVertexCounts, faceVertexIndices, points, purpose, subdivisionScheme]",
+    "specifier": "def",
+    "typeName": "Mesh"
+   },
+   "path": "/World/Purposes/Default",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[4]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Purposes/Render.faceVertexCounts",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[0, 1, 2, 3]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Purposes/Render.faceVertexIndices",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[(2.0, 8.0, 0.0), (3.0, 8.0, 0.0), (3.0, 9.0, 0.0), (2.0, 9.0, 0.0)]",
+    "typeName": "point3f[]",
+    "variability": "varying"
+   },
+   "path": "/World/Purposes/Render.points",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "render",
+    "typeName": "token",
+    "variability": "uniform"
+   },
+   "path": "/World/Purposes/Render.purpose",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "none",
+    "typeName": "token",
+    "variability": "uniform"
+   },
+   "path": "/World/Purposes/Render.subdivisionScheme",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[faceVertexCounts, faceVertexIndices, points, purpose, subdivisionScheme]",
+    "specifier": "def",
+    "typeName": "Mesh"
+   },
+   "path": "/World/Purposes/Render",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[4]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Purposes/Proxy.faceVertexCounts",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[0, 1, 2, 3]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Purposes/Proxy.faceVertexIndices",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[(4.0, 8.0, 0.0), (5.0, 8.0, 0.0), (5.0, 9.0, 0.0), (4.0, 9.0, 0.0)]",
+    "typeName": "point3f[]",
+    "variability": "varying"
+   },
+   "path": "/World/Purposes/Proxy.points",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "proxy",
+    "typeName": "token",
+    "variability": "uniform"
+   },
+   "path": "/World/Purposes/Proxy.purpose",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "none",
+    "typeName": "token",
+    "variability": "uniform"
+   },
+   "path": "/World/Purposes/Proxy.subdivisionScheme",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[faceVertexCounts, faceVertexIndices, points, purpose, subdivisionScheme]",
+    "specifier": "def",
+    "typeName": "Mesh"
+   },
+   "path": "/World/Purposes/Proxy",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[4]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Purposes/Guide.faceVertexCounts",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[0, 1, 2, 3]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Purposes/Guide.faceVertexIndices",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[(6.0, 8.0, 0.0), (7.0, 8.0, 0.0), (7.0, 9.0, 0.0), (6.0, 9.0, 0.0)]",
+    "typeName": "point3f[]",
+    "variability": "varying"
+   },
+   "path": "/World/Purposes/Guide.points",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "guide",
+    "typeName": "token",
+    "variability": "uniform"
+   },
+   "path": "/World/Purposes/Guide.purpose",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "none",
+    "typeName": "token",
+    "variability": "uniform"
+   },
+   "path": "/World/Purposes/Guide.subdivisionScheme",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[faceVertexCounts, faceVertexIndices, points, purpose, subdivisionScheme]",
+    "specifier": "def",
+    "typeName": "Mesh"
+   },
+   "path": "/World/Purposes/Guide",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[4]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Purposes/Invisible.faceVertexCounts",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[0, 1, 2, 3]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Purposes/Invisible.faceVertexIndices",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[(8.0, 8.0, 0.0), (9.0, 8.0, 0.0), (9.0, 9.0, 0.0), (8.0, 9.0, 0.0)]",
+    "typeName": "point3f[]",
+    "variability": "varying"
+   },
+   "path": "/World/Purposes/Invisible.points",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "none",
+    "typeName": "token",
+    "variability": "uniform"
+   },
+   "path": "/World/Purposes/Invisible.subdivisionScheme",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "invisible",
+    "typeName": "token",
+    "variability": "varying"
+   },
+   "path": "/World/Purposes/Invisible.visibility",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[faceVertexCounts, faceVertexIndices, points, subdivisionScheme, visibility]",
+    "specifier": "def",
+    "typeName": "Mesh"
+   },
+   "path": "/World/Purposes/Invisible",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "primChildren": "[Default, Render, Proxy, Guide, Invisible]",
+    "specifier": "def"
+   },
+   "path": "/World/Purposes",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "3.0",
+    "typeName": "double",
+    "variability": "varying"
+   },
+   "path": "/World/Shapes/Cube.size",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[size]",
+    "specifier": "def",
+    "typeName": "Cube"
+   },
+   "path": "/World/Shapes/Cube",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "0.5",
+    "typeName": "double",
+    "variability": "varying"
+   },
+   "path": "/World/Shapes/Sphere.radius",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "(4.0, 0.0, 0.0)",
+    "typeName": "double3",
+    "variability": "varying"
+   },
+   "path": "/World/Shapes/Sphere.xformOp:translate",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[xformOp:translate]",
+    "typeName": "token[]",
+    "variability": "uniform"
+   },
+   "path": "/World/Shapes/Sphere.xformOpOrder",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[radius, xformOp:translate, xformOpOrder]",
+    "specifier": "def",
+    "typeName": "Sphere"
+   },
+   "path": "/World/Shapes/Sphere",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "X",
+    "typeName": "token",
+    "variability": "uniform"
+   },
+   "path": "/World/Shapes/CylinderX.axis",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "(8.0, 0.0, 0.0)",
+    "typeName": "double3",
+    "variability": "varying"
+   },
+   "path": "/World/Shapes/CylinderX.xformOp:translate",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[xformOp:translate]",
+    "typeName": "token[]",
+    "variability": "uniform"
+   },
+   "path": "/World/Shapes/CylinderX.xformOpOrder",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[axis, xformOp:translate, xformOpOrder]",
+    "specifier": "def",
+    "typeName": "Cylinder"
+   },
+   "path": "/World/Shapes/CylinderX",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "Y",
+    "typeName": "token",
+    "variability": "uniform"
+   },
+   "path": "/World/Shapes/ConeY.axis",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "(12.0, 0.0, 0.0)",
+    "typeName": "double3",
+    "variability": "varying"
+   },
+   "path": "/World/Shapes/ConeY.xformOp:translate",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[xformOp:translate]",
+    "typeName": "token[]",
+    "variability": "uniform"
+   },
+   "path": "/World/Shapes/ConeY.xformOpOrder",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[axis, xformOp:translate, xformOpOrder]",
+    "specifier": "def",
+    "typeName": "Cone"
+   },
+   "path": "/World/Shapes/ConeY",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "Z",
+    "typeName": "token",
+    "variability": "uniform"
+   },
+   "path": "/World/Shapes/CapsuleZ.axis",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "2.0",
+    "typeName": "double",
+    "variability": "varying"
+   },
+   "path": "/World/Shapes/CapsuleZ.height",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "(16.0, 0.0, 0.0)",
+    "typeName": "double3",
+    "variability": "varying"
+   },
+   "path": "/World/Shapes/CapsuleZ.xformOp:translate",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[xformOp:translate]",
+    "typeName": "token[]",
+    "variability": "uniform"
+   },
+   "path": "/World/Shapes/CapsuleZ.xformOpOrder",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[axis, height, xformOp:translate, xformOpOrder]",
+    "specifier": "def",
+    "typeName": "Capsule"
+   },
+   "path": "/World/Shapes/CapsuleZ",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "Y",
+    "typeName": "token",
+    "variability": "uniform"
+   },
+   "path": "/World/Shapes/Cylinder_1Y.axis",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "3.0",
+    "typeName": "double",
+    "variability": "varying"
+   },
+   "path": "/World/Shapes/Cylinder_1Y.height",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "0.25",
+    "typeName": "double",
+    "variability": "varying"
+   },
+   "path": "/World/Shapes/Cylinder_1Y.radiusTop",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "(20.0, 0.0, 0.0)",
+    "typeName": "double3",
+    "variability": "varying"
+   },
+   "path": "/World/Shapes/Cylinder_1Y.xformOp:translate",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[xformOp:translate]",
+    "typeName": "token[]",
+    "variability": "uniform"
+   },
+   "path": "/World/Shapes/Cylinder_1Y.xformOpOrder",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[axis, height, radiusTop, xformOp:translate, xformOpOrder]",
+    "specifier": "def",
+    "typeName": "Cylinder_1"
+   },
+   "path": "/World/Shapes/Cylinder_1Y",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "X",
+    "typeName": "token",
+    "variability": "uniform"
+   },
+   "path": "/World/Shapes/PlaneX.axis",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "1.0",
+    "typeName": "double",
+    "variability": "varying"
+   },
+   "path": "/World/Shapes/PlaneX.length",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "3.0",
+    "typeName": "double",
+    "variability": "varying"
+   },
+   "path": "/World/Shapes/PlaneX.width",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "(24.0, 0.0, 0.0)",
+    "typeName": "double3",
+    "variability": "varying"
+   },
+   "path": "/World/Shapes/PlaneX.xformOp:translate",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[xformOp:translate]",
+    "typeName": "token[]",
+    "variability": "uniform"
+   },
+   "path": "/World/Shapes/PlaneX.xformOpOrder",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[axis, length, width, xformOp:translate, xformOpOrder]",
+    "specifier": "def",
+    "typeName": "Plane"
+   },
+   "path": "/World/Shapes/PlaneX",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "Y",
+    "typeName": "token",
+    "variability": "uniform"
+   },
+   "path": "/World/Shapes/PlaneY.axis",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "1.0",
+    "typeName": "double",
+    "variability": "varying"
+   },
+   "path": "/World/Shapes/PlaneY.length",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "3.0",
+    "typeName": "double",
+    "variability": "varying"
+   },
+   "path": "/World/Shapes/PlaneY.width",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "(28.0, 0.0, 0.0)",
+    "typeName": "double3",
+    "variability": "varying"
+   },
+   "path": "/World/Shapes/PlaneY.xformOp:translate",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[xformOp:translate]",
+    "typeName": "token[]",
+    "variability": "uniform"
+   },
+   "path": "/World/Shapes/PlaneY.xformOpOrder",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[axis, length, width, xformOp:translate, xformOpOrder]",
+    "specifier": "def",
+    "typeName": "Plane"
+   },
+   "path": "/World/Shapes/PlaneY",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "(0.0, 12.0, 0.0)",
+    "typeName": "double3",
+    "variability": "varying"
+   },
+   "path": "/World/Shapes.xformOp:translate",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[xformOp:translate]",
+    "typeName": "token[]",
+    "variability": "uniform"
+   },
+   "path": "/World/Shapes.xformOpOrder",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "primChildren": "[Cube, Sphere, CylinderX, ConeY, CapsuleZ, Cylinder_1Y, PlaneX, PlaneY]",
+    "properties": "[xformOp:translate, xformOpOrder]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/World/Shapes",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[4]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Instancer/Prototypes/Marker/Plate.faceVertexCounts",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[0, 1, 2, 3]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Instancer/Prototypes/Marker/Plate.faceVertexIndices",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[(0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (1.0, 1.0, 0.0), (0.0, 1.0, 0.0)]",
+    "typeName": "point3f[]",
+    "variability": "varying"
+   },
+   "path": "/World/Instancer/Prototypes/Marker/Plate.points",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "none",
+    "typeName": "token",
+    "variability": "uniform"
+   },
+   "path": "/World/Instancer/Prototypes/Marker/Plate.subdivisionScheme",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[faceVertexCounts, faceVertexIndices, points, subdivisionScheme]",
+    "specifier": "def",
+    "typeName": "Mesh"
+   },
+   "path": "/World/Instancer/Prototypes/Marker/Plate",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "(0.0, 0.5, 0.0)",
+    "typeName": "double3",
+    "variability": "varying"
+   },
+   "path": "/World/Instancer/Prototypes/Marker.xformOp:translate",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[xformOp:translate]",
+    "typeName": "token[]",
+    "variability": "uniform"
+   },
+   "path": "/World/Instancer/Prototypes/Marker.xformOpOrder",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "primChildren": "[Plate]",
+    "properties": "[xformOp:translate, xformOpOrder]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/World/Instancer/Prototypes/Marker",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "0.5",
+    "typeName": "double",
+    "variability": "varying"
+   },
+   "path": "/World/Instancer/Prototypes/Block.size",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[size]",
+    "specifier": "def",
+    "typeName": "Cube"
+   },
+   "path": "/World/Instancer/Prototypes/Block",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "primChildren": "[Marker, Block]",
+    "specifier": "def"
+   },
+   "path": "/World/Instancer/Prototypes",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[10, 11, 12, 13]",
+    "typeName": "int64[]",
+    "variability": "varying"
+   },
+   "path": "/World/Instancer.ids",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[12]",
+    "typeName": "int64[]",
+    "variability": "varying"
+   },
+   "path": "/World/Instancer.invisibleIds",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[(1.0, 0.0, 0.0, 0.0), (-0.34765625, 0.0, 0.9375, 0.0), (0.70703125, 0.70703125, 0.0, 0.0), (0.5, 0.5, 0.5, 0.5)]",
+    "typeName": "quath[]",
+    "variability": "varying"
+   },
+   "path": "/World/Instancer.orientations",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[(0.0, 0.0, 0.0), (2.0, 0.0, 0.0), (4.0, 0.0, 0.0), (6.0, 0.0, 0.0)]",
+    "typeName": "point3f[]",
+    "variability": "varying"
+   },
+   "path": "/World/Instancer.positions",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[0, 1, 0, 1]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Instancer.protoIndices",
+   "type": "attribute"
+  },
+  {
+   "fields": {},
+   "path": "/World/Instancer.prototypes[/World/Instancer/Prototypes/Marker]",
+   "type": "relationshipTarget"
+  },
+  {
+   "fields": {},
+   "path": "/World/Instancer.prototypes[/World/Instancer/Prototypes/Block]",
+   "type": "relationshipTarget"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "targetPaths": "explicit[</World/Instancer/Prototypes/Marker>, </World/Instancer/Prototypes/Block>]",
+    "variability": "uniform"
+   },
+   "path": "/World/Instancer.prototypes",
+   "type": "relationship"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[(1.0, 1.0, 1.0), (2.0, 2.0, 2.0), (1.0, 0.5, 1.0), (1.0, 1.0, 1.0)]",
+    "typeName": "float3[]",
+    "variability": "varying"
+   },
+   "path": "/World/Instancer.scales",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "(0.0, 16.0, 0.0)",
+    "typeName": "double3",
+    "variability": "varying"
+   },
+   "path": "/World/Instancer.xformOp:translate",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[xformOp:translate]",
+    "typeName": "token[]",
+    "variability": "uniform"
+   },
+   "path": "/World/Instancer.xformOpOrder",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "primChildren": "[Prototypes]",
+    "properties": "[ids, invisibleIds, orientations, positions, protoIndices, prototypes, scales, xformOp:translate, xformOpOrder]",
+    "specifier": "def",
+    "typeName": "PointInstancer"
+   },
+   "path": "/World/Instancer",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "primChildren": "[Props, Purpose, Strong, Subsets, Purposes, Shapes, Instancer]",
+    "specifier": "over"
+   },
+   "path": "/World",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "defaultPrim": "World",
+    "metersPerUnit": "1.0",
+    "primChildren": "[World]",
+    "subLayerOffsets": "[(0.0, 1.0)]",
+    "subLayers": "[base.usda]",
+    "upAxis": "Y"
+   },
+   "path": "/",
+   "type": "pseudoRoot"
+  }
+ ],
+ "Tests/SceneUSDTests/Fixtures/preview-surface.usda": [
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[3]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/Triangle.faceVertexCounts",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[0, 1, 2]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/Triangle.faceVertexIndices",
+   "type": "attribute"
+  },
+  {
+   "fields": {},
+   "path": "/Triangle.material:binding[/Material]",
+   "type": "relationshipTarget"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "targetPaths": "explicit[</Material>]",
+    "variability": "uniform"
+   },
+   "path": "/Triangle.material:binding",
+   "type": "relationship"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[(0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0)]",
+    "typeName": "point3f[]",
+    "variability": "varying"
+   },
+   "path": "/Triangle.points",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "none",
+    "typeName": "token",
+    "variability": "uniform"
+   },
+   "path": "/Triangle.subdivisionScheme",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "apiSchemas": "prepend[MaterialBindingAPI]",
+    "properties": "[faceVertexCounts, faceVertexIndices, material:binding, points, subdivisionScheme]",
+    "specifier": "def",
+    "typeName": "Mesh"
+   },
+   "path": "/Triangle",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "UsdPreviewSurface",
+    "typeName": "token",
+    "variability": "uniform"
+   },
+   "path": "/Material/Shader.info:id",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "(0.25, 0.5, 0.75)",
+    "typeName": "color3f",
+    "variability": "varying"
+   },
+   "path": "/Material/Shader.inputs:diffuseColor",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "0.5",
+    "typeName": "float",
+    "variability": "varying"
+   },
+   "path": "/Material/Shader.inputs:metallic",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "0.25",
+    "typeName": "float",
+    "variability": "varying"
+   },
+   "path": "/Material/Shader.inputs:roughness",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "typeName": "token",
+    "variability": "varying"
+   },
+   "path": "/Material/Shader.outputs:surface",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[info:id, inputs:diffuseColor, inputs:metallic, inputs:roughness, outputs:surface]",
+    "specifier": "def",
+    "typeName": "Shader"
+   },
+   "path": "/Material/Shader",
+   "type": "prim"
+  },
+  {
+   "fields": {},
+   "path": "/Material.outputs:surface[/Material/Shader.outputs:surface]",
+   "type": "connection"
+  },
+  {
+   "fields": {
+    "connectionPaths": "explicit[</Material/Shader.outputs:surface>]",
+    "custom": "false",
+    "typeName": "token",
+    "variability": "varying"
+   },
+   "path": "/Material.outputs:surface",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "primChildren": "[Shader]",
+    "properties": "[outputs:surface]",
+    "specifier": "def",
+    "typeName": "Material"
+   },
+   "path": "/Material",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "defaultPrim": "Triangle",
+    "metersPerUnit": "1.0",
+    "primChildren": "[Triangle, Material]",
+    "upAxis": "Y"
+   },
+   "path": "/",
+   "type": "pseudoRoot"
+  }
+ ],
+ "Tests/SceneUSDTests/Fixtures/scalar-values.usdc": [
+  {
+   "fields": {
+    "custom": "true",
+    "default": "[-40000000000, -35000000000, -30000000000, -25000000000, -20000000000, -15000000000, -10000000000, -5000000000, 0, 5000000000, 10000000000, 15000000000, 20000000000, 25000000000, 30000000000, 35000000000, 40000000000, 45000000000, 50000000000, 55000000000, 60000000000, 65000000000, 70000000000, 75000000000, 80000000000, 85000000000, 90000000000, 95000000000, 100000000000, 105000000000, 110000000000, 115000000000, 120000000000, 125000000000, 130000000000, 135000000000, 140000000000, 145000000000, 150000000000, 155000000000]",
+    "typeName": "int64[]",
+    "variability": "varying"
+   },
+   "path": "/Values.signedWide",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "true",
+    "default": "[0, 4000000000000, 8000000000000, 12000000000000, 16000000000000, 20000000000000, 24000000000000, 28000000000000, 32000000000000, 36000000000000, 40000000000000, 44000000000000, 48000000000000, 52000000000000, 56000000000000, 60000000000000, 64000000000000, 68000000000000, 72000000000000, 76000000000000, 80000000000000, 84000000000000, 88000000000000, 92000000000000, 96000000000000, 100000000000000, 104000000000000, 108000000000000, 112000000000000, 116000000000000, 120000000000000, 124000000000000, 128000000000000, 132000000000000, 136000000000000, 140000000000000, 144000000000000, 148000000000000, 152000000000000, 156000000000000, 18446744073709551615]",
+    "typeName": "uint64[]",
+    "variability": "varying"
+   },
+   "path": "/Values.unsignedWide",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "true",
+    "default": "[-7, 3, 100000, -100000, -7, 3, 100000, -100000, -7, 3, 100000, -100000, -7, 3, 100000, -100000, -7, 3, 100000, -100000, -7, 3, 100000, -100000, -7, 3, 100000, -100000, -7, 3, 100000, -100000]",
+    "typeName": "int64[]",
+    "variability": "varying"
+   },
+   "path": "/Values.signedNarrow",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "true",
+    "default": "[-16.0, -15.0, -14.0, -13.0, -12.0, -11.0, -10.0, -9.0, -8.0, -7.0, -6.0, -5.0, -4.0, -3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0]",
+    "typeName": "half[]",
+    "variability": "varying"
+   },
+   "path": "/Values.halfIntegers",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "true",
+    "default": "[-16.0, -15.0, -14.0, -13.0, -12.0, -11.0, -10.0, -9.0, -8.0, -7.0, -6.0, -5.0, -4.0, -3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0]",
+    "typeName": "float[]",
+    "variability": "varying"
+   },
+   "path": "/Values.floatIntegers",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "true",
+    "default": "[-16.0, -15.0, -14.0, -13.0, -12.0, -11.0, -10.0, -9.0, -8.0, -7.0, -6.0, -5.0, -4.0, -3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0]",
+    "typeName": "double[]",
+    "variability": "varying"
+   },
+   "path": "/Values.doubleIntegers",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "true",
+    "default": "[0.125, -0.25, 0.5, 0.125, -0.25, 0.5, 0.125, -0.25, 0.5, 0.125, -0.25, 0.5, 0.125, -0.25, 0.5, 0.125, -0.25, 0.5, 0.125, -0.25, 0.5, 0.125, -0.25, 0.5, 0.125, -0.25, 0.5, 0.125, -0.25, 0.5, 0.125, -0.25, 0.5, 0.125, -0.25, 0.5, 0.125, -0.25, 0.5, 0.125, -0.25, 0.5, 0.125, -0.25, 0.5, 0.125, -0.25, 0.5]",
+    "typeName": "half[]",
+    "variability": "varying"
+   },
+   "path": "/Values.halfLookup",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "true",
+    "default": "[0.125, -0.25, 0.5, 0.125, -0.25, 0.5, 0.125, -0.25, 0.5, 0.125, -0.25, 0.5, 0.125, -0.25, 0.5, 0.125, -0.25, 0.5, 0.125, -0.25, 0.5, 0.125, -0.25, 0.5, 0.125, -0.25, 0.5, 0.125, -0.25, 0.5, 0.125, -0.25, 0.5, 0.125, -0.25, 0.5, 0.125, -0.25, 0.5, 0.125, -0.25, 0.5, 0.125, -0.25, 0.5, 0.125, -0.25, 0.5]",
+    "typeName": "float[]",
+    "variability": "varying"
+   },
+   "path": "/Values.floatLookup",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "true",
+    "default": "[0.125, -0.25, 0.5, 0.125, -0.25, 0.5, 0.125, -0.25, 0.5, 0.125, -0.25, 0.5, 0.125, -0.25, 0.5, 0.125, -0.25, 0.5, 0.125, -0.25, 0.5, 0.125, -0.25, 0.5, 0.125, -0.25, 0.5, 0.125, -0.25, 0.5, 0.125, -0.25, 0.5, 0.125, -0.25, 0.5, 0.125, -0.25, 0.5, 0.125, -0.25, 0.5, 0.125, -0.25, 0.5, 0.125, -0.25, 0.5]",
+    "typeName": "double[]",
+    "variability": "varying"
+   },
+   "path": "/Values.doubleLookup",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "true",
+    "default": "[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/Values.indices",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "true",
+    "default": "[4294967295, 0, 2147483648, 4294967295, 0, 2147483648, 4294967295, 0, 2147483648, 4294967295, 0, 2147483648, 4294967295, 0, 2147483648, 4294967295, 0, 2147483648, 4294967295, 0, 2147483648, 4294967295, 0, 2147483648, 4294967295, 0, 2147483648, 4294967295, 0, 2147483648, 4294967295, 0, 2147483648, 4294967295, 0, 2147483648, 4294967295, 0, 2147483648, 4294967295, 0, 2147483648, 4294967295, 0, 2147483648, 4294967295, 0, 2147483648]",
+    "typeName": "uint[]",
+    "variability": "varying"
+   },
+   "path": "/Values.unsignedIndices",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "true",
+    "default": "[-1, 2, -3]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/Values.smallIndices",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "true",
+    "default": "[(0.25, 0.5, 1.0), (-1.0, 2.0, 3.0)]",
+    "typeName": "point3f[]",
+    "variability": "varying"
+   },
+   "path": "/Values.points",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "true",
+    "default": "[one, two]",
+    "typeName": "token[]",
+    "variability": "varying"
+   },
+   "path": "/Values.labels",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "true",
+    "default": "[]",
+    "typeName": "point3f[]",
+    "variability": "varying"
+   },
+   "path": "/Values.emptyPoints",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "true",
+    "default": "((1.25, 2.0), (3.0, 4.5))",
+    "typeName": "matrix2d",
+    "variability": "varying"
+   },
+   "path": "/Values.matrix2",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "true",
+    "default": "((1.0, 2.0, 3.0), (4.0, 5.25, 6.0), (7.0, 8.0, 9.0))",
+    "typeName": "matrix3d",
+    "variability": "varying"
+   },
+   "path": "/Values.matrix3",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "true",
+    "default": "((1.0, 0.0, 0.0, 0.0), (0.0, 2.0, 0.0, 0.0), (0.0, 0.0, 3.0, 0.0), (4.25, 5.5, 6.75, 1.0))",
+    "typeName": "matrix4d",
+    "variability": "varying"
+   },
+   "path": "/Values.matrix4",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "true",
+    "default": "((-2.0, 0.0), (0.0, -2.0))",
+    "typeName": "matrix2d",
+    "variability": "varying"
+   },
+   "path": "/Values.diagonal2",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "true",
+    "default": "((3.0, 0.0, 0.0), (0.0, 3.0, 0.0), (0.0, 0.0, 3.0))",
+    "typeName": "matrix3d",
+    "variability": "varying"
+   },
+   "path": "/Values.diagonal3",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "true",
+    "default": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.0, 0.0, 1.0))",
+    "typeName": "matrix4d",
+    "variability": "varying"
+   },
+   "path": "/Values.diagonal4",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "true",
+    "default": "(0.5, 0.125, -0.25, 0.75)",
+    "typeName": "quatd",
+    "variability": "varying"
+   },
+   "path": "/Values.quatd",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "true",
+    "default": "(0.5, 0.125, -0.25, 0.75)",
+    "typeName": "quatf",
+    "variability": "varying"
+   },
+   "path": "/Values.quatf",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "true",
+    "default": "(0.5, 0.125, -0.25, 0.75)",
+    "typeName": "quath",
+    "variability": "varying"
+   },
+   "path": "/Values.quath",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "true",
+    "default": "true",
+    "typeName": "bool",
+    "variability": "varying"
+   },
+   "path": "/Values.enabled",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "true",
+    "default": "-5000000000",
+    "typeName": "int64",
+    "variability": "varying"
+   },
+   "path": "/Values.signed",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "true",
+    "default": "18446744073709551615",
+    "typeName": "uint64",
+    "variability": "varying"
+   },
+   "path": "/Values.unsigned",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "true",
+    "default": "1.23456789012345",
+    "typeName": "double",
+    "variability": "varying"
+   },
+   "path": "/Values.precise",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "true",
+    "default": "0.25",
+    "typeName": "float",
+    "variability": "varying"
+   },
+   "path": "/Values.factor",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "true",
+    "default": "Cyber Warrior",
+    "typeName": "string",
+    "variability": "varying"
+   },
+   "path": "/Values.label",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "true",
+    "default": "@./texture.png@",
+    "typeName": "asset",
+    "variability": "varying"
+   },
+   "path": "/Values.texture",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "true",
+    "default": "Y",
+    "typeName": "token",
+    "variability": "varying"
+   },
+   "path": "/Values.axis",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "true",
+    "default": "(-1.0, 2.0, 3.0)",
+    "typeName": "float3",
+    "variability": "varying"
+   },
+   "path": "/Values.direction",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "true",
+    "default": "(0.125, -0.25, 12345.6789)",
+    "typeName": "double3",
+    "variability": "varying"
+   },
+   "path": "/Values.position",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[signedWide, unsignedWide, signedNarrow, halfIntegers, floatIntegers, doubleIntegers, halfLookup, floatLookup, doubleLookup, indices, unsignedIndices, smallIndices, points, labels, emptyPoints, matrix2, matrix3, matrix4, diagonal2, diagonal3, diagonal4, quatd, quatf, quath, enabled, signed, unsigned, precise, factor, label, texture, axis, direction, position]",
+    "specifier": "def"
+   },
+   "path": "/Values",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "primChildren": "[Values]"
+   },
+   "path": "/",
+   "type": "pseudoRoot"
+  }
+ ],
+ "Tests/SceneUSDTests/Fixtures/skinning.usda": [
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[Blink, Smile]",
+    "typeName": "token[]",
+    "variability": "uniform"
+   },
+   "path": "/World/Offset/Character/Skeleton/Walk.blendShapes",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "timeSamples": "{0.0: [0.0, 0.0], 12.0: [1.0, 0.25], 24.0: [0.5, 1.5]}",
+    "typeName": "float[]",
+    "variability": "varying"
+   },
+   "path": "/World/Offset/Character/Skeleton/Walk.blendShapeWeights",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[hip/knee, hip, hip/knee/ankle]",
+    "typeName": "token[]",
+    "variability": "uniform"
+   },
+   "path": "/World/Offset/Character/Skeleton/Walk.joints",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "timeSamples": "{0.0: [(1.0, 0.0, 0.0, 0.0), (1.0, 0.0, 0.0, 0.0), (1.0, 0.0, 0.0, 0.0)], 12.0: [(0.7071067690849304, 0.7071067690849304, 0.0, 0.0), (0.9238795042037964, 0.0, 0.0, 0.3826834261417389), (1.0, 0.0, 0.0, 0.0)], 24.0: [(0.0, 1.0, 0.0, 0.0), (0.7071067690849304, 0.0, 0.0, 0.7071067690849304), (0.7071067690849304, 0.0, 0.7071067690849304, 0.0)]}",
+    "typeName": "quatf[]",
+    "variability": "varying"
+   },
+   "path": "/World/Offset/Character/Skeleton/Walk.rotations",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[(1.0, 1.0, 1.0), (1.0, 1.0, 1.0), (2.0, 2.0, 2.0)]",
+    "typeName": "half3[]",
+    "variability": "varying"
+   },
+   "path": "/World/Offset/Character/Skeleton/Walk.scales",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "timeSamples": "{0.0: [(0.0, 1.0, 0.0), (0.0, 0.0, 0.0), (0.0, 1.0, 0.0)], 24.0: [(0.0, 1.0, 0.0), (0.5, 0.0, 0.0), (0.0, 1.5, 0.0)]}",
+    "typeName": "float3[]",
+    "variability": "varying"
+   },
+   "path": "/World/Offset/Character/Skeleton/Walk.translations",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[blendShapes, blendShapeWeights, joints, rotations, scales, translations]",
+    "specifier": "def",
+    "typeName": "SkelAnimation"
+   },
+   "path": "/World/Offset/Character/Skeleton/Walk",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.0, 0.0, 1.0)), ((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 1.0, 0.0, 1.0)), ((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 2.0, 0.0, 1.0)), ((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (1.0, 0.0, 0.0, 1.0))]",
+    "typeName": "matrix4d[]",
+    "variability": "uniform"
+   },
+   "path": "/World/Offset/Character/Skeleton.bindTransforms",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[hip, hip/knee, hip/knee/ankle, hip/tail]",
+    "typeName": "token[]",
+    "variability": "uniform"
+   },
+   "path": "/World/Offset/Character/Skeleton.joints",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.0, 0.0, 1.0)), ((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 1.0, 0.0, 1.0)), ((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 1.0, 0.0, 1.0)), ((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (1.0, 0.0, 0.0, 1.0))]",
+    "typeName": "matrix4d[]",
+    "variability": "uniform"
+   },
+   "path": "/World/Offset/Character/Skeleton.restTransforms",
+   "type": "attribute"
+  },
+  {
+   "fields": {},
+   "path": "/World/Offset/Character/Skeleton.skel:animationSource[/World/Offset/Character/Skeleton/Walk]",
+   "type": "relationshipTarget"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "targetPaths": "explicit[</World/Offset/Character/Skeleton/Walk>]",
+    "variability": "uniform"
+   },
+   "path": "/World/Offset/Character/Skeleton.skel:animationSource",
+   "type": "relationship"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "(0.0, 0.5, 0.0)",
+    "typeName": "double3",
+    "variability": "varying"
+   },
+   "path": "/World/Offset/Character/Skeleton.xformOp:translate",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[xformOp:translate]",
+    "typeName": "token[]",
+    "variability": "uniform"
+   },
+   "path": "/World/Offset/Character/Skeleton.xformOpOrder",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "apiSchemas": "prepend[SkelBindingAPI]",
+    "primChildren": "[Walk]",
+    "properties": "[bindTransforms, joints, restTransforms, skel:animationSource, xformOp:translate, xformOpOrder]",
+    "specifier": "def",
+    "typeName": "Skeleton"
+   },
+   "path": "/World/Offset/Character/Skeleton",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[4, 4]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Offset/Character/Leg.faceVertexCounts",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[0, 1, 3, 2, 2, 3, 5, 4]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Offset/Character/Leg.faceVertexIndices",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[(-0.5, 0.0, 0.0), (0.5, 0.0, 0.0), (-0.5, 1.0, 0.0), (0.5, 1.0, 0.0), (-0.5, 2.0, 0.0), (0.5, 2.0, 0.0)]",
+    "typeName": "point3f[]",
+    "variability": "varying"
+   },
+   "path": "/World/Offset/Character/Leg.points",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "((1.0, 0.0, 0.0, 0.0), (0.0, 1.0, 0.0, 0.0), (0.0, 0.0, 1.0, 0.0), (0.0, 0.0, 0.25, 1.0))",
+    "typeName": "matrix4d",
+    "variability": "varying"
+   },
+   "path": "/World/Offset/Character/Leg.primvars:skel:geomBindTransform",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[0, 0, 0, 0, 0, 1, 0, 1, 1, 2, 1, 2]",
+    "elementSize": "2",
+    "interpolation": "vertex",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Offset/Character/Leg.primvars:skel:jointIndices",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[1.0, 0.0, 1.0, 0.0, 0.5, 0.5, 0.25, 0.75, 0.20000000298023224, 0.800000011920929, 0.10000000149011612, 0.30000001192092896]",
+    "elementSize": "2",
+    "interpolation": "vertex",
+    "typeName": "float[]",
+    "variability": "varying"
+   },
+   "path": "/World/Offset/Character/Leg.primvars:skel:jointWeights",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "none",
+    "typeName": "token",
+    "variability": "uniform"
+   },
+   "path": "/World/Offset/Character/Leg.subdivisionScheme",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "(7.0, 7.0, 7.0)",
+    "typeName": "double3",
+    "variability": "varying"
+   },
+   "path": "/World/Offset/Character/Leg.xformOp:translate",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[xformOp:translate]",
+    "typeName": "token[]",
+    "variability": "uniform"
+   },
+   "path": "/World/Offset/Character/Leg.xformOpOrder",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "apiSchemas": "prepend[SkelBindingAPI]",
+    "properties": "[faceVertexCounts, faceVertexIndices, points, primvars:skel:geomBindTransform, primvars:skel:jointIndices, primvars:skel:jointWeights, subdivisionScheme, xformOp:translate, xformOpOrder]",
+    "specifier": "def",
+    "typeName": "Mesh"
+   },
+   "path": "/World/Offset/Character/Leg",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[3]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Offset/Character/Foot.faceVertexCounts",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[0, 1, 2]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Offset/Character/Foot.faceVertexIndices",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[(0.0, 2.0, 0.0), (0.5, 2.0, 0.0), (0.0, 2.0, 0.5)]",
+    "typeName": "point3f[]",
+    "variability": "varying"
+   },
+   "path": "/World/Offset/Character/Foot.points",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[2]",
+    "elementSize": "1",
+    "interpolation": "constant",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Offset/Character/Foot.primvars:skel:jointIndices",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[1.0]",
+    "elementSize": "1",
+    "interpolation": "constant",
+    "typeName": "float[]",
+    "variability": "varying"
+   },
+   "path": "/World/Offset/Character/Foot.primvars:skel:jointWeights",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "none",
+    "typeName": "token",
+    "variability": "uniform"
+   },
+   "path": "/World/Offset/Character/Foot.subdivisionScheme",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "apiSchemas": "prepend[SkelBindingAPI]",
+    "properties": "[faceVertexCounts, faceVertexIndices, points, primvars:skel:jointIndices, primvars:skel:jointWeights, subdivisionScheme]",
+    "specifier": "def",
+    "typeName": "Mesh"
+   },
+   "path": "/World/Offset/Character/Foot",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[3]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Offset/Character/Tail.faceVertexCounts",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[0, 1, 2]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Offset/Character/Tail.faceVertexIndices",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[(1.0, 0.0, 0.0), (2.0, 0.0, 0.0), (1.0, 1.0, 0.0)]",
+    "typeName": "point3f[]",
+    "variability": "varying"
+   },
+   "path": "/World/Offset/Character/Tail.points",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[3, 0, 1, 2, 3, 3, 2, 1, 0, 3, 0, 1, 2, 3, 3]",
+    "elementSize": "5",
+    "interpolation": "vertex",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Offset/Character/Tail.primvars:skel:jointIndices",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[0.6000000238418579, 0.10000000149011612, 0.10000000149011612, 0.10000000149011612, 0.10000000149011612, 0.5, 0.20000000298023224, 0.10000000149011612, 0.10000000149011612, 0.10000000149011612, 0.20000000298023224, 0.20000000298023224, 0.20000000298023224, 0.20000000298023224, 0.20000000298023224]",
+    "elementSize": "5",
+    "interpolation": "vertex",
+    "typeName": "float[]",
+    "variability": "varying"
+   },
+   "path": "/World/Offset/Character/Tail.primvars:skel:jointWeights",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "none",
+    "typeName": "token",
+    "variability": "uniform"
+   },
+   "path": "/World/Offset/Character/Tail.subdivisionScheme",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "apiSchemas": "prepend[SkelBindingAPI]",
+    "properties": "[faceVertexCounts, faceVertexIndices, points, primvars:skel:jointIndices, primvars:skel:jointWeights, subdivisionScheme]",
+    "specifier": "def",
+    "typeName": "Mesh"
+   },
+   "path": "/World/Offset/Character/Tail",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[3]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Offset/Character/Arm.faceVertexCounts",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[0, 1, 2]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Offset/Character/Arm.faceVertexIndices",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[(0.0, 1.0, 1.0), (1.0, 1.0, 1.0), (0.0, 2.0, 1.0)]",
+    "typeName": "point3f[]",
+    "variability": "varying"
+   },
+   "path": "/World/Offset/Character/Arm.points",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[0, 1, 1, 0, 0, 0]",
+    "elementSize": "2",
+    "interpolation": "vertex",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Offset/Character/Arm.primvars:skel:jointIndices",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[0.5, 0.5, 0.75, 0.25, 1.0, 0.0]",
+    "elementSize": "2",
+    "interpolation": "vertex",
+    "typeName": "float[]",
+    "variability": "varying"
+   },
+   "path": "/World/Offset/Character/Arm.primvars:skel:jointWeights",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[hip/knee/ankle, hip]",
+    "typeName": "token[]",
+    "variability": "uniform"
+   },
+   "path": "/World/Offset/Character/Arm.skel:joints",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "none",
+    "typeName": "token",
+    "variability": "uniform"
+   },
+   "path": "/World/Offset/Character/Arm.subdivisionScheme",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "apiSchemas": "prepend[SkelBindingAPI]",
+    "properties": "[faceVertexCounts, faceVertexIndices, points, primvars:skel:jointIndices, primvars:skel:jointWeights, skel:joints, subdivisionScheme]",
+    "specifier": "def",
+    "typeName": "Mesh"
+   },
+   "path": "/World/Offset/Character/Arm",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[(0.0, 0.4000000059604645, 0.10000000149011612), (0.0, 0.10000000149011612, 0.20000000298023224)]",
+    "typeName": "point3f[]",
+    "variability": "uniform",
+    "weight": "0.5"
+   },
+   "path": "/World/Offset/Character/Face/Smile.inbetweens:Half",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[(0.0, 0.5, 0.0), (0.0, 0.5, 0.0)]",
+    "typeName": "vector3f[]",
+    "variability": "uniform"
+   },
+   "path": "/World/Offset/Character/Face/Smile.offsets",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[0, 1]",
+    "typeName": "int[]",
+    "variability": "uniform"
+   },
+   "path": "/World/Offset/Character/Face/Smile.pointIndices",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[inbetweens:Half, offsets, pointIndices]",
+    "specifier": "def",
+    "typeName": "BlendShape"
+   },
+   "path": "/World/Offset/Character/Face/Smile",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[(0.0, 0.0, 1.0), (0.0, 0.0, 1.0), (0.25, 0.0, 0.0), (-0.25, 0.0, 0.0)]",
+    "typeName": "vector3f[]",
+    "variability": "uniform"
+   },
+   "path": "/World/Offset/Character/Face/Blink.offsets",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[offsets]",
+    "specifier": "def",
+    "typeName": "BlendShape"
+   },
+   "path": "/World/Offset/Character/Face/Blink",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[4]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Offset/Character/Face.faceVertexCounts",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[0, 1, 2, 3]",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Offset/Character/Face.faceVertexIndices",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[(-1.0, 3.0, 0.0), (1.0, 3.0, 0.0), (1.0, 4.0, 0.0), (-1.0, 4.0, 0.0)]",
+    "typeName": "point3f[]",
+    "variability": "varying"
+   },
+   "path": "/World/Offset/Character/Face.points",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[0]",
+    "elementSize": "1",
+    "interpolation": "constant",
+    "typeName": "int[]",
+    "variability": "varying"
+   },
+   "path": "/World/Offset/Character/Face.primvars:skel:jointIndices",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[1.0]",
+    "elementSize": "1",
+    "interpolation": "constant",
+    "typeName": "float[]",
+    "variability": "varying"
+   },
+   "path": "/World/Offset/Character/Face.primvars:skel:jointWeights",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[Smile, Blink]",
+    "typeName": "token[]",
+    "variability": "uniform"
+   },
+   "path": "/World/Offset/Character/Face.skel:blendShapes",
+   "type": "attribute"
+  },
+  {
+   "fields": {},
+   "path": "/World/Offset/Character/Face.skel:blendShapeTargets[/World/Offset/Character/Face/Smile]",
+   "type": "relationshipTarget"
+  },
+  {
+   "fields": {},
+   "path": "/World/Offset/Character/Face.skel:blendShapeTargets[/World/Offset/Character/Face/Blink]",
+   "type": "relationshipTarget"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "targetPaths": "explicit[</World/Offset/Character/Face/Smile>, </World/Offset/Character/Face/Blink>]",
+    "variability": "uniform"
+   },
+   "path": "/World/Offset/Character/Face.skel:blendShapeTargets",
+   "type": "relationship"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "none",
+    "typeName": "token",
+    "variability": "uniform"
+   },
+   "path": "/World/Offset/Character/Face.subdivisionScheme",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "apiSchemas": "prepend[SkelBindingAPI]",
+    "primChildren": "[Smile, Blink]",
+    "properties": "[faceVertexCounts, faceVertexIndices, points, primvars:skel:jointIndices, primvars:skel:jointWeights, skel:blendShapes, skel:blendShapeTargets, subdivisionScheme]",
+    "specifier": "def",
+    "typeName": "Mesh"
+   },
+   "path": "/World/Offset/Character/Face",
+   "type": "prim"
+  },
+  {
+   "fields": {},
+   "path": "/World/Offset/Character.skel:skeleton[/World/Offset/Character/Skeleton]",
+   "type": "relationshipTarget"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "targetPaths": "explicit[</World/Offset/Character/Skeleton>]",
+    "variability": "uniform"
+   },
+   "path": "/World/Offset/Character.skel:skeleton",
+   "type": "relationship"
+  },
+  {
+   "fields": {
+    "apiSchemas": "prepend[SkelBindingAPI]",
+    "primChildren": "[Skeleton, Leg, Foot, Tail, Arm, Face]",
+    "properties": "[skel:skeleton]",
+    "specifier": "def",
+    "typeName": "SkelRoot"
+   },
+   "path": "/World/Offset/Character",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "(0.0, 0.0, -3.0)",
+    "typeName": "double3",
+    "variability": "varying"
+   },
+   "path": "/World/Offset.xformOp:translate",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[xformOp:translate]",
+    "typeName": "token[]",
+    "variability": "uniform"
+   },
+   "path": "/World/Offset.xformOpOrder",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "primChildren": "[Character]",
+    "properties": "[xformOp:translate, xformOpOrder]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/World/Offset",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "primChildren": "[Offset]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/World",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "defaultPrim": "World",
+    "endTimeCode": "24.0",
+    "metersPerUnit": "1.0",
+    "primChildren": "[World]",
+    "startTimeCode": "0.0",
+    "timeCodesPerSecond": "24.0",
+    "upAxis": "Y"
+   },
+   "path": "/",
+   "type": "pseudoRoot"
+  }
+ ],
+ "Tests/SceneUSDTests/Fixtures/structure-values.usdc": [
+  {
+   "fields": {
+    "custom": "true",
+    "customData": "{k: 1.5}",
+    "default": "2.5",
+    "typeName": "float",
+    "variability": "varying"
+   },
+   "path": "/A.out",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "assetInfo": "{name: asset, version: 1.0}",
+    "customData": "{nested: {count: 3}, note: hi}",
+    "properties": "[out]",
+    "specifier": "def"
+   },
+   "path": "/A",
+   "type": "prim"
+  },
+  {
+   "fields": {},
+   "path": "/B.in[/A.out]",
+   "type": "connection"
+  },
+  {
+   "fields": {
+    "connectionPaths": "prepend[</A.out>]",
+    "custom": "true",
+    "typeName": "float",
+    "variability": "varying"
+   },
+   "path": "/B.in",
+   "type": "attribute"
+  },
+  {
+   "fields": {},
+   "path": "/B.targets[/A]",
+   "type": "relationshipTarget"
+  },
+  {
+   "fields": {},
+   "path": "/B.targets[/A.out]",
+   "type": "relationshipTarget"
+  },
+  {
+   "fields": {
+    "custom": "true",
+    "targetPaths": "prepend[</A>, </A.out>]",
+    "variability": "uniform"
+   },
+   "path": "/B.targets",
+   "type": "relationship"
+  },
+  {
+   "fields": {
+    "properties": "[in, targets]",
+    "specifier": "def"
+   },
+   "path": "/B",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "primChildren": "[A, B]"
+   },
+   "path": "/",
+   "type": "pseudoRoot"
+  }
+ ],
+ "Tests/SceneUSDTests/Fixtures/time-samples.usda": [
+  {
+   "fields": {
+    "custom": "false",
+    "default": "(9.0, 9.0, 9.0)",
+    "timeSamples": "{0.0: (0.0, 0.0, 0.0), 2.0: (4.0, 0.0, 0.0)}",
+    "typeName": "double3",
+    "variability": "varying"
+   },
+   "path": "/Animated.xformOp:translate",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "timeSamples": "{1.0: (2.0, 2.0, 2.0)}",
+    "typeName": "float3",
+    "variability": "varying"
+   },
+   "path": "/Animated.xformOp:scale",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[xformOp:translate, xformOp:scale]",
+    "typeName": "token[]",
+    "variability": "uniform"
+   },
+   "path": "/Animated.xformOpOrder",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[xformOp:translate, xformOp:scale, xformOpOrder]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/Animated",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "defaultPrim": "Animated",
+    "endTimeCode": "2.0",
+    "primChildren": "[Animated]",
+    "startTimeCode": "0.0",
+    "timeCodesPerSecond": "24.0"
+   },
+   "path": "/",
+   "type": "pseudoRoot"
+  }
+ ],
+ "Tests/SceneUSDTests/Fixtures/time-samples.usdc": [
+  {
+   "fields": {
+    "custom": "false",
+    "default": "(9.0, 9.0, 9.0)",
+    "timeSamples": "{0.0: (0.0, 0.0, 0.0), 2.0: (4.0, 0.0, 0.0)}",
+    "typeName": "double3",
+    "variability": "varying"
+   },
+   "path": "/Animated.xformOp:translate",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "timeSamples": "{1.0: (2.0, 2.0, 2.0)}",
+    "typeName": "float3",
+    "variability": "varying"
+   },
+   "path": "/Animated.xformOp:scale",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "custom": "false",
+    "default": "[xformOp:translate, xformOp:scale]",
+    "typeName": "token[]",
+    "variability": "uniform"
+   },
+   "path": "/Animated.xformOpOrder",
+   "type": "attribute"
+  },
+  {
+   "fields": {
+    "properties": "[xformOp:translate, xformOp:scale, xformOpOrder]",
+    "specifier": "def",
+    "typeName": "Xform"
+   },
+   "path": "/Animated",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "defaultPrim": "Animated",
+    "endTimeCode": "2.0",
+    "primChildren": "[Animated]",
+    "startTimeCode": "0.0",
+    "timeCodesPerSecond": "24.0"
+   },
+   "path": "/",
+   "type": "pseudoRoot"
+  }
+ ],
+ "Tests/SceneUSDTests/Fixtures/variant-root.usdc": [
+  {
+   "fields": {
+    "references": "prepend[@./variant-model.usdc@]",
+    "specifier": "def",
+    "variantSelection": "{look: blue}"
+   },
+   "path": "/Asset",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "references": "prepend[@./variant-model.usdc@]",
+    "specifier": "def"
+   },
+   "path": "/Plain",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "primChildren": "[Asset, Plain]"
+   },
+   "path": "/",
+   "type": "pseudoRoot"
+  }
+ ],
+ "Tests/SceneUSDTests/Fixtures/variants-values.usdc": [
+  {
+   "fields": {
+    "specifier": "def"
+   },
+   "path": "/V{look=red}Inside",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "primChildren": "[Inside]",
+    "specifier": "over"
+   },
+   "path": "/V{look=red}",
+   "type": "variant"
+  },
+  {
+   "fields": {
+    "specifier": "over"
+   },
+   "path": "/V{look=blue}",
+   "type": "variant"
+  },
+  {
+   "fields": {
+    "variantChildren": "[red, blue]"
+   },
+   "path": "/V{look=}",
+   "type": "variantSet"
+  },
+  {
+   "fields": {
+    "specifier": "def",
+    "variantSelection": "{look: red}",
+    "variantSetChildren": "[look]",
+    "variantSetNames": "prepend[look]"
+   },
+   "path": "/V",
+   "type": "prim"
+  },
+  {
+   "fields": {
+    "primChildren": "[V]"
+   },
+   "path": "/",
+   "type": "pseudoRoot"
+  }
+ ]
+}
