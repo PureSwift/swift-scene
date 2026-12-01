@@ -1,0 +1,5209 @@
+{
+ "Tests/SceneUSDKitTests/Fixtures/sdf/layer.usda": {
+  "loaded": {
+   "defaultPrim": "/World",
+   "hasAuthoredMetersPerUnit": true,
+   "metersPerUnit": 0.01,
+   "prims": [
+    {
+     "children": [
+      "Body",
+      "Looks"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "isModel",
+      "isGroup",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Body",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [
+      "Red"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Looks",
+     "specifier": "def",
+     "typeName": "Scope"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Looks/Red",
+     "specifier": "def",
+     "typeName": "Material"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isAbstract",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/_class_Body",
+     "specifier": "class",
+     "typeName": ""
+    },
+    {
+     "children": [],
+     "flags": [
+      "isActive",
+      "isLoaded"
+     ],
+     "path": "/Extra",
+     "specifier": "over",
+     "typeName": ""
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/Values",
+     "specifier": "def",
+     "typeName": ""
+    }
+   ],
+   "timeCodeRange": [
+    1.0,
+    48.0
+   ],
+   "timeCodesPerSecond": 24.0,
+   "traverse": [
+    "/World",
+    "/World/Body",
+    "/World/Looks",
+    "/World/Looks/Red",
+    "/Values"
+   ],
+   "upAxis": "Z"
+  },
+  "unloaded": {
+   "defaultPrim": "/World",
+   "hasAuthoredMetersPerUnit": true,
+   "metersPerUnit": 0.01,
+   "prims": [
+    {
+     "children": [
+      "Body",
+      "Looks"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "isModel",
+      "isGroup",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Body",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [
+      "Red"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Looks",
+     "specifier": "def",
+     "typeName": "Scope"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Looks/Red",
+     "specifier": "def",
+     "typeName": "Material"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isAbstract",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/_class_Body",
+     "specifier": "class",
+     "typeName": ""
+    },
+    {
+     "children": [],
+     "flags": [
+      "isActive",
+      "isLoaded"
+     ],
+     "path": "/Extra",
+     "specifier": "over",
+     "typeName": ""
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/Values",
+     "specifier": "def",
+     "typeName": ""
+    }
+   ],
+   "timeCodeRange": [
+    1.0,
+    48.0
+   ],
+   "timeCodesPerSecond": 24.0,
+   "traverse": [
+    "/World",
+    "/World/Body",
+    "/World/Looks",
+    "/World/Looks/Red"
+   ],
+   "upAxis": "Z"
+  }
+ },
+ "Tests/SceneUSDKitTests/Fixtures/sdf/package.usdz": {
+  "loaded": {
+   "defaultPrim": null,
+   "hasAuthoredMetersPerUnit": false,
+   "metersPerUnit": 0.01,
+   "prims": [
+    {
+     "children": [
+      "Inside"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/V",
+     "specifier": "def",
+     "typeName": ""
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/V/Inside",
+     "specifier": "def",
+     "typeName": ""
+    }
+   ],
+   "timeCodeRange": null,
+   "timeCodesPerSecond": 24.0,
+   "traverse": [
+    "/V",
+    "/V/Inside"
+   ],
+   "upAxis": "Y"
+  },
+  "unloaded": {
+   "defaultPrim": null,
+   "hasAuthoredMetersPerUnit": false,
+   "metersPerUnit": 0.01,
+   "prims": [
+    {
+     "children": [
+      "Inside"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/V",
+     "specifier": "def",
+     "typeName": ""
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/V/Inside",
+     "specifier": "def",
+     "typeName": ""
+    }
+   ],
+   "timeCodeRange": null,
+   "timeCodesPerSecond": 24.0,
+   "traverse": [
+    "/V",
+    "/V/Inside"
+   ],
+   "upAxis": "Y"
+  }
+ },
+ "Tests/SceneUSDKitTests/Fixtures/stage/root.usda": {
+  "loaded": {
+   "defaultPrim": "/World",
+   "hasAuthoredMetersPerUnit": false,
+   "metersPerUnit": 0.01,
+   "prims": [
+    {
+     "children": [
+      "a",
+      "c",
+      "b",
+      "Small",
+      "Large",
+      "Group",
+      "Instance",
+      "Loaded",
+      "Special",
+      "Internal"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "isModel",
+      "isGroup",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/a",
+     "specifier": "def",
+     "typeName": ""
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isAbstract",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/c",
+     "specifier": "class",
+     "typeName": ""
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/b",
+     "specifier": "def",
+     "typeName": ""
+    },
+    {
+     "children": [
+      "Tiny",
+      "FromClass",
+      "Body",
+      "FromRootClass"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "isModel",
+      "isComponent",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Small",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Small/Tiny",
+     "specifier": "def",
+     "typeName": "Sphere"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Small/FromClass",
+     "specifier": "def",
+     "typeName": "Scope"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Small/Body",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Small/FromRootClass",
+     "specifier": "def",
+     "typeName": ""
+    },
+    {
+     "children": [
+      "Extra",
+      "FromClass",
+      "Body",
+      "FromRootClass"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "isModel",
+      "isComponent",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Large",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Large/Extra",
+     "specifier": "def",
+     "typeName": "Cube"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Large/FromClass",
+     "specifier": "def",
+     "typeName": "Scope"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Large/Body",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Large/FromRootClass",
+     "specifier": "def",
+     "typeName": ""
+    },
+    {
+     "children": [
+      "Piece",
+      "Loose"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "isModel",
+      "isGroup",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Group",
+     "specifier": "def",
+     "typeName": ""
+    },
+    {
+     "children": [
+      "Geom"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "isModel",
+      "isComponent",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Group/Piece",
+     "specifier": "def",
+     "typeName": ""
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Group/Piece/Geom",
+     "specifier": "def",
+     "typeName": "Cube"
+    },
+    {
+     "children": [
+      "Geom"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Group/Loose",
+     "specifier": "def",
+     "typeName": ""
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Group/Loose/Geom",
+     "specifier": "def",
+     "typeName": "Cube"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "isInstance",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Instance",
+     "specifier": "def",
+     "typeName": ""
+    },
+    {
+     "children": [
+      "Tiny",
+      "FromClass",
+      "Body",
+      "FromRootClass"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "isModel",
+      "isComponent",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Loaded",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Loaded/Tiny",
+     "specifier": "def",
+     "typeName": "Sphere"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Loaded/FromClass",
+     "specifier": "def",
+     "typeName": "Scope"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Loaded/Body",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Loaded/FromRootClass",
+     "specifier": "def",
+     "typeName": ""
+    },
+    {
+     "children": [
+      "FromSpecial",
+      "FromInherit"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Special",
+     "specifier": "def",
+     "typeName": ""
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Special/FromSpecial",
+     "specifier": "def",
+     "typeName": ""
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Special/FromInherit",
+     "specifier": "def",
+     "typeName": ""
+    },
+    {
+     "children": [
+      "Piece",
+      "Loose"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "isModel",
+      "isGroup",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Internal",
+     "specifier": "def",
+     "typeName": ""
+    },
+    {
+     "children": [
+      "Geom"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "isModel",
+      "isComponent",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Internal/Piece",
+     "specifier": "def",
+     "typeName": ""
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Internal/Piece/Geom",
+     "specifier": "def",
+     "typeName": "Cube"
+    },
+    {
+     "children": [
+      "Geom"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Internal/Loose",
+     "specifier": "def",
+     "typeName": ""
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Internal/Loose/Geom",
+     "specifier": "def",
+     "typeName": "Cube"
+    },
+    {
+     "children": [
+      "Child"
+     ],
+     "flags": [
+      "isActive",
+      "isLoaded"
+     ],
+     "path": "/OnlyOver",
+     "specifier": "over",
+     "typeName": ""
+    },
+    {
+     "children": [],
+     "flags": [
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/OnlyOver/Child",
+     "specifier": "def",
+     "typeName": ""
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/Inactive",
+     "specifier": "def",
+     "typeName": ""
+    },
+    {
+     "children": [
+      "Geom"
+     ],
+     "flags": [
+      "isDefined",
+      "isAbstract",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/_Shared",
+     "specifier": "class",
+     "typeName": ""
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isAbstract",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/_Shared/Geom",
+     "specifier": "def",
+     "typeName": "Cube"
+    },
+    {
+     "children": [
+      "FromSpecial"
+     ],
+     "flags": [
+      "isDefined",
+      "isAbstract",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/_Special",
+     "specifier": "class",
+     "typeName": ""
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isAbstract",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/_Special/FromSpecial",
+     "specifier": "def",
+     "typeName": ""
+    },
+    {
+     "children": [
+      "FromInherit"
+     ],
+     "flags": [
+      "isDefined",
+      "isAbstract",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/_Inherited",
+     "specifier": "class",
+     "typeName": ""
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isAbstract",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/_Inherited/FromInherit",
+     "specifier": "def",
+     "typeName": ""
+    },
+    {
+     "children": [
+      "FromRootClass"
+     ],
+     "flags": [
+      "isDefined",
+      "isAbstract",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/_AssetClass",
+     "specifier": "class",
+     "typeName": ""
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isAbstract",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/_AssetClass/FromRootClass",
+     "specifier": "def",
+     "typeName": ""
+    }
+   ],
+   "timeCodeRange": [
+    1.0,
+    24.0
+   ],
+   "timeCodesPerSecond": 24.0,
+   "traverse": [
+    "/World",
+    "/World/a",
+    "/World/b",
+    "/World/Small",
+    "/World/Small/Tiny",
+    "/World/Small/FromClass",
+    "/World/Small/Body",
+    "/World/Small/FromRootClass",
+    "/World/Large",
+    "/World/Large/Extra",
+    "/World/Large/FromClass",
+    "/World/Large/FromRootClass",
+    "/World/Group",
+    "/World/Group/Piece",
+    "/World/Group/Piece/Geom",
+    "/World/Group/Loose",
+    "/World/Group/Loose/Geom",
+    "/World/Instance",
+    "/World/Loaded",
+    "/World/Loaded/Tiny",
+    "/World/Loaded/FromClass",
+    "/World/Loaded/Body",
+    "/World/Loaded/FromRootClass",
+    "/World/Special",
+    "/World/Special/FromSpecial",
+    "/World/Special/FromInherit",
+    "/World/Internal",
+    "/World/Internal/Piece",
+    "/World/Internal/Piece/Geom",
+    "/World/Internal/Loose",
+    "/World/Internal/Loose/Geom"
+   ],
+   "upAxis": "Y"
+  },
+  "unloaded": {
+   "defaultPrim": "/World",
+   "hasAuthoredMetersPerUnit": false,
+   "metersPerUnit": 0.01,
+   "prims": [
+    {
+     "children": [
+      "a",
+      "c",
+      "b",
+      "Small",
+      "Large",
+      "Group",
+      "Instance",
+      "Loaded",
+      "Special",
+      "Internal"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "isModel",
+      "isGroup",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/a",
+     "specifier": "def",
+     "typeName": ""
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isAbstract",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/c",
+     "specifier": "class",
+     "typeName": ""
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/b",
+     "specifier": "def",
+     "typeName": ""
+    },
+    {
+     "children": [
+      "Tiny",
+      "FromClass",
+      "Body",
+      "FromRootClass"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "isModel",
+      "isComponent",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Small",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Small/Tiny",
+     "specifier": "def",
+     "typeName": "Sphere"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Small/FromClass",
+     "specifier": "def",
+     "typeName": "Scope"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Small/Body",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Small/FromRootClass",
+     "specifier": "def",
+     "typeName": ""
+    },
+    {
+     "children": [
+      "Extra",
+      "FromClass",
+      "Body",
+      "FromRootClass"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "isModel",
+      "isComponent",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Large",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Large/Extra",
+     "specifier": "def",
+     "typeName": "Cube"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Large/FromClass",
+     "specifier": "def",
+     "typeName": "Scope"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Large/Body",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Large/FromRootClass",
+     "specifier": "def",
+     "typeName": ""
+    },
+    {
+     "children": [
+      "Piece",
+      "Loose"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "isModel",
+      "isGroup",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Group",
+     "specifier": "def",
+     "typeName": ""
+    },
+    {
+     "children": [
+      "Geom"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "isModel",
+      "isComponent",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Group/Piece",
+     "specifier": "def",
+     "typeName": ""
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Group/Piece/Geom",
+     "specifier": "def",
+     "typeName": "Cube"
+    },
+    {
+     "children": [
+      "Geom"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Group/Loose",
+     "specifier": "def",
+     "typeName": ""
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Group/Loose/Geom",
+     "specifier": "def",
+     "typeName": "Cube"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "isInstance",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Instance",
+     "specifier": "def",
+     "typeName": ""
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Loaded",
+     "specifier": "def",
+     "typeName": ""
+    },
+    {
+     "children": [
+      "FromSpecial",
+      "FromInherit"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Special",
+     "specifier": "def",
+     "typeName": ""
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Special/FromSpecial",
+     "specifier": "def",
+     "typeName": ""
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Special/FromInherit",
+     "specifier": "def",
+     "typeName": ""
+    },
+    {
+     "children": [
+      "Piece",
+      "Loose"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "isModel",
+      "isGroup",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Internal",
+     "specifier": "def",
+     "typeName": ""
+    },
+    {
+     "children": [
+      "Geom"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "isModel",
+      "isComponent",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Internal/Piece",
+     "specifier": "def",
+     "typeName": ""
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Internal/Piece/Geom",
+     "specifier": "def",
+     "typeName": "Cube"
+    },
+    {
+     "children": [
+      "Geom"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Internal/Loose",
+     "specifier": "def",
+     "typeName": ""
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Internal/Loose/Geom",
+     "specifier": "def",
+     "typeName": "Cube"
+    },
+    {
+     "children": [
+      "Child"
+     ],
+     "flags": [
+      "isActive",
+      "isLoaded"
+     ],
+     "path": "/OnlyOver",
+     "specifier": "over",
+     "typeName": ""
+    },
+    {
+     "children": [],
+     "flags": [
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/OnlyOver/Child",
+     "specifier": "def",
+     "typeName": ""
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/Inactive",
+     "specifier": "def",
+     "typeName": ""
+    },
+    {
+     "children": [
+      "Geom"
+     ],
+     "flags": [
+      "isDefined",
+      "isAbstract",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/_Shared",
+     "specifier": "class",
+     "typeName": ""
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isAbstract",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/_Shared/Geom",
+     "specifier": "def",
+     "typeName": "Cube"
+    },
+    {
+     "children": [
+      "FromSpecial"
+     ],
+     "flags": [
+      "isDefined",
+      "isAbstract",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/_Special",
+     "specifier": "class",
+     "typeName": ""
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isAbstract",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/_Special/FromSpecial",
+     "specifier": "def",
+     "typeName": ""
+    },
+    {
+     "children": [
+      "FromInherit"
+     ],
+     "flags": [
+      "isDefined",
+      "isAbstract",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/_Inherited",
+     "specifier": "class",
+     "typeName": ""
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isAbstract",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/_Inherited/FromInherit",
+     "specifier": "def",
+     "typeName": ""
+    },
+    {
+     "children": [
+      "FromRootClass"
+     ],
+     "flags": [
+      "isDefined",
+      "isAbstract",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/_AssetClass",
+     "specifier": "class",
+     "typeName": ""
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isAbstract",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/_AssetClass/FromRootClass",
+     "specifier": "def",
+     "typeName": ""
+    }
+   ],
+   "timeCodeRange": [
+    1.0,
+    24.0
+   ],
+   "timeCodesPerSecond": 24.0,
+   "traverse": [
+    "/World",
+    "/World/a",
+    "/World/b",
+    "/World/Small",
+    "/World/Small/Tiny",
+    "/World/Small/FromClass",
+    "/World/Small/Body",
+    "/World/Small/FromRootClass",
+    "/World/Large",
+    "/World/Large/Extra",
+    "/World/Large/FromClass",
+    "/World/Large/FromRootClass",
+    "/World/Group",
+    "/World/Group/Piece",
+    "/World/Group/Piece/Geom",
+    "/World/Group/Loose",
+    "/World/Group/Loose/Geom",
+    "/World/Instance",
+    "/World/Special",
+    "/World/Special/FromSpecial",
+    "/World/Special/FromInherit",
+    "/World/Internal",
+    "/World/Internal/Piece",
+    "/World/Internal/Piece/Geom",
+    "/World/Internal/Loose",
+    "/World/Internal/Loose/Geom"
+   ],
+   "upAxis": "Y"
+  }
+ },
+ "Tests/SceneUSDTests/Fixtures/animation.usda": {
+  "loaded": {
+   "defaultPrim": "/World",
+   "hasAuthoredMetersPerUnit": true,
+   "metersPerUnit": 1.0,
+   "prims": [
+    {
+     "children": [
+      "Mover",
+      "Spinner"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [
+      "Box",
+      "Detached"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Mover",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Mover/Box",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [
+      "Plate"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Mover/Detached",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Mover/Detached/Plate",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [
+      "Panel"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Spinner",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Spinner/Panel",
+     "specifier": "def",
+     "typeName": "Mesh"
+    }
+   ],
+   "timeCodeRange": [
+    0.0,
+    48.0
+   ],
+   "timeCodesPerSecond": 24.0,
+   "traverse": [
+    "/World",
+    "/World/Mover",
+    "/World/Mover/Box",
+    "/World/Mover/Detached",
+    "/World/Mover/Detached/Plate",
+    "/World/Spinner",
+    "/World/Spinner/Panel"
+   ],
+   "upAxis": "Y"
+  },
+  "unloaded": {
+   "defaultPrim": "/World",
+   "hasAuthoredMetersPerUnit": true,
+   "metersPerUnit": 1.0,
+   "prims": [
+    {
+     "children": [
+      "Mover",
+      "Spinner"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [
+      "Box",
+      "Detached"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Mover",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Mover/Box",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [
+      "Plate"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Mover/Detached",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Mover/Detached/Plate",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [
+      "Panel"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Spinner",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Spinner/Panel",
+     "specifier": "def",
+     "typeName": "Mesh"
+    }
+   ],
+   "timeCodeRange": [
+    0.0,
+    48.0
+   ],
+   "timeCodesPerSecond": 24.0,
+   "traverse": [
+    "/World",
+    "/World/Mover",
+    "/World/Mover/Box",
+    "/World/Mover/Detached",
+    "/World/Mover/Detached/Plate",
+    "/World/Spinner",
+    "/World/Spinner/Panel"
+   ],
+   "upAxis": "Y"
+  }
+ },
+ "Tests/SceneUSDTests/Fixtures/breadth.usda": {
+  "loaded": {
+   "defaultPrim": "/World",
+   "hasAuthoredMetersPerUnit": true,
+   "metersPerUnit": 1.0,
+   "prims": [
+    {
+     "children": [
+      "Sun",
+      "Spot",
+      "Bulb",
+      "Panel",
+      "Disk",
+      "Tube",
+      "Sky",
+      "Cube",
+      "Group"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Sun",
+     "specifier": "def",
+     "typeName": "DistantLight"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Spot",
+     "specifier": "def",
+     "typeName": "SphereLight"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Bulb",
+     "specifier": "def",
+     "typeName": "SphereLight"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Panel",
+     "specifier": "def",
+     "typeName": "RectLight"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Disk",
+     "specifier": "def",
+     "typeName": "DiskLight"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Tube",
+     "specifier": "def",
+     "typeName": "CylinderLight"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Sky",
+     "specifier": "def",
+     "typeName": "DomeLight"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Cube",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [
+      "Tile"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Group",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Group/Tile",
+     "specifier": "def",
+     "typeName": "Mesh"
+    }
+   ],
+   "timeCodeRange": null,
+   "timeCodesPerSecond": 24.0,
+   "traverse": [
+    "/World",
+    "/World/Sun",
+    "/World/Spot",
+    "/World/Bulb",
+    "/World/Panel",
+    "/World/Disk",
+    "/World/Tube",
+    "/World/Sky",
+    "/World/Cube",
+    "/World/Group",
+    "/World/Group/Tile"
+   ],
+   "upAxis": "Y"
+  },
+  "unloaded": {
+   "defaultPrim": "/World",
+   "hasAuthoredMetersPerUnit": true,
+   "metersPerUnit": 1.0,
+   "prims": [
+    {
+     "children": [
+      "Sun",
+      "Spot",
+      "Bulb",
+      "Panel",
+      "Disk",
+      "Tube",
+      "Sky",
+      "Cube",
+      "Group"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Sun",
+     "specifier": "def",
+     "typeName": "DistantLight"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Spot",
+     "specifier": "def",
+     "typeName": "SphereLight"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Bulb",
+     "specifier": "def",
+     "typeName": "SphereLight"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Panel",
+     "specifier": "def",
+     "typeName": "RectLight"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Disk",
+     "specifier": "def",
+     "typeName": "DiskLight"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Tube",
+     "specifier": "def",
+     "typeName": "CylinderLight"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Sky",
+     "specifier": "def",
+     "typeName": "DomeLight"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Cube",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [
+      "Tile"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Group",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Group/Tile",
+     "specifier": "def",
+     "typeName": "Mesh"
+    }
+   ],
+   "timeCodeRange": null,
+   "timeCodesPerSecond": 24.0,
+   "traverse": [
+    "/World",
+    "/World/Sun",
+    "/World/Spot",
+    "/World/Bulb",
+    "/World/Panel",
+    "/World/Disk",
+    "/World/Tube",
+    "/World/Sky",
+    "/World/Cube",
+    "/World/Group",
+    "/World/Group/Tile"
+   ],
+   "upAxis": "Y"
+  }
+ },
+ "Tests/SceneUSDTests/Fixtures/compose-model.usdc": {
+  "loaded": {
+   "defaultPrim": "/Model",
+   "hasAuthoredMetersPerUnit": false,
+   "metersPerUnit": 0.01,
+   "prims": [
+    {
+     "children": [
+      "Body"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/Model",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/Model/Body",
+     "specifier": "def",
+     "typeName": "Cube"
+    }
+   ],
+   "timeCodeRange": null,
+   "timeCodesPerSecond": 24.0,
+   "traverse": [
+    "/Model",
+    "/Model/Body"
+   ],
+   "upAxis": "Y"
+  },
+  "unloaded": {
+   "defaultPrim": "/Model",
+   "hasAuthoredMetersPerUnit": false,
+   "metersPerUnit": 0.01,
+   "prims": [
+    {
+     "children": [
+      "Body"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/Model",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/Model/Body",
+     "specifier": "def",
+     "typeName": "Cube"
+    }
+   ],
+   "timeCodeRange": null,
+   "timeCodesPerSecond": 24.0,
+   "traverse": [
+    "/Model",
+    "/Model/Body"
+   ],
+   "upAxis": "Y"
+  }
+ },
+ "Tests/SceneUSDTests/Fixtures/composition-crate/root.usd": {
+  "loaded": {
+   "defaultPrim": "/World",
+   "hasAuthoredMetersPerUnit": false,
+   "metersPerUnit": 0.01,
+   "prims": [
+    {
+     "children": [
+      "Ticker",
+      "Oak",
+      "Pine",
+      "Birch",
+      "Shiny",
+      "Material",
+      "Forest",
+      "Clock",
+      "Clipped"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Ticker",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Oak",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Pine",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [
+      "Trunk"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Birch",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Birch/Trunk",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Shiny",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Material",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [
+      "First",
+      "Second"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Forest",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "isInstance",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Forest/First",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "isInstance",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Forest/Second",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Clock",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [
+      "Part"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Clipped",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Clipped/Part",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/Ticker",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isAbstract",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/_class_Tree",
+     "specifier": "class",
+     "typeName": ""
+    }
+   ],
+   "timeCodeRange": [
+    0.0,
+    40.0
+   ],
+   "timeCodesPerSecond": 24.0,
+   "traverse": [
+    "/World",
+    "/World/Ticker",
+    "/World/Oak",
+    "/World/Pine",
+    "/World/Birch",
+    "/World/Birch/Trunk",
+    "/World/Shiny",
+    "/World/Material",
+    "/World/Forest",
+    "/World/Forest/First",
+    "/World/Forest/Second",
+    "/World/Clock",
+    "/World/Clipped",
+    "/World/Clipped/Part",
+    "/Ticker"
+   ],
+   "upAxis": "Y"
+  },
+  "unloaded": {
+   "defaultPrim": "/World",
+   "hasAuthoredMetersPerUnit": false,
+   "metersPerUnit": 0.01,
+   "prims": [
+    {
+     "children": [
+      "Ticker",
+      "Oak",
+      "Pine",
+      "Birch",
+      "Shiny",
+      "Material",
+      "Forest",
+      "Clock",
+      "Clipped"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Ticker",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Oak",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Pine",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [
+      "Trunk"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Birch",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Birch/Trunk",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Shiny",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Material",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [
+      "First",
+      "Second"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Forest",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "isInstance",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Forest/First",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "isInstance",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Forest/Second",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Clock",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [
+      "Part"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Clipped",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Clipped/Part",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/Ticker",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isAbstract",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/_class_Tree",
+     "specifier": "class",
+     "typeName": ""
+    }
+   ],
+   "timeCodeRange": [
+    0.0,
+    40.0
+   ],
+   "timeCodesPerSecond": 24.0,
+   "traverse": [
+    "/World",
+    "/World/Ticker",
+    "/World/Oak",
+    "/World/Pine",
+    "/World/Birch",
+    "/World/Birch/Trunk",
+    "/World/Shiny",
+    "/World/Material",
+    "/World/Forest",
+    "/World/Forest/First",
+    "/World/Forest/Second",
+    "/World/Clock",
+    "/World/Clipped",
+    "/World/Clipped/Part",
+    "/Ticker"
+   ],
+   "upAxis": "Y"
+  }
+ },
+ "Tests/SceneUSDTests/Fixtures/composition-text/root.usd": {
+  "loaded": {
+   "defaultPrim": "/World",
+   "hasAuthoredMetersPerUnit": false,
+   "metersPerUnit": 0.01,
+   "prims": [
+    {
+     "children": [
+      "Ticker",
+      "Oak",
+      "Pine",
+      "Birch",
+      "Shiny",
+      "Material",
+      "Forest",
+      "Clock",
+      "Clipped"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Ticker",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Oak",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Pine",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [
+      "Trunk"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Birch",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Birch/Trunk",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Shiny",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Material",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [
+      "First",
+      "Second"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Forest",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "isInstance",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Forest/First",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "isInstance",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Forest/Second",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Clock",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [
+      "Part"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Clipped",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Clipped/Part",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/Ticker",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isAbstract",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/_class_Tree",
+     "specifier": "class",
+     "typeName": ""
+    }
+   ],
+   "timeCodeRange": [
+    0.0,
+    40.0
+   ],
+   "timeCodesPerSecond": 24.0,
+   "traverse": [
+    "/World",
+    "/World/Ticker",
+    "/World/Oak",
+    "/World/Pine",
+    "/World/Birch",
+    "/World/Birch/Trunk",
+    "/World/Shiny",
+    "/World/Material",
+    "/World/Forest",
+    "/World/Forest/First",
+    "/World/Forest/Second",
+    "/World/Clock",
+    "/World/Clipped",
+    "/World/Clipped/Part",
+    "/Ticker"
+   ],
+   "upAxis": "Y"
+  },
+  "unloaded": {
+   "defaultPrim": "/World",
+   "hasAuthoredMetersPerUnit": false,
+   "metersPerUnit": 0.01,
+   "prims": [
+    {
+     "children": [
+      "Ticker",
+      "Oak",
+      "Pine",
+      "Birch",
+      "Shiny",
+      "Material",
+      "Forest",
+      "Clock",
+      "Clipped"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Ticker",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Oak",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Pine",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [
+      "Trunk"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Birch",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Birch/Trunk",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Shiny",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Material",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [
+      "First",
+      "Second"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Forest",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "isInstance",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Forest/First",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "isInstance",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Forest/Second",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Clock",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [
+      "Part"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Clipped",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Clipped/Part",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/Ticker",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isAbstract",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/_class_Tree",
+     "specifier": "class",
+     "typeName": ""
+    }
+   ],
+   "timeCodeRange": [
+    0.0,
+    40.0
+   ],
+   "timeCodesPerSecond": 24.0,
+   "traverse": [
+    "/World",
+    "/World/Ticker",
+    "/World/Oak",
+    "/World/Pine",
+    "/World/Birch",
+    "/World/Birch/Trunk",
+    "/World/Shiny",
+    "/World/Material",
+    "/World/Forest",
+    "/World/Forest/First",
+    "/World/Forest/Second",
+    "/World/Clock",
+    "/World/Clipped",
+    "/World/Clipped/Part",
+    "/Ticker"
+   ],
+   "upAxis": "Y"
+  }
+ },
+ "Tests/SceneUSDTests/Fixtures/hardening/root.usda": {
+  "loaded": {
+   "defaultPrim": "/World",
+   "hasAuthoredMetersPerUnit": true,
+   "metersPerUnit": 1.0,
+   "prims": [
+    {
+     "children": [
+      "Looks",
+      "Props",
+      "Purpose",
+      "Strong",
+      "Subsets",
+      "Purposes",
+      "Shapes",
+      "Instancer"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [
+      "Red",
+      "Green",
+      "Blue",
+      "Gold",
+      "Other"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Looks",
+     "specifier": "def",
+     "typeName": "Scope"
+    },
+    {
+     "children": [
+      "Surface"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Looks/Red",
+     "specifier": "def",
+     "typeName": "Material"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Looks/Red/Surface",
+     "specifier": "def",
+     "typeName": "Shader"
+    },
+    {
+     "children": [
+      "Graph"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Looks/Green",
+     "specifier": "def",
+     "typeName": "Material"
+    },
+    {
+     "children": [
+      "Surface"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Looks/Green/Graph",
+     "specifier": "def",
+     "typeName": "NodeGraph"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Looks/Green/Graph/Surface",
+     "specifier": "def",
+     "typeName": "Shader"
+    },
+    {
+     "children": [
+      "Surface"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Looks/Blue",
+     "specifier": "def",
+     "typeName": "Material"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Looks/Blue/Surface",
+     "specifier": "def",
+     "typeName": "Shader"
+    },
+    {
+     "children": [
+      "Surface"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Looks/Gold",
+     "specifier": "def",
+     "typeName": "Material"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Looks/Gold/Surface",
+     "specifier": "def",
+     "typeName": "Shader"
+    },
+    {
+     "children": [
+      "Surface"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Looks/Other",
+     "specifier": "def",
+     "typeName": "Material"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Looks/Other/Surface",
+     "specifier": "def",
+     "typeName": "Shader"
+    },
+    {
+     "children": [
+      "A",
+      "B",
+      "C",
+      "D"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Props",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Props/A",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Props/B",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Props/C",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Props/D",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [
+      "Preview",
+      "Full",
+      "MaterialX"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Purpose",
+     "specifier": "def",
+     "typeName": ""
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Purpose/Preview",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Purpose/Full",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Purpose/MaterialX",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [
+      "Child"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Strong",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Strong/Child",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [
+      "Left",
+      "Right"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Subsets",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Subsets/Left",
+     "specifier": "def",
+     "typeName": "GeomSubset"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Subsets/Right",
+     "specifier": "def",
+     "typeName": "GeomSubset"
+    },
+    {
+     "children": [
+      "Default",
+      "Render",
+      "Proxy",
+      "Guide",
+      "Invisible"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Purposes",
+     "specifier": "def",
+     "typeName": ""
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Purposes/Default",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Purposes/Render",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Purposes/Proxy",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Purposes/Guide",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Purposes/Invisible",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [
+      "Cube",
+      "Sphere",
+      "CylinderX",
+      "ConeY",
+      "CapsuleZ",
+      "Cylinder_1Y",
+      "PlaneX",
+      "PlaneY"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Shapes",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Shapes/Cube",
+     "specifier": "def",
+     "typeName": "Cube"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Shapes/Sphere",
+     "specifier": "def",
+     "typeName": "Sphere"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Shapes/CylinderX",
+     "specifier": "def",
+     "typeName": "Cylinder"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Shapes/ConeY",
+     "specifier": "def",
+     "typeName": "Cone"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Shapes/CapsuleZ",
+     "specifier": "def",
+     "typeName": "Capsule"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Shapes/Cylinder_1Y",
+     "specifier": "def",
+     "typeName": "Cylinder_1"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Shapes/PlaneX",
+     "specifier": "def",
+     "typeName": "Plane"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Shapes/PlaneY",
+     "specifier": "def",
+     "typeName": "Plane"
+    },
+    {
+     "children": [
+      "Prototypes"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Instancer",
+     "specifier": "def",
+     "typeName": "PointInstancer"
+    },
+    {
+     "children": [
+      "Marker",
+      "Block"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Instancer/Prototypes",
+     "specifier": "def",
+     "typeName": ""
+    },
+    {
+     "children": [
+      "Plate"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Instancer/Prototypes/Marker",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Instancer/Prototypes/Marker/Plate",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Instancer/Prototypes/Block",
+     "specifier": "def",
+     "typeName": "Cube"
+    }
+   ],
+   "timeCodeRange": null,
+   "timeCodesPerSecond": 24.0,
+   "traverse": [
+    "/World",
+    "/World/Looks",
+    "/World/Looks/Red",
+    "/World/Looks/Red/Surface",
+    "/World/Looks/Green",
+    "/World/Looks/Green/Graph",
+    "/World/Looks/Green/Graph/Surface",
+    "/World/Looks/Blue",
+    "/World/Looks/Blue/Surface",
+    "/World/Looks/Gold",
+    "/World/Looks/Gold/Surface",
+    "/World/Looks/Other",
+    "/World/Looks/Other/Surface",
+    "/World/Props",
+    "/World/Props/A",
+    "/World/Props/B",
+    "/World/Props/C",
+    "/World/Props/D",
+    "/World/Purpose",
+    "/World/Purpose/Preview",
+    "/World/Purpose/Full",
+    "/World/Purpose/MaterialX",
+    "/World/Strong",
+    "/World/Strong/Child",
+    "/World/Subsets",
+    "/World/Subsets/Left",
+    "/World/Subsets/Right",
+    "/World/Purposes",
+    "/World/Purposes/Default",
+    "/World/Purposes/Render",
+    "/World/Purposes/Proxy",
+    "/World/Purposes/Guide",
+    "/World/Purposes/Invisible",
+    "/World/Shapes",
+    "/World/Shapes/Cube",
+    "/World/Shapes/Sphere",
+    "/World/Shapes/CylinderX",
+    "/World/Shapes/ConeY",
+    "/World/Shapes/CapsuleZ",
+    "/World/Shapes/Cylinder_1Y",
+    "/World/Shapes/PlaneX",
+    "/World/Shapes/PlaneY",
+    "/World/Instancer",
+    "/World/Instancer/Prototypes",
+    "/World/Instancer/Prototypes/Marker",
+    "/World/Instancer/Prototypes/Marker/Plate",
+    "/World/Instancer/Prototypes/Block"
+   ],
+   "upAxis": "Y"
+  },
+  "unloaded": {
+   "defaultPrim": "/World",
+   "hasAuthoredMetersPerUnit": true,
+   "metersPerUnit": 1.0,
+   "prims": [
+    {
+     "children": [
+      "Looks",
+      "Props",
+      "Purpose",
+      "Strong",
+      "Subsets",
+      "Purposes",
+      "Shapes",
+      "Instancer"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [
+      "Red",
+      "Green",
+      "Blue",
+      "Gold",
+      "Other"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Looks",
+     "specifier": "def",
+     "typeName": "Scope"
+    },
+    {
+     "children": [
+      "Surface"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Looks/Red",
+     "specifier": "def",
+     "typeName": "Material"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Looks/Red/Surface",
+     "specifier": "def",
+     "typeName": "Shader"
+    },
+    {
+     "children": [
+      "Graph"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Looks/Green",
+     "specifier": "def",
+     "typeName": "Material"
+    },
+    {
+     "children": [
+      "Surface"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Looks/Green/Graph",
+     "specifier": "def",
+     "typeName": "NodeGraph"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Looks/Green/Graph/Surface",
+     "specifier": "def",
+     "typeName": "Shader"
+    },
+    {
+     "children": [
+      "Surface"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Looks/Blue",
+     "specifier": "def",
+     "typeName": "Material"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Looks/Blue/Surface",
+     "specifier": "def",
+     "typeName": "Shader"
+    },
+    {
+     "children": [
+      "Surface"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Looks/Gold",
+     "specifier": "def",
+     "typeName": "Material"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Looks/Gold/Surface",
+     "specifier": "def",
+     "typeName": "Shader"
+    },
+    {
+     "children": [
+      "Surface"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Looks/Other",
+     "specifier": "def",
+     "typeName": "Material"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Looks/Other/Surface",
+     "specifier": "def",
+     "typeName": "Shader"
+    },
+    {
+     "children": [
+      "A",
+      "B",
+      "C",
+      "D"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Props",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Props/A",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Props/B",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Props/C",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Props/D",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [
+      "Preview",
+      "Full",
+      "MaterialX"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Purpose",
+     "specifier": "def",
+     "typeName": ""
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Purpose/Preview",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Purpose/Full",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Purpose/MaterialX",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [
+      "Child"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Strong",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Strong/Child",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [
+      "Left",
+      "Right"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Subsets",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Subsets/Left",
+     "specifier": "def",
+     "typeName": "GeomSubset"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Subsets/Right",
+     "specifier": "def",
+     "typeName": "GeomSubset"
+    },
+    {
+     "children": [
+      "Default",
+      "Render",
+      "Proxy",
+      "Guide",
+      "Invisible"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Purposes",
+     "specifier": "def",
+     "typeName": ""
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Purposes/Default",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Purposes/Render",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Purposes/Proxy",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Purposes/Guide",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Purposes/Invisible",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [
+      "Cube",
+      "Sphere",
+      "CylinderX",
+      "ConeY",
+      "CapsuleZ",
+      "Cylinder_1Y",
+      "PlaneX",
+      "PlaneY"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Shapes",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Shapes/Cube",
+     "specifier": "def",
+     "typeName": "Cube"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Shapes/Sphere",
+     "specifier": "def",
+     "typeName": "Sphere"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Shapes/CylinderX",
+     "specifier": "def",
+     "typeName": "Cylinder"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Shapes/ConeY",
+     "specifier": "def",
+     "typeName": "Cone"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Shapes/CapsuleZ",
+     "specifier": "def",
+     "typeName": "Capsule"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Shapes/Cylinder_1Y",
+     "specifier": "def",
+     "typeName": "Cylinder_1"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Shapes/PlaneX",
+     "specifier": "def",
+     "typeName": "Plane"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Shapes/PlaneY",
+     "specifier": "def",
+     "typeName": "Plane"
+    },
+    {
+     "children": [
+      "Prototypes"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Instancer",
+     "specifier": "def",
+     "typeName": "PointInstancer"
+    },
+    {
+     "children": [
+      "Marker",
+      "Block"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Instancer/Prototypes",
+     "specifier": "def",
+     "typeName": ""
+    },
+    {
+     "children": [
+      "Plate"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Instancer/Prototypes/Marker",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Instancer/Prototypes/Marker/Plate",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Instancer/Prototypes/Block",
+     "specifier": "def",
+     "typeName": "Cube"
+    }
+   ],
+   "timeCodeRange": null,
+   "timeCodesPerSecond": 24.0,
+   "traverse": [
+    "/World",
+    "/World/Looks",
+    "/World/Looks/Red",
+    "/World/Looks/Red/Surface",
+    "/World/Looks/Green",
+    "/World/Looks/Green/Graph",
+    "/World/Looks/Green/Graph/Surface",
+    "/World/Looks/Blue",
+    "/World/Looks/Blue/Surface",
+    "/World/Looks/Gold",
+    "/World/Looks/Gold/Surface",
+    "/World/Looks/Other",
+    "/World/Looks/Other/Surface",
+    "/World/Props",
+    "/World/Props/A",
+    "/World/Props/B",
+    "/World/Props/C",
+    "/World/Props/D",
+    "/World/Purpose",
+    "/World/Purpose/Preview",
+    "/World/Purpose/Full",
+    "/World/Purpose/MaterialX",
+    "/World/Strong",
+    "/World/Strong/Child",
+    "/World/Subsets",
+    "/World/Subsets/Left",
+    "/World/Subsets/Right",
+    "/World/Purposes",
+    "/World/Purposes/Default",
+    "/World/Purposes/Render",
+    "/World/Purposes/Proxy",
+    "/World/Purposes/Guide",
+    "/World/Purposes/Invisible",
+    "/World/Shapes",
+    "/World/Shapes/Cube",
+    "/World/Shapes/Sphere",
+    "/World/Shapes/CylinderX",
+    "/World/Shapes/ConeY",
+    "/World/Shapes/CapsuleZ",
+    "/World/Shapes/Cylinder_1Y",
+    "/World/Shapes/PlaneX",
+    "/World/Shapes/PlaneY",
+    "/World/Instancer",
+    "/World/Instancer/Prototypes",
+    "/World/Instancer/Prototypes/Marker",
+    "/World/Instancer/Prototypes/Marker/Plate",
+    "/World/Instancer/Prototypes/Block"
+   ],
+   "upAxis": "Y"
+  }
+ },
+ "Tests/SceneUSDTests/Fixtures/preview-surface.usda": {
+  "loaded": {
+   "defaultPrim": "/Triangle",
+   "hasAuthoredMetersPerUnit": true,
+   "metersPerUnit": 1.0,
+   "prims": [
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/Triangle",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [
+      "Shader"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/Material",
+     "specifier": "def",
+     "typeName": "Material"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/Material/Shader",
+     "specifier": "def",
+     "typeName": "Shader"
+    }
+   ],
+   "timeCodeRange": null,
+   "timeCodesPerSecond": 24.0,
+   "traverse": [
+    "/Triangle",
+    "/Material",
+    "/Material/Shader"
+   ],
+   "upAxis": "Y"
+  },
+  "unloaded": {
+   "defaultPrim": "/Triangle",
+   "hasAuthoredMetersPerUnit": true,
+   "metersPerUnit": 1.0,
+   "prims": [
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/Triangle",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [
+      "Shader"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/Material",
+     "specifier": "def",
+     "typeName": "Material"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/Material/Shader",
+     "specifier": "def",
+     "typeName": "Shader"
+    }
+   ],
+   "timeCodeRange": null,
+   "timeCodesPerSecond": 24.0,
+   "traverse": [
+    "/Triangle",
+    "/Material",
+    "/Material/Shader"
+   ],
+   "upAxis": "Y"
+  }
+ },
+ "Tests/SceneUSDTests/Fixtures/reference.usdz": {
+  "loaded": {
+   "defaultPrim": "/World",
+   "hasAuthoredMetersPerUnit": false,
+   "metersPerUnit": 0.01,
+   "prims": [
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World",
+     "specifier": "def",
+     "typeName": "Xform"
+    }
+   ],
+   "timeCodeRange": null,
+   "timeCodesPerSecond": 24.0,
+   "traverse": [
+    "/World"
+   ],
+   "upAxis": "Y"
+  },
+  "unloaded": {
+   "defaultPrim": "/World",
+   "hasAuthoredMetersPerUnit": false,
+   "metersPerUnit": 0.01,
+   "prims": [
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World",
+     "specifier": "def",
+     "typeName": "Xform"
+    }
+   ],
+   "timeCodeRange": null,
+   "timeCodesPerSecond": 24.0,
+   "traverse": [
+    "/World"
+   ],
+   "upAxis": "Y"
+  }
+ },
+ "Tests/SceneUSDTests/Fixtures/skinning.usda": {
+  "loaded": {
+   "defaultPrim": "/World",
+   "hasAuthoredMetersPerUnit": true,
+   "metersPerUnit": 1.0,
+   "prims": [
+    {
+     "children": [
+      "Offset"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [
+      "Character"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Offset",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [
+      "Skeleton",
+      "Leg",
+      "Foot",
+      "Tail",
+      "Arm",
+      "Face"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Offset/Character",
+     "specifier": "def",
+     "typeName": "SkelRoot"
+    },
+    {
+     "children": [
+      "Walk"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Offset/Character/Skeleton",
+     "specifier": "def",
+     "typeName": "Skeleton"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Offset/Character/Skeleton/Walk",
+     "specifier": "def",
+     "typeName": "SkelAnimation"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Offset/Character/Leg",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Offset/Character/Foot",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Offset/Character/Tail",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Offset/Character/Arm",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [
+      "Smile",
+      "Blink"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Offset/Character/Face",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Offset/Character/Face/Smile",
+     "specifier": "def",
+     "typeName": "BlendShape"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Offset/Character/Face/Blink",
+     "specifier": "def",
+     "typeName": "BlendShape"
+    }
+   ],
+   "timeCodeRange": [
+    0.0,
+    24.0
+   ],
+   "timeCodesPerSecond": 24.0,
+   "traverse": [
+    "/World",
+    "/World/Offset",
+    "/World/Offset/Character",
+    "/World/Offset/Character/Skeleton",
+    "/World/Offset/Character/Skeleton/Walk",
+    "/World/Offset/Character/Leg",
+    "/World/Offset/Character/Foot",
+    "/World/Offset/Character/Tail",
+    "/World/Offset/Character/Arm",
+    "/World/Offset/Character/Face",
+    "/World/Offset/Character/Face/Smile",
+    "/World/Offset/Character/Face/Blink"
+   ],
+   "upAxis": "Y"
+  },
+  "unloaded": {
+   "defaultPrim": "/World",
+   "hasAuthoredMetersPerUnit": true,
+   "metersPerUnit": 1.0,
+   "prims": [
+    {
+     "children": [
+      "Offset"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [
+      "Character"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Offset",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [
+      "Skeleton",
+      "Leg",
+      "Foot",
+      "Tail",
+      "Arm",
+      "Face"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Offset/Character",
+     "specifier": "def",
+     "typeName": "SkelRoot"
+    },
+    {
+     "children": [
+      "Walk"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Offset/Character/Skeleton",
+     "specifier": "def",
+     "typeName": "Skeleton"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Offset/Character/Skeleton/Walk",
+     "specifier": "def",
+     "typeName": "SkelAnimation"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Offset/Character/Leg",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Offset/Character/Foot",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Offset/Character/Tail",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Offset/Character/Arm",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [
+      "Smile",
+      "Blink"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Offset/Character/Face",
+     "specifier": "def",
+     "typeName": "Mesh"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Offset/Character/Face/Smile",
+     "specifier": "def",
+     "typeName": "BlendShape"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/World/Offset/Character/Face/Blink",
+     "specifier": "def",
+     "typeName": "BlendShape"
+    }
+   ],
+   "timeCodeRange": [
+    0.0,
+    24.0
+   ],
+   "timeCodesPerSecond": 24.0,
+   "traverse": [
+    "/World",
+    "/World/Offset",
+    "/World/Offset/Character",
+    "/World/Offset/Character/Skeleton",
+    "/World/Offset/Character/Skeleton/Walk",
+    "/World/Offset/Character/Leg",
+    "/World/Offset/Character/Foot",
+    "/World/Offset/Character/Tail",
+    "/World/Offset/Character/Arm",
+    "/World/Offset/Character/Face",
+    "/World/Offset/Character/Face/Smile",
+    "/World/Offset/Character/Face/Blink"
+   ],
+   "upAxis": "Y"
+  }
+ },
+ "Tests/SceneUSDTests/Fixtures/variant-root.usdc": {
+  "loaded": {
+   "defaultPrim": null,
+   "hasAuthoredMetersPerUnit": false,
+   "metersPerUnit": 0.01,
+   "prims": [
+    {
+     "children": [
+      "Blue"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/Asset",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/Asset/Blue",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [
+      "Red"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/Plain",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/Plain/Red",
+     "specifier": "def",
+     "typeName": "Xform"
+    }
+   ],
+   "timeCodeRange": null,
+   "timeCodesPerSecond": 24.0,
+   "traverse": [
+    "/Asset",
+    "/Asset/Blue",
+    "/Plain",
+    "/Plain/Red"
+   ],
+   "upAxis": "Y"
+  },
+  "unloaded": {
+   "defaultPrim": null,
+   "hasAuthoredMetersPerUnit": false,
+   "metersPerUnit": 0.01,
+   "prims": [
+    {
+     "children": [
+      "Blue"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/Asset",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/Asset/Blue",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [
+      "Red"
+     ],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/Plain",
+     "specifier": "def",
+     "typeName": "Xform"
+    },
+    {
+     "children": [],
+     "flags": [
+      "isDefined",
+      "isActive",
+      "isLoaded",
+      "hasDefiningSpecifier"
+     ],
+     "path": "/Plain/Red",
+     "specifier": "def",
+     "typeName": "Xform"
+    }
+   ],
+   "timeCodeRange": null,
+   "timeCodesPerSecond": 24.0,
+   "traverse": [
+    "/Asset",
+    "/Asset/Blue",
+    "/Plain",
+    "/Plain/Red"
+   ],
+   "upAxis": "Y"
+  }
+ }
+}
