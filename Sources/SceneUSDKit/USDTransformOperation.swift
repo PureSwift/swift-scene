@@ -1,5 +1,3 @@
-#if !canImport(Darwin)
-
 /// A single transform applied to a prim, such as a translation, rotation, scale, or matrix.
 ///
 /// Stub: prims have no transform operations, so none are ever created by the framework.
@@ -13,7 +11,6 @@ public struct USDTransformOperation: Sendable {
     public func timeSamples(in range: ClosedRange<USDStage.TimeCode>) -> [USDStage.TimeCode] { [] }
 
     /// The transformation matrix at a time. Stub: the identity.
-    public func transform(at time: USDStage.TimeCode) -> USDValue.Matrix4d { USDValue.Matrix4d() }
+    public func transform(at time: USDStage.TimeCode) -> USDValue.Matrix4d { USDValue.Matrix4d(diagonal: 1) }
 }
 
-#endif
