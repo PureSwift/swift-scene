@@ -265,27 +265,46 @@ public struct USDPrim: Sendable, CustomStringConvertible {
 
     // MARK: Schemas
 
-    public func hasAPISchema(_ name: USDToken) -> Bool { false }
-    public func isSchema(_ name: USDToken) -> Bool { false }
-    public func removeAPISchema(_ name: USDToken) throws { throw USDKitError.unimplemented("USDPrim.removeAPISchema(_:)") }
-    public func removeAPISchema(_ name: USDToken, instanceName: USDToken) throws {
-        throw USDKitError.unimplemented("USDPrim.removeAPISchema(_:instanceName:)")
+    /// The API schemas applied to it, composed across its specs (`Name` or `Name:instance`).
+    public var appliedSchemas: [USDToken] { entry.map { UsdComposer.composedList($0.index.nodes, "apiSchemas", USDToken.self) } ?? [] }
+
+    /// Whether the schema is applied, for a multiple-apply schema in any instance.
+    public func hasAPISchema(_ name: USDToken) -> Bool {
+        appliedSchemas.contains { $0 == name || $0.string.hasPrefix(name.string + ":") }
     }
 
-    // MARK: Transforms
+    public func hasAPISchema(_ name: USDToken, instanceName: USDToken) -> Bool {
+        appliedSchemas.contains(USDToken(name.string + ":" + instanceName.string))
+    }
 
-    /// The transform operations on this prim, in evaluation order.
-    public var transformOperations: [USDTransformOperation] { [] }
-    public func clearTransformOperations() {}
-    /// The prim's composed local transform at a time, or nil if it has none.
-    public func transform(at time: USDStage.TimeCode) -> USDValue.Matrix4d? { nil }
+    /// Whether the prim's type is the schema. Schema inheritance isn't known yet: only the type itself matches.
+    public func isSchema(_ name: USDToken) -> Bool { isValid && typeName == name }
+
+    /// Applies an API schema: its name at the back of the edit target's prepended `apiSchemas`, unless that list
+    /// has it already.
+    public func applyAPISchema(_ name: USDToken) throws { try apply(name) }
+    public func applyAPISchema(_ name: USDToken, instanceName: USDToken) throws { try apply(USDToken(name.string + ":" + instanceName.string)) }
+
+    private func apply(_ schema: USDToken) throws {
+        try editList("apiSchemas", USDToken.self) { current in
+            var operation = current ?? USDLayer.ListOperation<USDToken>()
+            if operation.explicit != nil {
+                if !operation.explicit!.contains(schema) { operation.explicit!.append(schema) }
+            } else if !operation.prepended.contains(schema) {
+                operation.prepended.append(schema)
+            }
+            return operation
+        }
+    }
+
+    /// Removes an API schema: deleted in the edit target's `apiSchemas`.
+    public func removeAPISchema(_ name: USDToken) throws { try remove(name, "apiSchemas") }
+    public func removeAPISchema(_ name: USDToken, instanceName: USDToken) throws {
+        try remove(USDToken(name.string + ":" + instanceName.string), "apiSchemas")
+    }
 
     // MARK: Composition
 
-    public var hasAuthoredReferences: Bool { false }
-    public var hasAuthoredPayloads: Bool { false }
-    public var hasAuthoredInherits: Bool { false }
-    public var hasAuthoredSpecializes: Bool { false }
     public var references: ReferenceCollection { ReferenceCollection(prim: self) }
     public var payloads: PayloadCollection { PayloadCollection(prim: self) }
     public var inherits: InheritCollection { InheritCollection(prim: self) }
@@ -296,7 +315,7 @@ public struct USDPrim: Sendable, CustomStringConvertible {
 
     /// Where an item goes in a composition list.
     /// Unverified: the cases follow USD's list positions, not Apple's documentation.
-    public enum ListPosition: Sendable { case frontOfPrependList, backOfPrependList, frontOfAppendList, backOfAppendList }
+    public enum ListPosition: Sendable, Hashable { case frontOfPrependList, backOfPrependList, frontOfAppendList, backOfAppendList }
 
     /// A reference to an external layer or asset.
     public struct Reference: Hashable, @unchecked Sendable {
@@ -333,86 +352,6 @@ public struct USDPrim: Sendable, CustomStringConvertible {
             self.assetPath = assetPath
             self.primPath = primPath
             self.layerOffset = layerOffset
-        }
-    }
-
-    /// The reference arcs on a prim.
-    public struct ReferenceCollection: Sendable {
-        public let prim: USDPrim
-        public func add(_ reference: Reference, position: ListPosition) throws { throw unimplemented("add(_:position:)") }
-        public func add(to primPath: USDLayer.Path?, from assetPath: String, layerOffset: USDLayer.TimeOffset,
-                        position: ListPosition) throws { throw unimplemented("add(to:from:layerOffset:position:)") }
-        public func add(to primPath: USDLayer.Path, layerOffset: USDLayer.TimeOffset, position: ListPosition) throws {
-            throw unimplemented("add(to:layerOffset:position:)")
-        }
-        public func clear() throws { throw unimplemented("clear()") }
-        public func remove(_ reference: Reference) throws { throw unimplemented("remove(_:)") }
-        public func set(_ references: [Reference]) throws { throw unimplemented("set(_:)") }
-        private func unimplemented(_ name: String) -> USDKitError { .unimplemented("USDPrim.ReferenceCollection.\(name)") }
-    }
-
-    /// The payload arcs on a prim.
-    public struct PayloadCollection: Sendable {
-        public let prim: USDPrim
-        public func add(_ payload: Payload, position: ListPosition) throws { throw unimplemented("add(_:position:)") }
-        public func add(to primPath: USDLayer.Path?, from assetPath: String, layerOffset: USDLayer.TimeOffset,
-                        position: ListPosition) throws { throw unimplemented("add(to:from:layerOffset:position:)") }
-        public func add(to primPath: USDLayer.Path, layerOffset: USDLayer.TimeOffset, position: ListPosition) throws {
-            throw unimplemented("add(to:layerOffset:position:)")
-        }
-        public func clear() throws { throw unimplemented("clear()") }
-        public func remove(_ payload: Payload) throws { throw unimplemented("remove(_:)") }
-        public func set(_ payloads: [Payload]) throws { throw unimplemented("set(_:)") }
-        private func unimplemented(_ name: String) -> USDKitError { .unimplemented("USDPrim.PayloadCollection.\(name)") }
-    }
-
-    /// The inherit arcs on a prim.
-    public struct InheritCollection: Sendable {
-        public let prim: USDPrim
-        /// All paths this prim inherits from, including those inherited transitively.
-        public var inheritedPaths: [USDLayer.Path] { [] }
-    }
-
-    /// The specializes arcs on a prim.
-    public struct SpecializeCollection: Sendable {
-        public let prim: USDPrim
-    }
-
-    // MARK: Variants
-
-    /// Maps variant set names to selected variant names.
-    public typealias VariantSelectionMap = [USDToken: USDToken]
-
-    /// Manages variant sets on a prim.
-    public struct VariantSetCollection: Sendable {
-        public let prim: USDPrim
-        public var names: [String] { [] }
-        public var selections: [String: String] { [:] }
-        public func add(_ name: String) throws -> VariantSet { throw USDKitError.unimplemented("USDPrim.VariantSetCollection.add(_:)") }
-    }
-
-    /// A single variant set on a prim.
-    public struct VariantSet: Sendable {
-        public let prim: USDPrim
-        public let name: String
-        public var isValid: Bool { false }
-        public var variantNames: [String] { [] }
-        /// The currently selected variant name, or nil if no selection composes.
-        public var selection: String? { nil }
-        /// The authored selection, or nil if none is authored.
-        public var authoredSelection: String? { nil }
-        public func add(_ variant: String) throws { throw USDKitError.unimplemented("USDPrim.VariantSet.add(_:)") }
-        public func setSelection(_ variant: String) throws { throw USDKitError.unimplemented("USDPrim.VariantSet.setSelection(_:)") }
-        public func clearSelection() throws { throw USDKitError.unimplemented("USDPrim.VariantSet.clearSelection()") }
-        public func blockSelection() throws { throw USDKitError.unimplemented("USDPrim.VariantSet.blockSelection()") }
-        /// Runs the body with an edit target that authors into the selected variant, in `layer` (the stage's edit
-        /// target's layer by default); set the stage's `editTarget` to it to author there.
-        public func withEditTarget<R>(layer: USDLayer? = nil, _ body: (USDStage.EditTarget) throws -> R) rethrows -> R {
-            let stage = prim.stage
-            let data = layer?.data ?? stage.data.targetLayer
-            guard let selection else { return try body(USDStage.EditTarget(data: data)) }
-            let spec = stage.editTarget.specPath(prim.path.text) + "{" + name + "=" + selection + "}"
-            return try body(USDStage.EditTarget(data: data, variant: .init(prim: prim.path.text, spec: spec)))
         }
     }
 
