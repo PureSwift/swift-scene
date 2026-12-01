@@ -124,7 +124,7 @@ extension USDLayer {
                     var connection = USDProperty(name: name + ".connect", kind: .attribute, typeName: typeName, isCustom: custom,
                                                  variability: variability, value: try reader.decode(connections),
                                                  metadata: value == nil ? extra : [:])
-                    connection.isListOpDelta = try !reader.listOpIsExplicit(connections)
+                    connection.listEdits = try reader.listEdit(connections).map { [$0] } ?? []
                     result.append(connection)
                 }
                 return result
@@ -132,7 +132,7 @@ extension USDLayer {
                 let targets = try fields["targetPaths"].map { (representation) throws(SceneFormatError) in try reader.decode(representation) }
                 var relationship = USDProperty(name: name, kind: .relationship, typeName: nil, isCustom: custom,
                                                variability: variability, value: targets, metadata: extra)
-                if let representation = fields["targetPaths"] { relationship.isListOpDelta = try !reader.listOpIsExplicit(representation) }
+                if let representation = fields["targetPaths"] { relationship.listEdits = try reader.listEdit(representation).map { [$0] } ?? [] }
                 return [relationship]
             default:
                 throw .unsupported("USDC property spec kind \(kind) at \(path)")
