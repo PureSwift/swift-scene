@@ -40,7 +40,7 @@ import SceneUSD
         #expect(try PNGDecoder.decode(Array(textureBytes)) == image)
         let stage = try USDStage(archive: archive)
         for index in 0..<2 {
-            let base = "/Scene/Root/Node_\(index)/Mesh_0/Material"
+            let base = "/Scene/Root/Node_\(index)/Mesh/Material"
             let shader = try #require(stage.prim(at: base + "/Shader"))
             #expect(shader[property: "inputs:diffuseColor.connect"]?.value == .path(base + "/DiffuseTexture.outputs:rgb"))
             #expect(shader[property: "inputs:opacity.connect"]?.value == .path(base + "/DiffuseTexture.outputs:a"))
@@ -53,7 +53,7 @@ import SceneUSD
             #expect(texture[property: "inputs:st.connect"]?.value == .path(base + "/UVReader.outputs:result"))
             #expect(stage.prim(at: base + "/UVReader")?[property: "inputs:varname"]?.value == .string("st"))
         }
-        let mesh = try #require(stage.prim(at: "/Scene/Root/Node_0/Mesh_0"))
+        let mesh = try #require(stage.prim(at: "/Scene/Root/Node_0/Mesh"))
         #expect(mesh[property: "primvars:st"]?.value == .array([
             .tuple([.number("0.0"), .number("1.0")]), .tuple([.number("1.0"), .number("1.0")]),
             .tuple([.number("0.0"), .number("0.0")])]))
@@ -75,7 +75,7 @@ import SceneUSD
             material.alphaMode = mode
             let archive = try USDZArchive(USDSceneEncoder(encoding: .usdz).encodeScene(scene(material)))
             let stage = try USDStage(archive: archive)
-            let shader = try #require(stage.prim(at: "/Scene/Root/Node_0/Mesh_0/Material/Shader"))
+            let shader = try #require(stage.prim(at: "/Scene/Root/Node_0/Mesh/Material/Shader"))
             if mode == .opaque {
                 #expect(shader[property: "inputs:opacity.connect"] == nil)
                 #expect(shader[property: "inputs:opacity"]?.value == .number("1.0"))
