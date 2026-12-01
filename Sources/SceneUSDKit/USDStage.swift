@@ -30,6 +30,19 @@ public struct USDStage: Sendable {
         data = UsdStageData(rootLayer: layer, sessionLayer: SdfLayerData.anonymous(displayName: "session.usda"), loadRule: loadingPayloads)
     }
 
+    /// Creates a stage from a USD document in memory: USDA, Crate or a USDZ package, as `type` names it (the bytes
+    /// decide between USDA and Crate). It's read from a file in the temporary directory, which stays there: layers
+    /// in a package, and value clips, are opened as composition asks for them.
+    public init(_ buffer: Data, type: UTType, loadingPayloads: InitialLoadRule = .all) throws {
+        let isPackage = buffer.starts(with: [0x50, 0x4b, 3, 4])
+        let ext = isPackage ? "usdz" : buffer.starts(with: Array("PXR-USDC".utf8)) ? "usdc" : "usda"
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("USDStage-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let file = directory.appendingPathComponent("buffer." + ext)
+        try buffer.write(to: file)
+        self = try Self.open(rootLayer: USDLayer.open(file.path), options: .loadRule(loadingPayloads))
+    }
+
     // MARK: Opening a stage
 
     /// Opens a stage using the file at a URL as its root layer.
