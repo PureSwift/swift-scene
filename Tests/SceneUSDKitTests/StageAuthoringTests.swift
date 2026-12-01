@@ -17,6 +17,25 @@ import Testing
         var time: Double?
         var targets: [String]?
         var key: String?
+        var asset: String?
+        var prim: String?
+        var offset: [Double]?
+        var position: String?
+        var items: [Item]?
+        var target: String?
+        var set: String?
+        var variant: String?
+        var ops: [Operation]?
+        var schema: String?
+        var instance: String?
+        var number: Double?
+        var kind: String?
+
+        struct Item: Decodable {
+            var asset: String?
+            var prim: String?
+            var offset: [Double]?
+        }
 
         /// A literal's text, or a flag.
         enum Value: Decodable {
@@ -35,8 +54,52 @@ import Testing
         var ops: [Operation]
     }
     struct Expected: Decodable {
-        var results: [Bool]
+        var results: [Outcome]
         var specs: [SdfReadingTests.Spec]
+    }
+
+    /// An operation's result: whether it succeeded, or for one that reads, JSON text of what it read.
+    enum Outcome: Decodable, Equatable, CustomStringConvertible {
+        case flag(Bool)
+        case text(String)
+        init(from decoder: any Decoder) throws {
+            let container = try decoder.singleValueContainer()
+            if let flag = try? container.decode(Bool.self) { self = .flag(flag) } else { self = .text(try container.decode(String.self)) }
+        }
+        var description: String { switch self { case .flag(let flag): "\(flag)"; case .text(let text): text } }
+    }
+
+    /// JSON text as Python's `json.dumps(..., sort_keys=True)` writes it.
+    static func json(_ value: Any) -> String {
+        switch value {
+        case let flag as Bool: return flag ? "true" : "false"
+        case let text as String: return "\"" + text + "\""
+        case let list as [Any]: return "[" + list.map(json).joined(separator: ", ") + "]"
+        case let dictionary as [String: Any]:
+            return "{" + dictionary.keys.sorted().map { json($0) + ": " + json(dictionary[$0]!) }.joined(separator: ", ") + "}"
+        default: return "null"
+        }
+    }
+
+    static func position(_ name: String?) -> USDPrim.ListPosition {
+        switch name {
+        case "frontOfPrependList": .frontOfPrependList
+        case "frontOfAppendList": .frontOfAppendList
+        case "backOfAppendList": .backOfAppendList
+        default: .backOfPrependList
+        }
+    }
+
+    static func offset(_ pair: [Double]?) -> USDLayer.TimeOffset {
+        pair.map { USDLayer.TimeOffset(offset: $0[0], scale: $0[1]) } ?? USDLayer.TimeOffset()
+    }
+
+    static func reference(_ item: Operation.Item) -> USDPrim.Reference {
+        USDPrim.Reference(assetPath: item.asset, primPath: item.prim.map { USDLayer.Path(unchecked: $0) }, layerOffset: offset(item.offset))
+    }
+
+    static func payload(_ item: Operation.Item) -> USDPrim.Payload {
+        USDPrim.Payload(assetPath: item.asset, primPath: item.prim.map { USDLayer.Path(unchecked: $0) }, layerOffset: offset(item.offset))
     }
 
     static let fixtures = SdfReadingTests.root.appendingPathComponent("Tests/SceneUSDKitTests/Fixtures")
@@ -49,6 +112,9 @@ import Testing
         try JSONDecoder().decode([String: Expected].self, from: Data(contentsOf: fixtures.appendingPathComponent("authoring-reference.json")))
     }
 
+    /// The sublayer every scenario's root layer has, by identifier.
+    static let weak = fixtures.appendingPathComponent("stage/weak.usda").standardizedFileURL.path
+
     static let names = ((try? scenarios.get())?.map(\.name)) ?? []
 
     /// A value of a USD type from its USDA literal.
@@ -58,8 +124,92 @@ import Testing
         return try #require(layer.field(at: "/X.v", name: "default"))
     }
 
-    static func perform(_ operation: Operation, on stage: USDStage) throws -> Bool {
+    static func perform(_ operation: Operation, on stage: USDStage) throws -> Outcome {
+        if let text = try read(operation, on: stage) { return .text(text) }
+        return .flag(try edit(operation, on: stage))
+    }
+
+    /// What a reading operation reads, as JSON text; nil for one that edits.
+    static func read(_ operation: Operation, on stage: USDStage) throws -> String? {
+        let prim = stage.prim(at: USDLayer.Path(unchecked: operation.path))
+        switch operation.op {
+        case "readArcs":
+            return json(["inherits": prim.inherits.inheritedPaths.map(\.description), "inheritsAuthored": prim.hasAuthoredInherits,
+                         "payloads": prim.hasAuthoredPayloads, "references": prim.hasAuthoredReferences,
+                         "specializes": prim.hasAuthoredSpecializes] as [String: Any])
+        case "readSchemas":
+            return json(["applied": prim.appliedSchemas.map(\.string), "binding": prim.hasAPISchema("MaterialBindingAPI"),
+                         "collection": prim.hasAPISchema("CollectionAPI", instanceName: "parts"), "isXform": prim.isSchema("Xform")] as [String: Any])
+        case "readTransform":
+            let matrix = prim.transform(at: .default).map { m in (0..<16).map { m._storage[$0] } } ?? []
+            let rounded = matrix.map { "\(($0 * 1e6).rounded() / 1e6 + 0.0)" }
+            return "{\"ops\": " + json(prim.transformOperations.map(\.name.string)) + ", \"transform\": [" + rounded.joined(separator: ", ") + "]}"
+        case "readStage":
+            return "{\"metersPerUnit\": \(stage.metersPerUnit), \"muted\": \(stage.isLayerMuted(weak)), \"prims\": "
+                + json(stage.allDescendants.map(\.path.description)) + ", \"upAxis\": " + json(stage.upAxis.string) + "}"
+        case "readVariants":
+            let set = USDPrim.VariantSet(prim: prim, name: operation.set!)
+            return json(["names": prim.variantSets.names, "selections": prim.variantSets.selections,
+                         "variants": set.variantNames, "selection": prim.variantSets.selections[operation.set!] ?? "",
+                         "valid": set.isValid] as [String: Any])
+        default:
+            return nil
+        }
+    }
+
+    static func edit(_ operation: Operation, on stage: USDStage) throws -> Bool {
         let path = USDLayer.Path(unchecked: operation.path)
+        let item = Operation.Item(asset: operation.asset, prim: operation.prim, offset: operation.offset)
+        let prim = stage.prim(at: path)
+        let set = operation.set.map { USDPrim.VariantSet(prim: prim, name: $0) }
+        switch operation.op {
+        case "addReference": try prim.references.add(reference(item), position: position(operation.position)); return true
+        case "removeReference": try prim.references.remove(reference(item)); return true
+        case "clearReferences": try prim.references.clear(); return true
+        case "setReferences": try prim.references.set(operation.items!.map(reference)); return true
+        case "addPayload": try prim.payloads.add(payload(item), position: position(operation.position)); return true
+        case "removePayload": try prim.payloads.remove(payload(item)); return true
+        case "clearPayloads": try prim.payloads.clear(); return true
+        case "setPayloads": try prim.payloads.set(operation.items!.map(payload)); return true
+        case "addInherit": try prim.inherits.add(USDLayer.Path(unchecked: operation.target!), position: position(operation.position)); return true
+        case "removeInherit": try prim.inherits.remove(USDLayer.Path(unchecked: operation.target!)); return true
+        case "clearInherits": try prim.inherits.clear(); return true
+        case "setInherits": try prim.inherits.set(operation.targets!.map { USDLayer.Path(unchecked: $0) }); return true
+        case "addSpecialize": try prim.specializes.add(USDLayer.Path(unchecked: operation.target!), position: position(operation.position)); return true
+        case "removeSpecialize": try prim.specializes.remove(USDLayer.Path(unchecked: operation.target!)); return true
+        case "clearSpecializes": try prim.specializes.clear(); return true
+        case "setSpecializes": try prim.specializes.set(operation.targets!.map { USDLayer.Path(unchecked: $0) }); return true
+        case "applyAPI":
+            if let instance = operation.instance { try prim.applyAPISchema(USDToken(operation.schema!), instanceName: USDToken(instance)) }
+            else { try prim.applyAPISchema(USDToken(operation.schema!)) }
+            return true
+        case "removeAPI":
+            if let instance = operation.instance { try prim.removeAPISchema(USDToken(operation.schema!), instanceName: USDToken(instance)) }
+            else { try prim.removeAPISchema(USDToken(operation.schema!)) }
+            return true
+        case "addTransformOp":
+            let kind = try #require(USDTransformOperation.Kind.allCases.first { "\($0)" == operation.kind })
+            prim.addTransformOperation(type: kind)
+            return prim.transformOperations.contains { $0.kind == kind }
+        case "clearTransformOps": prim.clearTransformOperations(); return true
+        case "setUpAxis": stage.upAxis = USDToken(operation.value!.text); return true
+        case "setMetersPerUnit": stage.metersPerUnit = operation.number!; return true
+        case "muteWeak": stage.muteLayer(weak); return true
+        case "unmuteWeak": stage.unmuteLayer(weak); return true
+        case "addVariantSet": return try prim.variantSets.add(operation.set!).isValid
+        case "addVariant": try set!.add(operation.variant!); return true
+        case "setSelection": try set!.setSelection(operation.variant!); return true
+        case "clearSelection": try set!.clearSelection(); return true
+        case "blockSelection": try set!.blockSelection(); return true
+        case "inVariant":
+            let previous = stage.editTarget
+            defer { stage.editTarget = previous }
+            return try set!.withEditTarget { target in
+                stage.editTarget = target
+                return try operation.ops!.allSatisfy { try perform($0, on: stage) == .flag(true) }
+            }
+        default: break
+        }
         switch operation.op {
         case "definePrim": return stage.definePrim(at: path, type: USDToken(operation.type ?? "")).isValid
         case "overridePrim": return stage.overridePrim(at: path).isValid
@@ -113,7 +263,7 @@ import Testing
         root.subLayerPaths = [USDLayer.AssetPath(Self.fixtures.appendingPathComponent("stage/weak.usda").path)]
         let stage = try USDStage.open(rootLayer: root)
         let results = try scenario.ops.map { try Self.perform($0, on: stage) }
-        #expect(results == expected.results, "\(name): results")
+        #expect(results == expected.results, "\(name): results \(results) vs \(expected.results)")
         var specs = SdfReadingTests.observed(root)
         if let index = specs.firstIndex(where: { $0.path == "/" }) {
             specs[index].fields["subLayers"] = nil
