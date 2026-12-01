@@ -1,8 +1,7 @@
 # Plan: USDKit on SceneUSD
 
-Status: Phases 1 (values), 2 (layers) and 3 (reading stages) done; Phase 4 (authoring stages) in progress: prims,
-attributes, values, relationships, connections and prim metadata are done; composition arcs, variant sets, API
-schemas, transform operations, layer muting, stage metadata and notices are next (2026-12-01).
+Status: Phases 1 (values), 2 (layers) and 3 (reading stages) done; Phase 4 (authoring stages) in progress: everything
+but change notices is done (2026-12-01).
 
 ## Goal
 
@@ -101,9 +100,15 @@ traverse `descendants`, `definePrim`, `references.add`, `addTransformOperation` 
    `definePrim` (typeless `def`s for ancestors the stage doesn't define, stopping at a prim that doesn't come out
    valid), `overridePrim` and `removePrim`; `makeAttribute`, `makeRelationship`, values at the default and at times
    (checked against the attribute's type), `clear`, targets and connections (with their specs), and prim metadata
-   (documentation, hidden, custom data by key path): 8 scenarios author what OpenUSD 26.11 authors
-   (`authoring/scenarios.json`, `generate-authoring-reference.py`). Left: composition arc and variant set
-   collections, API schemas, transform operations, layer muting, stage metadata setters and notices.
+   (documentation, hidden, custom data by key path); references, payloads, inherits and specializes (add at a list
+   position, remove into the deleted list, clear, set), variant sets (names, selections, variants, adding them,
+   selecting, clearing and blocking, and authoring inside a variant); API schemas (applied at the back of the
+   prepended list, removed into the deleted list); transform operations (adding and clearing them, and each
+   operation's and the prim's local transform as `UsdGeomXformOp` and `GetLocalTransformation` compute them, the
+   `orient` through `GfRotation`); layer muting; and the up axis and units: 15 scenarios author what OpenUSD 26.11
+   authors (`authoring/scenarios.json`, `generate-authoring-reference.py`), and 21 prims' transforms match OpenUSD's
+   in the stage reference. Left: `ObjectsDidChange` notices, and the schema registry (which schemas exist, their
+   inheritance for `isSchema`, and which an `applyAPISchema` refuses).
 5. **Export.** `save`, `saveSessionLayers`, `exportFlattened` (the composed stage as one layer) and `exportPackage`
    (USDZ).
 
