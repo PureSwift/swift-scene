@@ -5,7 +5,7 @@ repository root:
 
     python3 Tests/SceneUSDKitTests/Fixtures/generate-sdf-reference.py
 
-For each USDA or Crate file listed below (by path from the repository root), writes to `sdf-reference.json` every spec
+For each USDA or Crate file listed below, and each Crate file SceneUSDKit wrote from them (by path from the repository root), writes to `sdf-reference.json` every spec
 `Sdf.Layer.Traverse` visits, in order, with its spec type and its fields (its info keys, and the lists of its children),
 each field's value in the canonical text `canon` gives, which the Swift test reproduces from SceneUSDKit's values.
 """
@@ -41,6 +41,9 @@ FILES = [
     "Tests/SceneUSDTests/Fixtures/compose-model.usdc",
     "Tests/SceneUSDTests/Fixtures/compose-over.usdc",
 ]
+# The Crate files SceneUSDKit writes from those (`SdfReadingTests.writesCrate`, with SCENE_USDKIT_WRITE_CRATE set), so
+# its tests check OpenUSD reads them as SceneUSDKit does.
+FILES += sorted(str(p.relative_to(root)) for p in (root / "Tests/SceneUSDKitTests/Fixtures/sdf/crate").glob("*.usdc"))
 
 def spec_kind(layer, path):
     """The spec's type, as USDKit's `USDLayer.SpecType` names it."""
@@ -72,6 +75,8 @@ def canon(value):
         return "true" if value else "false"
     if isinstance(value, (int, float)):
         return number(value)
+    if isinstance(value, Sdf.TimeCode):
+        return number(float(value))
     if isinstance(value, str):
         return value
     if isinstance(value, Sdf.AssetPath):
