@@ -15,15 +15,19 @@ public func Q3Initialize() -> TQ3Status {
     return kQ3Success
 }
 
-/// Fails, with nothing posted, when every `Q3Initialize` has been matched already, as Quesa's does.
+/// Fails, with nothing posted, when every `Q3Initialize` has been matched already, as Quesa's does. The last lets
+/// go of what drew pixmap draw contexts.
 @c @implementation
 public func Q3Exit() -> TQ3Status {
     Q3ErrorManager.bottleneck()
-    return TQ3Status(initializations.withLock { count in
-        guard count > 0 else { return false }
+    let remaining = initializations.withLock { count -> Int? in
+        guard count > 0 else { return nil }
         count -= 1
-        return true
-    })
+        return count
+    }
+    guard let remaining else { return kQ3Failure }
+    if remaining == 0 { Rasterizer.stop() }
+    return kQ3Success
 }
 
 @c @implementation
