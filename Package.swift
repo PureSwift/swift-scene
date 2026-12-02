@@ -28,6 +28,7 @@ let package = Package(
         .library(name: "SceneUSDKit", targets: ["SceneUSDKit"]),
         .library(name: "SceneModel", targets: ["SceneModel"]),
         .library(name: "SceneModelGraph", targets: ["SceneModelGraph"]),
+        .library(name: "SceneQuickDraw3D", targets: ["SceneQuickDraw3D"]),
         .library(name: "ScenePhysics", targets: ["ScenePhysics"]),
         .library(name: "SceneSDL", targets: ["SceneSDL"]),
         .executable(name: "scene-convert", targets: ["scene-convert"]),
@@ -108,6 +109,13 @@ let package = Package(
             dependencies: ["SceneModel", "SceneGraph"],
             swiftSettings: swiftSettings
         ),
+        // QuickDraw 3D, Swift-first: its object model, geometry, attributes, styles, views and interactive renderer,
+        // drawing through any render backend. A C ABI provider is built on it, so it uses FoundationEssentials at most.
+        .target(
+            name: "SceneQuickDraw3D",
+            dependencies: ["SceneCore", "SceneGraph", "SceneFormats"],
+            swiftSettings: swiftSettings
+        ),
         // Rigid body physics over Box3D, on Linux and macOS.
         .target(
             name: "ScenePhysics",
@@ -178,6 +186,16 @@ let package = Package(
             name: "SceneModelTests",
             dependencies: ["SceneModel", "SceneModelGraph"],
             resources: [.copy("Fixtures")],
+            swiftSettings: swiftSettings
+        ),
+        .testTarget(
+            name: "SceneQuickDraw3DTests",
+            dependencies: [
+                "SceneQuickDraw3D",
+                // Draws submitted models through the OpenGL backend.
+                "SceneSDL",
+                .product(name: "SDL3Swift", package: "SDL"),
+            ],
             swiftSettings: swiftSettings
         ),
         .testTarget(
