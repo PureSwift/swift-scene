@@ -966,10 +966,15 @@ private enum Reader {
         guard triangleCount < 1 << 26, pointCount < 1 << 26, edgeCount < 1 << 26 else {
             throw .malformed("A TriMesh of \(triangleCount) triangles and \(pointCount) points", offset: nil)
         }
+        // An index as stored, in as many bytes as the count needs; a UInt32, which on 32-bit machines an Int
+        // can't hold every value of.
+        func storedIndex(below count: Int) throws(Error) -> UInt32 {
+            if count >= 0x10000 { return try r.uint32() }
+            if count >= 0x100 { return UInt32(try r.uint16()) }
+            return UInt32(try r.uint8())
+        }
         func index(below count: Int) throws(Error) -> Int {
-            if count >= 0x10000 { return Int(try r.uint32()) }
-            if count >= 0x100 { return Int(try r.uint16()) }
-            return Int(try r.uint8())
+            Int(truncatingIfNeeded: try storedIndex(below: count))
         }
         var triangles: [SIMD3<Int>] = []
         for _ in 0..<triangleCount {
@@ -977,11 +982,15 @@ private enum Reader {
         }
         var edges: [Q3TriMeshEdge] = []
         // kQ3ArrayIndexNULL, every bit of the index set, for an edge without a triangle on that side.
-        let none = triangleCount >= 0x10000 ? 0xFFFF_FFFF : triangleCount >= 0x100 ? 0xFFFF : 0xFF
+        let none: UInt32 = triangleCount >= 0x10000 ? 0xFFFF_FFFF : triangleCount >= 0x100 ? 0xFFFF : 0xFF
+        func triangle() throws(Error) -> Int {
+            let i = try storedIndex(below: triangleCount)
+            return i == none ? -1 : Int(truncatingIfNeeded: i)
+        }
         for _ in 0..<edgeCount {
             let points = SIMD2(try index(below: pointCount), try index(below: pointCount))
-            let a = try index(below: triangleCount), b = try index(below: triangleCount)
-            edges.append(Q3TriMeshEdge(pointIndices: points, triangleIndices: SIMD2(a == none ? -1 : a, b == none ? -1 : b)))
+            let a = try triangle(), b = try triangle()
+            edges.append(Q3TriMeshEdge(pointIndices: points, triangleIndices: SIMD2(a, b)))
         }
         let points = try Self.points(pointCount, &r)
         let bBox = r.isAtEnd ? nil : try boundingBox(&r)
