@@ -158,7 +158,8 @@ public func Q3View_StartBoundingBox(_ view: TQ3ViewObject, _ computeBounds: TQ3C
 @c @implementation
 public func Q3View_EndBoundingBox(_ view: TQ3ViewObject, _ theBounds: UnsafeMutablePointer<TQ3BoundingBox>) -> TQ3ViewStatus {
     endLoop { () throws(Q3Error) in
-        theBounds.pointee = TQ3BoundingBox(try SceneQuickDraw3DABI.view(view).endBoundingBox())
+        guard let box = try SceneQuickDraw3DABI.view(view).endBoundingBox() else { return .cancelled }
+        theBounds.pointee = TQ3BoundingBox(box)
         return .done
     }
 }
@@ -174,7 +175,8 @@ public func Q3View_StartBoundingSphere(_ view: TQ3ViewObject, _ computeBounds: T
 @c @implementation
 public func Q3View_EndBoundingSphere(_ view: TQ3ViewObject, _ theBounds: UnsafeMutablePointer<TQ3BoundingSphere>) -> TQ3ViewStatus {
     endLoop { () throws(Q3Error) in
-        theBounds.pointee = TQ3BoundingSphere(try SceneQuickDraw3DABI.view(view).endBoundingSphere())
+        guard let sphere = try SceneQuickDraw3DABI.view(view).endBoundingSphere() else { return .cancelled }
+        theBounds.pointee = TQ3BoundingSphere(sphere)
         return .done
     }
 }
@@ -262,4 +264,116 @@ public func Q3View_GetPickPartsStyleState(_ view: TQ3ViewObject, _ pickPartsStyl
 @c @implementation
 public func Q3View_GetAntiAliasStyleState(_ view: TQ3ViewObject, _ antiAliasData: UnsafeMutablePointer<TQ3AntiAliasStyleData>) -> TQ3Status {
     readState(view) { antiAliasData.pointee = TQ3AntiAliasStyleData($0.state.antiAlias) }
+}
+
+// MARK: - Idle and end frame methods
+
+/// The view's idle method returns whether to go on: `kQ3Failure` cancels the loop.
+@c @implementation
+public func Q3View_SetIdleMethod(_ view: TQ3ViewObject, _ idleMethod: TQ3ViewIdleMethod?, _ idleData: UnsafeRawPointer) -> TQ3Status {
+    attempt { () throws(Q3Error) in
+        try SceneQuickDraw3DABI.view(view).idleMethod = idleMethod.map { method in { method(view, idleData) == kQ3Success } }
+    }
+}
+
+/// Called in the idle method's place. The engine's renderers don't measure their work, so both counts are 0 but
+/// for a renderer that calls `Q3XView_IdleProgress` with its own.
+@c @implementation
+public func Q3View_SetIdleProgressMethod(_ view: TQ3ViewObject, _ idleMethod: TQ3ViewIdleProgressMethod?,
+                                         _ idleData: UnsafeRawPointer) -> TQ3Status {
+    attempt { () throws(Q3Error) in
+        try SceneQuickDraw3DABI.view(view).idleProgressMethod = idleMethod.map { method in
+            { current, completed in method(view, idleData, current, completed) == kQ3Success }
+        }
+    }
+}
+
+/// Called as `Q3View_EndRendering` finishes a frame: the engine's renderers draw a frame before it returns.
+@c @implementation
+public func Q3View_SetEndFrameMethod(_ view: TQ3ViewObject, _ endFrame: TQ3ViewEndFrameMethod?,
+                                     _ endFrameData: UnsafeMutableRawPointer) -> TQ3Status {
+    attempt { () throws(Q3Error) in
+        try SceneQuickDraw3DABI.view(view).endFrameMethod = endFrame.map { method in { method(view, endFrameData) } }
+    }
+}
+
+/// Outside a submitting loop it fails without posting an error, as QuickDraw 3D's does.
+@c @implementation
+public func Q3View_Cancel(_ view: TQ3ViewObject) -> TQ3Status {
+    attempt(failing: kQ3Failure) { () throws(Q3Error) -> TQ3Status in
+        try SceneQuickDraw3DABI.view(view).cancel() ? kQ3Success : kQ3Failure
+    }
+}
+
+/// A renderer plug-in's call into the view's idle methods.
+@c @implementation
+public func Q3XView_IdleProgress(_ view: TQ3ViewObject, _ current: TQ3Uns32, _ completed: TQ3Uns32) -> TQ3Status {
+    attempt(failing: kQ3Failure) { () throws(Q3Error) -> TQ3Status in
+        try SceneQuickDraw3DABI.view(view).callIdleMethod(current: current, completed: completed) ? kQ3Success : kQ3Failure
+    }
+}
+
+/// A renderer plug-in's word that its frame is drawn: calls the view's end frame method.
+@c @implementation
+public func Q3XView_EndFrame(_ view: TQ3ViewObject) -> TQ3Status {
+    attempt { () throws(Q3Error) in try SceneQuickDraw3DABI.view(view).endFrameMethod?() }
+}
+
+// MARK: - Group culling
+
+@c @implementation
+public func Q3View_AllowAllGroupCulling(_ view: TQ3ViewObject, _ allowCulling: TQ3Boolean) -> TQ3Status {
+    attempt { () throws(Q3Error) in try SceneQuickDraw3DABI.view(view).allowsGroupCulling = allowCulling != kQ3False }
+}
+
+// MARK: - Attribute state
+
+/// A new attribute set the caller disposes of. Outside a submitting loop it's NULL, and the call succeeds, as
+/// Quesa's does.
+@c @implementation
+public func Q3View_GetAttributeSetState(_ view: TQ3ViewObject, _ attributeSet: UnsafeMutablePointer<TQ3AttributeSet?>) -> TQ3Status {
+    attempt { () throws(Q3Error) in
+        attributeSet.pointee = try SceneQuickDraw3DABI.view(view).attributeSetState().map(handle)
+    }
+}
+
+/// The C data `Q3View_GetAttributeState` points to, one buffer a view, kept until the view's next call and freed
+/// after the view is.
+private final class AttributeStateBuffer {
+    weak var view: Q3View?
+    /// Room for the largest attribute, a surface tangent.
+    let data = UnsafeMutableRawPointer.allocate(byteCount: 32, alignment: 16)
+    init(view: Q3View) { self.view = view }
+    deinit { data.deallocate() }
+}
+
+nonisolated(unsafe) private var attributeStateBuffers: [ObjectIdentifier: AttributeStateBuffer] = [:]
+
+private func attributeStateBuffer(for view: Q3View) -> UnsafeMutableRawPointer {
+    attributeStateBuffers = attributeStateBuffers.filter { $0.value.view != nil }
+    if let buffer = attributeStateBuffers[ObjectIdentifier(view)] { return buffer.data }
+    let buffer = AttributeStateBuffer(view: view)
+    attributeStateBuffers[ObjectIdentifier(view)] = buffer
+    return buffer.data
+}
+
+/// Writes, through `data`, a pointer to the view's current value of the attribute, as QuickDraw 3D's
+/// documentation and Quesa have it, or NULL when the view has none of that type. The value stays until the
+/// view's next call. A surface shader's is the shader's handle, without a reference for the caller.
+@c @implementation
+public func Q3View_GetAttributeState(_ view: TQ3ViewObject, _ attributeType: TQ3AttributeType, _ data: UnsafeMutableRawPointer) -> TQ3Status {
+    attempt { () throws(Q3Error) in
+        let view = try SceneQuickDraw3DABI.view(view)
+        data.storeBytes(of: nil, as: UnsafeRawPointer?.self)
+        guard let type = Q3AttributeType(qd3d: attributeType), let set = view.attributeSetState() else { return }
+        defer { set.dispose() }
+        guard let value = set[type] else { return }
+        let buffer = attributeStateBuffer(for: view)
+        if case .surfaceShader(let shader) = value {
+            buffer.storeBytes(of: OpaquePointer(Unmanaged.passUnretained(shader).toOpaque()), as: OpaquePointer.self)
+        } else {
+            store(value, in: buffer)
+        }
+        data.storeBytes(of: UnsafeRawPointer(buffer), as: UnsafeRawPointer?.self)
+    }
 }
