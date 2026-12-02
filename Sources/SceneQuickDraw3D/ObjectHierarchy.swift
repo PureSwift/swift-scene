@@ -28,6 +28,10 @@ public enum Q3ObjectHierarchy {
         let make: (@Sendable () -> Q3SharedObject)?
         let codable: (any Q3MetafileCodable.Type)?
         let element: (any Q3CustomElement.Type)?
+        /// Whether it's an element type, of a Swift type or registered by name.
+        var isElement = false
+        /// Makes an element of the type from its data in a metafile; nil for one that can't be read.
+        var readElement: (@Sendable (inout Q3MetafileReader) throws(Q3Error) -> any Q3CustomElement)? = nil
     }
 
     struct Tree: Sendable {
@@ -123,9 +127,32 @@ public enum Q3ObjectHierarchy {
             tree.nextCustomType -= 1
             let parent: Q3ObjectType = E.self is any Q3CustomAttribute.Type ? .attribute : .element
             tree.insert(ClassInfo(type: type, name: E.elementName, parent: parent, isCustom: true,
-                                  make: nil, codable: nil, element: E.self))
+                                  make: nil, codable: nil, element: E.self, isElement: true,
+                                  readElement: { reader throws(Q3Error) in try E(from: &reader) }))
             return type
         }
+    }
+
+    /// Registers an element type by its name alone, for elements whose kind is known only when the program runs,
+    /// as `Q3XElementClass_Register` and `Q3XAttributeClass_Register` register them: below `Attribute` when
+    /// `isAttribute`, else below `Element`. `read` makes one from its data in a metafile; without it, a metafile's
+    /// element of the type is passed over. Returns the type given it; a name already taken is an error.
+    public static func register(elementNamed name: String, isAttribute: Bool,
+                                read: (@Sendable (inout Q3MetafileReader) throws(Q3Error) -> any Q3CustomElement)?)
+        throws(Q3Error) -> Q3ObjectType {
+        try tree.withLock { (tree: inout Tree) throws(Q3Error) -> Q3ObjectType in
+            guard !name.isEmpty, tree.typesByName[name] == nil else { throw .invalidObjectName }
+            let type = Q3ObjectType(rawValue: tree.nextCustomType)
+            tree.nextCustomType -= 1
+            tree.insert(ClassInfo(type: type, name: name, parent: isAttribute ? .attribute : .element, isCustom: true,
+                                  make: nil, codable: nil, element: nil, isElement: true, readElement: read))
+            return type
+        }
+    }
+
+    /// Whether the type is an element type an application registered.
+    public static func isCustomElement(_ type: Q3ObjectType) -> Bool {
+        tree.withLock { $0.classes[type]?.isElement ?? false }
     }
 
     static func register(_ info: ClassInfo) throws(Q3Error) {
