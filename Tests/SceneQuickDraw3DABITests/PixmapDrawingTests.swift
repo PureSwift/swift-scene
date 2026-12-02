@@ -69,6 +69,18 @@ struct PixmapDrawingTests {
         #expect(middle.r > 240 && middle.g < 16, "\(middle)")
     }
 
+    /// QuickDraw 3D's colours are written as they are, with no gamma: half grey on a quarter grey.
+    @Test func coloursAreWrittenAsGiven() throws {
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        try pixels.withUnsafeMutableBytes { bytes in
+            try draw(into: argb32(bytes), background: TQ3ColorARGB(a: 1, r: 0.25, g: 0.25, b: 0.25),
+                     colour: TQ3ColorRGB(r: 0.5, g: 0.5, b: 0.5))
+        }
+        let middle = pixel(pixels, x: width / 2, y: height / 2), corner = pixel(pixels, x: 0, y: 0)
+        #expect(abs(middle.r - 128) <= 1 && middle.g == middle.r && middle.b == middle.r, "\(middle)")
+        #expect(abs(corner.r - 64) <= 1, "\(corner)")
+    }
+
     // MARK: Helpers
 
     private func argb32(_ bytes: UnsafeMutableRawBufferPointer) -> TQ3Pixmap {
@@ -76,13 +88,15 @@ struct PixmapDrawingTests {
                   pixelSize: 32, pixelType: kQ3PixelTypeARGB32, bitOrder: kQ3EndianBig, byteOrder: kQ3EndianBig)
     }
 
-    /// Draws a red triangle across the middle, on blue, as a game draws a frame: rendering, with the matrices a
-    /// game reads in the loop, then syncing.
+    /// Draws a triangle across the middle, red on blue unless told otherwise, as a game draws a frame: rendering,
+    /// with the matrices a game reads in the loop, then syncing.
     private func draw(into pixmap: TQ3Pixmap, pane: TQ3Area? = nil,
-                      clear: TQ3DrawContextClearImageMethod = kQ3ClearMethodWithColor) throws {
+                      clear: TQ3DrawContextClearImageMethod = kQ3ClearMethodWithColor,
+                      background: TQ3ColorARGB = TQ3ColorARGB(a: 1, r: 0, g: 0, b: 1),
+                      colour: TQ3ColorRGB = TQ3ColorRGB(r: 1, g: 0, b: 0)) throws {
         var contextData = TQ3PixmapDrawContextData(
             drawContextData: TQ3DrawContextData(clearImageMethod: clear,
-                                                clearImageColor: TQ3ColorARGB(a: 1, r: 0, g: 0, b: 1),
+                                                clearImageColor: background,
                                                 pane: pane ?? TQ3Area(), paneState: TQ3Boolean(pane != nil ? 1 : 0),
                                                 mask: TQ3Bitmap(), maskState: kQ3False, doubleBufferState: kQ3True),
             pixmap: pixmap)
@@ -104,10 +118,10 @@ struct PixmapDrawingTests {
         _ = Q3Object_Dispose(context)
         _ = Q3Object_Dispose(camera)
 
-        var red = TQ3ColorRGB(r: 1, g: 0, b: 0)
+        var diffuse = colour
         let attributes = try #require(Q3AttributeSet_New())
         defer { _ = Q3Object_Dispose(attributes) }
-        #expect(Q3AttributeSet_Add(attributes, kQ3AttributeTypeDiffuseColor.rawValue, &red) == kQ3Success)
+        #expect(Q3AttributeSet_Add(attributes, kQ3AttributeTypeDiffuseColor.rawValue, &diffuse) == kQ3Success)
         func vertex(_ x: Float, _ y: Float) -> TQ3Vertex3D { TQ3Vertex3D(point: TQ3Point3D(x: x, y: y, z: 0), attributeSet: nil) }
         var data = TQ3TriangleData(vertices: (vertex(-1, -1), vertex(1, -1), vertex(0, 1)), triangleAttributeSet: attributes)
         let triangle = try #require(Q3Triangle_New(&data))
