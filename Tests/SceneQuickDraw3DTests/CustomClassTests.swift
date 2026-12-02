@@ -196,6 +196,36 @@ private let registered: Void = {
         #expect(set.elementTypes.isEmpty)
     }
 
+    /// An element type known only by its name, as a C program registers one; its elements say for themselves how
+    /// they're copied and whether a metafile holds them.
+    @Test func elementTypesAreRegisteredByName() throws {
+        struct Counter: Q3CustomElement {
+            static let elementName = ""
+            var copies = 0
+            var isWritten: Bool { false }
+            func write(to writer: inout Q3MetafileWriter) throws(Q3Error) {}
+            init(from reader: inout Q3MetafileReader) throws(Q3Error) {}
+            init() {}
+            func duplicate() -> Counter { var copy = self; copy.copies += 1; return copy }
+        }
+        let type = try Q3ObjectHierarchy.register(elementNamed: "SceneTests:Counter", isAttribute: false, read: nil)
+        #expect(Q3ObjectHierarchy.isCustomElement(type) && !Q3ObjectHierarchy.isCustomElement(.box))
+        #expect(throws: Q3Error.invalidObjectName) {
+            try Q3ObjectHierarchy.register(elementNamed: "SceneTests:Counter", isAttribute: true, read: nil)
+        }
+        let set = Q3Set()
+        #expect(throws: Q3Error.unknownElementType) { try set.add(Counter(), ofType: .box) }
+        try set.add(Counter(), ofType: type)
+        let copy = try #require(try set.duplicate() as? Q3Set)
+        #expect((copy.element(ofType: type) as? Counter)?.copies == 1)
+
+        // A metafile leaves it out.
+        let box = Q3Box(Q3BoxData())
+        box.set = set
+        let read = try Q3Metafile.read(Q3Metafile.write([box]))
+        #expect((read.first as? Q3Shape)?.set?.elementTypes.isEmpty ?? true)
+    }
+
     @Test func attributeSetsAndShapesHoldThemToo() throws {
         let attributes = Q3AttributeSet([.diffuseColor(Q3ColorRGB(1, 0, 0))])
         try attributes.add(Tag(label: "set", count: 4))
