@@ -281,7 +281,7 @@ rebuilt for Linux; then Perry, which calls it directly. Tools/quickdraw3d-abi ho
 - **Implemented.** `SceneQuickDraw3DABI`, one `@c @implementation` per function, which the compiler checks against
   its declaration in the header: the system functions (`Q3Initialize` counted, as Quesa counts it; version 1.6,
   release `0x01608000`), the Error Manager's, and all 133 math functions; objects, the class tree and whether a
-  metafile can hold an object, shared objects, shapes' sets and state operators; groups, display, ordered display, light and info groups, and every way of walking their
+  metafile can hold an object, shared objects and their edit tracking, shapes' sets and state operators; groups, display, ordered display, I/O proxy display, light and info groups, and every way of walking their
   positions; storage and memory storage; file objects, opened, read object by object and closed, the unknown
   objects and view hints they read, and C string objects; sets and
   attribute sets, with every built-in attribute, and custom elements and attributes a C program registers, in sets
@@ -292,11 +292,12 @@ rebuilt for Linux; then Perry, which calls it directly. Tools/quickdraw3d-abi ho
   every transform and every style 1.6 has;
   the color utilities; shaders' UV transforms and boundaries, illumination and texture shaders; mipmap and pixmap textures; orthographic, view
   plane and view angle cameras; ambient, directional, point and spot lights; draw contexts and pixmap draw
-  contexts; renderers by type, with the interactive renderer's settings; views, their rendering, bounding and
+  contexts, and the validation flags a renderer reads of them; renderers by type and their nicknames, with the interactive renderer's settings; extensions' shared library
+  registration; views, their rendering, bounding and
   picking loops, and the matrices and styles of their state; and window point, window rectangle and world ray
   picks, their hit lists and every detail 1.6 has, and shape and mesh parts. Each but the Error Manager's `_Get` and `_Post`
   starts by clearing what was last reported, and a function given an object of the wrong class posts
-  `kQ3ErrorInvalidObjectType` and fails. 958 functions in all; 127 are stubs.
+  `kQ3ErrorInvalidObjectType` and fails. 967 functions in all; 118 are stubs.
 - **Objects.** A handle is the engine object's address. It holds a Swift reference for each QuickDraw 3D reference
   the program holds: a function that hands out an object with a reference retains it, and `Q3Object_Dispose` gives
   up the engine's reference and the Swift one. A group position names its object's place, not its index, so it
@@ -375,7 +376,7 @@ rebuilt for Linux; then Perry, which calls it directly. Tools/quickdraw3d-abi ho
 - **Not yet.** Mac draw contexts over the program's window; draw context masks, renderer configuration, and a
   mesh's edge attribute sets in 3DMF; then a C program's custom elements in 3DMF and its custom object classes,
   path and `FSSpec` storage, file idle
-  methods and external references, and the rest of shared objects' edit tracking. Every 1.6 function Bugdom 1.3.0
+  methods and external references,. Every 1.6 function Bugdom 1.3.0
   calls is implemented; what it calls beside them (`Q3SDLDrawContext_New`, the blending and z-write transparency
   styles, `Q3Object_SetProperty`, `Q3Object_AddElement`) is Quesa's. Not planned:
   the Controller and Tracker (`QD3DController.h`), the Viewer, QuickTime's compressed pixmap textures, Windows draw
