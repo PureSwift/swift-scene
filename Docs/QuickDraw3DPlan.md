@@ -1,13 +1,14 @@
 # Plan: a Swift-first QuickDraw 3D for swift-scene
 
-Status: Phases 1 to 7 done, the renderer gaps closed, and the wireframe renderer, view hints and custom attributes added (2026-12-02); what remains is below.
+Status: Phases 1 to 7 done, the renderer gaps closed, and the wireframe renderer, view hints and custom attributes added; the C ABI begun, its system, Error Manager, math, object, group, storage and file functions done (2026-12-02); what remains is below.
 
 QuickDraw 3D's object model and rendering semantics, written in Swift, the way `SceneModel` is Model I/O's. The new
 `SceneQuickDraw3D` module keeps the API's shape: objects, shared objects with reference counts and edit indices,
 shapes, geometries, attribute sets, transforms, styles, shaders, groups, cameras, lights, draw contexts, renderers
 and views with their submit loop. It draws through SceneCore's `RenderBackend`, so a model submitted to a view
-reaches the screen through the SDL/OpenGL backend, or a recorded frame in tests. A later C ABI provider (Perry's)
-exports `Q3…` functions over these types; the Swift API is the engine, not a wrapper around one.
+reaches the screen through the SDL/OpenGL backend, or a recorded frame in tests. Its C ABI, `libQuickDraw3D`,
+exports QuickDraw 3D 1.6's `Q3…` functions over these types, for classic programs rebuilt for Linux and for Perry;
+the Swift API is the engine, not a wrapper around one.
 
 References:
 - **Apple's QuickDraw 3D documentation** (ADC reference library, July 2009: `documentation/QuickTime/QD3D` and
@@ -149,15 +150,16 @@ modes.
   the first code posted since the last clearing and the latest, handlers told both at each post (closures, which
   capture what the C API's reference carried), `error()`, `warning()` and `notice()` to report them, and
   `isFatal`, true for an internal error or no recovery, or after an error posted as fatal. What was reported is
-  cleared at the start of the next call, which the C provider marks with `bottleneck()`, as Quesa's
-  `E3System_Bottleneck` does. The state is the process's, behind a mutex.
-- **What posts.** Calls in Swift throw their errors; the C provider will post what they throw. Warnings are posted
+  cleared at the start of the next call, which the C ABI marks with `bottleneck()`, as Quesa's
+  `E3System_Bottleneck` does. A platform's own error codes, an `OSErr` on the Mac, are kept the same way beside
+  the error that carries them (`post(platformError:as:)`, `platformError()`), for `Q3MacintoshError_Get`. The state
+  is the process's, behind a mutex.
+- **What posts.** Calls in Swift throw their errors; the C ABI posts what they throw. Warnings are posted
   where Quesa posts them: a number that isn't finite read from a 3DMF file, read as 1 (by SceneFormats' reader, for
   its own 3DMF decoder too); a TriMesh edge naming a triangle the mesh hasn't, let go by `Q3TriMeshData.validated()`,
   which, as `Q3TriMesh_New` does, fails on a triangle or edge naming a point it hasn't; and, in debug builds, the
   inverse of a quaternion that isn't of unit length.
-- **Not carried.** Platform errors (`Q3MacintoshError_Get` and its kin): the module makes no operating system calls
-  of its own. Quesa's other warnings are for what this module doesn't have: plug-in registration, platform file storage,
+- **Not carried.** Quesa's other warnings are for what this module doesn't have: plug-in registration, platform file storage,
   the OpenGL renderer's shaders, unsupported subdivision (screen space subdivision is supported here).
 
 ## Phase 6: storage and file objects
@@ -238,6 +240,60 @@ renderer draws, through the same backend, but unlit, in the geometries' colours,
 edges of the triangles they're split into, as the edges fill style draws them; the points fill style still draws
 points. Quesa has no wireframe renderer, so Apple's documentation is the only reference.
 
+## The C ABI
+
+`libQuickDraw3D`: QuickDraw 3D 1.6's C API, for programs written against Apple's headers. First, classic Mac games
+rebuilt for Linux; then Perry, which calls it directly. Tools/quickdraw3d-abi holds the scripts that make and check it.
+
+- **Headers.** `Sources/CQuickDraw3D/include` under Apple's names (`QD3D.h`, `QD3DMath.h` and the rest), made from
+  Quesa's BSD headers by `generate-headers.py`, with Quesa's extensions taken out
+  (`QUESA_ALLOW_QD3D_EXTENSIONS=0`). They add the classic Mac API Quesa lacks, from Apple's documentation:
+  `Q3MacDrawContext_*`, handle, Macintosh and `FSSpec` storage, `Q3MacintoshError_Get`, `Q3XMacintoshError_Post` and
+  the renderer dialog's `TQ3DialogAnchor`. Its Mac types are Apple's when their headers come first, `MacTypes.h`'s on
+  Apple platforms, or declared; an includer that declares its own, as Perry does, defines `QD3D_HAS_MAC_TYPES`.
+  Apple's 32-bit `long`s are `TQ3Int32` and `TQ3Uns32`. `TQ3MacOSDialogEventHandler`'s signature, which the
+  documentation doesn't give, is assumed to be `TQ3Boolean (*)(const EventRecord *)`. `check-headers.sh` compiles
+  them as GNU C89, C99, C++98 and C++17 with every warning an error.
+- **Every function exported.** All 1,085 functions the headers declare, from the start. `generate-abi.py` writes
+  `symbols.txt`, the Mach-O and ELF export lists, and a stub for each function `implemented.txt` doesn't list, which
+  posts `kQ3ErrorUnimplemented` and returns zero: `kQ3Failure`, `kQ3False`, `NULL` or 0. A function listed and
+  stubbed both fails to link.
+- **Implemented.** `SceneQuickDraw3DABI`, one `@c @implementation` per function, which the compiler checks against
+  its declaration in the header: the system functions (`Q3Initialize` counted, as Quesa counts it; version 1.6,
+  release `0x01608000`), the Error Manager's, and all 133 math functions; objects, shared objects, shapes' sets and
+  state operators; groups, display, ordered display, light and info groups, and every way of walking their
+  positions; storage and memory storage; and file objects, opened, read object by object and closed. Each
+  but the Error Manager's `_Get` and `_Post` starts by clearing what was last reported, and a function given an
+  object of the wrong class posts `kQ3ErrorInvalidObjectType` and fails. 232 functions in all; 853 are stubs.
+- **Objects.** A handle is the engine object's address. It holds a Swift reference for each QuickDraw 3D reference
+  the program holds: a function that hands out an object with a reference retains it, and `Q3Object_Dispose` gives
+  up the engine's reference and the Swift one. A group position names its object's place, not its index, so it
+  stays valid as others are added and removed, as Bugdom keeps a light's position to remove it later. A memory
+  storage made over the program's buffer uses it in place without copying, and `Q3MemoryStorage_GetBuffer` gives
+  out the storage's own buffer to change in place, as Bugdom's textures do.
+- **QuickDraw 3D 1.6 over Quesa.** Where the two differ, the C ABI answers as 1.6 does. Rational points' distances,
+  ratios and affine combinations take every coordinate as it is, `w` too, where Quesa divides by `w`.
+  `Q3BoundingSphere_SetFromRationalPoints4D` fits the sphere as `SetFromPoints3D` does, where Quesa grows it point by
+  point. A singular matrix's inverse posts `kQ3WarningNonInvertibleMatrix`, not the error.
+- **Conformance.** `conformance/math-test.sh` builds Quesa's math test against the library and compares what it
+  prints with what QuickDraw 3D 1.6 printed (`QD3D_1.6.txt`), phase by phase, to six figures: 213 phases match.
+  The other 25 are listed in `math-test.known-differences`, each with why: 1.6's garbage inverses of singular
+  matrices, its in-place adjoint, the half turn it chooses between opposite vectors, and its answers for vectors
+  that aren't of unit length.
+- **Building.** SwiftPM's `QuickDraw3D` product is for development. CMake builds the shipped library
+  (`SCENE_BUILD_QUICKDRAW3D`, on by default): `libQuickDraw3D.so.1`, or `libQuickDraw3D.1.dylib` (current version
+  1.6.0, compatibility version 1.0.0), exporting the API and nothing else, Swift's symbols included, with its headers
+  installed in `include/QuickDraw3D`. `check-exports.sh` checks a built library's exports against `symbols.txt`.
+- **Not yet.** The other families, one at a time, in the order Bugdom needs them: sets and attributes, geometry,
+  transforms, styles, shaders and textures, cameras, lights, draw contexts, renderers, views and picking; then
+  path and `FSSpec` storage, file idle methods and external references, and the rest of shared objects' edit
+  tracking. Not planned:
+  the Controller and Tracker (`QD3DController.h`), the Viewer, QuickTime's compressed pixmap textures, Windows draw
+  contexts and storage, a renderer plug-in's `XDrawRegion`, and 1.5's `Q3ElementClass_Register` and
+  `Q3AttributeClass_Register`. Quesa's nullability annotations are kept, but for the objects, positions and classes
+  functions return, which are `_Nullable`: QuickDraw 3D returns `NULL` from any function that fails to make or find
+  one.
+
 ## Not in this milestone
 
-Shadows, the cartoon renderer, and the C ABI.
+Shadows, the cartoon renderer, and the rest of the C ABI.
