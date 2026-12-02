@@ -107,6 +107,15 @@ enum SdfCrateReader {
             var selections: [String: String] = [:]
             for (key, entry) in entries { selections[key] = try text(entry.value) }
             return .variantSelection(selections)
+        case "relocates" where spec == .prim || spec == .variant:
+            guard case .array(let pairs) = try reader.decode(representation) else { return .relocates([:]) }
+            var map: USDLayer.RelocatesMap = [:]
+            for pair in pairs {
+                guard case .tuple(let parts) = pair, parts.count == 2, case .path(let source) = parts[0],
+                      case .path(let target) = parts[1] else { throw USDLayerError(errorDescription: "Invalid Crate relocates") }
+                map[USDLayer.Path(unchecked: source)] = USDLayer.Path(unchecked: target)
+            }
+            return .relocates(map)
         case "subLayers":
             return .strings(try SdfTextReader.items(try decoded()).map(SdfTextReader.text))
         case "subLayerOffsets":
