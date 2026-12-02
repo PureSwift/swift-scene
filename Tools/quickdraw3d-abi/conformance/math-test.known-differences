@@ -1,0 +1,38 @@
+# Where libQuickDraw3D's answers to Quesa's math test may differ from QuickDraw 3D 1.6's, and why: places where
+# 1.6 is wrong, or its answer isn't determined. compare-output.py reads this; a line names a test, or a test/phase.
+
+# A singular matrix has no inverse. 1.6 computes garbage, posting kQ3ErrorNonInvertibleMatrix only when a pivot is
+# exactly zero; SceneQuickDraw3D posts it whenever the determinant is, and copies the matrix.
+Q3Matrix3x3_Invert/singular: 1.6 returns garbage for a singular matrix, and misses the float-singular one
+Q3Matrix4x4_Invert/singular: 1.6 returns garbage, different garbage, for a nearly singular matrix
+Q3Matrix4x4_Invert/integer: the 4x4 "integer" matrix has a zero column, so it is singular: 1.6 returns garbage
+
+# 1.6 computes the adjoint in place, reading entries it has already written.
+Q3Matrix3x3_Adjoint/Same Parameter: 1.6 is wrong when the result is the matrix
+
+# Between unit vectors pointing opposite ways, any half turn about a perpendicular axis will do: 1.6 picks one
+# axis, a little off a half turn, and SceneQuickDraw3D another. QuickDraw 3D asks for unit vectors; given others,
+# neither answer is a rotation of one onto the other.
+Q3Matrix4x4_SetRotateVectorToVector/unnormalized: neither 1.6's nor this rotates vectors that aren't of unit length
+Q3Matrix4x4_SetRotateVectorToVector/anti-parallel: a different half turn
+Q3Matrix4x4_SetRotateVectorToVector/anti-parallel x: a different half turn
+Q3Matrix4x4_SetRotateVectorToVector/anti-parallel y: a different half turn
+Q3Matrix4x4_SetRotateVectorToVector/anti-parallel z: a different half turn
+Q3Matrix4x4_SetRotateVectorToVector/approximately anti-parallel x: a different half turn
+Q3Matrix4x4_SetRotateVectorToVector/approximately anti-parallel y: a different half turn
+Q3Matrix4x4_SetRotateVectorToVector/approximately anti-parallel z: a different half turn
+Q3Quaternion_SetRotateVectorToVector/unnormalized: neither 1.6's nor this rotates vectors that aren't of unit length
+Q3Quaternion_SetRotateVectorToVector/anti-parallel: a different half turn
+Q3Quaternion_SetRotateVectorToVector/anti-parallel x: a different half turn
+Q3Quaternion_SetRotateVectorToVector/anti-parallel y: a different half turn
+Q3Quaternion_SetRotateVectorToVector/anti-parallel z: a different half turn
+# 1.6 leaves the identity, not a half turn, for vectors almost opposite, and its quaternion a little longer than 1.
+Q3Quaternion_SetRotateVectorToVector/approximately anti-parallel x: 1.6 doesn't turn vectors almost opposite
+Q3Quaternion_SetRotateVectorToVector/approximately anti-parallel y: 1.6 doesn't turn vectors almost opposite
+Q3Quaternion_SetRotateVectorToVector/approximately anti-parallel z: 1.6 doesn't turn vectors almost opposite
+Q3Quaternion_SetRotateVectorToVector/approximately parallel x: 1.6's quaternion isn't of unit length
+Q3Quaternion_SetRotateVectorToVector/approximately parallel y: 1.6's quaternion isn't of unit length
+Q3Quaternion_SetRotateVectorToVector/approximately parallel z: 1.6's quaternion isn't of unit length
+
+# A debug build warns of a quaternion that isn't of unit length, as Quesa's does; the test's is (1, 2, 3, 4).
+Q3Quaternion_Invert: a debug build warns of a quaternion not of unit length
