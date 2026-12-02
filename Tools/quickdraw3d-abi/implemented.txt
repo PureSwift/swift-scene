@@ -167,6 +167,7 @@ Q3Object_IsDrawable
 Q3Object_GetType
 Q3Object_GetLeafType
 Q3Object_IsType
+Q3Object_IsWritable
 Q3Shared_GetType
 Q3Shared_GetReference
 Q3Shared_IsReferenced
@@ -175,6 +176,12 @@ Q3Shared_Edited
 Q3Shape_GetType
 Q3Shape_GetSet
 Q3Shape_SetSet
+Q3ObjectHierarchy_GetTypeFromString
+Q3ObjectHierarchy_GetStringFromType
+Q3ObjectHierarchy_IsTypeRegistered
+Q3ObjectHierarchy_IsNameRegistered
+Q3ObjectHierarchy_GetSubClassData
+Q3ObjectHierarchy_EmptySubClassData
 
 # QD3DGroup.h, and its state operators
 Q3Push_New
@@ -435,6 +442,15 @@ Q3MipmapTexture_SetMipmap
 Q3PixmapTexture_New
 Q3PixmapTexture_GetPixmap
 Q3PixmapTexture_SetPixmap
+Q3ColorARGB_Set
+Q3ColorRGB_Set
+Q3ColorRGB_Add
+Q3ColorRGB_Subtract
+Q3ColorRGB_Scale
+Q3ColorRGB_Clamp
+Q3ColorRGB_Lerp
+Q3ColorRGB_Accumulate
+Q3ColorRGB_Luminance
 
 # QD3DGeometry.h
 Q3Geometry_GetType
