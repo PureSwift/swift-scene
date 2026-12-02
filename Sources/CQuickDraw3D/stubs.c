@@ -26,51 +26,6 @@ void Q3SetDebugMode(int inMode)
     cquickdraw3d_unimplemented("Q3SetDebugMode");
 }
 
-TQ3Status Q3ObjectHierarchy_GetTypeFromString(const char * _Nonnull objectClassString, TQ3ObjectType * _Nonnull objectClassType)
-{
-    (void) objectClassString;
-    (void) objectClassType;
-    cquickdraw3d_unimplemented("Q3ObjectHierarchy_GetTypeFromString");
-    return 0;
-}
-
-TQ3Status Q3ObjectHierarchy_GetStringFromType(TQ3ObjectType objectClassType, char * _Nonnull objectClassString)
-{
-    (void) objectClassType;
-    (void) objectClassString;
-    cquickdraw3d_unimplemented("Q3ObjectHierarchy_GetStringFromType");
-    return 0;
-}
-
-TQ3Boolean Q3ObjectHierarchy_IsTypeRegistered(TQ3ObjectType objectClassType)
-{
-    (void) objectClassType;
-    cquickdraw3d_unimplemented("Q3ObjectHierarchy_IsTypeRegistered");
-    return 0;
-}
-
-TQ3Boolean Q3ObjectHierarchy_IsNameRegistered(const char * _Nonnull objectClassName)
-{
-    (void) objectClassName;
-    cquickdraw3d_unimplemented("Q3ObjectHierarchy_IsNameRegistered");
-    return 0;
-}
-
-TQ3Status Q3ObjectHierarchy_GetSubClassData(TQ3ObjectType objectClassType, TQ3SubClassData * _Nonnull subClassData)
-{
-    (void) objectClassType;
-    (void) subClassData;
-    cquickdraw3d_unimplemented("Q3ObjectHierarchy_GetSubClassData");
-    return 0;
-}
-
-TQ3Status Q3ObjectHierarchy_EmptySubClassData(TQ3SubClassData * _Nonnull subClassData)
-{
-    (void) subClassData;
-    cquickdraw3d_unimplemented("Q3ObjectHierarchy_EmptySubClassData");
-    return 0;
-}
-
 void Q3Object_GetWeakReference(TQ3Object  _Nonnull * _Nonnull theRefAddress)
 {
     (void) theRefAddress;
@@ -81,14 +36,6 @@ void Q3Object_ReleaseWeakReference(TQ3Object  _Nullable * _Nonnull theRefAddress
 {
     (void) theRefAddress;
     cquickdraw3d_unimplemented("Q3Object_ReleaseWeakReference");
-}
-
-TQ3Boolean Q3Object_IsWritable(TQ3Object _Nonnull object, TQ3FileObject _Nonnull theFile)
-{
-    (void) object;
-    (void) theFile;
-    cquickdraw3d_unimplemented("Q3Object_IsWritable");
-    return 0;
 }
 
 void Q3Shared_SetEditIndex(TQ3SharedObject _Nonnull inObject, TQ3Uns32 inEditIndex)
@@ -1041,88 +988,6 @@ TQ3Status Q3Pick_SetFaceTolerance(TQ3PickObject _Nonnull pick, float faceToleran
     (void) pick;
     (void) faceTolerance;
     cquickdraw3d_unimplemented("Q3Pick_SetFaceTolerance");
-    return 0;
-}
-
-TQ3ColorARGB * _Nonnull Q3ColorARGB_Set(TQ3ColorARGB * _Nonnull color, float a, float r, float g, float b)
-{
-    (void) color;
-    (void) a;
-    (void) r;
-    (void) g;
-    (void) b;
-    cquickdraw3d_unimplemented("Q3ColorARGB_Set");
-    return 0;
-}
-
-TQ3ColorRGB * _Nonnull Q3ColorRGB_Set(TQ3ColorRGB * _Nonnull color, float r, float g, float b)
-{
-    (void) color;
-    (void) r;
-    (void) g;
-    (void) b;
-    cquickdraw3d_unimplemented("Q3ColorRGB_Set");
-    return 0;
-}
-
-TQ3ColorRGB * _Nonnull Q3ColorRGB_Add(const TQ3ColorRGB * _Nonnull c1, const TQ3ColorRGB * _Nonnull c2, TQ3ColorRGB * _Nonnull result)
-{
-    (void) c1;
-    (void) c2;
-    (void) result;
-    cquickdraw3d_unimplemented("Q3ColorRGB_Add");
-    return 0;
-}
-
-TQ3ColorRGB * _Nonnull Q3ColorRGB_Subtract(const TQ3ColorRGB * _Nonnull c1, const TQ3ColorRGB * _Nonnull c2, TQ3ColorRGB * _Nonnull result)
-{
-    (void) c1;
-    (void) c2;
-    (void) result;
-    cquickdraw3d_unimplemented("Q3ColorRGB_Subtract");
-    return 0;
-}
-
-TQ3ColorRGB * _Nonnull Q3ColorRGB_Scale(const TQ3ColorRGB * _Nonnull color, float scale, TQ3ColorRGB * _Nonnull result)
-{
-    (void) color;
-    (void) scale;
-    (void) result;
-    cquickdraw3d_unimplemented("Q3ColorRGB_Scale");
-    return 0;
-}
-
-TQ3ColorRGB * _Nonnull Q3ColorRGB_Clamp(const TQ3ColorRGB * _Nonnull color, TQ3ColorRGB * _Nonnull result)
-{
-    (void) color;
-    (void) result;
-    cquickdraw3d_unimplemented("Q3ColorRGB_Clamp");
-    return 0;
-}
-
-TQ3ColorRGB * _Nonnull Q3ColorRGB_Lerp(const TQ3ColorRGB * _Nonnull first, const TQ3ColorRGB * _Nonnull last, float alpha, TQ3ColorRGB * _Nonnull result)
-{
-    (void) first;
-    (void) last;
-    (void) alpha;
-    (void) result;
-    cquickdraw3d_unimplemented("Q3ColorRGB_Lerp");
-    return 0;
-}
-
-TQ3ColorRGB * _Nonnull Q3ColorRGB_Accumulate(const TQ3ColorRGB * _Nonnull src, TQ3ColorRGB * _Nonnull result)
-{
-    (void) src;
-    (void) result;
-    cquickdraw3d_unimplemented("Q3ColorRGB_Accumulate");
-    return 0;
-}
-
-float * _Nonnull Q3ColorRGB_Luminance(const TQ3ColorRGB * _Nonnull color, float * _Nonnull luminance)
-{
-    (void) color;
-    (void) luminance;
-    cquickdraw3d_unimplemented("Q3ColorRGB_Luminance");
     return 0;
 }
 
