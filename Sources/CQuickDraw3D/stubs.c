@@ -2565,15 +2565,6 @@ void Q3TriMesh_SetNakedGeometry(TQ3GeometryObject _Nonnull inTriMesh, TQ3Geometr
     cquickdraw3d_unimplemented("Q3TriMesh_SetNakedGeometry");
 }
 
-TQ3Status Q3DisplayGroup_CalcAndUseBoundingBox(TQ3GroupObject _Nonnull group, TQ3ComputeBounds computeBounds, TQ3ViewObject _Nonnull view)
-{
-    (void) group;
-    (void) computeBounds;
-    (void) view;
-    cquickdraw3d_unimplemented("Q3DisplayGroup_CalcAndUseBoundingBox");
-    return 0;
-}
-
 TQ3GroupObject  _Nullable Q3IOProxyDisplayGroup_New(void)
 {
     cquickdraw3d_unimplemented("Q3IOProxyDisplayGroup_New");
@@ -2588,70 +2579,11 @@ void * _Nullable Q3XGroup_GetPositionPrivate(TQ3GroupObject _Nonnull group, TQ3G
     return 0;
 }
 
-TQ3Status Q3View_Cancel(TQ3ViewObject _Nonnull view)
-{
-    (void) view;
-    cquickdraw3d_unimplemented("Q3View_Cancel");
-    return 0;
-}
-
-TQ3Status Q3View_SetIdleMethod(TQ3ViewObject _Nonnull view, TQ3ViewIdleMethod _Nullable idleMethod, const void * _Nonnull idleData)
-{
-    (void) view;
-    (void) idleMethod;
-    (void) idleData;
-    cquickdraw3d_unimplemented("Q3View_SetIdleMethod");
-    return 0;
-}
-
-TQ3Status Q3View_SetIdleProgressMethod(TQ3ViewObject _Nonnull view, TQ3ViewIdleProgressMethod _Nullable idleMethod, const void * _Nonnull idleData)
-{
-    (void) view;
-    (void) idleMethod;
-    (void) idleData;
-    cquickdraw3d_unimplemented("Q3View_SetIdleProgressMethod");
-    return 0;
-}
-
-TQ3Status Q3View_SetEndFrameMethod(TQ3ViewObject _Nonnull view, TQ3ViewEndFrameMethod _Nullable endFrame, void * _Nonnull endFrameData)
-{
-    (void) view;
-    (void) endFrame;
-    (void) endFrameData;
-    cquickdraw3d_unimplemented("Q3View_SetEndFrameMethod");
-    return 0;
-}
-
-TQ3Status Q3View_AllowAllGroupCulling(TQ3ViewObject _Nonnull view, TQ3Boolean allowCulling)
-{
-    (void) view;
-    (void) allowCulling;
-    cquickdraw3d_unimplemented("Q3View_AllowAllGroupCulling");
-    return 0;
-}
-
 TQ3Status Q3View_GetIlluminationShaderState(TQ3ViewObject _Nonnull theView, TQ3ObjectType * _Nonnull outType)
 {
     (void) theView;
     (void) outType;
     cquickdraw3d_unimplemented("Q3View_GetIlluminationShaderState");
-    return 0;
-}
-
-TQ3Status Q3View_GetAttributeSetState(TQ3ViewObject _Nonnull view, TQ3AttributeSet  _Nullable * _Nonnull attributeSet)
-{
-    (void) view;
-    (void) attributeSet;
-    cquickdraw3d_unimplemented("Q3View_GetAttributeSetState");
-    return 0;
-}
-
-TQ3Status Q3View_GetAttributeState(TQ3ViewObject _Nonnull view, TQ3AttributeType attributeType, void * _Nonnull data)
-{
-    (void) view;
-    (void) attributeType;
-    (void) data;
-    cquickdraw3d_unimplemented("Q3View_GetAttributeState");
     return 0;
 }
 
@@ -2671,22 +2603,6 @@ TQ3Status Q3InteractiveRenderer_GetRAVEDrawContexts(TQ3RendererObject _Nonnull r
     (void) numRAVEContexts;
     (void) raveDestroyCallback;
     cquickdraw3d_unimplemented("Q3InteractiveRenderer_GetRAVEDrawContexts");
-    return 0;
-}
-
-TQ3Status Q3XView_IdleProgress(TQ3ViewObject _Nonnull view, TQ3Uns32 current, TQ3Uns32 completed)
-{
-    (void) view;
-    (void) current;
-    (void) completed;
-    cquickdraw3d_unimplemented("Q3XView_IdleProgress");
-    return 0;
-}
-
-TQ3Status Q3XView_EndFrame(TQ3ViewObject _Nonnull view)
-{
-    (void) view;
-    cquickdraw3d_unimplemented("Q3XView_EndFrame");
     return 0;
 }
 
@@ -2723,21 +2639,6 @@ TQ3Status Q3XView_SubmitSubObjectData(TQ3ViewObject _Nonnull view, TQ3XObjectCla
     (void) data;
     (void) deleteData;
     cquickdraw3d_unimplemented("Q3XView_SubmitSubObjectData");
-    return 0;
-}
-
-TQ3Status Q3View_StartWriting(TQ3ViewObject _Nonnull view, TQ3FileObject _Nonnull theFile)
-{
-    (void) view;
-    (void) theFile;
-    cquickdraw3d_unimplemented("Q3View_StartWriting");
-    return 0;
-}
-
-TQ3ViewStatus Q3View_EndWriting(TQ3ViewObject _Nonnull view)
-{
-    (void) view;
-    cquickdraw3d_unimplemented("Q3View_EndWriting");
     return 0;
 }
 
