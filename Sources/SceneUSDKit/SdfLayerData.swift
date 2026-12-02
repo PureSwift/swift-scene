@@ -125,7 +125,7 @@ final class SdfLayerData: @unchecked Sendable {
     /// A new anonymous layer, `anon:0x…:<display name>`.
     static func anonymous(displayName: String) -> SdfLayerData {
         let number = anonymousCount.add(1, ordering: .relaxed).newValue
-        let layer = SdfLayerData(identifier: "anon:0x" + String(0x6000_0000_0000 + number * 0x40, radix: 16) + ":" + displayName,
+        let layer = SdfLayerData(identifier: "anon:0x" + String(0x6000_0000_0000 + UInt64(number) * 0x40, radix: 16) + ":" + displayName,
                                  displayName: displayName, isAnonymous: true, filePath: nil)
         register(layer)
         return layer
