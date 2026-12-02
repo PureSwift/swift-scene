@@ -34,7 +34,8 @@ public final class SDLOffscreenRenderBackend: SnapshotRenderBackend {
 
     deinit {
         // The framebuffer's objects go while the context is current, before the host frees its own.
-        if let framebuffer {
+        // Not once SDL's video has stopped: GL and the framebuffer went with it.
+        if let framebuffer, SDLRenderBackend.isVideoRunning {
             try? host.makeCurrent()
             framebuffer.releaseResources()
         }
