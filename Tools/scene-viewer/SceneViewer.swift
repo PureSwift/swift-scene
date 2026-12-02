@@ -1,3 +1,4 @@
+import ArgumentParser
 import Foundation
 import SceneCore
 import SceneFormats
@@ -24,7 +25,7 @@ import SDL3Swift
 //   --es               OpenGL ES 3.0 instead of OpenGL 3.3 Core
 //   --frames <n>       quit after n frames
 //   --snapshot <path>  draw one frame, save it as a bitmap, and quit
-//   --view <yaw> <pitch>  the camera's angles round and above the target, in degrees
+//   --view <yaw>,<pitch>  the camera's angles round and above the target, in degrees
 
 struct Options {
     var profile = SDLRenderBackend.Profile.core
@@ -36,25 +37,78 @@ struct Options {
     var normals = false
     var wireframe = false
     var geometryOnly = false
+}
 
-    init(_ arguments: [String]) {
-        var arguments = arguments.makeIterator()
-        while let argument = arguments.next() {
-            switch argument {
-            case "--geometry-only": geometryOnly = true
-            case "--inspector": inspector = true
-            case "--normals": normals = true
-            case "--wireframe": wireframe = true
-            case "--es": profile = .es
-            case "--frames": frameLimit = arguments.next().flatMap { Int($0) }
-            case "--snapshot": snapshotPath = arguments.next()
-            case "--view":
-                if let yaw = arguments.next().flatMap(Float.init), let pitch = arguments.next().flatMap(Float.init) {
-                    view = (yaw, pitch)
-                }
-            case let path where !path.hasPrefix("--"): file = path
-            default: print("scene-viewer: ignoring \(argument)")
-            }
+/// The command line, read into the viewer's options.
+@main
+struct SceneViewer: ParsableCommand {
+    static let configuration = CommandConfiguration(
+        commandName: "scene-viewer",
+        abstract: "Show a scene in a window for visual checks.",
+        discussion: """
+        Supports .3dmf, .obj, .gltf, .glb, .dae, .scn and static USDA/USDZ, with dependency hot reload.
+        Drag to orbit, wheel to zoom; F2 wireframe, N normals, H hierarchy, Tab fly, WASD/QE fly movement;
+        space pauses, R resets the camera, Esc quits.
+        """
+    )
+
+    /// A camera's angles, given as `<yaw>,<pitch>`, so that a negative angle
+    /// is not taken for an option.
+    struct ViewAngles: ExpressibleByArgument {
+        var yaw: Float
+        var pitch: Float
+
+        init?(argument: String) {
+            let parts = argument.split(separator: ",")
+            guard parts.count == 2, let yaw = Float(parts[0]), let pitch = Float(parts[1]) else { return nil }
+            self.yaw = yaw
+            self.pitch = pitch
+        }
+    }
+
+    @Flag(help: "Discard USD material bindings and shading prims.")
+    var geometryOnly = false
+
+    @Flag(help: "Show the inspector overlay.")
+    var inspector = false
+
+    @Flag(help: "Show normals.")
+    var normals = false
+
+    @Flag(help: "Draw in wireframe.")
+    var wireframe = false
+
+    @Flag(name: .customLong("es"), help: "Use OpenGL ES 3.0 instead of OpenGL 3.3 Core.")
+    var openGLES = false
+
+    @Option(help: "Quit after this many frames.")
+    var frames: Int?
+
+    @Option(help: ArgumentHelp("Draw one frame, save it as a bitmap, and quit.", valueName: "path"))
+    var snapshot: String?
+
+    @Option(parsing: .unconditional, help: ArgumentHelp("The camera's angles round and above the target, in degrees.", valueName: "yaw,pitch"))
+    var view: ViewAngles?
+
+    @Argument(help: "The scene to show; a demo scene without one.")
+    var file: String?
+
+    func run() throws {
+        var options = Options()
+        options.geometryOnly = geometryOnly
+        options.inspector = inspector
+        options.normals = normals
+        options.wireframe = wireframe
+        if openGLES { options.profile = .es }
+        options.frameLimit = frames
+        options.snapshotPath = snapshot
+        options.view = view.map { ($0.yaw, $0.pitch) }
+        options.file = file
+        do {
+            try runViewer(options)
+        } catch {
+            print("scene-viewer: \(error)")
+            Foundation.exit(1)
         }
     }
 }
@@ -125,8 +179,7 @@ func framing(_ scene: Scene) -> OrbitCamera {
     return OrbitCamera(target: sphere.center, yaw: 0, pitch: 0.2, distance: max(sphere.radius, 0.01) * 2.8)
 }
 
-func run() throws {
-    let options = Options(Array(CommandLine.arguments.dropFirst()))
+func runViewer(_ options: Options) throws {
     try SDL.initialize(subSystems: [.video, .events])
     defer { SDL.quit() }
 
@@ -299,13 +352,6 @@ extension Keycode {
     init(character: Unicode.Scalar) {
         self.init(rawValue: character.value)
     }
-}
-
-do {
-    try run()
-} catch {
-    print("scene-viewer: \(error)")
-    exit(1)
 }
 
 #if canImport(Darwin)
