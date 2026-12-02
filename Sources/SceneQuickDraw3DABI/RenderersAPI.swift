@@ -149,6 +149,20 @@ public func Q3InteractiveRenderer_CountRAVEDrawContexts(_ renderer: TQ3RendererO
     }
 }
 
+/// A renderer draws without RAVE, so it has no RAVE draw contexts: the lists are left as they are, and the destroy
+/// callback, which runs as a renderer's contexts go, is never called.
+@c @implementation
+public func Q3InteractiveRenderer_GetRAVEDrawContexts(_ renderer: TQ3RendererObject,
+                                                     _ raveDrawContextList: UnsafeMutablePointer<OpaquePointer>,
+                                                     _ raveDrawingEnginesList: UnsafeMutablePointer<OpaquePointer>,
+                                                     _ numRAVEContexts: UnsafeMutablePointer<TQ3Uns32>,
+                                                     _ raveDestroyCallback: TQ3RaveDestroyCallback) -> TQ3Status {
+    attempt { () throws(Q3Error) in
+        _ = try SceneQuickDraw3DABI.renderer(renderer)
+        numRAVEContexts.pointee = 0
+    }
+}
+
 // MARK: - Renderer classes
 
 /// The name a renderer class shows people, written into the caller's `TQ3ObjectClassNameString`.
