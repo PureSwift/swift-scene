@@ -751,5 +751,97 @@
     "path": "/World/a"
    }
   ]
+ },
+ {
+  "name": "layerEdits",
+  "ops": [
+   {
+    "op": "layerDefinePrim",
+    "path": "/Direct",
+    "type": "Xform"
+   },
+   {
+    "op": "layerDefinePrim",
+    "path": "/Direct/Child",
+    "type": "Mesh"
+   },
+   {
+    "op": "layerSetField",
+    "path": "/Direct",
+    "key": "kind",
+    "type": "token",
+    "value": "\"component\""
+   },
+   {
+    "op": "layerSetField",
+    "path": "/Direct",
+    "key": "documentation",
+    "type": "string",
+    "value": "\"Docs.\""
+   },
+   {
+    "op": "layerCreateAttribute",
+    "path": "/Direct.size",
+    "type": "double"
+   },
+   {
+    "op": "layerSetField",
+    "path": "/Direct.size",
+    "key": "default",
+    "type": "double",
+    "value": "2"
+   },
+   {
+    "op": "layerSetTimeSample",
+    "path": "/Direct.size",
+    "time": 1,
+    "type": "double",
+    "value": "3"
+   },
+   {
+    "op": "layerClearField",
+    "path": "/Direct",
+    "key": "documentation"
+   },
+   {
+    "op": "layerSetField",
+    "path": "/",
+    "key": "defaultPrim",
+    "type": "token",
+    "value": "\"Direct\""
+   },
+   {
+    "op": "layerDefinePrim",
+    "path": "/World",
+    "specifier": "over"
+   },
+   {
+    "op": "layerSetField",
+    "path": "/World",
+    "key": "hidden",
+    "type": "bool",
+    "value": "true"
+   },
+   {
+    "op": "layerRemovePrim",
+    "path": "/Direct/Child"
+   },
+   {
+    "op": "definePrim",
+    "path": "/Staged",
+    "type": "Scope"
+   },
+   {
+    "op": "layerSetField",
+    "path": "/Staged",
+    "key": "active",
+    "type": "bool",
+    "value": "false"
+   },
+   {
+    "op": "layerRemovePrim",
+    "path": "/Direct"
+   }
+  ]
  }
 ]
