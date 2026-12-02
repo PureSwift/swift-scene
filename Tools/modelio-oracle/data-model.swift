@@ -1458,6 +1458,19 @@ try write("voxels", "MDLVoxelArray") { r in
     added.setVoxelAtIndex([10, 10, 10, 2])
     added.setVoxelAtIndex([1, 1, 1, 0])
     record(added, as: "setVoxel", in: r)
+    // Setting a voxel where one is keeps the shell it has.
+    let first: [SIMD4<Int32>] = [[0, 0, 0, 2]]
+    let unit = MDLAxisAlignedBoundingBox(maxBounds: [1, 1, 1], minBounds: [0, 0, 0])
+    let kept = MDLVoxelArray(data: first.withUnsafeBytes { Data($0) }, boundingBox: unit, voxelExtent: 1)
+    for index: SIMD4<Int32> in [[0, 0, 0, 0], [0, 0, 0, -1], [4, 0, 0, 3], [4, 0, 0, 1]] { kept.setVoxelAtIndex(index) }
+    record(kept, as: "setVoxel.kept", in: r)
+    // Arrays with no voxels: never given any, from index data or an asset of no meshes, and emptied.
+    record(MDLVoxelArray(data: Data(), boundingBox: MDLAxisAlignedBoundingBox(maxBounds: [5, 6, 7], minBounds: [2, 3, 4]), voxelExtent: 0.5),
+           as: "empty.data", in: r)
+    record(MDLVoxelArray(asset: MDLAsset(), divisions: 4, patchRadius: 0), as: "empty.asset", in: r)
+    let emptied = fresh()
+    emptied.difference(with: fresh())
+    record(emptied, as: "empty.emptied", in: r)
     let forMesh = fresh()
     let moved = MDLMesh(boxWithExtent: [1, 1, 1], segments: [1, 1, 1], inwardNormals: false, geometryType: .triangles, allocator: nil)
     var matrix = matrix_identity_float4x4
