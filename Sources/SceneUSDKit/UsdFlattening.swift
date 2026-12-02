@@ -99,7 +99,7 @@ private struct UsdFlattener {
         }
         let metadata = UsdMetadata.all(entry.index.nodes).filter { !["specifier", "typeName"].contains($0.key) }
         for name in metadata.keys.sorted() { layer.setField(spec, name, anchored(metadata[name]!, entry.index.nodes, name)) }
-        for name in entry.propertyNames { writeProperty(name, of: entry, at: spec, mapping: mapping) }
+        for name in entry.authoredPropertyNames { writeProperty(name, of: entry, at: spec, mapping: mapping) }
         if entry.flags.isInstance {
             let prototype = prototypeName(for: entry)
             let reference = USDPrim.Reference(primPath: USDLayer.Path(unchecked: "/" + prototype))

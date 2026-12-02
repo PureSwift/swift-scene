@@ -141,15 +141,20 @@ public struct USDPrim: Sendable, CustomStringConvertible {
 
     // MARK: Properties
 
-    /// The attributes its specs author; schema-defined attributes nothing authors aren't included yet.
-    public var attributes: [Attribute] { authoredAttributes }
+    /// Its attributes, authored or defined by its schemas, in dictionary order.
+    public var attributes: [Attribute] { properties.filter { $0.isAttribute }.map { Attribute(stage: stage, path: $0.path) } }
+    /// The attributes its specs author, in dictionary order.
     public var authoredAttributes: [Attribute] {
         authoredProperties.filter { $0.isAttribute }.map { Attribute(stage: stage, path: $0.path) }
     }
-    public var properties: [Property] { authoredProperties }
+    /// Its properties, authored or defined by its schemas, in dictionary order.
+    public var properties: [Property] { propertyNames.map { property(named: $0) } }
     /// The properties its specs author, in dictionary order.
-    public var authoredProperties: [Property] { propertyNames.map { property(named: $0) } }
+    public var authoredProperties: [Property] { authoredPropertyNames.map { property(named: $0) } }
+    /// The names of its properties, authored or defined by its type and applied API schemas, in dictionary order.
     public var propertyNames: [USDToken] { entry.map { $0.propertyNames.map { USDToken($0) } } ?? [] }
+    /// The names of the properties its specs author, in dictionary order.
+    public var authoredPropertyNames: [USDToken] { entry.map { $0.authoredPropertyNames.map { USDToken($0) } } ?? [] }
     public func hasAttribute(named name: USDToken) -> Bool { attribute(named: name).isValid }
 
     public func attribute(named name: USDToken) -> Attribute { Attribute(stage: stage, path: path.appending(property: name)) }
@@ -286,8 +291,9 @@ public struct USDPrim: Sendable, CustomStringConvertible {
 
     // MARK: Schemas
 
-    /// The API schemas applied to it, composed across its specs (`Name` or `Name:instance`).
-    public var appliedSchemas: [USDToken] { entry.map { UsdComposer.composedList($0.index.nodes, "apiSchemas", USDToken.self) } ?? [] }
+    /// The API schemas applied to it (`Name` or `Name:instance`), authored or built into its type or another applied
+    /// schema, each once; names of schemas that don't exist, or can't be applied as written, are left out.
+    public var appliedSchemas: [USDToken] { entry.map { $0.definition.appliedSchemas.map { USDToken($0) } } ?? [] }
 
     /// Whether the schema is applied, for a multiple-apply schema in any instance.
     public func hasAPISchema(_ name: USDToken) -> Bool {
@@ -298,16 +304,29 @@ public struct USDPrim: Sendable, CustomStringConvertible {
         appliedSchemas.contains(USDToken(name.string + ":" + instanceName.string))
     }
 
-    /// Whether the prim's type is the schema. Schema inheritance isn't known yet: only the type itself matches.
-    public func isSchema(_ name: USDToken) -> Bool { isValid && typeName == name }
+    /// Whether the prim's type is the typed schema or derives from it.
+    public func isSchema(_ name: USDToken) -> Bool { isValid && UsdSchemaRegistry.isA(typeName.string, name.string) }
 
     /// Applies an API schema: its name at the back of the edit target's prepended `apiSchemas`, unless that list
     /// has it already.
-    public func applyAPISchema(_ name: USDToken) throws { try apply(name) }
-    public func applyAPISchema(_ name: USDToken, instanceName: USDToken) throws { try apply(USDToken(name.string + ":" + instanceName.string)) }
+    /// Throws unless the schema is a single-apply API schema.
+    public func applyAPISchema(_ name: USDToken) throws { try apply(Self.applicable(name, instanceName: nil)) }
+    /// Throws unless the schema is a multiple-apply API schema and the instance name isn't empty.
+    public func applyAPISchema(_ name: USDToken, instanceName: USDToken) throws { try apply(Self.applicable(name, instanceName: instanceName)) }
 
     private func apply(_ schema: USDToken) throws {
         try stage.data.changing { try _apply(schema) }
+    }
+
+    /// The name an API schema is applied under (`Name`, or `Name:instance`), if it can be applied that way, as
+    /// `UsdPrim::ApplyAPI` checks.
+    private static func applicable(_ name: USDToken, instanceName: USDToken?) throws -> USDToken {
+        let applied = instanceName.map { name.string + ":" + $0.string } ?? name.string
+        guard let schema = UsdSchemaRegistry.applied(applied), schema.info.identifier == name.string else {
+            let kind = instanceName == nil ? "single-apply" : "multiple-apply"
+            throw USDLayerError(errorDescription: "'\(name.string)' isn't a \(kind) API schema" + (instanceName?.string.isEmpty == true ? " instance" : "") + ".")
+        }
+        return USDToken(applied)
     }
 
     private func _apply(_ schema: USDToken) throws {
@@ -323,9 +342,9 @@ public struct USDPrim: Sendable, CustomStringConvertible {
     }
 
     /// Removes an API schema: deleted in the edit target's `apiSchemas`.
-    public func removeAPISchema(_ name: USDToken) throws { try remove(name, "apiSchemas") }
+    public func removeAPISchema(_ name: USDToken) throws { try remove(Self.applicable(name, instanceName: nil), "apiSchemas") }
     public func removeAPISchema(_ name: USDToken, instanceName: USDToken) throws {
-        try remove(USDToken(name.string + ":" + instanceName.string), "apiSchemas")
+        try remove(Self.applicable(name, instanceName: instanceName), "apiSchemas")
     }
 
     // MARK: Composition
@@ -394,20 +413,40 @@ public struct USDPrim: Sendable, CustomStringConvertible {
         /// Whether a property's value can change over time.
         public enum Variability: Sendable, Hashable { case varying, uniform }
 
-        /// The property's specs, strongest first; none when it or its prim doesn't exist.
+        /// The property's specs, strongest first, then its schema's definition; none when it or its prim doesn't
+        /// exist.
         internal var nodes: [UsdNode] {
+            guard path.kind == .property, let entry = prim.entry else { return [] }
+            return entry.resolvedPropertyNodes(name.string)
+        }
+
+        /// The property's specs, strongest first.
+        internal var authoredNodes: [UsdNode] {
             guard path.kind == .property, let entry = prim.entry else { return [] }
             return entry.propertyNodes(name.string)
         }
+
+        /// Its schema's definition of it; nil for a property no schema of its prim defines.
+        internal var definitionNode: UsdNode? { prim.entry?.definition.node(name.string) }
+
+        /// Whether it's authored or defined by its prim's schemas.
+        public var isDefined: Bool { isValid }
+
+        /// Whether a spec authors it.
+        public var isAuthored: Bool { !authoredNodes.isEmpty }
 
         internal var isAttribute: Bool { nodes.first?.spec?.type == .attribute }
         internal var isRelationship: Bool { nodes.first?.spec?.type == .relationship }
 
         /// The metadata its specs author, composed.
-        internal var authoredMetadata: [String: USDValue] { UsdMetadata.all(nodes) }
+        internal var authoredMetadata: [String: USDValue] { UsdMetadata.all(authoredNodes) }
 
-        /// Whether the strongest opinion declares it custom rather than part of a schema.
-        public var isCustom: Bool { nodes.lazy.compactMap { $0.field("custom")?.value(as: Bool.self) }.first ?? false }
+        /// Whether the strongest opinion declares it custom rather than part of a schema; never for a property its
+        /// prim's schemas define.
+        public var isCustom: Bool {
+            guard definitionNode == nil else { return false }
+            return nodes.lazy.compactMap { $0.field("custom")?.value(as: Bool.self) }.first ?? false
+        }
     }
 
     /// A property that stores a typed, possibly animated value.
@@ -442,14 +481,19 @@ public struct USDPrim: Sendable, CustomStringConvertible {
             UsdValueResolution.sampleTimes(nodes, clips: stage.data.clipSamples(path)).map { USDStage.TimeCode($0) }
         }
 
+        /// Its type: its schema's, for an attribute a schema defines, else the strongest opinion's.
         public var typeName: ValueType {
-            guard let name = nodes.lazy.compactMap({ $0.field("typeName")?.value(as: USDToken.self) }).first else { return .invalid }
+            guard let name = typeNodes.lazy.compactMap({ $0.field("typeName")?.value(as: USDToken.self) }).first else { return .invalid }
             return ValueType.type(named: name)
         }
 
+        /// Its variability: its schema's, for an attribute a schema defines, else the strongest opinion's.
         public var variability: Property.Variability {
-            nodes.lazy.compactMap { $0.field("variability")?.value(as: Property.Variability.self) }.first ?? .varying
+            typeNodes.lazy.compactMap { $0.field("variability")?.value(as: Property.Variability.self) }.first ?? .varying
         }
+
+        /// The opinions its type and variability come from.
+        private var typeNodes: [UsdNode] { property.definitionNode.map { [$0] } ?? nodes }
 
         /// The value at a time, as the stage resolves it, or nil when nothing is authored (or it's blocked).
         internal func resolvedValue(at time: USDStage.TimeCode) -> USDValue? {

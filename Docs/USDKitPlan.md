@@ -1,6 +1,7 @@
 # Plan: USDKit on SceneUSD
 
-Status: all five phases done: values, layers, reading stages, authoring stages and export (2026-12-01).
+Status: all five phases done: values, layers, reading stages, authoring stages and export, and the schema registry
+(2026-12-01).
 
 ## Goal
 
@@ -91,9 +92,9 @@ traverse `descendants`, `definePrim`, `references.add`, `addTransformOperation` 
    (samples retimed by layer offsets, held or interpolated as USD does, blocks, and value clips), relationship
    targets and attribute connections mapped through arcs, and composed metadata (dictionaries merged, list
    operations applied): 13 stages compose as OpenUSD 26.11 composes them, with payloads loaded and not
-   (`generate-stage-reference.py`). Left for later: schema-defined properties and their fallbacks (nothing authors
-   them, so `attributes` lists authored ones), instance prototypes, Apple's `USDStage.Object` and the generic
-   `MetadataCollection`, and the metadata setters, which are authoring.
+   (`generate-stage-reference.py`). Schema-defined properties came with the schema registry (below). Left for later:
+   instance prototypes, Apple's `USDStage.Object` and the generic `MetadataCollection`, and the metadata setters,
+   which are authoring.
 4. **Authoring stages (done).** Stages compose again after edits to their layers (each layer counts its
    edits); the edit target (the root layer, or a variant in a layer through `VariantSet.withEditTarget`);
    `definePrim` (typeless `def`s for ancestors the stage doesn't define, stopping at a prim that doesn't come out
@@ -111,8 +112,7 @@ traverse `descendants`, `definePrim`, `references.add`, `addTransformOperation` 
    composition reads a resynced one) and the paths whose information only changed (values, other metadata, targets,
    stage metadata), matching OpenUSD's notices for every scenario's calls taken together. A stage composes again
    only after edits to its own layers (each layer counts its edits). Left for later: notices for edits made
-   directly through `USDLayer` rather than the stage, and the schema registry (which schemas exist, their
-   inheritance for `isSchema`, and which an `applyAPISchema` refuses).
+   directly through `USDLayer` rather than the stage.
 5. **Export (done).** `save` writes every edited, non-anonymous layer the stage uses outside the session layer's
    stack (each layer knows whether it has unsaved edits), `saveSessionLayers` those in it, and `reload` reads them
    all again. `exportFlattened` (and the `FilePath` overload) writes the stage as `UsdStage::Export` does: one layer
@@ -131,6 +131,23 @@ traverse `descendants`, `definePrim`, `references.add`, `addTransformOperation` 
    offsets of sublayers it renames, which the package keeps. Reading USDA now makes relative inherits,
    specializes, targets and connections absolute, as OpenUSD's parser does. Left for later: texture and mesh
    compression (the options are accepted and ignored) and the session layer in packages (OpenUSD leaves it out).
+
+**Schema registry (done, after Phase 5).** OpenUSD 26.11's 135 schemas, with their kinds and ancestors, and the prim
+definitions of its 114 concrete typed and applied API schemas, are generated into `UsdSchemaDefinitions.swift`
+(`Tools/generate-usd-schemas.py`, from `UsdPrimDefinition::FlattenTo`, without documentation) and read once, when
+first needed. A prim's definition composes from its type's and each applied API schema's in order (a multiple-apply
+schema's properties named for its instance), the first definition of a property winning; it is the weakest opinion of
+each property it defines. So `propertyNames`, `properties` and `attributes` include schema-defined properties (and
+`authoredPropertyNames`, `authoredProperties` and `authoredAttributes` don't), which are valid and resolve to their
+fallback values unless authored or blocked, take their type and variability from the schema, and are never custom;
+`appliedSchemas` and `hasAPISchema` include the API schemas types and schemas build in, leaving out names OpenUSD
+doesn't register; `isSchema` follows schema inheritance; and `applyAPISchema` and `removeAPISchema` refuse anything
+but a single-apply API schema, or a multiple-apply one with an instance name. Flattening writes authored opinions only,
+and `transform(at:)` stays nil unless `xformOpOrder` is authored. The schema scenario (`SchemaScenarios.swift`)
+observes what OpenUSD observes (`generate-schema-reference.py`), and each of the 114 definitions composes the
+properties, types, variability and applied schemas OpenUSD's does. Apple's USDKit on macOS 27.0.1 knows the schema
+types (inheritance and which schemas apply match it) but loads no definitions, since it can't parse the USDA they're
+written in, so OpenUSD is the reference for the rest.
 
 Each phase ends with its differential tests passing on macOS, its recorded tests on Linux, and the Foundation check.
 

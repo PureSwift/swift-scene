@@ -23,7 +23,19 @@ import Testing
     ]
 
     static func isPending(_ scenario: String, _ key: String) -> Bool {
-        pending[scenario]?.contains { key.hasPrefix($0.prefix) } ?? false
+        if scenario == "schemas" { return !isComparedSchemaKey(key) }
+        return pending[scenario]?.contains { key.hasPrefix($0.prefix) } ?? false
+    }
+
+    /// Apple's USDKit on macOS 27.0.1 knows schema types but loads no schema definitions (it can't parse the USDA
+    /// they're written in), so its prims have no schema-defined properties or built-in API schemas. Schema inheritance
+    /// and which API schemas apply are compared with it; the rest with OpenUSD, in `SchemaTests`.
+    static func isComparedSchemaKey(_ key: String) -> Bool {
+        if key.contains(".isSchema.") { return true }
+        let outcomes = SchemaScenarios.apis.map { "apply." + $0.string } + [
+            "apply.Mesh", "apply.CollectionAPI:look", "apply.MaterialBindingAPI:look", "apply.Bogus:look", "apply.remove LightAPI",
+        ]
+        return outcomes.contains(key)
     }
 
     @Test(arguments: scenarios.map(\.name))

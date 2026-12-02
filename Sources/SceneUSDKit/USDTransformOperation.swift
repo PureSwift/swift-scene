@@ -131,7 +131,7 @@ extension USDPrim {
     /// The prim's local transform at a time: its operations' matrices, the last applied first, as
     /// `UsdGeomXformable::GetLocalTransformation` composes them; nil when it authors no `xformOpOrder`.
     public func transform(at time: USDStage.TimeCode = .default) -> USDValue.Matrix4d? {
-        guard attribute(named: "xformOpOrder").isValid else { return nil }
+        guard property(named: "xformOpOrder").isAuthored else { return nil }
         var result = UsdTransformMath.identity
         for operation in transformOperations.reversed() {
             var matrix = UsdTransformMath.matrix(operation.kind, operation.attribute.resolvedValue(at: time))
