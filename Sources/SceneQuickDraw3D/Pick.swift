@@ -64,6 +64,14 @@ open class Q3MeshPart: Q3ShapePart {
         let types = Self.typeHierarchy
         return types.count > 3 ? types[3] : .invalid
     }
+
+    /// `Q3MeshPart_GetComponent`: the component of the mesh, as it is now, that holds the part.
+    public var component: Q3MeshComponent? {
+        guard let data = mesh?.data, let index = componentIndex(in: data) else { return nil }
+        return data.components[index]
+    }
+
+    func componentIndex(in data: Q3MeshData) -> Int? { nil }
 }
 
 /// `TQ3MeshFacePartObject`.
@@ -78,6 +86,8 @@ public final class Q3MeshFacePart: Q3MeshPart {
     }
 
     override public class var typeHierarchy: [Q3ObjectType] { [.shared, .shapePart, .meshPart, .meshFacePart] }
+
+    override func componentIndex(in data: Q3MeshData) -> Int? { data.componentIndex(ofFace: face) }
 }
 
 /// `TQ3MeshEdgePartObject`.
@@ -93,6 +103,8 @@ public final class Q3MeshEdgePart: Q3MeshPart {
     }
 
     override public class var typeHierarchy: [Q3ObjectType] { [.shared, .shapePart, .meshPart, .meshEdgePart] }
+
+    override func componentIndex(in data: Q3MeshData) -> Int? { data.componentIndex(ofEdge: vertices) }
 }
 
 /// `TQ3MeshVertexPartObject`.
@@ -107,6 +119,8 @@ public final class Q3MeshVertexPart: Q3MeshPart {
     }
 
     override public class var typeHierarchy: [Q3ObjectType] { [.shared, .shapePart, .meshPart, .meshVertexPart] }
+
+    override func componentIndex(in data: Q3MeshData) -> Int? { data.componentIndex(ofVertex: vertex) }
 }
 
 /// `TQ3PickSort`: how a hit list is ordered by distance from the pick's origin.
@@ -433,8 +447,12 @@ struct Q3PickTester {
         guard let ray else { return nil }
         let onLine: Q3Point3D
         if let pick = pick as? Q3WindowPointPick, let worldToWindow {
-            // Within the edge tolerance on the screen, the nearest point of the line's projection.
-            guard let wa = Self.window(a, worldToWindow), let wb = Self.window(b, worldToWindow) else { return nil }
+            // Within the edge tolerance on the screen, the nearest point of the projection of the line's part the
+            // window shows.
+            let shown = clippedToHither([a, b])
+            guard shown.count == 2, let wa = Self.window(shown[0], worldToWindow),
+                  let wb = Self.window(shown[1], worldToWindow) else { return nil }
+            let (a, b) = (shown[0], shown[1])
             let d = wb.xy - wa.xy
             let length2 = d.x * d.x + d.y * d.y
             var s = length2 > 0 ? ((pick.point.x - wa.x) * d.x + (pick.point.y - wa.y) * d.y) / length2 : 0
@@ -468,7 +486,7 @@ struct Q3PickTester {
         let along = Q3Math.dot(p - ray.origin, ray.direction)
         guard along >= 0 else { return nil }
         if let pick = pick as? Q3WindowPointPick, let worldToWindow {
-            guard let w = Self.window(p, worldToWindow) else { return nil }
+            guard !clippedToHither([p]).isEmpty, let w = Self.window(p, worldToWindow) else { return nil }
             let gap = pick.point - w.xy
             guard (gap.x * gap.x + gap.y * gap.y).squareRoot() <= pick.vertexTolerance else { return nil }
         } else if let pick = pick as? Q3WorldRayPick {
@@ -508,21 +526,17 @@ struct Q3PickTester {
         if parts.contains(.vertex) {
             for (v, p) in world.enumerated() {
                 if let rect {
-                    if let worldToWindow, let w = Self.window(p, worldToWindow), Self.contains(rect, w.xy) {
-                        candidates.append((.vertex(v), nil))
-                    }
+                    if overlaps([p], rect) { candidates.append((.vertex(v), nil)) }
                 } else if let contact = pointContact(p) {
                     candidates.append((.vertex(v), contact))
                 }
             }
         }
         if parts.contains(.edge) {
-            for (a, b) in Self.edges(of: mesh) {
+            for edge in mesh.edges {
+                let (a, b) = (edge.x, edge.y)
                 if let rect {
-                    if let worldToWindow, let wa = Self.window(world[a], worldToWindow),
-                       let wb = Self.window(world[b], worldToWindow), Self.segment(wa.xy, wb.xy, meets: rect) {
-                        candidates.append((.edge(a, b), nil))
-                    }
+                    if overlaps([world[a], world[b]], rect) { candidates.append((.edge(a, b), nil)) }
                 } else if let contact = lineContact(world[a], world[b]) {
                     candidates.append((.edge(a, b), contact))
                 }
@@ -548,24 +562,6 @@ struct Q3PickTester {
             $0.contact.sortDistance <= nearest.contact.sortDistance + slack || Self.part($0.part, lies: nearest.part, in: mesh)
         } ?? nearest
         return [(winner.part, winner.contact)]
-    }
-
-    /// The mesh's edges, each once, as its faces' contours run through them.
-    static func edges(of mesh: Q3MeshData) -> [(Int, Int)] {
-        var seen = Set<SIMD2<Int>>()
-        var edges: [(Int, Int)] = []
-        for face in mesh.faces {
-            for contour in face.contours {
-                let valid = contour.filter { $0 >= 0 && $0 < mesh.vertices.count }
-                guard valid.count > 1 else { continue }
-                for i in valid.indices {
-                    let a = valid[i], b = valid[(i + 1) % valid.count]
-                    guard a != b, seen.insert(SIMD2(min(a, b), max(a, b))).inserted else { continue }
-                    edges.append((a, b))
-                }
-            }
-        }
-        return edges
     }
 
     /// One face of a mesh, triangulated as the mesh triangulates it, with its corners.
@@ -601,12 +597,12 @@ struct Q3PickTester {
         p.x >= rect.min.x && p.x <= rect.max.x && p.y >= rect.min.y && p.y <= rect.max.y
     }
 
-    /// Whether a primitive's projection meets the rectangle: crosses it or lies within it.
+    /// Whether the projection of a point, segment or triangle meets the rectangle: crosses it or lies within it.
+    /// Only the part beyond the hither plane counts, as only that is drawn.
     private func overlaps(_ points: [Q3Point3D], _ rect: Q3Area) -> Bool {
         guard let worldToWindow else { return false }
         var window: [Q3Point2D] = []
-        for p in points {
-            // Primitives reaching behind the camera aren't picked.
+        for p in clippedToHither(points) {
             guard let w = Self.window(p, worldToWindow) else { return false }
             window.append(w.xy)
         }
@@ -615,9 +611,41 @@ struct Q3PickTester {
         for i in window.indices where window.count > 2 || i == 0 {
             if Self.segment(window[i], window[(i + 1) % window.count], meets: rect) { return true }
         }
-        // A triangle around the whole rectangle.
-        if window.count == 3 { return Self.triangle(window, contains: rect.min) }
+        // A polygon around the whole rectangle.
+        if window.count > 2 { return Self.convex(window, contains: rect.min) }
         return false
+    }
+
+    /// How far a world point lies on the camera's side of the hither plane, in clip space: above zero there, zero on
+    /// the plane and below zero beyond it, where the frustum's z runs from 0 at hither to −1 at yon.
+    private func hitherSide(_ p: Q3Point3D, _ worldToWindow: Q3Matrix4x4) -> Float {
+        worldToWindow.transform(rational: Q3RationalPoint4D(p.x, p.y, p.z, 1)).z
+    }
+
+    /// The part of a point, a segment or a convex polygon beyond the hither plane, in world space: the part a window
+    /// shows. Clip space's z is linear in the world point, so the cut falls where it crosses zero.
+    func clippedToHither(_ points: [Q3Point3D]) -> [Q3Point3D] {
+        guard let worldToWindow else { return points }
+        let side = points.map { hitherSide($0, worldToWindow) }
+        if side.allSatisfy({ $0 <= 0 }) { return points }
+        func cut(_ i: Int, _ j: Int) -> Q3Point3D {
+            points[i] + (points[j] - points[i]) * (side[i] / (side[i] - side[j]))
+        }
+        switch points.count {
+        case 0, 1:
+            return []
+        case 2:
+            if side[0] > 0 && side[1] > 0 { return [] }
+            return side[0] > 0 ? [cut(0, 1), points[1]] : [points[0], cut(0, 1)]
+        default:
+            var kept: [Q3Point3D] = []
+            for i in points.indices {
+                let j = (i + 1) % points.count
+                if side[i] <= 0 { kept.append(points[i]) }
+                if (side[i] <= 0) != (side[j] <= 0) { kept.append(cut(i, j)) }
+            }
+            return kept
+        }
     }
 
     static func segment(_ a: Q3Point2D, _ b: Q3Point2D, meets rect: Q3Area) -> Bool {
@@ -635,9 +663,9 @@ struct Q3PickTester {
         return true
     }
 
-    static func triangle(_ t: [Q3Point2D], contains p: Q3Point2D) -> Bool {
+    static func convex(_ polygon: [Q3Point2D], contains p: Q3Point2D) -> Bool {
         func side(_ a: Q3Point2D, _ b: Q3Point2D) -> Float { (b.x - a.x) * (p.y - a.y) - (p.x - a.x) * (b.y - a.y) }
-        let s = [side(t[0], t[1]), side(t[1], t[2]), side(t[2], t[0])]
+        let s = polygon.indices.map { side(polygon[$0], polygon[($0 + 1) % polygon.count]) }
         return s.allSatisfy { $0 >= 0 } || s.allSatisfy { $0 <= 0 }
     }
 
