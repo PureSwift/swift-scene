@@ -209,84 +209,10 @@ public struct USDPrim: Sendable, CustomStringConvertible {
 
     // MARK: Metadata
 
-    /// The metadata its specs author, composed; `specifier` as the prim resolves it.
-    internal var authoredMetadata: [String: USDValue] {
-        guard let entry, path.kind == .prim else { return [:] }
-        var result = UsdMetadata.all(entry.index.nodes)
-        if result["specifier"] != nil { result["specifier"] = USDValue(entry.flags.specifier) }
-        return result
-    }
-
-    /// Setting metadata authors it on the edit target's spec for the prim.
-    public var displayName: String {
-        get { metadata("displayName")?.value(as: String.self) ?? "" }
-        nonmutating set { setMetadata("displayName", value: USDValue(newValue)) }
-    }
-    public var documentation: String {
-        get { metadata("documentation")?.value(as: String.self) ?? "" }
-        nonmutating set { setMetadata("documentation", value: USDValue(newValue)) }
-    }
-    public var isHidden: Bool {
-        get { metadata("hidden")?.value(as: Bool.self) ?? false }
-        nonmutating set { setMetadata("hidden", value: USDValue(newValue)) }
-    }
-    public var customData: [String: USDValue] {
-        get { metadata("customData")?.dictionaryValue ?? [:] }
-        nonmutating set { setMetadata("customData", value: .dictionary(newValue)) }
-    }
-    public var assetInfo: [String: USDValue] {
-        get { metadata("assetInfo")?.dictionaryValue ?? [:] }
-        nonmutating set { setMetadata("assetInfo", value: .dictionary(newValue)) }
-    }
-    /// Sets an entry of `customData` at a `:`-separated key path, in the edit target's spec.
-    public func setCustomDataByKey(_ key: String, value: USDValue) { setDictionaryEntry("customData", key, value) }
-    public func setAssetInfoByKey(_ key: String, value: USDValue) { setDictionaryEntry("assetInfo", key, value) }
-    public func clearCustomDataByKey(_ key: String) { setDictionaryEntry("customData", key, nil) }
-
-    private func setDictionaryEntry(_ field: String, _ key: String, _ value: USDValue?) {
-        stage.data.changing { _setDictionaryEntry(field, key, value) }
-    }
-
-    private func _setDictionaryEntry(_ field: String, _ key: String, _ value: USDValue?) {
-        guard isValid else { return }
-        let spec = USDLayer.Path(unchecked: stage.editTarget.specPath(path.text))
-        let authored = stage.data.targetLayer.field(spec, field)?.dictionaryValue ?? [:]
-        let updated = USDValue.dictionary(authored, setting: key, to: value)
-        stage.data.setPrimField(path.text, field, updated.isEmpty ? nil : .dictionary(updated))
-    }
-    /// An entry of `customData`, by a `:`-separated path into nested dictionaries.
-    public func customDataByKey(_ key: String) -> USDValue? { Self.entry(customData, key) }
-    public func assetInfoByKey(_ key: String) -> USDValue? { Self.entry(assetInfo, key) }
-    public func metadata(_ key: USDToken) -> USDValue? { authoredMetadata[key.string] }
-    public func setMetadata(_ key: USDToken, value: USDValue) {
-        stage.data.changing { _setMetadata(key, value: value) }
-    }
-
-    private func _setMetadata(_ key: USDToken, value: USDValue) {
-        guard isValid, path.kind == .prim else { return }
-        stage.data.setPrimField(path.text, key.string, value)
-    }
-    public func hasMetadata(_ key: USDToken) -> Bool { metadata(key) != nil }
-    public func hasAuthoredMetadata(_ key: USDToken) -> Bool { metadata(key) != nil }
-    public func clearMetadata(_ key: USDToken) {
-        stage.data.changing { _clearMetadata(key) }
-    }
-
-    private func _clearMetadata(_ key: USDToken) {
-        guard isValid else { return }
-        stage.data.setPrimField(path.text, key.string, nil)
-    }
-
-    private static func entry(_ dictionary: [String: USDValue], _ keyPath: String) -> USDValue? {
-        var current = dictionary
-        let keys = keyPath.split(separator: ":").map(String.init)
-        for (index, key) in keys.enumerated() {
-            guard let value = current[key] else { return nil }
-            if index == keys.count - 1 { return value }
-            guard let inner = value.dictionaryValue else { return nil }
-            current = inner
-        }
-        return nil
+    /// Sets a metadata value of any type on the edit target's spec for the prim, as `setMetadata` does for the
+    /// types USDKit's API takes.
+    internal func setMetadata(_ key: USDToken, value: USDValue) {
+        stage.data.changing { _ = USDStage.Object(self).setMetadataValue(key.string, keyPath: nil, value) }
     }
 
     // MARK: Schemas
@@ -442,9 +368,6 @@ public struct USDPrim: Sendable, CustomStringConvertible {
 
         internal var isAttribute: Bool { nodes.first?.spec?.type == .attribute }
         internal var isRelationship: Bool { nodes.first?.spec?.type == .relationship }
-
-        /// The metadata its specs author, composed.
-        internal var authoredMetadata: [String: USDValue] { UsdMetadata.all(authoredNodes) }
 
         /// Whether the strongest opinion declares it custom rather than part of a schema; never for a property its
         /// prim's schemas define.
