@@ -1,0 +1,49 @@
+scene_add_library(SceneCore)
+
+scene_add_library(SceneGraph)
+target_link_libraries(SceneGraph PUBLIC SceneCore)
+
+scene_add_library(SceneReality)
+target_link_libraries(SceneReality PUBLIC SceneCore)
+
+scene_add_library(SceneFormats)
+target_link_libraries(SceneFormats PUBLIC SceneCore SceneGraph PNG JPEG BinaryParsing)
+
+scene_add_library(SceneUSD)
+target_link_libraries(SceneUSD PUBLIC
+  SceneCore SceneGraph SceneReality SceneFormats BinaryParsing)
+
+scene_add_library(SceneUSDKit)
+target_link_libraries(SceneUSDKit PUBLIC SceneUSD)
+
+scene_add_library(USDKit)
+target_link_libraries(USDKit PUBLIC SceneUSDKit)
+
+scene_add_library(SceneModel)
+target_link_libraries(SceneModel PUBLIC SceneCore SceneFormats SceneUSD)
+
+scene_add_library(SceneModelGraph)
+target_link_libraries(SceneModelGraph PUBLIC SceneModel SceneGraph)
+
+scene_add_library(SceneQuickDraw3D)
+target_link_libraries(SceneQuickDraw3D PUBLIC SceneCore SceneGraph SceneFormats)
+
+# ScenePhysics, over Box3D, whose installed CMake package gives its library and
+# headers; CBox3D's module map, which ScenePhysics imports, installs beside the
+# Swift modules.
+if(SCENE_BUILD_PHYSICS)
+  find_package(box3d CONFIG REQUIRED)
+  add_library(CBox3D INTERFACE)
+  target_include_directories(CBox3D INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/CBox3D)
+  target_link_libraries(CBox3D INTERFACE box3d::box3d)
+  install(FILES CBox3D/module.modulemap CBox3D/shim.h
+    DESTINATION ${SCENE_INSTALL_LIBDIR}/../CBox3D)
+
+  scene_add_library(ScenePhysics)
+  target_link_libraries(ScenePhysics PUBLIC SceneCore SceneGraph CBox3D)
+endif()
+
+if(SCENE_BUILD_SDL)
+  scene_add_library(SceneSDL)
+  target_link_libraries(SceneSDL PUBLIC SceneCore SDL3Swift)
+endif()
