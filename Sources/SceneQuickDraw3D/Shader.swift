@@ -206,6 +206,13 @@ public struct Q3StoragePixmap: Hashable, Sendable {
         let image = imageBuffer
         return stride(from: 3, to: image.pixels.count, by: 4).contains { image.pixels[$0] < 255 }
     }
+
+    /// The pixmap with the storage's bytes as its image, or none when they can't be read.
+    public func reading(_ storage: Q3Storage) -> Q3StoragePixmap {
+        var pixmap = self
+        pixmap.image = (try? storage.contents()) ?? []
+        return pixmap
+    }
 }
 
 /// `TQ3TextureObject`.
@@ -216,32 +223,108 @@ open class Q3Texture: Q3SharedObject {
     open var imageBuffer: ImageBuffer { ImageBuffer(width: 1, height: 1, format: .rgba8, pixels: [255, 255, 255, 255]) }
 
     open var hasAlpha: Bool { false }
+
+    /// Changes whenever the texture's image does, for a renderer to know when to read it again.
+    open var imageEditIndex: Int { Int(editIndex) }
+}
+
+/// The edit index of a texture whose image a storage may hold: it changes with the texture, and with the storage.
+private func imageEditIndex(_ texture: Q3Texture, _ storage: Q3Storage?) -> Int {
+    var hasher = Hasher()
+    hasher.combine(texture.editIndex)
+    hasher.combine(storage.map(ObjectIdentifier.init))
+    hasher.combine(storage?.editIndex)
+    return hasher.finalize()
 }
 
 /// `Q3PixmapTexture_New`.
+///
+/// Its image is bytes of its own, or a storage object's, as QuickDraw 3D's `TQ3StoragePixmap` holds it. A storage's
+/// bytes are read again whenever the texture is drawn after the storage changes, so a program that changes the
+/// storage changes the texture.
 public final class Q3PixmapTexture: Q3Texture {
 
+    /// The storage the image is read from, if it has one. The texture holds a reference to it.
+    public private(set) var storage: Q3Storage?
+
+    private var ownPixmap: Q3StoragePixmap
+
+    /// The pixmap, its image the storage's bytes when it has one. Setting it drops the storage.
     public var pixmap: Q3StoragePixmap {
-        didSet {
-            cachedImage = nil
+        get { storage.map(ownPixmap.reading) ?? ownPixmap }
+        set {
+            setStorage(nil)
+            ownPixmap = newValue
             edited()
         }
     }
 
-    private var cachedImage: ImageBuffer?
+    private var cachedImage: (edit: Int, image: ImageBuffer)?
 
     public init(_ pixmap: Q3StoragePixmap) {
-        self.pixmap = pixmap
+        ownPixmap = pixmap
+    }
+
+    /// `Q3PixmapTexture_New` with a storage: the image is read from it, and `pixmap`'s own image is unused.
+    public convenience init(_ pixmap: Q3StoragePixmap, storage: Q3Storage) {
+        self.init(pixmap)
+        setStorage(storage)
     }
 
     override public class var typeHierarchy: [Q3ObjectType] { [.shared, .texture, .pixmapTexture] }
 
+    /// Reads the image from a storage from now on, holding a reference to it, or, with nil, keeps the storage's
+    /// bytes as its own.
+    public func setStorage(_ newStorage: Q3Storage?) {
+        guard newStorage !== storage else { return }
+        if newStorage == nil {
+            ownPixmap = pixmap
+        } else {
+            ownPixmap.image = []
+        }
+        newStorage?.addReference()
+        storage?.dispose()
+        storage = newStorage
+        edited()
+    }
+
+    /// `Q3PixmapTexture_SetPixmap`: the image read from a storage from now on, laid out as `pixmap` says; its own
+    /// image is unused. The storage may be the one the texture has.
+    public func setPixmap(_ pixmap: Q3StoragePixmap, storage newStorage: Q3Storage) {
+        newStorage.addReference()
+        storage?.dispose()
+        storage = newStorage
+        ownPixmap = pixmap
+        ownPixmap.image = []
+        edited()
+    }
+
+    /// The storage holding the image, for `Q3PixmapTexture_GetPixmap`: its storage, or a memory storage made from
+    /// its bytes, which it reads from afterwards, so changes made to it show.
+    public func imageStorage() -> Q3Storage {
+        if let storage { return storage }
+        let made = Q3MemoryStorage(ownPixmap.image)
+        setStorage(made)
+        made.dispose()
+        return made
+    }
+
+    override public var imageEditIndex: Int { SceneQuickDraw3D.imageEditIndex(self, storage) }
+
+    /// A copy holds a copy of the image, not the storage.
     override public func duplicate() throws(Q3Error) -> Q3Object { Q3PixmapTexture(pixmap) }
 
+    override public func disposeContents() {
+        super.disposeContents()
+        storage?.dispose()
+        storage = nil
+    }
+
     override public var imageBuffer: ImageBuffer {
-        if let cachedImage { return cachedImage }
+        let edit = imageEditIndex
+        if let cachedImage, cachedImage.edit == edit { return cachedImage.image }
         let image = pixmap.imageBuffer
-        cachedImage = image
+        cachedImage = (edit, image)
         return image
     }
 
@@ -331,14 +414,7 @@ public final class Q3MipmapTexture: Q3Texture {
         return made
     }
 
-    /// Changes whenever the texture or its storage does, for a renderer to know when to read the image again.
-    public var imageEditIndex: Int {
-        var hasher = Hasher()
-        hasher.combine(editIndex)
-        hasher.combine(storage.map(ObjectIdentifier.init))
-        hasher.combine(storage?.editIndex)
-        return hasher.finalize()
-    }
+    override public var imageEditIndex: Int { SceneQuickDraw3D.imageEditIndex(self, storage) }
 
     /// A copy holds a copy of the image, not the storage.
     override public func duplicate() throws(Q3Error) -> Q3Object {
