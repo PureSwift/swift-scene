@@ -168,7 +168,52 @@ enum ObjectScenarios {
             o.record("quath", world.metadata("customData", keyPath: "q").map { (value: USDValue.Quath) in "\(value.real)" } ?? "nil")
         }
         observations.group("specs", specs)
+        observations.group("relocated", relocated)
+        observations.group("package", package)
         return observations
+    }
+
+    /// The prims a stage composes: relocates on a prim are kept in its spec but don't move what it references.
+    static func relocated(_ o: inout Observations) {
+        guard let stage = try? USDStage(displayName: "Relocated") else { return }
+        _ = stage.definePrim(at: "/Model", type: "Xform")
+        _ = stage.definePrim(at: "/Model/Child", type: "Mesh")
+        _ = stage.definePrim(at: "/Model/Child/Leaf", type: "")
+        let root = stage.definePrim(at: "/Root", type: "Xform")
+        try? root.references.add(to: "/Model")
+        func names() -> [String] {
+            var names: [String] = []
+            func walk(_ prim: USDPrim) { for child in prim.children { names.append(child.path.description); walk(child) } }
+            walk(stage.pseudoRoot)
+            return names
+        }
+        o.record("before", names())
+        stage.rootLayer.prim(at: "/Root")?.relocates = ["/Root/Child": "/Root/Moved"]
+        o.record("after", names())
+        o.record("moved", stage.prim(at: "/Root/Moved").isValid)
+        if let reopened = try? USDStage.open(rootLayer: stage.rootLayer) {
+            o.record("reopened.moved", reopened.prim(at: "/Root/Moved").isValid)
+            o.record("reopened.child", reopened.prim(at: "/Root/Child").isValid)
+        }
+    }
+
+    /// What a package holds of a stage's session layer: nothing, as OpenUSD's packager leaves it out.
+    static func package(_ o: inout Observations) {
+        guard let root = try? USDLayer(displayName: "PackageRoot"), let session = try? USDLayer(displayName: "PackageSession"),
+              USDPrim.Spec(parentLayer: root, name: "Root", specifier: .def) != nil,
+              USDPrim.Spec(parentLayer: session, name: "SessionOnly", specifier: .def) != nil,
+              let stage = try? USDStage.open(rootLayer: root, sessionLayer: session) else { return }
+        o.record("composed", stage.prim(at: "/SessionOnly").isValid)
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("ObjectScenarios-\(UUID().uuidString).usdz")
+        defer { try? FileManager.default.removeItem(at: url) }
+        do {
+            try stage.exportPackage(to: url)
+            let packaged = try USDStage.open(url)
+            o.record("root", packaged.prim(at: "/Root").isValid)
+            o.record("sessionOnly", packaged.prim(at: "/SessionOnly").isValid)
+        } catch {
+            o.record("error", "\(error)")
+        }
     }
 
     /// Editing a layer's specs through the lists and dictionaries they hold, read back after a round trip through
