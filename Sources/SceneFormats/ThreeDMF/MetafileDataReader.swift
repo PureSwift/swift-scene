@@ -9,7 +9,7 @@ import BinaryParsing
 ///
 /// Binary data is parsed with swift-binary-parsing: each read parses within the object's range of the file, which it
 /// advances, so nothing reads past the object and nothing is copied out of the file first.
-struct MetafileDataReader {
+package struct MetafileDataReader {
 
     private let data: MetafileObjectData
     /// For binary data, what's left of the object's range.
@@ -17,12 +17,12 @@ struct MetafileDataReader {
     /// For text, the next token.
     private var position = 0
 
-    init(_ data: MetafileObjectData) {
+    package init(_ data: MetafileObjectData) {
         self.data = data
         if case .binary(let binary) = data { range = binary.range }
     }
 
-    var isAtEnd: Bool {
+    package var isAtEnd: Bool {
         switch data {
         case .binary: range?.isEmpty ?? true
         case .text(let tokens): position >= tokens.count
@@ -46,7 +46,7 @@ struct MetafileDataReader {
 
     // MARK: Numbers
 
-    mutating func uint32() throws(SceneFormatError) -> UInt32 {
+    package mutating func uint32() throws(SceneFormatError) -> UInt32 {
         switch data {
         case .binary:
             return try parse { (span, endianness) throws(ParsingError) in try UInt32(parsing: &span, endianness: endianness) }
@@ -59,29 +59,29 @@ struct MetafileDataReader {
         }
     }
 
-    mutating func int32() throws(SceneFormatError) -> Int32 {
+    package mutating func int32() throws(SceneFormatError) -> Int32 {
         Int32(bitPattern: try uint32())
     }
 
-    mutating func uint16() throws(SceneFormatError) -> UInt16 {
+    package mutating func uint16() throws(SceneFormatError) -> UInt16 {
         switch data {
         case .binary: try parse { (span, endianness) throws(ParsingError) in try UInt16(parsing: &span, endianness: endianness) }
         case .text: UInt16(truncatingIfNeeded: try integer())
         }
     }
 
-    mutating func uint8() throws(SceneFormatError) -> UInt8 {
+    package mutating func uint8() throws(SceneFormatError) -> UInt8 {
         switch data {
         case .binary: try parse { (span, _) throws(ParsingError) in try UInt8(parsing: &span) }
         case .text: UInt8(truncatingIfNeeded: try integer())
         }
     }
 
-    mutating func int8() throws(SceneFormatError) -> Int8 {
+    package mutating func int8() throws(SceneFormatError) -> Int8 {
         Int8(bitPattern: try uint8())
     }
 
-    mutating func uint64() throws(SceneFormatError) -> UInt64 {
+    package mutating func uint64() throws(SceneFormatError) -> UInt64 {
         switch data {
         case .binary:
             // Two 32-bit words in the file's order, which is the order of a 64-bit number.
@@ -91,7 +91,7 @@ struct MetafileDataReader {
         }
     }
 
-    mutating func float32() throws(SceneFormatError) -> Float {
+    package mutating func float32() throws(SceneFormatError) -> Float {
         switch data {
         case .binary:
             return Float(bitPattern: try uint32())
@@ -106,26 +106,26 @@ struct MetafileDataReader {
         }
     }
 
-    mutating func floats(_ count: Int) throws(SceneFormatError) -> [Float] {
+    package mutating func floats(_ count: Int) throws(SceneFormatError) -> [Float] {
         var values: [Float] = []
         values.reserveCapacity(count)
         for _ in 0..<count { values.append(try float32()) }
         return values
     }
 
-    mutating func vector3() throws(SceneFormatError) -> SIMD3<Float> {
+    package mutating func vector3() throws(SceneFormatError) -> SIMD3<Float> {
         SIMD3(try float32(), try float32(), try float32())
     }
 
     // MARK: Flags and names
 
     /// A boolean: a 32-bit number in binary, `True` or `False` in text.
-    mutating func boolean() throws(SceneFormatError) -> Bool {
+    package mutating func boolean() throws(SceneFormatError) -> Bool {
         try enumerated(["false": 0, "true": 1]) != 0
     }
 
     /// An enumerated value: a 32-bit number in binary, a constant's name in text (or several joined by `|`, OR-ed).
-    mutating func enumerated(_ names: [String: UInt32]) throws(SceneFormatError) -> UInt32 {
+    package mutating func enumerated(_ names: [String: UInt32]) throws(SceneFormatError) -> UInt32 {
         guard case .text(let tokens) = data else { return try uint32() }
         var value: UInt32 = 0
         repeat {
@@ -144,7 +144,7 @@ struct MetafileDataReader {
     }
 
     /// A string: null-terminated and padded to four bytes in binary, quoted in text.
-    mutating func string() throws(SceneFormatError) -> String {
+    package mutating func string() throws(SceneFormatError) -> String {
         switch data {
         case .binary(let binary):
             let start = binary.range.lowerBound
@@ -166,7 +166,7 @@ struct MetafileDataReader {
     }
 
     /// Raw bytes: `count` of them padded to four in binary, hexadecimal runs (`0x…`) in text.
-    mutating func rawBytes(_ count: Int) throws(SceneFormatError) -> [UInt8] {
+    package mutating func rawBytes(_ count: Int) throws(SceneFormatError) -> [UInt8] {
         switch data {
         case .binary(let binary):
             let start = binary.range.lowerBound

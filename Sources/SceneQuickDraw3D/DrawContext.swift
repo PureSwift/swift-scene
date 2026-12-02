@@ -1,0 +1,122 @@
+// QuickDraw 3D's draw contexts, following Quesa's E3DrawContext.cpp and Apple's "Draw Context Objects".
+// Copyright (c) 1999-2021, Quesa Developers. All rights reserved.
+// Licensed under the BSD 3-Clause License; see LICENSE-Quesa.
+
+import SceneCore
+
+/// `TQ3DrawContextClearImageMethod`.
+public enum Q3DrawContextClearImageMethod: UInt32, Hashable, Sendable {
+    case none = 0
+    case withColor = 1
+}
+
+/// `TQ3DrawContextData`.
+public struct Q3DrawContextData: Hashable, Sendable {
+    public var clearImageMethod: Q3DrawContextClearImageMethod
+    public var clearImageColor: Q3ColorARGB
+    /// The part of the target drawn into, in pixels from the top left; nil for all of it.
+    public var pane: Q3Area?
+    public var isDoubleBuffered: Bool
+
+    public init(clearImageMethod: Q3DrawContextClearImageMethod = .withColor,
+                clearImageColor: Q3ColorARGB = Q3ColorARGB(a: 1, r: 1, g: 1, b: 1),
+                pane: Q3Area? = nil, isDoubleBuffered: Bool = true) {
+        self.clearImageMethod = clearImageMethod
+        self.clearImageColor = clearImageColor
+        self.pane = pane
+        self.isDoubleBuffered = isDoubleBuffered
+    }
+}
+
+/// `TQ3DrawContextObject`: what a view draws into. Draw contexts can't be duplicated.
+open class Q3DrawContext: Q3SharedObject {
+
+    public var data: Q3DrawContextData { didSet { edited() } }
+
+    public init(data: Q3DrawContextData) {
+        self.data = data
+    }
+
+    override open class var typeHierarchy: [Q3ObjectType] { [.shared, .drawContext] }
+
+    /// The target's size in pixels.
+    open var size: (width: Int, height: Int) { (0, 0) }
+
+    /// `Q3DrawContext_GetPane`: the pane, or the whole target.
+    public var pane: Q3Area {
+        data.pane ?? Q3Area(min: .zero, max: Q3Point2D(Float(size.width), Float(size.height)))
+    }
+
+    /// Starts a frame, cleared as the data says.
+    open func beginFrame() throws(Q3Error) {}
+
+    /// Records a command into the frame.
+    open func encode(_ command: RenderCommand) {}
+
+    /// Draws the frame.
+    open func endFrame() throws(Q3Error) {}
+
+    /// The target the frame is drawn into, with its clear colour.
+    public var renderTarget: RenderTargetDescriptor {
+        let size = size
+        let clear = data.clearImageMethod == .withColor
+            ? SIMD4(data.clearImageColor.r, data.clearImageColor.g, data.clearImageColor.b, data.clearImageColor.a)
+            : nil
+        return RenderTargetDescriptor(width: size.width, height: size.height, clearColor: clear)
+    }
+}
+
+/// A draw context over one of the engine's render backends: the SDL window's OpenGL backend, or the headless one.
+public final class Q3BackendDrawContext<Backend: RenderBackend>: Q3DrawContext {
+
+    public let backend: Backend
+    public var width: Int { didSet { edited() } }
+    public var height: Int { didSet { edited() } }
+
+    private var commands: Backend.CommandBuffer?
+
+    /// The last frame's commands, kept until the next frame starts, for a backend that reads them back.
+    public private(set) var lastFrame: Backend.CommandBuffer?
+
+    /// Called with each finished frame before the backend draws it, instead of drawing it, when set: for
+    /// backends that read pixels back from a frame (`SDLRenderBackend.snapshot`).
+    public var finishFrame: ((Backend, Backend.CommandBuffer) throws -> Void)?
+
+    public init(backend: Backend, width: Int, height: Int, data: Q3DrawContextData = Q3DrawContextData()) {
+        self.backend = backend
+        self.width = width
+        self.height = height
+        super.init(data: data)
+    }
+
+    override public class var typeHierarchy: [Q3ObjectType] { [.shared, .drawContext, .genericDrawContext] }
+
+    override public var size: (width: Int, height: Int) { (width, height) }
+
+    override public func beginFrame() throws(Q3Error) {
+        do {
+            commands = try backend.beginFrame(target: renderTarget)
+        } catch {
+            throw .drawContextNotSet
+        }
+    }
+
+    override public func encode(_ command: RenderCommand) {
+        commands?.encode(command)
+    }
+
+    override public func endFrame() throws(Q3Error) {
+        guard let frame = commands else { throw .renderingNotStarted }
+        commands = nil
+        lastFrame = frame
+        do {
+            if let finishFrame {
+                try finishFrame(backend, frame)
+            } else {
+                try backend.endFrame(frame)
+            }
+        } catch {
+            throw .drawContextNotSet
+        }
+    }
+}
