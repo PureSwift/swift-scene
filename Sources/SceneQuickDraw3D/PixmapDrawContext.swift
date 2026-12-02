@@ -143,6 +143,10 @@ open class Q3PixmapDrawContext: Q3DrawContext {
         frame?.encode(command)
     }
 
+    override open func cancelFrame() {
+        frame = nil
+    }
+
     override open func endFrame() throws(Q3Error) {
         guard let frame else { throw .renderingNotStarted }
         self.frame = nil

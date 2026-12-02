@@ -91,6 +91,22 @@ public final class Q3View: Q3Object {
     private var file: Q3File?
     /// The groups being submitted while picking, outermost first, with the position of the object within each.
     private var groupPath: [(group: Q3Group, position: Int)] = []
+    /// How many objects the file had when the writing loop started, for a cancelled loop to take back.
+    private var writtenBefore = 0
+
+    /// `Q3View_SetIdleMethod`: called now and then in a submitting loop, unless there's an idle progress method.
+    /// It returns whether to go on: false cancels the loop.
+    public var idleMethod: (() -> Bool)?
+    /// `Q3View_SetIdleProgressMethod`: called in the idle method's place, with how much of the work is done, out
+    /// of how much. Both are 0 when the work isn't measured.
+    public var idleProgressMethod: ((_ current: UInt32, _ completed: UInt32) -> Bool)?
+    /// `Q3View_SetEndFrameMethod`: called once a frame is drawn into the draw context.
+    public var endFrameMethod: (() -> Void)?
+    /// `Q3View_AllowAllGroupCulling`: whether display groups whose bounding box is out of view are left out of a
+    /// frame. On for a new view.
+    public var allowsGroupCulling = true
+    /// Whether the submitting loop under way has been cancelled, by `cancel()` or an idle method.
+    public private(set) var isCancelled = false
 
     /// `Q3View_New`: no camera, lights, renderer or draw context.
     public override init() {
@@ -144,6 +160,7 @@ public final class Q3View: Q3Object {
         renderer.startFrame(self, drawContext: drawContext)
         mode = .drawing
         pass = 1
+        isCancelled = false
         stack.removeAll()
         resetState()
         renderer.startPass(self, camera: camera, lights: lightGroup?.lights ?? [])
@@ -155,6 +172,12 @@ public final class Q3View: Q3Object {
     public func endRendering() throws(Q3Error) -> Q3ViewStatus {
         guard mode == .drawing, let renderer, let drawContext else { throw .renderingNotStarted }
         stack.removeAll()
+        if endPassCancelled() {
+            // Nothing of the frame is drawn.
+            mode = .idle
+            drawContext.cancelFrame()
+            return .cancelled
+        }
         let status = renderer.endPass(self)
         if status == .retraverse {
             pass += 1
@@ -165,6 +188,7 @@ public final class Q3View: Q3Object {
         renderer.endFrame(self)
         mode = .idle
         try drawContext.endFrame()
+        endFrameMethod?()
         return status
     }
 
@@ -174,10 +198,53 @@ public final class Q3View: Q3Object {
         state.attributes.apply(defaultAttributeSet)
     }
 
+    // MARK: Idling and cancelling
+
+    /// `Q3View_Cancel`: the submitting loop under way stops. What's submitted after fails, and the loop's end
+    /// returns `.cancelled`; a cancelled frame isn't drawn, and a cancelled writing loop writes nothing. False
+    /// outside a submitting loop.
+    @discardableResult
+    public func cancel() -> Bool {
+        guard mode != .idle else { return false }
+        isCancelled = true
+        return true
+    }
+
+    /// `Q3XView_IdleProgress`: calls the idle progress method, or the idle method when there's none. A method
+    /// that returns false cancels the loop. False outside a submitting loop, or once it's cancelled.
+    @discardableResult
+    public func callIdleMethod(current: UInt32 = 0, completed: UInt32 = 0) -> Bool {
+        guard mode != .idle, !isCancelled else { return false }
+        let proceed = if let idleProgressMethod { idleProgressMethod(current, completed) } else { idleMethod?() ?? true }
+        if !proceed { isCancelled = true }
+        return proceed
+    }
+
+    /// At the end of each pass of a loop the idle method is called, with no progress measured. Whether the loop
+    /// is cancelled.
+    private func endPassCancelled() -> Bool {
+        callIdleMethod()
+        return isCancelled
+    }
+
+    /// Fails a submit to a loop that isn't under way, or was cancelled, with the error QuickDraw 3D posts for it.
+    private func checkSubmitting() throws(Q3Error) {
+        guard !isCancelled else {
+            switch mode {
+            case .idle: throw .viewNotStarted
+            case .drawing: throw .renderingNotStarted
+            case .picking: throw .pickingNotStarted
+            case .bounds: throw .boundsNotStarted
+            case .writing: throw .writeStateInactive
+            }
+        }
+        guard mode != .idle else { throw .viewNotStarted }
+    }
+
     /// `Q3Object_Submit`: hands an object to the view, within a rendering, bounding, picking or writing loop.
     /// Writing, a shared object is written to the file whole, a group with its contents.
     public func submit(_ object: Q3Object) throws(Q3Error) {
-        guard mode != .idle else { throw .viewNotStarted }
+        try checkSubmitting()
         if mode == .writing {
             if let shared = object as? Q3SharedObject { file?.write(shared) }
             return
@@ -195,19 +262,19 @@ public final class Q3View: Q3Object {
 
     /// `Q3Push_Submit`.
     public func push() throws(Q3Error) {
-        guard mode != .idle else { throw .viewNotStarted }
+        try checkSubmitting()
         stack.append(state)
     }
 
     /// `Q3Pop_Submit`.
     public func pop() throws(Q3Error) {
-        guard mode != .idle else { throw .viewNotStarted }
+        try checkSubmitting()
         guard let saved = stack.popLast() else { throw .stateUnavailable }
         state = saved
     }
 
     func submitAttributes(_ set: Q3AttributeSet) throws(Q3Error) {
-        guard mode != .idle else { throw .viewNotStarted }
+        try checkSubmitting()
         state.attributes.apply(set, naturalOnly: true)
     }
 
@@ -264,17 +331,18 @@ public final class Q3View: Q3Object {
         guard mode == .idle else { throw .renderingIsActive }
         mode = .bounds
         pass = 1
+        isCancelled = false
         bounds = .empty
         measuresSphere = false
         stack.removeAll()
         resetState()
     }
 
-    /// `Q3View_EndBoundingBox`: the model's bounds in world space.
-    public func endBoundingBox() throws(Q3Error) -> Q3BoundingBox {
+    /// `Q3View_EndBoundingBox`: the model's bounds in world space, or nil when the loop was cancelled.
+    public func endBoundingBox() throws(Q3Error) -> Q3BoundingBox? {
         guard mode == .bounds, !measuresSphere else { throw .boundsNotStarted }
-        mode = .idle
-        return bounds
+        defer { mode = .idle }
+        return endPassCancelled() ? nil : bounds
     }
 
     /// `Q3View_StartBoundingSphere`: submits measure the model, as for a box.
@@ -284,11 +352,11 @@ public final class Q3View: Q3Object {
     }
 
     /// `Q3View_EndBoundingSphere`: the sphere around the model's bounding box in world space, as Quesa's loop
-    /// derives it.
-    public func endBoundingSphere() throws(Q3Error) -> Q3BoundingSphere {
+    /// derives it, or nil when the loop was cancelled.
+    public func endBoundingSphere() throws(Q3Error) -> Q3BoundingSphere? {
         guard mode == .bounds, measuresSphere else { throw .boundsNotStarted }
-        mode = .idle
-        return Q3BoundingSphere(box: bounds)
+        defer { mode = .idle }
+        return endPassCancelled() ? nil : Q3BoundingSphere(box: bounds)
     }
 
     /// `Q3View_IsBoundingBoxVisible`: whether a box in local space may be inside the camera's frustum while
@@ -306,13 +374,15 @@ public final class Q3View: Q3Object {
         guard file.isWriting else { throw .fileNotOpen }
         mode = .writing
         pass = 1
+        isCancelled = false
         self.file = file.addReference()
+        writtenBefore = file.writtenCount
         stack.removeAll()
         resetState()
     }
 
     /// `Q3View_EndWriting`: writes what was submitted, and every object written to the file before, to its
-    /// storage.
+    /// storage. A cancelled loop takes back what was submitted in it, and writes nothing.
     @discardableResult
     public func endWriting() throws(Q3Error) -> Q3ViewStatus {
         guard mode == .writing, let file else { throw .beginWriteNotCalled }
@@ -320,6 +390,10 @@ public final class Q3View: Q3Object {
             file.dispose()
             self.file = nil
             mode = .idle
+        }
+        if endPassCancelled() {
+            file.discardWritten(from: writtenBefore)
+            return .cancelled
         }
         try file.flush()
         return .done
@@ -337,20 +411,25 @@ public final class Q3View: Q3Object {
         }
         mode = .picking
         pass = 1
+        isCancelled = false
         self.pick = pick
         groupPath.removeAll()
         stack.removeAll()
         resetState()
     }
 
-    /// `Q3View_EndPicking`: sorts the pick's hits and keeps as many as it asks for.
+    /// `Q3View_EndPicking`: sorts the pick's hits and keeps as many as it asks for. A cancelled loop's hits are
+    /// left as they were found.
     @discardableResult
     public func endPicking() throws(Q3Error) -> Q3ViewStatus {
         guard mode == .picking, let pick else { throw .pickingNotStarted }
+        defer {
+            self.pick = nil
+            groupPath.removeAll()
+            mode = .idle
+        }
+        if endPassCancelled() { return .cancelled }
         pick.finishHitList()
-        self.pick = nil
-        groupPath.removeAll()
-        mode = .idle
         return .done
     }
 
@@ -446,6 +525,27 @@ public final class Q3View: Q3Object {
     }
 
     // MARK: State queries
+
+    /// `Q3View_GetAttributeSetState`: a new set of the attributes the view has now, what's been submitted over
+    /// the default set, or nil outside a submitting loop.
+    public func attributeSetState() -> Q3AttributeSet? {
+        guard mode != .idle else { return nil }
+        let set = defaultAttributeSet?.duplicateSet() ?? Q3AttributeSet()
+        let attributes = state.attributes
+        set.add(.ambientCoefficient(attributes.ambientCoefficient))
+        set.add(.diffuseColor(attributes.diffuseColor))
+        set.add(.specularColor(attributes.specularColor))
+        set.add(.specularControl(attributes.specularControl))
+        set.add(.transparencyColor(attributes.transparencyColor))
+        set.add(.highlightState(attributes.highlightState))
+        if let shader = attributes.surfaceShader { set.add(.surfaceShader(shader)) }
+        if let uv = attributes.surfaceUV { set.add(.surfaceUV(uv)) }
+        if let uv = attributes.shadingUV { set.add(.shadingUV(uv)) }
+        if let normal = attributes.normal { set.add(.normal(normal)) }
+        if let tangent = attributes.surfaceTangent { set.add(.surfaceTangent(tangent)) }
+        for (type, attribute) in attributes.customAttributes { set.set(attribute, ofType: type) }
+        return set
+    }
 
     /// `Q3View_GetLocalToWorldMatrixState`.
     public func localToWorldMatrixState() throws(Q3Error) -> Q3Matrix4x4 {

@@ -176,7 +176,7 @@ import SceneCore
         try group.add(Q3Box(Q3BoxData()))
         try view.startBoundingBox()
         try view.submit(group)
-        let box = try view.endBoundingBox()
+        let box = try #require(try view.endBoundingBox())
         #expect(box.min == Q3Point3D(10, 0, 0) && box.max == Q3Point3D(11, 1, 1))
         #expect(throws: Q3Error.boundsNotStarted) { try view.endBoundingBox() }
     }

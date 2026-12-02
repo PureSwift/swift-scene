@@ -284,6 +284,16 @@ public final class Q3File: Q3SharedObject {
         written.append(object.addReference())
     }
 
+    /// How many objects have been written since the file opened.
+    var writtenCount: Int { written.count }
+
+    /// Takes back the objects written from the index on, as a cancelled writing loop does.
+    func discardWritten(from index: Int) {
+        guard index < written.count else { return }
+        for object in written[index...] { object.dispose() }
+        written.removeSubrange(index...)
+    }
+
     /// Writes every object written so far to the storage, from its start.
     func flush() throws(Q3Error) {
         guard status == .writing, let storage else { throw .fileNotOpen }

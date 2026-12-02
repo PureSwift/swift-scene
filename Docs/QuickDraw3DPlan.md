@@ -307,6 +307,20 @@ rebuilt for Linux; then Perry, which calls it directly. Tools/quickdraw3d-abi ho
   while a model is submitted, and outside that fails without posting an error, as Quesa's does. A bounding sphere
   is the sphere around the bounding box, as Quesa's loop makes it. A hit's path is given with an allocated array
   of group positions, which `Q3HitPath_EmptyData` frees.
+- **Idling, cancelling and culling.** The view calls its idle method, or its idle progress method in its place,
+  once at the end of each pass of every loop, with no progress measured (0 of 0), as Apple says a renderer that
+  doesn't measure it does; `Q3XView_IdleProgress` passes a renderer's own. A method that returns `kQ3Failure`
+  cancels the loop, as `Q3View_Cancel` does: what's submitted after fails with the loop's not-started error, and
+  its end returns `kQ3ViewStatusCancelled`. A cancelled frame isn't drawn, not even cleared; a cancelled writing
+  loop takes back what it wrote; a cancelled pick keeps its hits unsorted. The end frame method is called as
+  `Q3View_EndRendering` finishes a frame, since the engine draws it before returning. `Q3View_AllowAllGroupCulling`
+  turns off display groups' culling by their bounding box, and `Q3DisplayGroup_CalcAndUseBoundingBox` measures a
+  group with a bounding loop, subdivided 20 by 20 as Quesa measures it. A display group's state has 1.6's bits:
+  drawn is bit 0 and inline bit 1.
+- **Attribute state.** `Q3View_GetAttributeSetState` makes a new set of what's been submitted over the default
+  set, NULL outside a loop. `Q3View_GetAttributeState` writes, through its data, a pointer to the value, as Apple's
+  documentation and Quesa have it, or NULL for a type the view has none of; the value stays until the view's next
+  call, and a surface shader's handle comes without a reference.
 - **Quesa's additions refused.** The headers still declare what Quesa added, but the C ABI is 1.6's: Quesa's values
   are refused (the emissive colour and metallic attributes, the remove-front backfacing style, the full-screen
   anti-alias mode, mirrored-repeat UV boundaries, the smooth cubic spot fall-off, the OpenGL, cartoon and hidden
@@ -326,8 +340,7 @@ rebuilt for Linux; then Perry, which calls it directly. Tools/quickdraw3d-abi ho
   1.6.0, compatibility version 1.0.0), exporting the API and nothing else, Swift's symbols included, with its headers
   installed in `include/QuickDraw3D`. It links SceneSDL and SDL3 to draw pixmaps, so it needs `SCENE_BUILD_SDL`.
   `check-exports.sh` checks a built library's exports against `symbols.txt`.
-- **Not yet.** Mac draw contexts over the program's window; view idle, progress and end frame methods,
-  `Q3View_Cancel`, group culling, the view's attribute state, draw context masks, renderer configuration, and mesh
+- **Not yet.** Mac draw contexts over the program's window; draw context masks, renderer configuration, and mesh
   parts' components, faces, edges and vertices with the mesh functions; then the other geometries, pixmap textures,
   custom elements in sets and shapes (`Q3Set_Add`, `Q3Shape_AddElement`), path and `FSSpec` storage, file idle
   methods and external references, and the rest of shared objects' edit tracking. Every 1.6 function Bugdom 1.3.0

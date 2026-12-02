@@ -295,7 +295,7 @@ import SceneQuickDraw3DABI
                                lineAttributeSet: nil)
         #expect(Q3Line_Submit(&line, handle) == kQ3Success)
 
-        let bounds = try view.endBoundingBox()
+        let bounds = try #require(try view.endBoundingBox())
         #expect(bounds.min.x == 0 && bounds.max.x == 11 && bounds.min.z == -2)
     }
 

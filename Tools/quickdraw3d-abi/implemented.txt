@@ -213,6 +213,7 @@ Q3DisplayGroup_GetState
 Q3DisplayGroup_SetState
 Q3DisplayGroup_Submit
 Q3DisplayGroup_SetAndUseBoundingBox
+Q3DisplayGroup_CalcAndUseBoundingBox
 Q3DisplayGroup_GetBoundingBox
 Q3DisplayGroup_RemoveBoundingBox
 
@@ -246,6 +247,8 @@ Q3File_SkipObject
 Q3File_IsEndOfFile
 Q3File_SetReadInGroup
 Q3File_GetReadInGroup
+Q3View_StartWriting
+Q3View_EndWriting
 
 # QD3DSet.h
 Q3Set_New
@@ -586,6 +589,8 @@ Q3InteractiveRenderer_GetRAVEContextHints
 Q3InteractiveRenderer_SetRAVETextureFilter
 Q3InteractiveRenderer_GetRAVETextureFilter
 Q3InteractiveRenderer_CountRAVEDrawContexts
+Q3XView_IdleProgress
+Q3XView_EndFrame
 
 # QD3DView.h
 Q3View_New
@@ -600,10 +605,17 @@ Q3View_SetDrawContext
 Q3View_GetDrawContext
 Q3View_SetDefaultAttributeSet
 Q3View_GetDefaultAttributeSet
+Q3View_GetAttributeSetState
+Q3View_GetAttributeState
 Q3View_StartRendering
 Q3View_EndRendering
 Q3View_Flush
 Q3View_Sync
+Q3View_Cancel
+Q3View_SetIdleMethod
+Q3View_SetIdleProgressMethod
+Q3View_SetEndFrameMethod
+Q3View_AllowAllGroupCulling
 Q3View_IsBoundingBoxVisible
 Q3View_StartBoundingBox
 Q3View_EndBoundingBox
