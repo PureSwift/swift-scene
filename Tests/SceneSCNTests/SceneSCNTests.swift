@@ -3,6 +3,9 @@ import Testing
 @testable import SceneSCN
 import SceneCore
 import SceneGraph
+#if canImport(simd)
+import simd
+#endif
 
 private func close(_ a: SIMD3<Float>, _ b: SIMD3<Float>, _ tolerance: Float = 1e-4) -> Bool {
     (a - b).length <= tolerance
