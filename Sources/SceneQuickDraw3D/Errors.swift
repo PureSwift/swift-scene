@@ -460,6 +460,8 @@ public enum Q3ErrorManager {
         var errors = Channel<Q3Error>()
         var warnings = Channel<Q3Warning>()
         var notices = Channel<Q3Notice>()
+        /// The system's own codes, which an error carries: an `OSErr` on the Mac.
+        var platformErrors = Channel<Int32>()
         /// Whether the latest error was posted as fatal.
         var latestIsFatal = false
     }
@@ -512,6 +514,13 @@ public enum Q3ErrorManager {
         call?()
     }
 
+    /// `Q3XMacintoshError_Post`: a system's own error code, kept for `platformError()`, and the error that carries it,
+    /// `.macintoshError` as QuickDraw 3D posts an `OSErr` or `.platformError` as Quesa posts others.
+    public static func post(platformError code: Int32, as error: Q3Error = .platformError) {
+        store.state.withLock { _ = $0.platformErrors.post(code) }
+        post(error)
+    }
+
     /// `Q3XWarning_Post`.
     public static func post(_ warning: Q3Warning) {
         store.state.withLock { $0.warnings.post(warning) }?()
@@ -540,6 +549,11 @@ public enum Q3ErrorManager {
         store.state.withLock { $0.notices.get() }
     }
 
+    /// `Q3MacintoshError_Get`: the first and latest of the system's own codes posted since the last clearing.
+    public static func platformError() -> Report<Int32>? {
+        store.state.withLock { $0.platformErrors.get() }
+    }
+
     /// `Q3Error_IsFatalError`: whether the code is fatal by itself, or the latest error was posted as fatal.
     /// After a fatal error, no other QuickDraw 3D call should be made.
     public static func isFatal(_ error: Q3Error) -> Bool {
@@ -553,6 +567,7 @@ public enum Q3ErrorManager {
             state.errors.bottleneck()
             state.warnings.bottleneck()
             state.notices.bottleneck()
+            state.platformErrors.bottleneck()
         }
     }
 }

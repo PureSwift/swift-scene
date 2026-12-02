@@ -62,6 +62,17 @@ import Testing
         }
     }
 
+    @Test func platformErrorsArePostedWithTheErrorThatCarriesThem() {
+        Q3ErrorManager.withOwnState {
+            Q3ErrorManager.post(platformError: -43, as: .macintoshError)
+            Q3ErrorManager.post(platformError: -36, as: .macintoshError)
+            #expect(Q3ErrorManager.platformError() == .init(first: -43, latest: -36))
+            #expect(Q3ErrorManager.error() == .init(first: .macintoshError, latest: .macintoshError))
+            Q3ErrorManager.bottleneck()
+            #expect(Q3ErrorManager.platformError() == nil && Q3ErrorManager.error() == nil)
+        }
+    }
+
     @Test func warningsAndNoticesAreKeptApart() {
         Q3ErrorManager.withOwnState {
             let warnings = Calls<Q3Warning>(), notices = Calls<Q3Notice>()

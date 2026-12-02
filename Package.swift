@@ -29,6 +29,8 @@ let package = Package(
         .library(name: "SceneModel", targets: ["SceneModel"]),
         .library(name: "SceneModelGraph", targets: ["SceneModelGraph"]),
         .library(name: "SceneQuickDraw3D", targets: ["SceneQuickDraw3D"]),
+        // QuickDraw 3D 1.6's C API, for programs written against Apple's headers. CMake builds the shipped library.
+        .library(name: "QuickDraw3D", type: .dynamic, targets: ["SceneQuickDraw3DABI"]),
         .library(name: "ScenePhysics", targets: ["ScenePhysics"]),
         .library(name: "SceneSDL", targets: ["SceneSDL"]),
         .executable(name: "scene-convert", targets: ["scene-convert"]),
@@ -118,6 +120,19 @@ let package = Package(
             dependencies: ["SceneCore", "SceneGraph", "SceneFormats"],
             swiftSettings: swiftSettings
         ),
+        // QuickDraw 3D 1.6's headers, from Quesa's with the classic Mac API added, and a stub for each function
+        // SceneQuickDraw3DABI doesn't implement yet. Tools/quickdraw3d-abi generates both.
+        .target(
+            name: "CQuickDraw3D",
+            exclude: ["QuickDraw3D.exp", "QuickDraw3D.vers"],
+            cSettings: [.define("Q3_EXPORT_SYMBOLS")]
+        ),
+        // QuickDraw 3D's C functions over SceneQuickDraw3D, one `@c @implementation` each.
+        .target(
+            name: "SceneQuickDraw3DABI",
+            dependencies: ["CQuickDraw3D", "SceneQuickDraw3D"],
+            swiftSettings: swiftSettings
+        ),
         // Rigid body physics over Box3D, on Linux and macOS.
         .target(
             name: "ScenePhysics",
@@ -200,6 +215,11 @@ let package = Package(
                 "SceneSDL",
                 .product(name: "SDL3Swift", package: "SDL"),
             ],
+            swiftSettings: swiftSettings
+        ),
+        .testTarget(
+            name: "SceneQuickDraw3DABITests",
+            dependencies: ["SceneQuickDraw3DABI", "CQuickDraw3D", "SceneQuickDraw3D"],
             swiftSettings: swiftSettings
         ),
         .testTarget(

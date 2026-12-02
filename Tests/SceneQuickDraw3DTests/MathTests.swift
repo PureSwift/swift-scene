@@ -130,7 +130,7 @@ import SceneCore
         expect(projective.transform(Q3Point3D(2, 4, 2)), Q3Point3D(1, 2, 1))
         expect(projective.transform(Q3Point3D(2, 4, 0)), Q3Point3D(2, 4, 0))
         expect(Q3Matrix4x4.translation(Q3Vector3D(1, 2, 3)).transform(vector: Q3Vector3D(1, 1, 1)), Q3Vector3D(1, 1, 1))
-        #expect(Q3Math.normalize(.zero) == .zero)
+        #expect(Q3Math.normalize(Q3Vector3D.zero) == .zero)
         expect(Q3Math.normalize(Q3Vector3D(3, 0, 4)), Q3Vector3D(0.6, 0, 0.8))
         expect(Q3Math.crossProductTri(Q3Point3D(0, 0, 0), Q3Point3D(1, 0, 0), Q3Point3D(1, 1, 0)), Q3Vector3D(0, 0, 1))
         // Row-vector matrices are the engine's column-vector matrices transposed.

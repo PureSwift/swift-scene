@@ -20,12 +20,28 @@ public struct Q3DisplayGroupState: OptionSet, Hashable, Sendable {
     public static let `default`: Q3DisplayGroupState = [.isDrawn, .useBoundingBox, .useBoundingSphere, .isPicked, .isWritten]
 }
 
+/// `TQ3GroupPosition`: an object's place in a group.
+///
+/// It names the place, not the index: it stays valid as other objects are added and removed around it, until its
+/// own object is removed, as QuickDraw 3D's positions do.
+public struct Q3GroupPosition: RawRepresentable, Hashable, Sendable {
+    public let rawValue: Int
+    public init(rawValue: Int) { self.rawValue = rawValue }
+}
+
 /// `TQ3GroupObject`: shared objects in order, each held with a reference.
 ///
-/// A position (`TQ3GroupPosition`) is an index into `objects`; it stays valid until the group changes.
+/// The methods taking an `Int` take an index into `objects`; `objectPositions` names the same places in a way that
+/// survives the group changing.
 open class Q3Group: Q3Shape {
 
     public private(set) var objects: [Q3SharedObject] = []
+
+    /// The position of each object in `objects`, in the same order.
+    public private(set) var objectPositions: [Q3GroupPosition] = []
+
+    /// The next position to give an object; positions start at 1.
+    private var nextPosition = 1
 
     public override init() {}
 
@@ -46,8 +62,15 @@ open class Q3Group: Q3Shape {
         guard accepts(object) else { throw .invalidObjectType }
         guard position >= 0, position <= objects.count else { throw .invalidPositionForGroup }
         objects.insert(object.addReference(), at: position)
+        objectPositions.insert(Q3GroupPosition(rawValue: nextPosition), at: position)
+        nextPosition += 1
         edited()
         return position
+    }
+
+    /// The index of the object at a position, or nil if it has been removed.
+    public func index(of position: Q3GroupPosition) -> Int? {
+        objectPositions.firstIndex(of: position)
     }
 
     /// `Q3Group_RemovePosition`: returns the object, whose reference passes to the caller.
@@ -55,6 +78,7 @@ open class Q3Group: Q3Shape {
     public func remove(at position: Int) throws(Q3Error) -> Q3SharedObject {
         guard objects.indices.contains(position) else { throw .invalidPositionForGroup }
         let object = objects.remove(at: position)
+        objectPositions.remove(at: position)
         edited()
         return object
     }
@@ -71,9 +95,12 @@ open class Q3Group: Q3Shape {
 
     /// `Q3Group_EmptyObjects` and `_EmptyObjectsOfType`.
     public func empty(ofType type: Q3ObjectType? = nil) {
-        let removed = objects.filter { type == nil || $0.isType(type!) }
-        objects.removeAll { type == nil || $0.isType(type!) }
-        for object in removed { object.dispose() }
+        var removed: [Q3SharedObject] = []
+        for index in objects.indices.reversed() where type == nil || objects[index].isType(type!) {
+            removed.append(objects.remove(at: index))
+            objectPositions.remove(at: index)
+        }
+        for object in removed.reversed() { object.dispose() }
         if !removed.isEmpty { edited() }
     }
 
@@ -91,6 +118,7 @@ open class Q3Group: Q3Shape {
         super.disposeContents()
         for object in objects { object.dispose() }
         objects = []
+        objectPositions = []
     }
 
     func copyGroup(to copy: Q3Group) throws(Q3Error) {
