@@ -26,13 +26,12 @@ final class UsdStageData: @unchecked Sendable {
         var opened: [String: SdfLayerData] = [:]
         var rootStack: [UsdStackLayer]?
         var prims: [String: UsdPrimEntry?] = [:]
-        /// While an authoring call records its edits: the prims composed before its first edit, and the layers'
-        /// generation then.
-        var snapshot: [String: UsdPrimEntry?]?
+        /// While change blocks record edits, on each thread running one: the prims composed before its first edit,
+        /// and the layers' generation then.
+        var snapshots: [UInt: (generation: Int, prims: [String: UsdPrimEntry?])] = [:]
         /// The specs each prim composed so far reads (its layer, and the spec path there), kept when edits drop the
         /// composed prims: which prims a change in a layer affects.
         var reads: [String: [(layer: ObjectIdentifier, path: String)]] = [:]
-        var snapshotGeneration = 0
         /// The prototypes the stage's instances share, found when first asked for.
         var instancing: UsdInstancing?
         /// The prototypes last found, kept across changes so a prototype whose instances remain keeps its path.
@@ -50,18 +49,17 @@ final class UsdStageData: @unchecked Sendable {
     /// Starts keeping the prims composed before an authoring call's first edit.
     func beginSnapshot() {
         refresh()
-        state.withLock {
-            $0.snapshot = [:]
-            $0.snapshotGeneration = $0.generation
-        }
+        let thread = SdfLayerData.thread
+        state.withLock { $0.snapshots[thread] = ($0.generation, [:]) }
     }
 
     /// The prims composed before the call's first edit.
     func endSnapshot() -> [String: UsdPrimEntry?] {
-        state.withLock {
-            var result = $0.snapshot ?? [:]
-            if $0.generation == $0.snapshotGeneration { for (path, entry) in $0.prims where result[path] == nil { result[path] = entry } }
-            $0.snapshot = nil
+        let thread = SdfLayerData.thread
+        return state.withLock {
+            guard let snapshot = $0.snapshots.removeValue(forKey: thread) else { return [:] }
+            var result = snapshot.prims
+            if $0.generation == snapshot.generation { for (path, entry) in $0.prims where result[path] == nil { result[path] = entry } }
             return result
         }
     }
@@ -100,8 +98,8 @@ final class UsdStageData: @unchecked Sendable {
         let current = layersVersion
         state.withLock {
             guard $0.generation != current else { return }
-            if $0.snapshot != nil, $0.generation == $0.snapshotGeneration {
-                for (path, entry) in $0.prims where $0.snapshot![path] == nil { $0.snapshot![path] = entry }
+            for (thread, snapshot) in $0.snapshots where snapshot.generation == $0.generation {
+                for (path, entry) in $0.prims where snapshot.prims[path] == nil { $0.snapshots[thread]!.prims[path] = entry }
             }
             $0.generation = current
             $0.stacks = [:]
@@ -169,6 +167,21 @@ final class UsdStageData: @unchecked Sendable {
             $0.prims = [:]
             $0.instancing = nil
         }
+    }
+
+    /// What the stage keeps, without composing: the layers it has opened, its composed prims, and its root layer
+    /// stack if it has found it.
+    var cachedState: (known: [SdfLayerData], prims: [String: UsdPrimEntry?], rootStack: [UsdStackLayer]?) {
+        state.withLock { state in
+            var known = [rootLayer] + (sessionLayer.map { [$0] } ?? [])
+            for layer in state.opened.values where !known.contains(where: { $0 === layer }) { known.append(layer) }
+            return (known, state.prims, state.rootStack)
+        }
+    }
+
+    /// The layer the stage opened for `identifier`, or the one open now.
+    func openedLayer(_ identifier: String) -> SdfLayerData? {
+        state.withLock { $0.opened[identifier] } ?? SdfLayerData.find(identifier)
     }
 
     func isMuted(_ identifier: String) -> Bool { state.withLock { $0.muted.contains(identifier) } }
