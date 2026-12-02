@@ -28,6 +28,11 @@ target_link_libraries(SceneModelGraph PUBLIC SceneModel SceneGraph)
 scene_add_library(SceneQuickDraw3D)
 target_link_libraries(SceneQuickDraw3D PUBLIC SceneCore SceneGraph SceneFormats)
 
+if(SCENE_BUILD_QUICKDRAW3D)
+  include(QuickDraw3DLibrary)
+  scene_add_quickdraw3d_library(SceneQuickDraw3D)
+endif()
+
 scene_add_library(SceneSCN)
 target_link_libraries(SceneSCN PUBLIC SceneCore SceneGraph SceneFormats SceneUSD)
 

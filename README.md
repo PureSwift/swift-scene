@@ -40,7 +40,7 @@ side by side. Codecs read files into scenes, physics moves `EntityStore` transfo
 | `ScenePhysics` | `PhysicsWorld`, `PhysicsBody`, `PhysicsShape` (spheres, capsules, boxes, convex hulls, triangle meshes) and joints (hinge, slider, ball and socket, distance, weld) over [Box3D](https://github.com/erincatto/box3d); `PhysicsBodyComponent` keeps `EntityStore` transforms in step, and `Scene.physicsWorld` and `Node.makePhysicsBody` give SceneGraph SceneKit's physics; on Linux and macOS |
 | `SceneSCN` | SceneKit's API on SceneGraph: `SCNScene` (including reading every format above), `SCNNode`, `SCNGeometry` with sources, elements and the built-in shapes, `SCNMaterial`, `SCNLight`, `SCNCamera`, `SCNAnimationPlayer`, SceneKit's vector and matrix types and functions, and simd's names where there is no simd module |
 | `SceneKit` | `SceneSCN`, re-exported, on platforms without Apple's SceneKit. Not built on a Mac, where `import SceneKit` is Apple's framework and the `SceneKit` product is `SceneSCN` |
-| `SceneQuickDraw3D` | A Swift-first QuickDraw 3D: Apple's object model (shared objects with reference counts and edit indices, shapes, every geometry type, attribute sets, transforms, styles, shaders, textures and groups), its row-vector math checked against QuickDraw 3D 1.6's own output, and views with Quesa's cameras, lights, state stack and submit loop, drawn by an interactive or wireframe renderer through any `RenderBackend`, and picked by window points, rectangles and world rays, down to a mesh's faces, edges and vertices; `Q3Metafile` reads and writes its objects as binary or text 3DMF, and `Q3File` reads them object by object from memory or path storage and writes a view's writing loop, view hints included. Its Error Manager keeps the errors, warnings and notices posted and tells registered handlers, and its class tree takes custom classes, elements and attributes, which 3DMF carries by name and attribute sets and views pass down. The C ABI is later work; see [the plan](Docs/QuickDraw3DPlan.md) |
+| `SceneQuickDraw3D` | A Swift-first QuickDraw 3D: Apple's object model (shared objects with reference counts and edit indices, shapes, every geometry type, attribute sets, transforms, styles, shaders, textures and groups), its row-vector math checked against QuickDraw 3D 1.6's own output, and views with Quesa's cameras, lights, state stack and submit loop, drawn by an interactive or wireframe renderer through any `RenderBackend`, and picked by window points, rectangles and world rays, down to a mesh's faces, edges and vertices; `Q3Metafile` reads and writes its objects as binary or text 3DMF, and `Q3File` reads them object by object from memory or path storage and writes a view's writing loop, view hints included. Its Error Manager keeps the errors, warnings and notices posted and tells registered handlers, and its class tree takes custom classes, elements and attributes, which 3DMF carries by name and attribute sets and views pass down. `libQuickDraw3D` exports QuickDraw 3D 1.6's C API over it; see [the plan](Docs/QuickDraw3DPlan.md) |
 | `SceneSDL` | `SDLRenderBackend`: an SDL3 window with an OpenGL 3.3 Core / ES 3.0 context, and `OpenGLRenderer`, which draws `SceneCore` frames in any current GL context |
 
 ## Building
@@ -408,11 +408,37 @@ matrices, the submit and picking loops through the headless backend, 3DMF round 
 a Quesa checkout or the July 2009 ADC Reference Library beside the package, Quesa's sample models and Apple's sample
 code models; with a display, they draw through SDL and OpenGL.
 
+### The C API
+
+`libQuickDraw3D` is QuickDraw 3D 1.6's C API over `SceneQuickDraw3D`, for programs written against Apple's
+headers. It exports every function they declare. So far the system, Error Manager, math, object, group,
+storage and file functions are implemented, enough to read a 3DMF model's objects; the rest post
+`kQ3ErrorUnimplemented`. CMake builds and installs it with its headers, which a program
+includes as it included Apple's:
+
+```c
+#include <QD3D.h>
+#include <QD3DMath.h>
+
+Q3Initialize();
+TQ3Matrix4x4 rotation;
+Q3Matrix4x4_SetRotate_XYZ(&rotation, kQ3Pi / 6, kQ3Pi / 5, kQ3Pi / 4);
+Q3Exit();
+```
+
+```bash
+cmake -S . -B build -G Ninja && cmake --build build --target QuickDraw3D
+cc game.c -I/usr/local/include/QuickDraw3D -lQuickDraw3D
+```
+
+With a Quesa checkout, `Tools/quickdraw3d-abi/conformance/math-test.sh` runs Quesa's math test against the library
+and compares what it prints with QuickDraw 3D 1.6's own output.
+
 ## Acknowledgments
 
 The 3DMF reader, and `SceneQuickDraw3D`'s math, cameras and view state, are ported from
 [Quesa](https://github.com/jwwalker/quesa), © 1999–2021 Quesa Developers, under the BSD 3-Clause License in
-`LICENSE-Quesa`.
+`LICENSE-Quesa`; `libQuickDraw3D`'s headers are made from Quesa's.
 
 ## USD foundation
 
