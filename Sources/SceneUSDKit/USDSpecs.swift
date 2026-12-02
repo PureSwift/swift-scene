@@ -40,10 +40,14 @@ extension USDLayer {
         let old = srcPath.text
         let copied = data.specs.filter { $0.key == old || $0.key.hasPrefix(old + "/") || $0.key.hasPrefix(old + ".") || $0.key.hasPrefix(old + "{") }
         guard !copied.isEmpty, destination.spec(dstPath.owner) != nil else { return false }
-        for (key, spec) in copied { destination.specs[dstPath.text + key.dropFirst(old.count)] = spec }
-        if let list = copied[old].flatMap({ Self.listField(for: $0.type) }),
-           !destination.names(dstPath.owner, list).contains(dstPath.specName) {
-            destination.setNames(dstPath.owner, list, destination.names(dstPath.owner, list) + [dstPath.specName])
+        destination.changing {
+            if let previous = destination.spec(dstPath) { destination.record(dstPath.text, .removed(previous.type)) }
+            for (key, spec) in copied { destination.specs[dstPath.text + key.dropFirst(old.count)] = spec }
+            if let type = copied[old]?.type { destination.record(dstPath.text, .created(type)) }
+            if let list = copied[old].flatMap({ Self.listField(for: $0.type) }),
+               !destination.names(dstPath.owner, list).contains(dstPath.specName) {
+                destination.setNames(dstPath.owner, list, destination.names(dstPath.owner, list) + [dstPath.specName])
+            }
         }
         destination.isDirty = true
         return true
@@ -191,12 +195,16 @@ extension USDPrim {
         private init?(data: SdfLayerData, parent: USDLayer.Path, name: USDToken, specifier: USDPrim.Specifier, typeName: String) {
             guard Self.isValidName(name) else { return nil }
             let path = parent.appendingChild(name)
-            guard data.createSpec(path, type: .prim, listedIn: "primChildren", parent: parent) else { return nil }
-            data.setField(path, "specifier", USDValue(specifier))
-            // A defined or abstract prim without a type gets the type of any type.
-            if !typeName.isEmpty || specifier != .over {
-                data.setField(path, "typeName", USDValue(USDToken(typeName.isEmpty ? "__AnyType__" : typeName)))
+            let created = data.changing {
+                guard data.createSpec(path, type: .prim, listedIn: "primChildren", parent: parent) else { return false }
+                data.setField(path, "specifier", USDValue(specifier))
+                // A defined or abstract prim without a type gets the type of any type.
+                if !typeName.isEmpty || specifier != .over {
+                    data.setField(path, "typeName", USDValue(USDToken(typeName.isEmpty ? "__AnyType__" : typeName)))
+                }
+                return true
             }
+            guard created else { return nil }
             spec = USDLayer.Spec(data: data, path: path)
         }
 
@@ -252,8 +260,10 @@ extension USDPrim.Spec {
         let parent = spec.path.owner
         let destination = parent.appendingChild(name)
         guard data.spec(destination) == nil else { throw USDLayerError(errorDescription: "\(destination) already exists") }
-        data.moveSpec(from: spec.path, to: destination)
-        data.setNames(parent, "primChildren", data.names(parent, "primChildren").map { $0 == spec.path.specName ? name : $0 })
+        data.changing {
+            data.moveSpec(from: spec.path, to: destination)
+            data.setNames(parent, "primChildren", data.names(parent, "primChildren").map { $0 == spec.path.specName ? name : $0 })
+        }
     }
 
     public static func isValidName(_ name: USDToken) -> Bool { USDToken.isValidIdentifier(name.string) }
@@ -279,6 +289,10 @@ extension USDPrim.Spec {
 
     public func insertChild(_ child: USDPrim.Spec, at index: Int) {
         guard let data = spec.data, child.spec.data === data, let childSpec = child.spec.stored else { return }
+        data.changing { insertChild(child, childSpec, at: index, in: data) }
+    }
+
+    private func insertChild(_ child: USDPrim.Spec, _ childSpec: SdfLayerData.SpecData, at index: Int, in data: SdfLayerData) {
         let destination = spec.path.appendingChild(child.name)
         if destination != child.spec.path {
             guard data.spec(destination) == nil else { return }
@@ -596,8 +610,10 @@ extension PropertySpecHandle {
         let owner = spec.path.owner
         let destination = owner.appendingProperty(name)
         guard data.spec(destination) == nil else { throw USDLayerError(errorDescription: "\(destination) already exists") }
-        data.moveSpec(from: spec.path, to: destination)
-        data.setNames(owner, "properties", data.names(owner, "properties").map { $0 == spec.path.specName ? name : $0 })
+        data.changing {
+            data.moveSpec(from: spec.path, to: destination)
+            data.setNames(owner, "properties", data.names(owner, "properties").map { $0 == spec.path.specName ? name : $0 })
+        }
     }
 
     var ownerSpec: USDLayer.Spec? {
@@ -669,11 +685,15 @@ extension USDPrim.Attribute {
 
         private init?(data: SdfLayerData, path: USDLayer.Path, typeName: USDPrim.Attribute.ValueType,
                       variability: USDPrim.Property.Variability, isCustom: Bool) {
-            guard typeName != .invalid, USDPrim.Property.Spec.isValidName(path.specName),
-                  data.createSpec(path, type: .attribute, listedIn: "properties", parent: path.owner) else { return nil }
-            data.setField(path, "typeName", USDValue(USDToken(typeName.description)))
-            data.setField(path, "custom", USDValue(isCustom))
-            data.setField(path, "variability", USDValue(variability))
+            guard typeName != .invalid, USDPrim.Property.Spec.isValidName(path.specName) else { return nil }
+            let created = data.changing {
+                guard data.createSpec(path, type: .attribute, listedIn: "properties", parent: path.owner) else { return false }
+                data.setField(path, "typeName", USDValue(USDToken(typeName.description)))
+                data.setField(path, "custom", USDValue(isCustom))
+                data.setField(path, "variability", USDValue(variability))
+                return true
+            }
+            guard created else { return nil }
             spec = USDLayer.Spec(data: data, path: path)
         }
     }
@@ -763,10 +783,14 @@ extension USDPrim.Relationship {
         }
 
         private init?(data: SdfLayerData, path: USDLayer.Path, variability: USDPrim.Property.Variability, isCustom: Bool) {
-            guard USDPrim.Property.Spec.isValidName(path.specName),
-                  data.createSpec(path, type: .relationship, listedIn: "properties", parent: path.owner) else { return nil }
-            data.setField(path, "custom", USDValue(isCustom))
-            data.setField(path, "variability", USDValue(variability))
+            guard USDPrim.Property.Spec.isValidName(path.specName) else { return nil }
+            let created = data.changing {
+                guard data.createSpec(path, type: .relationship, listedIn: "properties", parent: path.owner) else { return false }
+                data.setField(path, "custom", USDValue(isCustom))
+                data.setField(path, "variability", USDValue(variability))
+                return true
+            }
+            guard created else { return nil }
             spec = USDLayer.Spec(data: data, path: path)
         }
     }
@@ -908,8 +932,12 @@ extension USDPrim {
         public init?(owner: USDPrim.VariantSetSpec, name: USDToken) {
             guard let data = owner.spec.data, owner.spec.stored != nil else { return nil }
             let path = owner.spec.path.appendingVariant(name)
-            guard data.createSpec(path, type: .variant, listedIn: "variantChildren", parent: owner.spec.path) else { return nil }
-            data.setField(path, "specifier", USDValue(USDPrim.Specifier.over))
+            let created = data.changing {
+                guard data.createSpec(path, type: .variant, listedIn: "variantChildren", parent: owner.spec.path) else { return false }
+                data.setField(path, "specifier", USDValue(USDPrim.Specifier.over))
+                return true
+            }
+            guard created else { return nil }
             spec = USDLayer.Spec(data: data, path: path)
         }
     }
