@@ -106,7 +106,7 @@ The inspector shows node hierarchy, geometry/light/camera type, visibility, vert
 Normals follow animated and skinned geometry. Wireframe uses polygon mode on desktop GL and indexed lines on GLES;
 the inspector remains filled and readable in either mode.
 
-`--snapshot <path.bmp>` writes one frame, `--frames <n>` quits after n frames, `--view <yaw> <pitch>` sets angles in
+`--snapshot <path.bmp>` writes one frame, `--frames <n>` quits after n frames, `--view <yaw>,<pitch>` sets angles in
 degrees, and `--es` requests OpenGL ES 3.0. `--inspector`, `--normals`, and `--wireframe` enable overlays at launch,
 including in snapshots. SDL3 is required: `brew install sdl3` on macOS or `apt install libsdl3-dev` on Debian/Ubuntu.
 
