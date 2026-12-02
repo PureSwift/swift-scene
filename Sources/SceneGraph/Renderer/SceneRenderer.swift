@@ -76,24 +76,7 @@ public final class SceneRenderer<Backend: RenderBackend> {
 
     /// The view and projection the scene is seen with.
     public func cameraUniforms(for scene: Scene, aspectRatio: Float) -> CameraUniforms {
-        if let node = pointOfView ?? scene.firstCameraNode {
-            let world = node.worldTransform
-            let lens = node.camera?.descriptor ?? CameraDescriptor()
-            return CameraUniforms(viewMatrix: world.inverse ?? .identity, projectionMatrix: lens.projectionMatrix(aspectRatio: aspectRatio))
-        }
-        // No camera: one on the +z axis, far enough back to see the whole scene.
-        let bounds = scene.rootNode.hierarchyBoundingBox.transformed(by: scene.rootNode.transform)
-        let sphere = bounds.boundingSphere
-        var lens = CameraDescriptor()
-        let radius = max(sphere.radius, 1)
-        let distance = radius / Elementary.tan(radians(degrees: lens.fieldOfView) / 2) + radius
-        lens.zNear = max(distance - radius * 2, 0.01)
-        lens.zFar = distance + radius * 2
-        let eye = sphere.center + SIMD3(0, 0, distance)
-        return CameraUniforms(
-            viewMatrix: .lookAt(eye: eye, target: sphere.center, up: SIMD3(0, 1, 0)),
-            projectionMatrix: lens.projectionMatrix(aspectRatio: aspectRatio)
-        )
+        scene.cameraUniforms(pointOfView: pointOfView, aspectRatio: aspectRatio)
     }
 
     // MARK: Lights
@@ -162,5 +145,31 @@ public final class SceneRenderer<Backend: RenderBackend> {
         for child in node.children {
             collect(child, parentWorld: world, opacity: opacity, frustum: frustum, view: view, emit)
         }
+    }
+}
+
+public extension Scene {
+
+    /// The view and projection a renderer sees the scene with from a node: its camera's lens, or the default one.
+    /// With no node, the scene's first camera; with none, a camera on the +z axis that sees the whole scene.
+    func cameraUniforms(pointOfView: Node?, aspectRatio: Float) -> CameraUniforms {
+        if let node = pointOfView ?? firstCameraNode {
+            let world = node.worldTransform
+            let lens = node.camera?.descriptor ?? CameraDescriptor()
+            return CameraUniforms(viewMatrix: world.inverse ?? .identity, projectionMatrix: lens.projectionMatrix(aspectRatio: aspectRatio))
+        }
+        // No camera: one on the +z axis, far enough back to see the whole scene.
+        let bounds = rootNode.hierarchyBoundingBox.transformed(by: rootNode.transform)
+        let sphere = bounds.boundingSphere
+        var lens = CameraDescriptor()
+        let radius = max(sphere.radius, 1)
+        let distance = radius / Elementary.tan(radians(degrees: lens.fieldOfView) / 2) + radius
+        lens.zNear = max(distance - radius * 2, 0.01)
+        lens.zFar = distance + radius * 2
+        let eye = sphere.center + SIMD3(0, 0, distance)
+        return CameraUniforms(
+            viewMatrix: .lookAt(eye: eye, target: sphere.center, up: SIMD3(0, 1, 0)),
+            projectionMatrix: lens.projectionMatrix(aspectRatio: aspectRatio)
+        )
     }
 }
