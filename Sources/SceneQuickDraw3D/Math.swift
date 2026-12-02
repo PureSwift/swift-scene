@@ -516,8 +516,14 @@ public struct Q3Quaternion: Hashable, Sendable {
         return Q3Quaternion(w: w * s, x: x * s, y: y * s, z: z * s)
     }
 
-    /// `Q3Quaternion_Invert`: the conjugate.
-    public var inverse: Q3Quaternion { Q3Quaternion(w: w, x: -x, y: -y, z: -z) }
+    /// `Q3Quaternion_Invert`: the conjugate, which is the inverse of a quaternion of unit length. A debug build posts
+    /// `Q3Warning.quaternionNotNormalized` for one that isn't, as Quesa's does.
+    public var inverse: Q3Quaternion {
+        #if DEBUG
+        if abs(dot(self) - 1) > 10 * Float.ulpOfOne { Q3ErrorManager.post(.quaternionNotNormalized) }
+        #endif
+        return Q3Quaternion(w: w, x: -x, y: -y, z: -z)
+    }
 
     /// `Q3Vector3D_TransformQuaternion`.
     public func transform(_ v: Q3Vector3D) -> Q3Vector3D {
