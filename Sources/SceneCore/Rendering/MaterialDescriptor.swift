@@ -194,6 +194,11 @@ public struct MaterialDescriptor: Hashable, Sendable {
     }
 
     public var alphaMode: AlphaMode = .legacy
+    /// GLSL snippets that change how the OpenGL backend draws the material, by where they run, as SceneKit's shader
+    /// modifiers. See `ShaderModifierEntryPoint` for what each sees. Exporters reject materials that have them.
+    public var shaderModifiers: [ShaderModifierEntryPoint: String] = [:]
+    /// Values for the uniforms the shader modifiers declare under `#pragma arguments`, by name.
+    public var shaderUniforms: [String: ShaderUniformValue] = [:]
     /// Multipliers retained separately when the material property contains a texture.
     public var diffuseFactor = SIMD4<Float>(repeating: 1)
     public var emissionFactor = SIMD3<Float>(repeating: 1)
@@ -308,6 +313,7 @@ public struct MaterialDescriptor: Hashable, Sendable {
         case .opaque, .mask: false
         case .blend: true
         case .legacy: transparency < 1 || (diffuse.color.map { $0.w < 1 } ?? false) || transparent.contents != .none
+            || shaderModifiers.values.contains { ShaderModifierSource(parsing: $0).isTransparent }
         }
     }
 }
