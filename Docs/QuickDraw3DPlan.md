@@ -1,6 +1,6 @@
 # Plan: a Swift-first QuickDraw 3D for swift-scene
 
-Status: Phases 1 to 6 done, the renderer gaps closed, and the wireframe renderer and view hints added (2026-12-02); what remains is below.
+Status: Phases 1 to 7 done, the renderer gaps closed, and the wireframe renderer and view hints added (2026-12-02); what remains is below.
 
 QuickDraw 3D's object model and rendering semantics, written in Swift, the way `SceneModel` is Model I/O's. The new
 `SceneQuickDraw3D` module keeps the API's shape: objects, shared objects with reference counts and edit indices,
@@ -63,7 +63,7 @@ in binary (either byte order) or text. `Metafile3D`'s payload reader is `package
 either encoding. Reading and writing a file gives back the same objects, and every Quesa sample model reads, writes
 back as the same object types and draws.
 
-Not carried: surface tangents in attribute sets, custom elements, and mipmap
+Not carried: surface tangents in attribute sets, custom elements of types not registered (Phase 7), and mipmap
 levels past the first (Quesa reads only that one). Quesa neither reads nor writes polyhedra, so a polyhedron is
 `TQ3PolyhedronData`'s fields in order, with its vertex, triangle and edge sets as vertex, face and geometry attribute
 set lists. TriMesh attribute arrays are written without use arrays, their unused values written all the same.
@@ -198,6 +198,29 @@ attribute set, an `ImageClearColor` when clearing with a colour, and `ImageDimen
 neither writes nor reads the renderer or the mask, so neither travels: a view hints object read holds the
 interactive renderer.
 
+## Phase 7: custom classes
+
+- **The class tree.** `Q3ObjectHierarchy`, as Apple's "QuickDraw 3D Objects" chapter and Quesa's E3ClassTree have it:
+  every class's type, name and parent, QuickDraw 3D's own named as Quesa names them; a type's name and a name's
+  type, whether either is registered, a type's hierarchy and the classes derived directly from it. The tree is the
+  process's, behind a mutex.
+- **Custom classes.** A Swift subclass declares its own type at the end of its `typeHierarchy` and is registered
+  with a name and a way to make one (`Q3XObjectHierarchy_RegisterClass`), below a parent that's in the tree; a type
+  or name is registered once. `newObject(ofType:)` makes one, and a custom class nothing derives from can be taken
+  out again. QuickDraw 3D's classes can be neither made through the tree nor taken out.
+- **Custom elements.** A value type conforming to `Q3CustomElement`, registered as `Q3XElementClass_Register`
+  registers one, which gives it a type of its own below `Element`. `Q3Set`, the base of `Q3AttributeSet`, holds one
+  element of each type (`Q3Set_Add`, `_Get`, `_Contains`, `_Clear`, `_Empty` and the types in order), and a shape
+  holds them in its set (`Q3Shape_AddElement` and its kin), which it makes when it has none. Copies of sets and
+  shapes copy their elements; inheriting attributes keeps the child's elements, as they aren't attributes.
+- **3DMF.** A custom element is carried by its name, as a child of its attribute set, or of its shape for a shape's
+  set, with the data it writes through `Q3MetafileWriter` and reads through `Q3MetafileReader` (`Q3Uns32_Write`,
+  `Q3String_Read` and their kin). A custom class conforming to `Q3MetafileCodable` is read and written the same
+  way, with its shape's name and elements. Objects and elements of names not registered are still left out, or
+  read as unknown objects by a file object.
+- **Not carried.** Custom attributes (`Q3XAttributeClass_Register`) with their inherit methods, and the method
+  tables, instance data and element sizes of the C API, which belong to the C provider.
+
 ## The wireframe renderer
 
 `Q3WireFrameRenderer`, made by `Q3Renderer.new(ofType: .wireFrameRenderer)`, as Apple's "Renderer Objects" chapter
@@ -208,4 +231,4 @@ points. Quesa has no wireframe renderer, so Apple's documentation is the only re
 
 ## Not in this milestone
 
-Custom classes, shadows, the cartoon renderer, and the C ABI.
+Custom attributes, shadows, the cartoon renderer, and the C ABI.
