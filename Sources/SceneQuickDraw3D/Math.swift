@@ -153,13 +153,6 @@ public struct Q3Matrix3x3: Hashable, Sendable {
         determinantByElimination(rows.map { [$0.x, $0.y, $0.z] })
     }
 
-    /// `Q3Matrix3x3_Adjoint`: the determinant times the inverse.
-    public var adjoint: Q3Matrix3x3? {
-        guard let inverse else { return nil }
-        let d = determinant
-        return Q3Matrix3x3(rows: inverse.rows.map { $0 * d })
-    }
-
     /// `Q3Point2D_Transform`: `[x y 1] · M`, divided by w unless it is 0 or 1.
     public func transform(_ p: Q3Point2D) -> Q3Point2D {
         let x = p.x * self[0, 0] + p.y * self[1, 0] + self[2, 0]
