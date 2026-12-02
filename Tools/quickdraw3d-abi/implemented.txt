@@ -249,6 +249,46 @@ Q3File_SkipObject
 Q3File_IsEndOfFile
 Q3File_SetReadInGroup
 Q3File_GetReadInGroup
+
+# QD3DIO.h: unknown objects and view hints
+Q3Unknown_GetType
+Q3Unknown_GetDirtyState
+Q3Unknown_SetDirtyState
+Q3UnknownText_GetData
+Q3UnknownText_EmptyData
+Q3UnknownBinary_GetData
+Q3UnknownBinary_EmptyData
+Q3UnknownBinary_GetTypeString
+Q3UnknownBinary_EmptyTypeString
+Q3ViewHints_New
+Q3ViewHints_SetRenderer
+Q3ViewHints_GetRenderer
+Q3ViewHints_SetCamera
+Q3ViewHints_GetCamera
+Q3ViewHints_SetLightGroup
+Q3ViewHints_GetLightGroup
+Q3ViewHints_SetAttributeSet
+Q3ViewHints_GetAttributeSet
+Q3ViewHints_SetDimensionsState
+Q3ViewHints_GetDimensionsState
+Q3ViewHints_SetDimensions
+Q3ViewHints_GetDimensions
+Q3ViewHints_SetMaskState
+Q3ViewHints_GetMaskState
+Q3ViewHints_SetMask
+Q3ViewHints_GetMask
+Q3ViewHints_SetClearImageMethod
+Q3ViewHints_GetClearImageMethod
+Q3ViewHints_SetClearImageColor
+Q3ViewHints_GetClearImageColor
+
+# QD3DString.h
+Q3String_GetType
+Q3CString_New
+Q3CString_GetLength
+Q3CString_SetString
+Q3CString_GetString
+Q3CString_EmptyData
 Q3View_StartWriting
 Q3View_EndWriting
 
