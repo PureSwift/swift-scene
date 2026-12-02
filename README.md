@@ -38,6 +38,8 @@ side by side. Codecs read files into scenes, physics moves `EntityStore` transfo
 | `SceneUSDKit` | Apple's USDKit API (`USDLayer`, `USDStage`, `USDPrim`, `USDToken`, `USDValue`) on SceneUSD, checked against Apple's framework; values and layers work (layers read USDA, Crate and USDZ, and write USDA and Crate), stages read, compose, author (with change notices), save, flatten and package as USDZ |
 | `USDKit` | `SceneUSDKit`, re-exported, on platforms without Apple's USDKit; empty on Apple platforms, where `import USDKit` is Apple's framework |
 | `ScenePhysics` | `PhysicsWorld`, `PhysicsBody`, `PhysicsShape` (spheres, capsules, boxes, convex hulls, triangle meshes) and joints (hinge, slider, ball and socket, distance, weld) over [Box3D](https://github.com/erincatto/box3d); `PhysicsBodyComponent` keeps `EntityStore` transforms in step, and `Scene.physicsWorld` and `Node.makePhysicsBody` give SceneGraph SceneKit's physics; on Linux and macOS |
+| `SceneSCN` | SceneKit's API on SceneGraph: `SCNScene` (including reading every format above), `SCNNode`, `SCNGeometry` with sources, elements and the built-in shapes, `SCNMaterial`, `SCNLight`, `SCNCamera`, `SCNAnimationPlayer`, SceneKit's vector and matrix types and functions, and simd's names where there is no simd module |
+| `SceneKit` | `SceneSCN`, re-exported, on platforms without Apple's SceneKit. Not built on a Mac, where `import SceneKit` is Apple's framework and the `SceneKit` product is `SceneSCN` |
 | `SceneQuickDraw3D` | A Swift-first QuickDraw 3D: Apple's object model (shared objects with reference counts and edit indices, shapes, every geometry type, attribute sets, transforms, styles, shaders, textures and groups), its row-vector math checked against QuickDraw 3D 1.6's own output, and views with Quesa's cameras, lights, state stack and submit loop, drawn by an interactive or wireframe renderer through any `RenderBackend`, and picked by window points, rectangles and world rays, down to a mesh's faces, edges and vertices; `Q3Metafile` reads and writes its objects as binary or text 3DMF, and `Q3File` reads them object by object from memory or path storage and writes a view's writing loop, view hints included. Its Error Manager keeps the errors, warnings and notices posted and tells registered handlers, and its class tree takes custom classes, elements and attributes, which 3DMF carries by name and attribute sets and views pass down. `libQuickDraw3D` exports QuickDraw 3D 1.6's C API over it; see [the plan](Docs/QuickDraw3DPlan.md) |
 | `SceneSDL` | `SDLRenderBackend`: an SDL3 window with an OpenGL 3.3 Core / ES 3.0 context, and `OpenGLRenderer`, which draws `SceneCore` frames in any current GL context |
 
@@ -118,8 +120,10 @@ swift run scene-viewer --geometry-only model.usdz --inspector
 
 ## Shader modifiers
 
-Materials take GLSL snippets at SceneKit's four entry points, with the same pragmas and variable names, so most
-`SCNShadable` snippets port by changing Metal types to GLSL ones:
+Materials take GLSL snippets at SceneKit's four entry points, with the same pragmas and variable names. Metal's
+type names (`float4`, `float3x3`, `half`, …) and `saturate` are defined, and `scn_frame` (`time`, `sinTime`,
+`cosTime`, the view and projection transforms) and `scn_node` (`modelTransform`, `normalTransform`,
+`modelViewProjectionTransform`, …) are set as SceneKit's, so most `SCNShadable` snippets run unchanged:
 
 ```swift
 material.shaderModifiers[.surface] = """
@@ -145,6 +149,41 @@ and sampler arguments are not supported. Each distinct set of snippets compiles 
 `OpenGLRenderer.prepareShaderModifiers(_:)` compiles ahead of time and throws the compiler log, while a snippet that
 fails at draw time skips that draw and is kept in `shaderModifierErrors`. Values persist per program, so every
 material sharing snippets should set all of their arguments. GLB, USD and 3DMF exporters reject shader modifiers.
+
+## SceneKit
+
+`import SceneKit` builds SceneKit code on Linux, Windows and Android: the `SceneKit` module re-exports `SceneSCN`,
+whose classes are SceneKit's faces of SceneGraph's. Each holds its SceneGraph object (`sceneGraphScene`,
+`sceneGraphNode`, `sceneGraphGeometry`, `sceneGraphMaterial`, `sceneGraphLight`, `sceneGraphCamera`) and keeps it in
+step, so `SceneRenderer` draws what SceneKit code builds:
+
+```swift
+import SceneKit
+import SceneGraph
+
+let scene = try SCNScene(url: modelURL)
+let box = SCNNode(geometry: SCNBox(width: 1, height: 1, length: 1, chamferRadius: 0))
+box.geometry?.firstMaterial?.diffuse.contents = SIMD4<Float>(1, 0.5, 0, 1)
+scene.rootNode.addChildNode(box)
+let renderer = SceneRenderer(backend: backend, scene: scene.sceneGraphScene)
+```
+
+`contents` takes numbers, `SIMD4<Float>` sRGB colours, `ImageBuffer`s, file names and URLs; conform a platform's
+colour and image types to `SCNColorContents` and `SCNImageContents` to pass them as SceneKit takes `UIColor` and
+`CGImage`. Shader modifiers may use Metal's type names (`float4`) and SceneKit's `scn_frame` and `scn_node` buffers.
+`SCNScene(url:)` gives a file's top-level nodes its units and up axis, and plays a USD stage's animation through an
+`SCNAnimationPlayer` on the first of them.
+
+`SCNParticleSystem` emits from the nodes it's added to through SceneGraph's `ParticleSystem`, which the scene's
+updates simulate and `SceneRenderer` draws as camera-facing quads, one streamed draw per emitter. Property
+controllers follow a `CAKeyframeAnimation`'s or `CABasicAnimation`'s values over each particle's life, for opacity,
+size, colour and angle; where there is no QuartzCore, SceneSCN has those classes. Particles are drawn unlit, colour
+variation strays per channel rather than in hue, and physics, image sequences, events and modifiers aren't supported.
+
+What draws differently from SceneKit, for now: `lightingEnvironment` lights as an ambient light of its mean colour;
+`multiply` tints the diffuse colour before lighting; animations start and stop without blending; box chamfers, fog,
+shadows and reflections are kept but not drawn. Actions (`SCNAction`), hit testing, `SCNView` and `SCNRenderer` are
+not there yet.
 
 ## Standard asset readers
 

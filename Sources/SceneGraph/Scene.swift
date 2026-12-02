@@ -40,6 +40,7 @@ public final class Scene {
         time += delta
         rootNode.advanceActions(by: delta)
         rootNode.applyConstraints(elapsed: Float(delta.components.seconds) + Float(delta.components.attoseconds) * 1e-18, scene: self)
+        rootNode.advanceParticles(by: Float(delta.seconds), parentWorld: .identity)
         for system in systems {
             system.update(self, by: delta)
         }

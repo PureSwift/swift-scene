@@ -33,6 +33,15 @@ if(SCENE_BUILD_QUICKDRAW3D)
   scene_add_quickdraw3d_library(SceneQuickDraw3D)
 endif()
 
+scene_add_library(SceneSCN)
+target_link_libraries(SceneSCN PUBLIC SceneCore SceneGraph SceneFormats SceneUSD)
+
+# SceneKit, re-exporting SceneSCN, where Apple's framework isn't there to be hidden by it.
+if(NOT APPLE)
+  scene_add_library(SceneKit)
+  target_link_libraries(SceneKit PUBLIC SceneSCN)
+endif()
+
 # ScenePhysics, over Box3D, whose installed CMake package gives its library and
 # headers; CBox3D's module map, which ScenePhysics imports, installs beside the
 # Swift modules.

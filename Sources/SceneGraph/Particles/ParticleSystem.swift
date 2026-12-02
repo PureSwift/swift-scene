@@ -1,0 +1,599 @@
+import SceneCore
+
+/// How a particle system emits and draws its particles, as SceneKit's `SCNParticleSystem`. A system may be added to
+/// any number of nodes: each emits its own particles from where it is, and the scene moves them on.
+///
+/// Particles live in world space unless `isLocal`, so they stay behind when the emitter moves. They are drawn unlit,
+/// as camera-facing quads of the system's image tinted by their colour, without writing depth.
+public final class ParticleSystem {
+
+    /// Where on the emitter's shape particles are born.
+    public enum BirthLocation: Hashable, Sendable {
+        case surface
+        case volume
+        case vertex
+    }
+
+    /// Which way particles are thrown.
+    public enum BirthDirection: Hashable, Sendable {
+        /// Along `emittingDirection`, spread by `spreadingAngle`.
+        case constant
+        /// Out of the emitter's surface where they are born.
+        case surfaceNormal
+        /// Any way at all.
+        case random
+    }
+
+    /// Which way a particle's quad faces.
+    public enum Orientation: Hashable, Sendable {
+        /// Parallel to the screen.
+        case billboardScreenAligned
+        /// Toward the camera's position.
+        case billboardViewAligned
+        /// Upright, turning only about the world's y axis toward the camera.
+        case billboardYAligned
+        /// In the emitter's xy plane.
+        case free
+    }
+
+    /// The order particles are drawn in.
+    public enum SortingMode: Hashable, Sendable {
+        /// As born: oldest first.
+        case none
+        /// Furthest along the view direction first.
+        case projectedDepth
+        /// Furthest from the camera first.
+        case distance
+        case oldestFirst
+        case youngestFirst
+    }
+
+    /// A value a curve changes over each particle's life.
+    public enum Property: Hashable, Sendable {
+        /// Multiplies the colour's alpha.
+        case opacity
+        /// Multiplies the size.
+        case size
+        /// Replaces the colour, linear RGBA.
+        case color
+        /// Replaces the angle, in degrees.
+        case angle
+    }
+
+    /// Keyframes over a particle's life, from 0 at birth to 1 at death, eased linearly between them.
+    public struct Curve: Hashable, Sendable {
+
+        /// Ascending, from 0 to 1; evenly spaced when empty.
+        public var keyTimes: [Float]
+
+        /// Scalars in x; colours in all four.
+        public var values: [SIMD4<Float>]
+
+        public init(keyTimes: [Float] = [], values: [SIMD4<Float>]) {
+            self.keyTimes = keyTimes
+            self.values = values
+        }
+
+        public init(keyTimes: [Float] = [], scalars: [Float]) {
+            self.init(keyTimes: keyTimes, values: scalars.map { SIMD4(repeating: $0) })
+        }
+
+        /// The value a fraction of the way through a life.
+        public func value(at fraction: Float) -> SIMD4<Float> {
+            guard let first = values.first else { return SIMD4(repeating: 1) }
+            guard values.count > 1 else { return first }
+            let times = keyTimes.count == values.count
+                ? keyTimes
+                : values.indices.map { Float($0) / Float(values.count - 1) }
+            if fraction <= times[0] { return first }
+            for index in 1..<times.count where fraction <= times[index] {
+                let span = times[index] - times[index - 1]
+                let t = span > 0 ? (fraction - times[index - 1]) / span : 1
+                return values[index - 1] + (values[index] - values[index - 1]) * t
+            }
+            return values[values.count - 1]
+        }
+    }
+
+    /// One particle, as it is now.
+    public struct Particle: Hashable, Sendable {
+        /// In world space, or the emitter's when the system `isLocal`.
+        public var position: SIMD3<Float>
+        public var velocity: SIMD3<Float>
+        /// Seconds since birth.
+        public var age: Float
+        /// Seconds it lives.
+        public var lifeSpan: Float
+        /// Its size at birth, before any curve.
+        public var size: Float
+        /// Degrees.
+        public var angle: Float
+        /// Degrees per second.
+        public var angularVelocity: Float
+        /// Its colour at birth, linear RGBA, before any curve.
+        public var color: SIMD4<Float>
+
+        /// How far through its life it is, 0 to 1.
+        public var lifeFraction: Float { lifeSpan > 0 ? min(age / lifeSpan, 1) : 1 }
+    }
+
+    // MARK: Emission
+
+    /// Particles born each second.
+    public var birthRate: Float = 1
+    /// How far the birth rate may stray, as a range centred on it.
+    public var birthRateVariation: Float = 0
+    /// Whether emission starts again after `emissionDuration` and `idleDuration`.
+    public var loops = true
+    /// Seconds a cycle emits for.
+    public var emissionDuration: Float = 1
+    /// Seconds a cycle waits after emitting.
+    public var idleDuration: Float = 0
+    /// Seconds simulated at once when a node starts emitting, so it starts full.
+    public var warmupDuration: Float = 0
+    /// The shape particles are born on or in, in the emitter's space; a point at its origin when nil.
+    public var emitterShape: MeshBuffer? {
+        didSet { shapeSampler = nil }
+    }
+    public var birthLocation: BirthLocation = .surface
+    public var birthDirection: BirthDirection = .constant
+    /// In the emitter's space.
+    public var emittingDirection = SIMD3<Float>(0, 0, 1)
+    /// Degrees from `emittingDirection` a particle may be thrown.
+    public var spreadingAngle: Float = 0
+    /// Added to every particle's velocity each second, in world space (the emitter's when `isLocal`).
+    public var acceleration = SIMD3<Float>(repeating: 0)
+    /// Whether particles move with the emitter.
+    public var isLocal = false
+    /// Particles beyond this many are not born.
+    public var maximumParticleCount = 10_000
+
+    // MARK: Particles
+
+    public var lifeSpan: Float = 1
+    public var lifeSpanVariation: Float = 0
+    /// The width of a particle's quad.
+    public var size: Float = 1
+    public var sizeVariation: Float = 0
+    /// Speed at birth.
+    public var velocity: Float = 0
+    public var velocityVariation: Float = 0
+    /// Degrees.
+    public var angle: Float = 0
+    public var angleVariation: Float = 0
+    /// Degrees per second.
+    public var angularVelocity: Float = 0
+    public var angularVelocityVariation: Float = 0
+    /// Linear RGBA.
+    public var color = SIMD4<Float>(1, 1, 1, 1)
+    /// How far each channel of the colour may stray, as ranges centred on it.
+    public var colorVariation = SIMD4<Float>(repeating: 0)
+    /// How much moving particles stretch along their path: the quad's length grows by this times their speed.
+    public var stretchFactor: Float = 0
+    public var orientation: Orientation = .billboardScreenAligned
+    public var sortingMode: SortingMode = .none
+    /// Curves over each particle's life.
+    public var curves: [Property: Curve] = [:]
+
+    // MARK: Drawing
+
+    /// The image each particle shows; a plain square when nil.
+    public var image: MaterialContents?
+    public var blendMode: BlendMode = .add
+
+    /// Makes the particles' random choices repeat, for tests; each emitter draws from its own generator.
+    public var randomSeed: UInt64?
+
+    private var shapeSampler: ShapeSampler?
+
+    /// Changes with each `reset()`, so every node's emitter starts again.
+    private(set) var generation = 0
+
+    public init() {}
+
+    /// Clears every node's particles and starts emitting again from the start, warm-up included.
+    public func reset() {
+        generation &+= 1
+    }
+
+    /// The material the particles are drawn with.
+    public var material: MaterialDescriptor {
+        var material = MaterialDescriptor.default
+        material.lightingModel = .unlit
+        material.diffuse = image.map { MaterialProperty($0) } ?? .color(SIMD4(1, 1, 1, 1))
+        material.emission = .color(SIMD4(0, 0, 0, 1))
+        material.blendMode = blendMode
+        material.alphaMode = .blend
+        material.writesToDepthBuffer = false
+        material.isDoubleSided = true
+        return material
+    }
+
+    // MARK: Simulation
+
+    /// Moves an emitter's particles on by a time, and bears new ones; `emitter` is where it is in the world.
+    func advance(_ state: ParticleEmitterState, by seconds: Float, emitter: Matrix4x4) {
+        guard seconds > 0 else { return }
+        if !state.hasWarmedUp {
+            state.hasWarmedUp = true
+            var remaining = warmupDuration
+            while remaining > 0 {
+                let slice = min(remaining, 1 / 30)
+                step(state, by: slice, emitter: emitter)
+                remaining -= slice
+            }
+        }
+        var remaining = seconds
+        // Long frames in short steps, so falling particles keep their arcs.
+        while remaining > 0 {
+            let slice = min(remaining, 1 / 15)
+            step(state, by: slice, emitter: emitter)
+            remaining -= slice
+        }
+    }
+
+    private func step(_ state: ParticleEmitterState, by seconds: Float, emitter: Matrix4x4) {
+        var kept: [Particle] = []
+        kept.reserveCapacity(state.particles.count)
+        for var particle in state.particles {
+            particle.age += seconds
+            guard particle.age < particle.lifeSpan else { continue }
+            particle.velocity += acceleration * seconds
+            particle.position += particle.velocity * seconds
+            particle.angle += particle.angularVelocity * seconds
+            kept.append(particle)
+        }
+        state.particles = kept
+
+        let emitting = isEmitting(at: state.clock, duration: seconds)
+        state.clock += seconds
+        guard emitting > 0 else { return }
+        let rate = max(0, birthRate + state.random.centred(birthRateVariation))
+        state.pendingBirths += rate * emitting
+        while state.pendingBirths >= 1 {
+            state.pendingBirths -= 1
+            guard state.particles.count < maximumParticleCount else { continue }
+            // Born somewhere in the step, so a steady stream doesn't come in clumps.
+            var particle = bear(state, emitter: emitter)
+            let head = state.random.unit() * seconds
+            particle.age = head
+            particle.velocity += acceleration * head
+            particle.position += particle.velocity * head
+            particle.angle += particle.angularVelocity * head
+            if particle.age < particle.lifeSpan { state.particles.append(particle) }
+        }
+    }
+
+    /// Seconds of a step from `time` that fall in an emitting part of the cycle.
+    private func isEmitting(at time: Float, duration: Float) -> Float {
+        let emit = max(emissionDuration, 0)
+        let cycle = emit + max(idleDuration, 0)
+        guard cycle > 0 else { return loops ? duration : 0 }
+        if !loops {
+            return max(0, min(time + duration, emit) - time)
+        }
+        guard idleDuration > 0 else { return duration }
+        // Walk the cycles the step crosses.
+        var emitting: Float = 0
+        var start = time
+        let end = time + duration
+        while start < end {
+            let phase = start.truncatingRemainder(dividingBy: cycle)
+            let cycleEnd = start - phase + cycle
+            let segmentEnd = min(end, cycleEnd)
+            if phase < emit { emitting += min(segmentEnd, start - phase + emit) - start }
+            start = segmentEnd
+        }
+        return emitting
+    }
+
+    private func bear(_ state: ParticleEmitterState, emitter: Matrix4x4) -> Particle {
+        var random = state.random
+        defer { state.random = random }
+        let birth = birthPoint(&random)
+        var direction: SIMD3<Float>
+        switch birthDirection {
+        case .constant: direction = Self.spread(emittingDirection.normalizedOrZ, degrees: spreadingAngle, &random)
+        case .surfaceNormal: direction = Self.spread(birth.normal.normalizedOrZ, degrees: spreadingAngle, &random)
+        case .random: direction = Self.spread(SIMD3(0, 0, 1), degrees: 180, &random)
+        }
+        var position = birth.position
+        if !isLocal {
+            position = emitter.transformPoint(position)
+            direction = emitter.transformDirection(direction).normalizedOrZ
+        }
+        let speed = velocity + random.centred(velocityVariation)
+        var tint = color + SIMD4(random.centred(colorVariation.x), random.centred(colorVariation.y),
+                                 random.centred(colorVariation.z), random.centred(colorVariation.w))
+        tint = simdClamp(tint, 0, 1)
+        return Particle(
+            position: position,
+            velocity: direction * speed,
+            age: 0,
+            lifeSpan: max(0, lifeSpan + random.centred(lifeSpanVariation)),
+            size: max(0, size + random.centred(sizeVariation)),
+            angle: angle + random.centred(angleVariation),
+            angularVelocity: angularVelocity + random.centred(angularVelocityVariation),
+            color: tint
+        )
+    }
+
+    private func birthPoint(_ random: inout ParticleRandom) -> (position: SIMD3<Float>, normal: SIMD3<Float>) {
+        guard let shape = emitterShape else { return (.zero, emittingDirection) }
+        switch birthLocation {
+        case .volume:
+            let box = shape.bounds
+            guard !box.isEmpty else { return (.zero, emittingDirection) }
+            let t = SIMD3(random.unit(), random.unit(), random.unit())
+            let position = box.min + (box.max - box.min) * t
+            return (position, (position - box.center).normalizedOrZ)
+        case .vertex:
+            let positions = shape.positions
+            guard !positions.isEmpty else { return (.zero, emittingDirection) }
+            let index = min(Int(random.unit() * Float(positions.count)), positions.count - 1)
+            return (positions[index], (positions[index] - shape.bounds.center).normalizedOrZ)
+        case .surface:
+            if shapeSampler == nil { shapeSampler = ShapeSampler(shape) }
+            return shapeSampler!.sample(&random) ?? (.zero, emittingDirection)
+        }
+    }
+
+    /// A direction within `degrees` of `axis`, spread evenly over the cone's solid angle.
+    private static func spread(_ axis: SIMD3<Float>, degrees: Float, _ random: inout ParticleRandom) -> SIMD3<Float> {
+        guard degrees > 0 else { return axis }
+        let maxAngle = radians(degrees: min(degrees, 180))
+        let cosTheta = 1 - random.unit() * (1 - Elementary.cos(maxAngle))
+        let sinTheta = max(0, 1 - cosTheta * cosTheta).squareRoot()
+        let phi = random.unit() * 2 * Float.pi
+        let helper: SIMD3<Float> = abs(axis.x) < 0.9 ? SIMD3(1, 0, 0) : SIMD3(0, 1, 0)
+        let u = axis.cross(helper).normalized
+        let v = axis.cross(u)
+        return (u * (sinTheta * Elementary.cos(phi)) + v * (sinTheta * Elementary.sin(phi)) + axis * cosTheta).normalized
+    }
+
+    // MARK: Drawing
+
+    /// The particles as quads in world space, facing a camera, in the order they are drawn.
+    func mesh(of particles: [Particle], emitter: Matrix4x4, view: Matrix4x4) -> MeshBuffer? {
+        guard !particles.isEmpty else { return nil }
+        let eyeTransform = view.inverse ?? .identity
+        let eye = eyeTransform.translation
+        let cameraRight = eyeTransform.transformDirection(SIMD3(1, 0, 0)).normalizedOrZ
+        let cameraUp = eyeTransform.transformDirection(SIMD3(0, 1, 0)).normalizedOrZ
+        let cameraBack = eyeTransform.transformDirection(SIMD3(0, 0, 1)).normalizedOrZ
+
+        struct Placed {
+            var position: SIMD3<Float>
+            var velocity: SIMD3<Float>
+            var particle: Particle
+        }
+        var placed = particles.map { particle in
+            isLocal
+                ? Placed(position: emitter.transformPoint(particle.position),
+                         velocity: emitter.transformDirection(particle.velocity), particle: particle)
+                : Placed(position: particle.position, velocity: particle.velocity, particle: particle)
+        }
+        switch sortingMode {
+        case .none: break
+        case .projectedDepth: placed.sort { ($0.position - eye).dot(cameraBack) > ($1.position - eye).dot(cameraBack) }
+        case .distance: placed.sort { ($0.position - eye).lengthSquared > ($1.position - eye).lengthSquared }
+        case .oldestFirst: placed.sort { $0.particle.age > $1.particle.age }
+        case .youngestFirst: placed.sort { $0.particle.age < $1.particle.age }
+        }
+
+        var positions: [SIMD3<Float>] = []
+        var coordinates: [SIMD2<Float>] = []
+        var colors: [SIMD4<Float>] = []
+        var indices: [Int] = []
+        positions.reserveCapacity(placed.count * 4)
+        coordinates.reserveCapacity(placed.count * 4)
+        colors.reserveCapacity(placed.count * 4)
+        indices.reserveCapacity(placed.count * 6)
+        let emitterRight = emitter.transformDirection(SIMD3(1, 0, 0)).normalizedOrZ
+        let emitterUp = emitter.transformDirection(SIMD3(0, 1, 0)).normalizedOrZ
+
+        for item in placed {
+            let particle = item.particle
+            let life = particle.lifeFraction
+            var size = particle.size
+            var color = particle.color
+            var angle = particle.angle
+            if let curve = curves[.size] { size *= curve.value(at: life).x }
+            if let curve = curves[.color] { color = curve.value(at: life) }
+            if let curve = curves[.opacity] { color.w *= curve.value(at: life).x }
+            if let curve = curves[.angle] { angle = curve.value(at: life).x }
+            guard size > 0, color.w > 0 else { continue }
+
+            var right: SIMD3<Float>
+            var up: SIMD3<Float>
+            switch orientation {
+            case .billboardScreenAligned:
+                right = cameraRight
+                up = cameraUp
+            case .billboardViewAligned:
+                let toEye = (eye - item.position).normalizedOrZ
+                right = cameraUp.cross(toEye).normalizedOrZ
+                up = toEye.cross(right)
+            case .billboardYAligned:
+                up = SIMD3(0, 1, 0)
+                var toEye = eye - item.position
+                toEye.y = 0
+                right = up.cross(toEye.normalizedOrZ).normalizedOrZ
+            case .free:
+                right = emitterRight
+                up = emitterUp
+            }
+            var width = size
+            var height = size
+            let speed = item.velocity.length
+            if stretchFactor > 0, speed > 0 {
+                // Lengthened along the path as it crosses the view.
+                let facing = right.cross(up).normalizedOrZ
+                let along = item.velocity - facing * item.velocity.dot(facing)
+                if along.lengthSquared > 1e-12 {
+                    up = along.normalized
+                    right = up.cross(facing).normalizedOrZ
+                    height = size + stretchFactor * speed
+                }
+            } else if angle != 0 {
+                let turn = radians(degrees: angle)
+                let (c, s) = (Elementary.cos(turn), Elementary.sin(turn))
+                (right, up) = (right * c + up * s, up * c - right * s)
+            }
+            width *= 0.5
+            height *= 0.5
+            let base = positions.count
+            let center = item.position
+            positions += [
+                center - right * width - up * height,
+                center + right * width - up * height,
+                center + right * width + up * height,
+                center - right * width + up * height,
+            ]
+            coordinates += [SIMD2(0, 1), SIMD2(1, 1), SIMD2(1, 0), SIMD2(0, 0)]
+            colors += [color, color, color, color]
+            indices += [base, base + 1, base + 2, base, base + 2, base + 3]
+        }
+        guard !positions.isEmpty else { return nil }
+        let normal = SIMD3<Float>(cameraBack)
+        return MeshBuffer(
+            vertexCount: positions.count,
+            streams: [
+                VertexStream(semantic: .position, vectors: positions),
+                VertexStream(semantic: .normal, vectors: Array(repeating: normal, count: positions.count)),
+                VertexStream(semantic: .textureCoordinate(0), vectors: coordinates),
+                VertexStream(semantic: .color, vectors: colors),
+            ],
+            indices: IndexBuffer(indices),
+            submeshes: [Submesh(range: 0..<indices.count, materialIndex: 0)]
+        )
+    }
+}
+
+/// An emitter's live particles: one for each node a system is added to.
+final class ParticleEmitterState {
+    var particles: [ParticleSystem.Particle] = []
+    /// Seconds since it started emitting.
+    var clock: Float = 0
+    var pendingBirths: Float = 0
+    var hasWarmedUp = false
+    var random: ParticleRandom
+    /// The system's generation it was started in.
+    let generation: Int
+
+    init(seed: UInt64?, generation: Int) {
+        random = ParticleRandom(seed: seed ?? .random(in: 1 ... .max))
+        self.generation = generation
+    }
+}
+
+/// SplitMix64: quick, and repeatable from a seed.
+struct ParticleRandom {
+    var state: UInt64
+
+    init(seed: UInt64) {
+        state = seed
+    }
+
+    mutating func next() -> UInt64 {
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        return z ^ (z >> 31)
+    }
+
+    /// In 0 ..< 1.
+    mutating func unit() -> Float {
+        Float(next() >> 40) / Float(1 << 24)
+    }
+
+    /// In -range/2 ... range/2.
+    mutating func centred(_ range: Float) -> Float {
+        range == 0 ? 0 : (unit() - 0.5) * range
+    }
+}
+
+/// Picks points on a mesh's surface, evenly by area.
+private struct ShapeSampler {
+    var triangles: [(SIMD3<Float>, SIMD3<Float>, SIMD3<Float>)] = []
+    var cumulativeAreas: [Float] = []
+
+    init(_ mesh: MeshBuffer) {
+        let positions = mesh.positions
+        var total: Float = 0
+        for submesh in mesh.submeshes {
+            for triangle in mesh.triangles(in: submesh) {
+                let a = positions[triangle.x], b = positions[triangle.y], c = positions[triangle.z]
+                let area = (b - a).cross(c - a).length / 2
+                guard area > 0 else { continue }
+                total += area
+                triangles.append((a, b, c))
+                cumulativeAreas.append(total)
+            }
+        }
+    }
+
+    func sample(_ random: inout ParticleRandom) -> (position: SIMD3<Float>, normal: SIMD3<Float>)? {
+        guard let total = cumulativeAreas.last else { return nil }
+        let pick = random.unit() * total
+        var low = 0, high = cumulativeAreas.count - 1
+        while low < high {
+            let middle = (low + high) / 2
+            if cumulativeAreas[middle] < pick { low = middle + 1 } else { high = middle }
+        }
+        let (a, b, c) = triangles[low]
+        var u = random.unit(), v = random.unit()
+        if u + v > 1 { (u, v) = (1 - u, 1 - v) }
+        return (a + (b - a) * u + (c - a) * v, (b - a).cross(c - a).normalized)
+    }
+}
+
+private func simdClamp(_ value: SIMD4<Float>, _ low: Float, _ high: Float) -> SIMD4<Float> {
+    value.replacing(with: SIMD4(repeating: low), where: value .< low)
+        .replacing(with: SIMD4(repeating: high), where: value .> high)
+}
+
+private extension SIMD3 where Scalar == Float {
+    /// The unit vector, or +z for a zero one.
+    var normalizedOrZ: SIMD3<Float> {
+        let length = self.length
+        return length > 1e-12 ? self / length : SIMD3(0, 0, 1)
+    }
+}
+
+// MARK: - Nodes
+
+public extension Node {
+
+    /// The particles one of the node's systems has alive now.
+    func particles(of system: ParticleSystem) -> [ParticleSystem.Particle] {
+        guard let state = particleStates[ObjectIdentifier(system)], state.generation == system.generation else { return [] }
+        return state.particles
+    }
+
+    /// Moves the particles of this node and those below on, and bears new ones from where each node is now.
+    internal func advanceParticles(by seconds: Float, parentWorld: Matrix4x4) {
+        guard !isPaused else { return }
+        let world = parentWorld * transform
+        for system in particleSystems {
+            let key = ObjectIdentifier(system)
+            let state = particleStates[key].flatMap { $0.generation == system.generation ? $0 : nil }
+                ?? ParticleEmitterState(seed: system.randomSeed, generation: system.generation)
+            particleStates[key] = state
+            system.advance(state, by: seconds, emitter: world)
+        }
+        for child in children {
+            child.advanceParticles(by: seconds, parentWorld: world)
+        }
+    }
+
+    /// The node's particles drawn as seen through a view matrix, each system's as one mesh in world space.
+    internal func particleMeshes(world: Matrix4x4, view: Matrix4x4) -> [(ParticleSystem, MeshBuffer)] {
+        particleSystems.compactMap { system in
+            guard let state = particleStates[ObjectIdentifier(system)], state.generation == system.generation,
+                  let mesh = system.mesh(of: state.particles, emitter: world, view: view) else { return nil }
+            return (system, mesh)
+        }
+    }
+}

@@ -133,6 +133,34 @@ public final class OpenGLRenderer {
         setMatrix("u_viewProjection", frameCamera.viewProjectionMatrix)
         setVector3("u_cameraPosition", [frameCamera.position])
         setLights(frameLights)
+        if !next.modifiers.isEmpty { setSceneKitFrame(frameCamera) }
+    }
+
+    /// SceneKit's `scn_frame` buffer, for a program with shader modifiers.
+    private func setSceneKitFrame(_ camera: CameraUniforms) {
+        uniform("scn_frame.time") { gl.uniform1f($0, camera.time) }
+        uniform("scn_frame.sinTime") { gl.uniform1f($0, Elementary.sin(camera.time)) }
+        uniform("scn_frame.cosTime") { gl.uniform1f($0, Elementary.cos(camera.time)) }
+        let viewProjection = camera.viewProjectionMatrix
+        setMatrix("scn_frame.viewTransform", camera.viewMatrix)
+        setMatrix("scn_frame.inverseViewTransform", camera.viewMatrix.inverse ?? .identity)
+        setMatrix("scn_frame.projectionTransform", camera.projectionMatrix)
+        setMatrix("scn_frame.inverseProjectionTransform", camera.projectionMatrix.inverse ?? .identity)
+        setMatrix("scn_frame.viewProjectionTransform", viewProjection)
+        setMatrix("scn_frame.inverseViewProjectionTransform", viewProjection.inverse ?? .identity)
+    }
+
+    /// SceneKit's `scn_node` buffer for a draw, for a program with shader modifiers.
+    private func setSceneKitNode(_ model: Matrix4x4, camera: CameraUniforms) {
+        let modelView = camera.viewMatrix * model
+        let modelViewProjection = camera.projectionMatrix * modelView
+        setMatrix("scn_node.modelTransform", model)
+        setMatrix("scn_node.inverseModelTransform", model.inverse ?? .identity)
+        setMatrix("scn_node.modelViewTransform", modelView)
+        setMatrix("scn_node.inverseModelViewTransform", modelView.inverse ?? .identity)
+        setMatrix("scn_node.normalTransform", modelView.normalMatrix)
+        setMatrix("scn_node.modelViewProjectionTransform", modelViewProjection)
+        setMatrix("scn_node.inverseModelViewProjectionTransform", modelViewProjection.inverse ?? .identity)
     }
 
     // MARK: Drawing
@@ -169,6 +197,7 @@ public final class OpenGLRenderer {
                 frameCamera = uniforms
                 setMatrix("u_viewProjection", uniforms.viewProjectionMatrix)
                 setVector3("u_cameraPosition", [uniforms.position])
+                if !program.modifiers.isEmpty { setSceneKitFrame(uniforms) }
             case .setLights(let lights):
                 frameLights = lights
                 setLights(lights)
@@ -207,6 +236,7 @@ public final class OpenGLRenderer {
 
         setMatrix("u_model", call.worldTransform)
         setMatrix("u_normalMatrix", call.worldTransform.normalMatrix)
+        if !program.modifiers.isEmpty { setSceneKitNode(call.worldTransform, camera: camera) }
         setMaterial(call.material, opacity: call.opacity)
 
         let submesh = call.submesh

@@ -36,6 +36,8 @@ enum GLShaders {
             fragment = snippets[.fragment].map(ShaderModifierSource.init(parsing:))
         }
 
+        var isEmpty: Bool { geometry == nil && surface == nil && lightingModel == nil && fragment == nil }
+
         var isTransparent: Bool { [geometry, surface, lightingModel, fragment].contains { $0?.isTransparent == true } }
         var isOpaque: Bool { [geometry, surface, lightingModel, fragment].contains { $0?.isOpaque == true } }
 
@@ -49,6 +51,59 @@ enum GLShaders {
             for source in sources.compactMap({ $0 }) where !source.declarations.isEmpty { lines.append(source.declarations) }
             return lines.joined(separator: "\n")
         }
+    }
+
+    /// What SceneKit's snippets can name that GLSL lacks, for a program with shader modifiers: Metal's type names, and
+    /// the `scn_frame` and `scn_node` buffers, as uniform structs. `OpenGLRenderer` sets them, so snippets written for
+    /// SceneKit's Metal renderer run here unchanged when they keep to functions both languages have.
+    static func sceneKitBuiltins(_ modifiers: Modifiers) -> String {
+        guard !modifiers.isEmpty else { return "" }
+        return """
+        #define half float
+        #define half2 vec2
+        #define half3 vec3
+        #define half4 vec4
+        #define float2 vec2
+        #define float3 vec3
+        #define float4 vec4
+        #define float2x2 mat2
+        #define float3x3 mat3
+        #define float4x4 mat4
+        #define int2 ivec2
+        #define int3 ivec3
+        #define int4 ivec4
+        #define uint2 uvec2
+        #define uint3 uvec3
+        #define uint4 uvec4
+        #define bool2 bvec2
+        #define bool3 bvec3
+        #define bool4 bvec4
+        #define saturate(x) clamp((x), 0.0, 1.0)
+
+        struct SCNSceneBuffer {
+            float time;
+            float sinTime;
+            float cosTime;
+            mat4 viewTransform;
+            mat4 inverseViewTransform;
+            mat4 projectionTransform;
+            mat4 inverseProjectionTransform;
+            mat4 viewProjectionTransform;
+            mat4 inverseViewProjectionTransform;
+        };
+        uniform SCNSceneBuffer scn_frame;
+
+        struct SCNNodeBuffer {
+            mat4 modelTransform;
+            mat4 inverseModelTransform;
+            mat4 modelViewTransform;
+            mat4 inverseModelViewTransform;
+            mat4 normalTransform;
+            mat4 modelViewProjectionTransform;
+            mat4 inverseModelViewProjectionTransform;
+        };
+        uniform SCNNodeBuffer scn_node;
+        """
     }
 
     /// A body in its own block, so its locals don't collide with the shader's.
@@ -84,6 +139,8 @@ enum GLShaders {
             vec4 color;
             vec2 texcoords[2];
         };
+
+        \(sceneKitBuiltins(modifiers))
 
         \(Modifiers.globals([modifiers.geometry]))
 
@@ -228,6 +285,8 @@ enum GLShaders {
         struct SCNShaderOutput {
             vec4 color;
         };
+
+        \(sceneKitBuiltins(modifiers))
 
         \(Modifiers.globals([modifiers.surface, modifiers.lightingModel, modifiers.fragment]))
 
