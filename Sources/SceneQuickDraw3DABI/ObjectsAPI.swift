@@ -156,3 +156,67 @@ public func Q3Pop_Submit(_ view: TQ3ViewObject) -> TQ3Status {
 public func Q3StateOperator_Submit(_ stateOperator: TQ3StateOperatorObject, _ view: TQ3ViewObject) -> TQ3Status {
     Q3Object_Submit(stateOperator, view)
 }
+
+// MARK: - The class tree
+
+/// The type of the class of that name, or `kQ3ObjectTypeInvalid` and an error when none has it.
+@c @implementation
+public func Q3ObjectHierarchy_GetTypeFromString(_ objectClassString: UnsafePointer<CChar>, _ objectClassType: UnsafeMutablePointer<TQ3ObjectType>) -> TQ3Status {
+    objectClassType.pointee = kQ3ObjectTypeInvalid
+    return attempt { () throws(Q3Error) in
+        guard let type = Q3ObjectHierarchy.type(named: String(cString: objectClassString)) else { throw .invalidObjectName }
+        objectClassType.pointee = type.rawValue
+    }
+}
+
+/// Writes the class's name into the caller's `TQ3ObjectClassNameString`, cut to fit its 1024 bytes.
+@c @implementation
+public func Q3ObjectHierarchy_GetStringFromType(_ objectClassType: TQ3ObjectType, _ objectClassString: UnsafeMutablePointer<CChar>) -> TQ3Status {
+    objectClassString.pointee = 0
+    return attempt { () throws(Q3Error) in
+        guard let name = Q3ObjectHierarchy.name(of: Q3ObjectType(objectClassType)) else { throw .invalidObjectType }
+        let bytes = Array(name.utf8.prefix(Int(kQ3StringMaximumLength) - 1))
+        for (index, byte) in bytes.enumerated() { objectClassString[index] = CChar(bitPattern: byte) }
+        objectClassString[bytes.count] = 0
+    }
+}
+
+@c @implementation
+public func Q3ObjectHierarchy_IsTypeRegistered(_ objectClassType: TQ3ObjectType) -> TQ3Boolean {
+    Q3ErrorManager.bottleneck()
+    return TQ3Boolean(Q3ObjectHierarchy.isRegistered(Q3ObjectType(objectClassType)))
+}
+
+@c @implementation
+public func Q3ObjectHierarchy_IsNameRegistered(_ objectClassName: UnsafePointer<CChar>) -> TQ3Boolean {
+    Q3ErrorManager.bottleneck()
+    return TQ3Boolean(Q3ObjectHierarchy.isRegistered(name: String(cString: objectClassName)))
+}
+
+/// The classes derived directly from the type, in an array the caller frees with
+/// `Q3ObjectHierarchy_EmptySubClassData`.
+@c @implementation
+public func Q3ObjectHierarchy_GetSubClassData(_ objectClassType: TQ3ObjectType, _ subClassData: UnsafeMutablePointer<TQ3SubClassData>) -> TQ3Status {
+    subClassData.pointee = TQ3SubClassData(numClasses: 0, classTypes: nil)
+    return attempt { () throws(Q3Error) in
+        let type = Q3ObjectType(objectClassType)
+        guard Q3ObjectHierarchy.isRegistered(type) else { throw .invalidObjectType }
+        let types = Q3ObjectHierarchy.subclasses(of: type).map(\.rawValue)
+        subClassData.pointee = TQ3SubClassData(numClasses: TQ3Uns32(types.count), classTypes: allocateIfAny(types))
+    }
+}
+
+@c @implementation
+public func Q3ObjectHierarchy_EmptySubClassData(_ subClassData: UnsafeMutablePointer<TQ3SubClassData>) -> TQ3Status {
+    attempt { () throws(Q3Error) in
+        subClassData.pointee.classTypes?.deallocate()
+        subClassData.pointee = TQ3SubClassData(numClasses: 0, classTypes: nil)
+    }
+}
+
+/// Whether a metafile can hold the object.
+@c @implementation
+public func Q3Object_IsWritable(_ object: TQ3Object, _ theFile: TQ3FileObject) -> TQ3Boolean {
+    Q3ErrorManager.bottleneck()
+    return TQ3Boolean(Q3Metafile.isWritable(SceneQuickDraw3DABI.object(object)))
+}
