@@ -141,3 +141,32 @@ import SceneUSDKit
     }
 }
 
+
+#if canImport(Spatial)
+import Spatial
+import simd
+
+/// Matrices convert to simd and Spatial types as Apple's USDKit converts them: each row becomes a column.
+@Suite struct MatrixConversionTests {
+    @Test func threeByThreeRowsAreSimdColumns() {
+        let matrix = USDValue.Matrix3d(1, 2, 3, 4, 5, 6, 7, 8, 9)
+        #expect(matrix.matrix.columns.0 == SIMD3(1, 2, 3) && matrix.matrix.columns.2 == SIMD3(7, 8, 9))
+        #expect(USDValue.Matrix3d(matrix.matrix) == matrix)
+        let float = USDValue.Matrix3f(1, 2, 3, 4, 5, 6, 7, 8, 9)
+        #expect(float.matrix.columns.1 == SIMD3(4, 5, 6) && USDValue.Matrix3f(float.matrix) == float)
+    }
+
+    @Test func fourByFourRowsAreTransformColumns() {
+        let matrix = USDValue.Matrix4d(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16)
+        #expect(matrix.projectiveTransform.matrix.columns.3 == SIMD4(13, 14, 15, 16))
+        #expect(USDValue.Matrix4d(matrix.projectiveTransform) == matrix)
+        if #available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *) {
+            let float = USDValue.Matrix4f(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16)
+            #expect(float.projectiveTransform.matrix.columns.0 == SIMD4(1, 2, 3, 4))
+            #expect(USDValue.Matrix4f(float.projectiveTransform) == float)
+            #expect(USDValue.Matrix4d(float.projectiveTransform) == matrix)
+        }
+        #expect(USDValue.Vec3h(1, 2, 3).simd == SIMD3<Float16>(1, 2, 3))
+    }
+}
+#endif
