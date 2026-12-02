@@ -12,7 +12,7 @@ import SceneModel
         "generators-box", "generators-sphere", "generators-cylinder", "generators-capsule", "generators-cone",
         "generators-plane", "generators-icosahedron", "generators-class-methods",
         "operation-normals", "operation-tangents", "operation-unique", "operation-attributes", "operation-subdivide",
-        "operation-unwrap",
+        "operation-unwrap", "operation-bake",
         "import-shapes-obj", "import-shapes-obj-topology", "import-bare-obj",
         "import-bare-obj-topology", "import-pyramid-ascii-ply", "import-pyramid-ascii-ply-topology",
         "import-pyramid-binary-little-ply", "import-pyramid-binary-little-ply-topology", "import-pyramid-binary-big-ply",

@@ -1,0 +1,9 @@
+IESNA:LM-63-2002
+[TEST] swift-scene fixture
+[LUMINAIRE] Candela doubled by the multiplier
+TILT=NONE
+1 1000 2 7 1 1 1 0 0 0
+1 1 50
+0 10 20 30 40 60 90
+0
+1000 900 600 100 0 0 0

@@ -1,6 +1,6 @@
 # Plan: a Swift-first Model I/O for swift-scene, under Perry's provider
 
-Status: Phases 0 to 5 done (2026-11-30); Phases 6 and 7 not started.
+Status: Phases 0 to 6 done (2026-12-02); Phase 7 not started.
 
 Phase 0 delivered:
 - **FoundationEssentials port.** SceneFormats, SceneUSD and USDKit import FoundationEssentials on Linux and Foundation
@@ -120,6 +120,39 @@ Phase 5 gaps:
   `skel:animationSource` has no bind component, as recorded.
 - `setLocalTransform(_:at:)` keys a stack's matrix op; Model I/O raises an exception.
 - Bind components keep the geometry bind transform in single precision.
+
+Phase 6 delivered baking, voxels and probes, against 18 recorded bakes and 498 records of Model I/O's:
+- **Ray tracing:** `TriangleBVH` in SceneCore, a median-split hierarchy over triangles, with closest-hit and any-hit
+  queries that don't allocate.
+- **Baking:**
+  - ambient occlusion to vertex colors and to textures, by ray count, attenuation or quality;
+  - light maps to vertex colors and to textures, exact. Each vertex adds up the physically plausible lights'
+    irradiance where it isn't shadowed, times the cosine, plus ambient color and 0.7 of each plain light.
+  - `PhysicallyPlausibleLight.irradiance(at:)` follows Model I/O's attenuation and spot cone.
+- **`VoxelArray`:**
+  - voxelizing meshes onto Model I/O's grid, its origin, voxel size and index mapping included;
+  - shells inside and out, by count or width, and signed shell fields;
+  - arrays from index data, set operations and added voxels;
+  - the voxel mesh, the coarse mesh and the signed field's surface.
+- **`LightProbe`:**
+  - spherical harmonics from an irradiance cube map to level 3, matching Model I/O's coefficients, its texel
+    directions and weights included;
+  - probes made from a reflective cube map;
+  - uniform-grid placement through `LightProbeIrradianceDataSource`.
+- **`PhotometricLight`:** `IESProfile` parses LM-63 profiles, skipping any tilt data. A light from one has Model I/O's
+  lumens, cone angles, irradiance and cube map; its texture matches for profiles the same all around.
+
+Phase 6 gaps:
+- Ambient occlusion matches within a few hundredths, since its rays are random.
+- Voxel shells beyond the first outer one: Model I/O rounds them at edges and corners, and they contain its
+  voxels but aren't the same set. The plain mesh isn't smoothed as Model I/O smooths it, the signed field's surface
+  comes from marching tetrahedra and is checked for shape, and the coarse mesh shares no vertices.
+- A probe's irradiance cube is a resample of the reflective one; Model I/O renders it on the GPU, so only its
+  layout and constant term are compared. The `irradianceDistribution` heuristic places probes on the uniform grid.
+- A photometric light's texture for a profile that varies around the axis has Model I/O's size, but not its
+  mapping of angles to texels. One-row textures and cube maps are within one step, where Model I/O's rounding tips
+  a value over.
+- Picking doesn't use `TriangleBVH` yet.
 
 Phase 2 gaps:
 - Normals at zero-area triangles, and normals and tangents next to a sphere's nearly degenerate bottom pole, aren't
@@ -388,7 +421,7 @@ Each phase ends with:
   which is also the outstanding SceneUSD roadmap item, so it is planned jointly. The reading is written once, in
   SceneUSD, and both the `Scene` and `ModelAsset` mappers consume it.
 
-### Phase 6: Baking, voxels and probes (large)
+### Phase 6: Baking, voxels and probes (large, done)
 - A CPU BVH ray tracer in SceneCore, shared with picking.
 - Ambient occlusion to vertex colors and to textures, light maps to vertex colors and to textures (the 6 methods
   Perry returns `false` for).

@@ -495,6 +495,62 @@ try write("operation-unwrap", operation: "addUnwrappedTextureCoordinates(forAttr
     ("obj", { () -> MDLMesh in let m = objCube(topology: false); m.addUnwrappedTextureCoordinates(forAttributeNamed: "unwrapped"); return m }),
 ], to: output)
 
+// MARK: Phase 6: baking
+
+/// A transform at `(x, y, z)`, turned by `angle` radians about the x axis.
+func placed(_ x: Float, _ y: Float, _ z: Float, turningX angle: Float = 0) -> MDLTransform {
+    var matrix = matrix_identity_float4x4
+    matrix.columns.1 = [0, cos(angle), sin(angle), 0]
+    matrix.columns.2 = [0, -sin(angle), cos(angle), 0]
+    matrix.columns.3 = [x, y, z, 1]
+    return MDLTransform(matrix: matrix)
+}
+/// A unit box resting on the origin, and a 4 × 4 plane under it.
+func bakeBox(at position: SIMD3<Float> = [0, 0.5, 0]) -> MDLMesh {
+    let box = MDLMesh(boxWithExtent: [1, 1, 1], segments: [1, 1, 1], inwardNormals: false, geometryType: .triangles, allocator: nil)
+    box.transform = placed(position.x, position.y, position.z)
+    return box
+}
+func bakePlane(segments: SIMD2<UInt32> = [4, 4]) -> MDLMesh {
+    MDLMesh(planeWithExtent: [4, 0, 4], segments: segments, geometryType: .triangles, allocator: nil)
+}
+func light(_ type: MDLLightType, _ transform: MDLTransform = placed(0, 3, 0)) -> MDLPhysicallyPlausibleLight {
+    let light = MDLPhysicallyPlausibleLight()
+    light.lightType = type
+    light.color = CGColor(red: 1, green: 0.5, blue: 0.25, alpha: 1)
+    light.transform = transform
+    return light
+}
+func occlusion(rays: Int, attenuation: Float = 0) -> () -> MDLMesh {
+    { let m = bakePlane(); _ = m.generateAmbientOcclusionVertexColors(withRaysPerSample: rays, attenuationFactor: attenuation, objectsToConsider: [bakeBox()], vertexAttributeNamed: "ao"); return m }
+}
+func lightMap(_ lights: [MDLLight], _ objects: [MDLObject] = []) -> () -> MDLMesh {
+    { let m = bakePlane(segments: [2, 2]); _ = m.generateLightMapVertexColorsWithLights(toConsider: lights, objectsToConsider: objects, vertexAttributeNamed: "lm"); return m }
+}
+let plainLight = MDLLight()
+plainLight.lightType = .point
+plainLight.transform = placed(0, 3, 0)
+try write("operation-bake", operation: "Ambient occlusion and light maps baked onto a 4 × 4 plane (segments [4, 4] for occlusion, [2, 2] for light maps) with a unit box at (0, 0.5, 0) and lights colored (1, 0.5, 0.25) at (0, 3, 0), by label", variants: [
+    ("ao-rays-16", occlusion(rays: 16)),
+    ("ao-rays-64", occlusion(rays: 64)),
+    ("ao-rays-81", occlusion(rays: 81)),
+    ("ao-rays-256", occlusion(rays: 256)),
+    ("ao-attenuation-0.5", occlusion(rays: 64, attenuation: 0.5)),
+    ("ao-attenuation-1", occlusion(rays: 64, attenuation: 1)),
+    ("ao-quality-0.5", { let m = bakePlane(); _ = m.generateAmbientOcclusionVertexColors(withQuality: 0.5, attenuationFactor: 0, objectsToConsider: [bakeBox()], vertexAttributeNamed: "ao"); return m }),
+    ("ao-texture", { let m = bakePlane(segments: [2, 2]); _ = m.generateAmbientOcclusionTexture(withSize: [16, 16], raysPerSample: 16, attenuationFactor: 0, objectsToConsider: [bakeBox()], vertexAttributeNamed: "aoUV", materialPropertyNamed: "aoMap"); return m }),
+    ("lm-point", lightMap([light(.point)])),
+    ("lm-spot-down", lightMap([light(.spot, placed(0, 3, 0, turningX: -.pi / 2))])),
+    ("lm-spot-sideways", lightMap([light(.spot)])),
+    ("lm-directional-down", lightMap([light(.directional, placed(0, 3, 0, turningX: -.pi / 2))])),
+    ("lm-ambient", lightMap([light(.ambient)])),
+    ("lm-plain", lightMap([plainLight])),
+    ("lm-two", lightMap([light(.point), light(.point)])),
+    ("lm-none", lightMap([])),
+    ("lm-occluded", lightMap([light(.point)], [bakeBox(at: [1, 1.5, 1])])),
+    ("lm-texture", { let m = bakePlane(segments: [2, 2]); _ = m.generateLightMapTexture(withTextureSize: [16, 16], lightsToConsider: [light(.point)], objectsToConsider: [], vertexAttributeNamed: "lmUV", materialPropertyNamed: "lightMap"); return m }),
+], to: output)
+
 // MARK: Phase 3: importing
 
 for (file, name) in [("shapes.obj", "import-shapes-obj"), ("bare.obj", "import-bare-obj"),
