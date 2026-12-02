@@ -26,6 +26,9 @@ public final class SCNNode: NSObject, NSCopying {
     /// Animation players by key, in the order they were added.
     private var players: [(key: String, player: SCNAnimationPlayer)] = []
 
+    /// The SceneKit faces of the node's particle systems, so they come back as they were added.
+    var particleSystemWrappers: [SCNParticleSystem] = []
+
     public override convenience init() {
         self.init(wrapping: Node())
     }
@@ -106,6 +109,7 @@ public final class SCNNode: NSObject, NSCopying {
         storedLight = original.storedLight
         storedCamera = original.storedCamera
         castsShadow = original.castsShadow
+        particleSystemWrappers = original.particleSystemWrappers
         super.init()
         // SceneGraph clones children in order; any the SceneKit tree doesn't know of are at the end.
         for (child, clonedNode) in zip(original.childList, node.children) {
