@@ -23,7 +23,7 @@ private func canOpenWindow() throws -> Bool {
 struct RenderTests {
 
     /// Draws what `submit` submits in a view of the defaults, 64 pixels square on black, and reads it back.
-    private func render(_ submit: (Q3View) throws -> Void) throws -> ImageBuffer {
+    private func render(renderer: Q3Renderer? = nil, _ submit: (Q3View) throws -> Void) throws -> ImageBuffer {
         let backend = try SDLRenderBackend(title: "QuickDraw 3D", width: 64, height: 64, sampleCount: 0, isResizable: false, isHidden: true)
         let context = Q3BackendDrawContext(backend: backend, width: 64, height: 64,
                                            data: Q3DrawContextData(clearImageColor: Q3ColorARGB(a: 1, r: 0, g: 0, b: 0)))
@@ -31,6 +31,7 @@ struct RenderTests {
         context.finishFrame = { backend, frame in image = try backend.snapshot(frame) }
         let view = Q3View(defaultsFor: context)
         context.dispose()
+        if let renderer { view.renderer = renderer }
         try view.startRendering()
         repeat {
             try submit(view)
@@ -58,6 +59,20 @@ struct RenderTests {
         let centre = pixel(image, x: 32, y: 32)
         #expect(centre.x > 240 && centre.y < 16 && centre.z < 16, "\(centre)")
         #expect(pixel(image, x: 1, y: 1) == SIMD4(0, 0, 0, 255))
+    }
+
+    @Test func drawsABoxAsAWireFrame() throws {
+        let box = redBox()
+        let image = try render(renderer: Q3WireFrameRenderer()) { view in
+            try view.submit(Q3IlluminationShader(.phong))
+            try view.submit(box)
+        }
+        // Lines only: the front face is the background but for its edges and the diagonal splitting it, which cross the middle row in red.
+        #expect(pixel(image, x: 32, y: 28) == SIMD4(0, 0, 0, 255))
+        #expect(pixel(image, x: 28, y: 32) == SIMD4(0, 0, 0, 255))
+        let row = (0..<64).map { pixel(image, x: $0, y: 32) }
+        #expect(row.contains { $0.x > 240 && $0.y < 16 && $0.z < 16 }, "\(row)")
+        #expect(row.allSatisfy { $0.y < 16 && $0.z < 16 })
     }
 
     @Test func lightsABoxByTheDefaultLights() throws {
