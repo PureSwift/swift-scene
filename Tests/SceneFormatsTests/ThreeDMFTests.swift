@@ -408,6 +408,34 @@ private func binaryFixture(_ order: Metafile3D.ByteOrder) -> [UInt8] {
         #expect(group.children[1].position == SIMD3(1, 2, 3))
     }
 
+    @Test func trimsNURBPatches() throws {
+        // A flat unit patch, its middle cut out by a clockwise square: the layout of the 3DMF reference's trim loops.
+        let text = """
+        3DMetafile ( 1 6 Normal )
+        Container (
+            NURBPatch ( 2 2 2 2  0 0 0 1  1 0 0 1  0 1 0 1  1 1 0 1  0 0 1 1  0 0 1 1 )
+            Container (
+                TrimLoop ( )
+                NURBCurve2D ( 2 2  0.25 0.25 1  0.25 0.75 1  0 0 1 1 )
+                NURBCurve2D ( 2 2  0.25 0.75 1  0.75 0.75 1  0 0 1 1 )
+                NURBCurve2D ( 2 2  0.75 0.75 1  0.75 0.25 1  0 0 1 1 )
+                NURBCurve2D ( 2 2  0.75 0.25 1  0.25 0.25 1  0 0 1 1 )
+            )
+        )
+        """
+        let metafile = try Metafile3D(Array(text.utf8))
+        let patch = try #require(metafile.objects.first)
+        #expect(patch.children.map(\.type) == [.trimLoop])
+        #expect(patch.children.first?.children.count == 4)
+        let scene = try ThreeDMFDecoder(isStrict: true).decodeScene(Array(text.utf8))
+        let mesh = try #require(scene.rootNode.children.first?.geometry?.mesh)
+        let p = mesh.positions
+        let area = mesh.triangles(in: mesh.submeshes[0]).reduce(Float(0)) { sum, t in
+            sum + (p[t.y] - p[t.x]).cross(p[t.z] - p[t.x]).length / 2
+        }
+        #expect(abs(area - 0.75) < 1e-3)
+    }
+
     @Test func toleratesUnclosedParentheses() throws {
         let text = "3DMetafile ( 1 6 Normal )\nContainer ( Triangle ( 0 0 0 1 0 0 0 1 0 )"
         let scene = try ThreeDMFDecoder(isStrict: true).decodeScene(Array(text.utf8))
@@ -685,7 +713,7 @@ private func binaryFixture(_ order: Metafile3D.ByteOrder) -> [UInt8] {
         Container ( AmbientLight ( ) LightData ( True 0.25 1 1 1 ) )
         Container ( DirectionalLight ( 0 -1 0 False ) LightData ( True 1 1 0.5 0 ) )
         Container ( PointLight ( 1 2 3 InverseSquare True ) LightData ( True 0.5 1 1 1 ) )
-        Container ( SpotLight ( 0 5 0  0 -1 0  False None 0.2 0.4 0 ) LightData ( True 1 1 1 1 ) )
+        Container ( SpotLight ( 0 5 0  0 -1 0  False Inverse 0.2 0.4 Cosine ) LightData ( True 1 1 1 1 ) )
         Container ( PointLight ( 0 0 0 0 False ) LightData ( False 1 1 1 1 ) )
         """)
         let lights = scene.rootNode.children.compactMap(\.light)
@@ -695,6 +723,9 @@ private func binaryFixture(_ order: Metafile3D.ByteOrder) -> [UInt8] {
         #expect(lights[1].color == SIMD3(1, 0.5, 0))
         #expect(lights[2].castsShadow)
         #expect(abs(lights[3].spotOuterAngle - degrees(radians: 0.8)) < 1e-4)
+        // Attenuation and fall-off as Quesa's OpenGL renderer sets them.
+        #expect(lights[2].descriptor.falloffModel == .reciprocal(constant: 0, linear: 0, quadratic: 1, spot: .none))
+        #expect(lights[3].descriptor.falloffModel == .reciprocal(constant: 0, linear: 1, quadratic: 0, spot: .cosine))
         // A directional light shines down its node's -z, which points along its direction.
         let sun = scene.rootNode.children[1]
         #expect(isClose(sun.worldTransform.transformDirection(SIMD3(0, 0, -1)), SIMD3(0, -1, 0)))
