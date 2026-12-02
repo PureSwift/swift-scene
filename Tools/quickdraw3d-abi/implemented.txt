@@ -176,6 +176,12 @@ Q3Shared_Edited
 Q3Shape_GetType
 Q3Shape_GetSet
 Q3Shape_SetSet
+Q3Shape_AddElement
+Q3Shape_GetElement
+Q3Shape_ContainsElement
+Q3Shape_GetNextElementType
+Q3Shape_EmptyElements
+Q3Shape_ClearElement
 Q3ObjectHierarchy_GetTypeFromString
 Q3ObjectHierarchy_GetStringFromType
 Q3ObjectHierarchy_IsTypeRegistered
@@ -316,6 +322,15 @@ Q3AttributeSet_GetNextAttributeType
 Q3AttributeSet_Submit
 Q3AttributeSet_Inherit
 Q3Attribute_Submit
+Q3Set_Add
+Q3Set_Get
+Q3XElementClass_Register
+Q3XElementType_GetElementSize
+Q3XAttributeClass_Register
+Q3XAttributeSet_GetPointer
+Q3XAttributeSet_GetMask
+Q3XObjectClass_GetType
+Q3XObjectClass_GetMethod
 
 # QD3DTransform.h
 Q3Transform_GetType
