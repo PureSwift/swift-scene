@@ -263,7 +263,7 @@ private enum Reader {
         guard ![.displayGroupState, .displayGroupBoundingBox, .cString, .nameElement].contains(child.type) else { return false }
         // A custom element belongs to the group's set.
         guard case .custom(let name) = child.type, let type = Q3ObjectHierarchy.type(named: name) else { return true }
-        return Q3ObjectHierarchy.classInfo(of: type)?.element == nil
+        return !(Q3ObjectHierarchy.classInfo(of: type)?.isElement ?? false)
     }
 
     /// An object of the file, or nil for one this doesn't make.
@@ -335,10 +335,10 @@ private enum Reader {
     /// An element of a registered custom element type, read by its name.
     static func customElement(_ object: MetafileObject) throws(Error) -> (Q3ObjectType, any Q3CustomElement)? {
         guard case .custom(let name) = object.type, let type = Q3ObjectHierarchy.type(named: name),
-              let element = Q3ObjectHierarchy.classInfo(of: type)?.element else { return nil }
+              let read = Q3ObjectHierarchy.classInfo(of: type)?.readElement else { return nil }
         var reader = Q3MetafileReader(base: object.reader())
         do {
-            return (type, try element.init(from: &reader))
+            return (type, try read(&reader))
         } catch {
             throw .malformed("\(name): \(error)", offset: nil)
         }
@@ -1184,7 +1184,9 @@ private struct Writer {
                 payload.string(name)
                 written?.children.append(make(MetafileObjectType.nameElement, payload))
             }
-            for (_, element) in shape.set?.customElements ?? [] { written?.children.append(try customElement(element)) }
+            for (type, element) in shape.set?.customElements ?? [] {
+                if let child = try customElement(element, ofType: type) { written?.children.append(child) }
+            }
         }
         return written
     }
@@ -1230,8 +1232,8 @@ private struct Writer {
     }
 
     /// A custom element, by its name and the data it writes.
-    func customElement(_ element: any Q3CustomElement) throws(Error) -> MetafileObject {
-        let name = Swift.type(of: element).elementName
+    func customElement(_ element: any Q3CustomElement, ofType type: Q3ObjectType) throws(Error) -> MetafileObject? {
+        guard element.isWritten, let name = Q3ObjectHierarchy.name(of: type) else { return nil }
         var writer = Q3MetafileWriter()
         do {
             try element.write(to: &writer)
@@ -1303,7 +1305,9 @@ private struct Writer {
             }
             elements.append(make(type, p))
         }
-        for (_, element) in set.customElements { elements.append(try customElement(element)) }
+        for (type, element) in set.customElements {
+            if let child = try customElement(element, ofType: type) { elements.append(child) }
+        }
         return make(.attributeSet, children: elements)
     }
 
