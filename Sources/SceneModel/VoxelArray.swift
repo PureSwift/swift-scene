@@ -41,7 +41,12 @@ open class VoxelArray: ModelObject {
     /// A voxel's side.
     public private(set) var voxelExtent: Float
     /// Each voxel's shell, by position.
-    private var voxels: [SIMD3<Int32>: Int32] = [:]
+    private var voxels: [SIMD3<Int32>: Int32] = [:] {
+        didSet { if !voxels.isEmpty { unfilledBounds = nil } }
+    }
+    /// The bounding box of an array made with no voxels that hasn't had any since, as Model I/O gives it; nil once
+    /// it has.
+    private var unfilledBounds: BoundingBox?
 
     /// Whether the array holds a signed shell field (`isValidSignedShellField`): it was made with shells or
     /// converted.
@@ -70,6 +75,7 @@ open class VoxelArray: ModelObject {
         super.init()
         voxels = Self.voxelize(triangles, grid: grid, interiorShells: Int(max(interiorShells, 0)),
                                exteriorShells: Int(max(exteriorShells, 0)))
+        if voxels.isEmpty { unfilledBounds = BoundingBox(min: .zero, max: SIMD3(repeating: -1)) }
         isValidSignedShellField = true
     }
 
@@ -84,12 +90,14 @@ open class VoxelArray: ModelObject {
     }
 
     /// An array of `indices` on a grid of `voxelExtent` voxels starting at the origin
-    /// (`initWithData:boundingBox:voxelExtent:`). Model I/O ignores the bounding box, and so does this.
+    /// (`initWithData:boundingBox:voxelExtent:`). Model I/O places the voxels without the bounding box, and so does
+    /// this; it's the array's bounding box only while the array has had no voxels.
     public init(indices: [VoxelIndex], boundingBox: BoundingBox, voxelExtent: Float) {
         gridOrigin = 0
         self.voxelExtent = voxelExtent
         super.init()
-        for index in indices { voxels[SIMD3(index.x, index.y, index.z)] = index.w }
+        for index in indices { setVoxel(atIndex: index) }
+        if voxels.isEmpty { unfilledBounds = boundingBox }
     }
 
     static func shells(spanning width: Float, side: Float) -> Int32 {
@@ -197,9 +205,10 @@ open class VoxelArray: ModelObject {
         }
     }
 
-    /// Adds the voxel `index` (`setVoxelAtIndex:`).
+    /// Adds the voxel `index` (`setVoxelAtIndex:`). As in Model I/O, a voxel already at its position keeps its shell.
     public func setVoxel(atIndex index: VoxelIndex) {
-        voxels[SIMD3(index.x, index.y, index.z)] = index.w
+        let position = SIMD3(index.x, index.y, index.z)
+        if voxels[position] == nil { voxels[position] = index.w }
     }
 
     /// Adds the voxels `mesh`'s surface passes through, on a grid made for it as for an asset
@@ -253,9 +262,13 @@ open class VoxelArray: ModelObject {
 
     // MARK: Space
 
-    /// The least and greatest index components (`voxelIndexExtent`).
+    /// The least and greatest index components (`voxelIndexExtent`). With no voxels, Model I/O's extent of none,
+    /// or for an array that has never had any, from 0 to -1 in each coordinate and 0 in the shell.
     public var voxelIndexExtent: VoxelIndexExtent {
-        guard !voxels.isEmpty else { return .empty }
+        guard !voxels.isEmpty else {
+            guard unfilledBounds != nil else { return .empty }
+            return VoxelIndexExtent(minimumExtent: .zero, maximumExtent: VoxelIndex(-1, -1, -1, 0))
+        }
         var low = VoxelIndex(repeating: .max), high = VoxelIndex(repeating: .min)
         for (position, shell) in voxels {
             let index = VoxelIndex(position.x, position.y, position.z, shell)
@@ -266,11 +279,12 @@ open class VoxelArray: ModelObject {
     }
 
     /// The array's bounding box, as Model I/O works it out: from the least index plus one to the greatest plus
-    /// one, in voxel sides from the grid's corner (`boundingBox`). Empty arrays give an inverted box of the largest
-    /// floats.
+    /// one, in voxel sides from the grid's corner (`boundingBox`). Emptied arrays give an inverted box of the largest
+    /// floats; one never given voxels, the box it was made with from index data, or from 0 to -1 from an asset.
     public var voxelBoundingBox: BoundingBox {
         guard !voxels.isEmpty else {
-            return BoundingBox(min: SIMD3(repeating: .greatestFiniteMagnitude), max: SIMD3(repeating: -.greatestFiniteMagnitude))
+            return unfilledBounds
+                ?? BoundingBox(min: SIMD3(repeating: .greatestFiniteMagnitude), max: SIMD3(repeating: -.greatestFiniteMagnitude))
         }
         let extent = voxelIndexExtent
         return BoundingBox(min: corner(of: SIMD3(extent.minimumExtent.x, extent.minimumExtent.y, extent.minimumExtent.z) &+ 1),
