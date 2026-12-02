@@ -217,4 +217,128 @@ import SceneCore
         #expect(try face(at: Q3Point2D(28, 36)) == 0)
         #expect(try face(at: Q3Point2D(36, 28)) == 1)
     }
+
+    // MARK: Mesh parts
+
+    /// Two unit squares side by side in z = 0, sharing the edge from vertex 1 to 4:
+    ///
+    ///     3 — 4 — 5
+    ///     |   |   |
+    ///     0 — 1 — 2
+    private func twoSquares() -> Q3Mesh {
+        let points = [Q3Point3D(-1, -1, 0), Q3Point3D(0, -1, 0), Q3Point3D(1, -1, 0),
+                      Q3Point3D(-1, 1, 0), Q3Point3D(0, 1, 0), Q3Point3D(1, 1, 0)]
+        return Q3Mesh(Q3MeshData(vertices: points.map { Q3Vertex3D($0) },
+                                 faces: [Q3MeshData.Face(contours: [[0, 1, 4, 3]]), Q3MeshData.Face(contours: [[1, 2, 5, 4]])]))
+    }
+
+    /// Where a world point falls in the window of the default view.
+    private func window(_ p: Q3Point3D, _ offset: Q3Point2D = .zero) throws -> Q3Point2D {
+        let view = makeView()
+        let worldToWindow = try #require(view.camera).worldToFrustum * (try view.frustumToWindowMatrixState())
+        return try #require(Q3PickTester.window(p, worldToWindow)).xy + offset
+    }
+
+    private func partHit(_ mesh: Q3Geometry, parts: Q3PickParts, at window: Q3Point2D,
+                         mask: Q3PickDetail = [.shapePart, .pickPart, .xyz]) throws -> Q3Hit? {
+        let pick = Q3WindowPointPick(point: window, data: Q3PickData(sort: .nearToFar, mask: mask))
+        try self.pick(pick) { view in
+            try view.submit(Q3Style(.pickParts(parts.rawValue)))
+            try view.submit(mesh)
+        }
+        #expect(pick.numHits <= 1)
+        return pick.hits.first
+    }
+
+    @Test func meshFacesArePickedByThePickPartsStyle() throws {
+        let mesh = twoSquares()
+        let left = try #require(try partHit(mesh, parts: .face, at: try window(Q3Point3D(-0.5, 0, 0))))
+        #expect(left.validMask == [.shapePart, .pickPart, .xyz])
+        #expect(left.pickPart == .face)
+        let part = try #require(left.shapePart as? Q3MeshFacePart)
+        #expect(part.face == 0 && part.shape === mesh && part.mesh === mesh)
+        #expect(part.leafType == .meshFacePart && part.shapePartType == .meshPart && part.meshPartType == .meshFacePart)
+        let right = try #require(try partHit(mesh, parts: .face, at: try window(Q3Point3D(0.5, 0, 0))))
+        #expect((right.shapePart as? Q3MeshFacePart)?.face == 1)
+
+        // Whole objects without the style, and for anything but a mesh.
+        let whole = try #require(try partHit(mesh, parts: .object, at: try window(Q3Point3D(-0.5, 0, 0))))
+        #expect(whole.validMask == [.pickPart, .xyz] && whole.pickPart == .object && whole.shapePart == nil)
+        let cube = box()
+        let boxHit = try #require(try partHit(cube, parts: .face, at: Q3Point2D(32, 32)))
+        #expect(boxHit.pickPart == .object && boxHit.shapePart == nil)
+    }
+
+    @Test func meshVerticesWinOverEdgesAndEdgesOverFaces() throws {
+        let mesh = twoSquares()
+        let all: Q3PickParts = [.face, .edge, .vertex]
+        let vertex = try #require(try partHit(mesh, parts: all, at: try window(Q3Point3D(0, 1, 0), Q3Point2D(1, 1))))
+        #expect(vertex.pickPart == .vertex && (vertex.shapePart as? Q3MeshVertexPart)?.vertex == 4)
+        expect(vertex.xyz, Q3Point3D(0, 1, 0))
+
+        let shared = try #require(try partHit(mesh, parts: all, at: try window(Q3Point3D(0, 0.2, 0), Q3Point2D(1, 0))))
+        let edge = try #require(shared.shapePart as? Q3MeshEdgePart)
+        #expect(shared.pickPart == .edge && edge.vertices == SIMD2(1, 4))
+        expect(shared.xyz, Q3Point3D(0, 0.2, 0), tolerance: 0.05)
+
+        let inside = try #require(try partHit(mesh, parts: all, at: try window(Q3Point3D(0.5, -0.5, 0))))
+        #expect(inside.pickPart == .face && (inside.shapePart as? Q3MeshFacePart)?.face == 1)
+
+        // Just outside the mesh, within the edge tolerance of its left edge, which the left square's contour runs
+        // from 3 down to 0.
+        let outside = try #require(try partHit(mesh, parts: all, at: try window(Q3Point3D(-1, 0, 0), Q3Point2D(-2, 0))))
+        #expect((outside.shapePart as? Q3MeshEdgePart)?.vertices == SIMD2(3, 0))
+    }
+
+    @Test func meshPartsLeftOutOfTheStyleAreNotPicked() throws {
+        let mesh = twoSquares()
+        // Inside a face, away from its edges and vertices.
+        #expect(try partHit(mesh, parts: [.edge, .vertex], at: try window(Q3Point3D(-0.5, 0, 0))) == nil)
+        // On a vertex, with only edges and faces: the vertex's edges are as near as it, and an edge wins.
+        let corner = try #require(try partHit(mesh, parts: [.face, .edge], at: try window(Q3Point3D(0, 1, 0))))
+        #expect(corner.pickPart == .edge)
+    }
+
+    @Test func meshPartsInARectangle() throws {
+        let mesh = twoSquares()
+        func parts(_ parts: Q3PickParts, in rect: Q3Area) throws -> [Q3MeshPart] {
+            let pick = Q3WindowRectPick(rect: rect, data: Q3PickData(mask: [.shapePart, .pickPart]))
+            try self.pick(pick) { view in
+                try view.submit(Q3Style(.pickParts(parts.rawValue)))
+                try view.submit(mesh)
+            }
+            return pick.hits.compactMap { $0.shapePart as? Q3MeshPart }
+        }
+        // A column down the middle, around vertices 1 and 4.
+        let top = try window(Q3Point3D(0, 1, 0)), bottom = try window(Q3Point3D(0, -1, 0))
+        let column = Q3Area(min: Q3Point2D(top.x - 1, top.y - 1), max: Q3Point2D(bottom.x + 1, bottom.y + 1))
+        let vertices = try parts(.vertex, in: column).compactMap { ($0 as? Q3MeshVertexPart)?.vertex }
+        #expect(vertices == [1, 4])
+        // Halfway up the column, only the edge between them, and both faces beside it.
+        let middle = try window(.zero)
+        let band = Q3Area(min: Q3Point2D(middle.x - 1, middle.y - 2), max: Q3Point2D(middle.x + 1, middle.y + 2))
+        let edges = try parts([.edge, .vertex], in: band)
+        #expect(edges.count == 1 && (edges.first as? Q3MeshEdgePart)?.vertices == SIMD2(1, 4))
+        let faces = try parts(.face, in: band).compactMap { ($0 as? Q3MeshFacePart)?.face }
+        #expect(faces == [0, 1])
+    }
+
+    @Test func meshPartsOnAWorldRayAndTheirReferences() throws {
+        let mesh = twoSquares()
+        let ray = Q3WorldRayPick(ray: Q3Ray3D(origin: Q3Point3D(0.005, 1, 5), direction: Q3Vector3D(0, 0, -1)),
+                                 vertexTolerance: 0.01, edgeTolerance: 0.001,
+                                 data: Q3PickData(mask: [.object, .shapePart, .pickPart, .xyz, .distance]))
+        try pick(ray, in: Q3View()) { view in
+            try view.submit(Q3Style(.pickParts(Q3PickParts.vertex.rawValue)))
+            try view.submit(mesh)
+        }
+        let hit = try #require(ray.hits.first)
+        #expect((hit.shapePart as? Q3MeshVertexPart)?.vertex == 4)
+        expect(hit.xyz, Q3Point3D(0, 1, 0))
+        #expect(abs(hit.distance - Float(25.000025).squareRoot()) < 1e-4)
+        // The hit holds the mesh and its part, and the part holds the mesh.
+        #expect(mesh.referenceCount == 3 && hit.shapePart?.referenceCount == 1)
+        ray.emptyHitList()
+        #expect(mesh.referenceCount == 1)
+    }
 }
