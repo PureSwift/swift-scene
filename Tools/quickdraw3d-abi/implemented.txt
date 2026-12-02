@@ -392,6 +392,9 @@ Q3Texture_GetHeight
 Q3MipmapTexture_New
 Q3MipmapTexture_GetMipmap
 Q3MipmapTexture_SetMipmap
+Q3PixmapTexture_New
+Q3PixmapTexture_GetPixmap
+Q3PixmapTexture_SetPixmap
 
 # QD3DGeometry.h
 Q3Geometry_GetType
@@ -621,6 +624,19 @@ Q3Marker_SetYOffset
 Q3Marker_GetYOffset
 Q3Marker_SetBitmap
 Q3Marker_GetBitmap
+Q3PixmapMarker_New
+Q3PixmapMarker_Submit
+Q3PixmapMarker_SetData
+Q3PixmapMarker_GetData
+Q3PixmapMarker_EmptyData
+Q3PixmapMarker_GetPosition
+Q3PixmapMarker_SetPosition
+Q3PixmapMarker_GetXOffset
+Q3PixmapMarker_SetXOffset
+Q3PixmapMarker_GetYOffset
+Q3PixmapMarker_SetYOffset
+Q3PixmapMarker_GetPixmap
+Q3PixmapMarker_SetPixmap
 
 # QD3DCamera.h
 Q3Camera_GetType
