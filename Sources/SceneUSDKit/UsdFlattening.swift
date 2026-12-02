@@ -21,18 +21,18 @@ extension UsdStageData {
     /// A child of a composed prim, composed from `seeds` (its parent's sites, or some of them) rather than read from
     /// the stage's cache: an instance's prototype prims.
     func composeChild(_ name: String, of parent: UsdPrimEntry, seeds: [UsdSite]) -> UsdPrimEntry? {
-        let path = USDLayer.Path(unchecked: parent.path).appendingChild(USDToken(name)).text
-        let index = composer.index(path: path, seeds: seeds.map { $0.extended(name) })
-        guard !index.sites.isEmpty else { return nil }
-        let flags = UsdPrimFlags(index: index, parent: parent.flags)
-        return UsdPrimEntry(path: path, index: index, childSeeds: index.sites, childNames: Self.childNames(index.nodes, flags: flags, index: index),
-                            parentFlags: parent.flags)
+        entry(USDLayer.Path(unchecked: parent.path).appendingChild(USDToken(name)).text, seeds: seeds.map { $0.extended(name) }, parent: parent)
     }
 
     /// The names of a prim's children, weakest spec's first, as its specs list them; none for an inactive, unloaded
     /// or instance prim.
     static func childNames(_ nodes: [UsdNode], flags: UsdPrimFlags, index: UsdPrimIndex) -> [String] {
         guard flags.isActive && !index.hasUnloadedPayload && !flags.isInstance else { return [] }
+        return names(nodes)
+    }
+
+    /// The names of the children specs list, weakest spec's first.
+    static func names(_ nodes: [UsdNode]) -> [String] {
         var names: [String] = []
         for node in nodes.reversed() {
             for name in node.layer.names(USDLayer.Path(unchecked: node.path), "primChildren") where !names.contains(name.string) {
@@ -156,18 +156,11 @@ private struct UsdFlattener {
 
     /// The name of the prototype an instance references, made the first time an instance with its sites is seen.
     private mutating func prototypeName(for instance: UsdPrimEntry) -> String {
-        let key = prototypeSites(of: instance).map { "\($0.key)@\($0.offset.offset),\($0.offset.scale)" }.joined(separator: ";")
-            + "|" + instance.index.selections.sorted { $0.key < $1.key }.map { $0.key + "=" + $0.value }.joined(separator: ",")
+        let key = UsdStageData.instanceKey(instance)
         if let known = prototypes.first(where: { $0.key == key }) { return known.name }
         let name = "Flattened_Prototype_\(prototypes.count + 1)"
         prototypes.append((key, name, instance))
         return name
-    }
-
-    /// The sites an instance's prototype composes from: all but the instance's own, in the stage's root layer stack.
-    private func prototypeSites(of instance: UsdPrimEntry) -> [UsdSite] {
-        let root = stage.rootStack.first?.layer.identifier
-        return instance.index.sites.filter { !($0.stackIdentifier == root && $0.path == instance.path && $0.mappings.isEmpty) }
     }
 
     /// Writes each prototype as an `over` at the root, ahead of the stage's prims; prototypes found while writing
@@ -180,14 +173,9 @@ private struct UsdFlattener {
             let path = USDLayer.Path(unchecked: "/" + name)
             layer.createSpec(path, type: .prim, listedIn: "primChildren", parent: .absoluteRoot)
             layer.setField(path, "specifier", USDValue(USDPrim.Specifier.over))
-            let sites = prototypeSites(of: instance)
-            let flags = instance.flags
-            let root = UsdPrimEntry(path: instance.path, index: instance.index, childSeeds: sites,
-                                    childNames: UsdStageData.childNames(sites.flatMap(\.specs), flags: UsdPrimFlags(
-                                        specifier: flags.specifier, isDefined: flags.isDefined, isAbstract: flags.isAbstract,
-                                        isActive: true, isLoaded: flags.isLoaded, isModel: flags.isModel, isGroup: flags.isGroup,
-                                        isComponent: flags.isComponent, isInstance: false, kind: flags.kind), index: instance.index),
-                                    parentFlags: flags)
+            let sites = instance.instanceSites
+            let root = UsdPrimEntry(path: instance.path, index: instance.index, childSeeds: sites, childNames: instance.instanceChildNames,
+                                    parentFlags: instance.flags)
             let mapping = Mapping(from: instance.path, to: path.text)
             for name in root.childNames {
                 guard let child = stage.composeChild(name, of: root, seeds: sites) else { continue }
