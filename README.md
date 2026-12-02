@@ -173,10 +173,16 @@ colour and image types to `SCNColorContents` and `SCNImageContents` to pass them
 `SCNScene(url:)` gives a file's top-level nodes its units and up axis, and plays a USD stage's animation through an
 `SCNAnimationPlayer` on the first of them.
 
+`SCNParticleSystem` emits from the nodes it's added to through SceneGraph's `ParticleSystem`, which the scene's
+updates simulate and `SceneRenderer` draws as camera-facing quads, one streamed draw per emitter. Property
+controllers follow a `CAKeyframeAnimation`'s or `CABasicAnimation`'s values over each particle's life, for opacity,
+size, colour and angle; where there is no QuartzCore, SceneSCN has those classes. Particles are drawn unlit, colour
+variation strays per channel rather than in hue, and physics, image sequences, events and modifiers aren't supported.
+
 What draws differently from SceneKit, for now: `lightingEnvironment` lights as an ambient light of its mean colour;
 `multiply` tints the diffuse colour before lighting; animations start and stop without blending; box chamfers, fog,
-shadows and reflections are kept but not drawn. Particle systems, actions (`SCNAction`), hit testing, `SCNView` and
-`SCNRenderer` are not there yet.
+shadows and reflections are kept but not drawn. Actions (`SCNAction`), hit testing, `SCNView` and `SCNRenderer` are
+not there yet.
 
 ## Standard asset readers
 
