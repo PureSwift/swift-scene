@@ -64,6 +64,13 @@ public func Q3DisplayGroup_New() -> TQ3GroupObject? {
     return handle(Q3DisplayGroup())
 }
 
+/// A display group of several representations of one object, of which a view draws the first it can draw.
+@c @implementation
+public func Q3IOProxyDisplayGroup_New() -> TQ3GroupObject? {
+    Q3ErrorManager.bottleneck()
+    return handle(Q3IOProxyDisplayGroup())
+}
+
 @c @implementation
 public func Q3OrderedDisplayGroup_New() -> TQ3GroupObject? {
     Q3ErrorManager.bottleneck()
@@ -331,5 +338,15 @@ public func Q3DisplayGroup_RemoveBoundingBox(_ group: TQ3GroupObject) -> TQ3Stat
         let group = try displayGroup(group)
         group.boundingBox = nil
         group.state.remove(.useBoundingBox)
+    }
+}
+
+/// The private data a group class keeps with a position. QuickDraw 3D's own groups keep none, and no C program's
+/// group class can be registered, so a position in the group answers NULL.
+@c @implementation
+public func Q3XGroup_GetPositionPrivate(_ group: TQ3GroupObject, _ position: TQ3GroupPosition) -> UnsafeMutableRawPointer? {
+    attempt(failing: nil) { () throws(Q3Error) -> UnsafeMutableRawPointer? in
+        _ = try index(of: position, in: SceneQuickDraw3DABI.group(group))
+        return nil
     }
 }
