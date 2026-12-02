@@ -231,7 +231,7 @@ open class Q3SharedObject: Q3Object {
 open class Q3Shape: Q3SharedObject {
 
     /// `Q3Shape_GetSet`: elements and attributes attached to the shape.
-    public var set: Q3AttributeSet? {
+    public var set: Q3Set? {
         didSet {
             if oldValue !== set {
                 set?.addReference()
@@ -254,9 +254,33 @@ open class Q3Shape: Q3SharedObject {
         set?.dispose()
     }
 
+    /// `Q3Shape_AddElement`: adds a custom element to the shape's set, making a set if it has none.
+    public func add<E: Q3CustomElement>(element: E) throws(Q3Error) {
+        try shapeSet().add(element)
+    }
+
+    func shapeSet() -> Q3Set {
+        if let set { return set }
+        let made = Q3Set()
+        set = made
+        made.dispose()
+        return made
+    }
+
+    /// `Q3Shape_GetElement`.
+    public func element<E: Q3CustomElement>(_ type: E.Type) -> E? { set?.element(type) }
+
+    /// `Q3Shape_ContainsElement`.
+    public func contains<E: Q3CustomElement>(element type: E.Type) -> Bool { element(type) != nil }
+
+    /// `Q3Shape_ClearElement`.
+    public func clear<E: Q3CustomElement>(element type: E.Type) { set?.clear(type) }
+
     /// Copies what every shape has to a duplicate.
     func copyShape(to copy: Q3Shape) throws(Q3Error) {
-        copy.set = try set?.duplicateSet()
+        let set = try self.set?.duplicate() as? Q3Set
+        copy.set = set
+        set?.dispose()
         copy.name = name
     }
 }
