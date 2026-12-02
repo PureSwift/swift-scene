@@ -473,6 +473,12 @@ beside Apple's framework too. On platforms without Apple's framework, the `USDKi
   (sublayers, references, payloads, inherits, specializes, variants, layer offsets and value clips): prims with
   their flags and traversal, authored properties with values at time codes, targets, connections and metadata,
   checked against OpenUSD 26.11 (`Fixtures/generate-stage-reference.py`).
+- **Instancing (done):** instances whose own arcs bring in the same sites and select the same variants share a
+  prototype, `/__Prototype_N` at the stage's root, numbered as OpenUSD numbers them with
+  `USD_ASSIGN_PROTOTYPES_DETERMINISTICALLY` set and kept through edits that leave its instances. The prims below an
+  instance are instance proxies, its prototype's prims at its paths, and nothing is authored on them or in a
+  prototype. Checked against Apple's USDKit (`Scenarios/InstanceScenarios.swift`, prototypes named by their first
+  instance, since by default OpenUSD's numbers follow a hash table's order) and OpenUSD 26.11.
 - **Schemas (done):** OpenUSD 26.11's schema registry, generated into `UsdSchemaDefinitions.swift`
   (`Tools/generate-usd-schemas.py`): prims list the properties their type and applied API schemas define, with
   their types, variability and fallback values, and the API schemas those build in; `isSchema` follows schema
