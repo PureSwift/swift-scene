@@ -84,7 +84,9 @@ set lists. TriMesh attribute arrays are written without use arrays, their unused
 - **Draw contexts.** A draw context wraps any `RenderBackend` and its target: the SDL window, or the headless
   backend for tests. Clear method and colour, pane and pane state, and double buffering are kept. A pixmap draw
   context draws each frame with a snapshot backend into an image the pane's size, and writes it into a pixmap in its
-  owner's memory, in any of QuickDraw 3D's pixel types and byte orders.
+  owner's memory, in any of QuickDraw 3D's pixel types and byte orders. Every draw context's target is in the
+  display color space: colours, textures and the clear colour are drawn as they are, with no gamma, as QuickDraw 3D
+  draws them, where SceneKit's are linear and written as sRGB.
 - **Renderers.** The interactive renderer encodes each decomposed geometry as `DrawCall`s with the material its
   attributes, illumination shader and styles make; the generic renderer draws nothing. Unlit until an illumination
   shader is submitted, as QuickDraw 3D is.
