@@ -1,6 +1,6 @@
 # Plan: a Swift-first QuickDraw 3D for swift-scene
 
-Status: Phases 1 to 7 done, the renderer gaps closed, and the wireframe renderer, view hints and custom attributes added; the C ABI begun, its system, Error Manager, math, object, group, storage and file functions done (2026-12-02); what remains is below.
+Status: Phases 1 to 7 done, the renderer gaps closed, and the wireframe renderer, view hints and custom attributes added; the C ABI begun, its system, Error Manager, math, object, group, storage and file functions done, then its sets and attributes, geometry, transforms, styles, shaders and textures, then its cameras, lights, draw contexts, renderers, views and picks (2026-12-02); what remains is below.
 
 QuickDraw 3D's object model and rendering semantics, written in Swift, the way `SceneModel` is Model I/O's. The new
 `SceneQuickDraw3D` module keeps the API's shape: objects, shared objects with reference counts and edit indices,
@@ -72,7 +72,8 @@ set lists. TriMesh attribute arrays are written without use arrays, their unused
 ## Phase 3: views and the interactive renderer
 
 - **View.** Camera, light group, renderer, draw context and default attribute set. `startRendering`,
-  `endRendering` (with retraversal), `submit`, push and pop, and `Q3View_NewWithDefaults`'s camera and lights.
+  `endRendering` (with retraversal), `submit`, push and pop, bounding box and sphere loops, and
+  `Q3View_NewWithDefaults`'s camera and lights.
   View state is a stack of value-type snapshots, as Quesa's stack items are; geometry attribute sets apply per
   geometry, and face and vertex attributes over those.
 - **Cameras.** Orthographic, View Plane and View Angle Aspect, with placement, range and viewport, giving Quesa's
@@ -81,7 +82,11 @@ set lists. TriMesh attribute arrays are written without use arrays, their unused
 - **Lights.** Ambient, Directional, Point and Spot with their data (on, brightness, colour), attenuation and
   fall-off, in world space and unaffected by local transforms.
 - **Draw contexts.** A draw context wraps any `RenderBackend` and its target: the SDL window, or the headless
-  backend for tests. Clear method and colour, pane and double buffering are kept.
+  backend for tests. Clear method and colour, pane and pane state, and double buffering are kept. A pixmap draw
+  context draws each frame with a snapshot backend into an image the pane's size, and writes it into a pixmap in its
+  owner's memory, in any of QuickDraw 3D's pixel types and byte orders. Every draw context's target is in the
+  display color space: colours, textures and the clear colour are drawn as they are, with no gamma, as QuickDraw 3D
+  draws them, where SceneKit's are linear and written as sRGB.
 - **Renderers.** The interactive renderer encodes each decomposed geometry as `DrawCall`s with the material its
   attributes, illumination shader and styles make; the generic renderer draws nothing. Unlit until an illumination
   shader is submitted, as QuickDraw 3D is.
@@ -249,7 +254,9 @@ rebuilt for Linux; then Perry, which calls it directly. Tools/quickdraw3d-abi ho
   Quesa's BSD headers by `generate-headers.py`, with Quesa's extensions taken out
   (`QUESA_ALLOW_QD3D_EXTENSIONS=0`). They add the classic Mac API Quesa lacks, from Apple's documentation:
   `Q3MacDrawContext_*`, handle, Macintosh and `FSSpec` storage, `Q3MacintoshError_Get`, `Q3XMacintoshError_Post` and
-  the renderer dialog's `TQ3DialogAnchor`. Its Mac types are Apple's when their headers come first, `MacTypes.h`'s on
+  the renderer dialog's `TQ3DialogAnchor`. They give Apple's names for the constants Quesa renamed
+  (`kQ3PickDetailMaskPart`, `kQ3CSGEquationnAaBorCanD`, `kQAVendor_Mentor`) and 1.6's `kQ3AttributeTypeNumTypes`,
+  12, where Quesa counts its own attributes too. Its Mac types are Apple's when their headers come first, `MacTypes.h`'s on
   Apple platforms, or declared; an includer that declares its own, as Perry does, defines `QD3D_HAS_MAC_TYPES`.
   Apple's 32-bit `long`s are `TQ3Int32` and `TQ3Uns32`. `TQ3MacOSDialogEventHandler`'s signature, which the
   documentation doesn't give, is assumed to be `TQ3Boolean (*)(const EventRecord *)`. `check-headers.sh` compiles
@@ -262,15 +269,68 @@ rebuilt for Linux; then Perry, which calls it directly. Tools/quickdraw3d-abi ho
   its declaration in the header: the system functions (`Q3Initialize` counted, as Quesa counts it; version 1.6,
   release `0x01608000`), the Error Manager's, and all 133 math functions; objects, shared objects, shapes' sets and
   state operators; groups, display, ordered display, light and info groups, and every way of walking their
-  positions; storage and memory storage; and file objects, opened, read object by object and closed. Each
-  but the Error Manager's `_Get` and `_Post` starts by clearing what was last reported, and a function given an
-  object of the wrong class posts `kQ3ErrorInvalidObjectType` and fails. 232 functions in all; 853 are stubs.
+  positions; storage and memory storage; file objects, opened, read object by object and closed; sets and
+  attribute sets, with every built-in attribute; geometries' attribute sets, and points, lines, polylines,
+  triangles, polygons, ellipses, TriMeshes, boxes, disks, ellipsoids, cones, cylinders, tori, general polygons,
+  polyhedra, trigrids, NURB curves and patches, and bitmap markers with the bitmap functions, retained and
+  immediate; every transform and every style 1.6 has;
+  shaders' UV transforms and boundaries, illumination and texture shaders; mipmap textures; orthographic, view
+  plane and view angle cameras; ambient, directional, point and spot lights; draw contexts and pixmap draw
+  contexts; renderers by type, with the interactive renderer's settings; views, their rendering, bounding and
+  picking loops, and the matrices and styles of their state; and window point, window rectangle and world ray
+  picks, their hit lists and every detail 1.6 has, and shape parts. Each but the Error Manager's `_Get` and `_Post`
+  starts by clearing what was last reported, and a function given an object of the wrong class posts
+  `kQ3ErrorInvalidObjectType` and fails. 796 functions in all; 289 are stubs.
 - **Objects.** A handle is the engine object's address. It holds a Swift reference for each QuickDraw 3D reference
   the program holds: a function that hands out an object with a reference retains it, and `Q3Object_Dispose` gives
   up the engine's reference and the Swift one. A group position names its object's place, not its index, so it
   stays valid as others are added and removed, as Bugdom keeps a light's position to remove it later. A memory
   storage made over the program's buffer uses it in place without copying, and `Q3MemoryStorage_GetBuffer` gives
-  out the storage's own buffer to change in place, as Bugdom's textures do.
+  out the storage's own buffer to change in place, as Bugdom's textures do. A mipmap texture reads its image from
+  its storage whenever the storage changes, and `Q3MipmapTexture_GetMipmap` gives out that storage, so a program
+  that writes into it changes the texture, as Bugdom's terrain does.
+- **Data.** `New` and `SetData` keep nothing of the program's structs but references to the attribute sets and
+  shaders in them. `GetData` allocates the arrays it gives out, with a reference to each attribute set and surface
+  shader in them, and `EmptyData` frees them, gives up the references and zeroes the struct, as Quesa's do. A
+  TriMesh's empty bounding box is measured from its points. A box's face sets and a trigrid's facet sets come as
+  an array, or NULL when it has none; a marker keeps a copy of its bitmap, and hands out copies the program frees
+  with `Q3Bitmap_Empty`. A NULL struct given to a box's or a quadric's `New` is refused, as 1.6 makes no default
+  geometry. An immediate-mode `Submit` makes the object for the one call and disposes of it after;
+  `Q3Attribute_Submit` submits an attribute set of one.
+- **Views.** A view is set up as a game sets it up, from a draw context, a camera, a light group and a renderer,
+  each held with a reference and handed out with another. A draw context keeps its pane apart from its pane state,
+  as QuickDraw 3D does: setting the pane draws into it only once the state is on, and until then
+  `Q3DrawContext_GetPane` gives the whole target. A pixmap draw context draws into the program's pixmap, in place:
+  each frame is drawn with SceneSDL's offscreen OpenGL, read back, and written into the pane in the pixmap's own
+  pixel type and byte order; with no clear, it's laid over what was there. Its OpenGL context, in a hidden window,
+  is made for the first frame, starting SDL's video if the program hasn't, and goes at the last `Q3Exit`; the
+  program's own OpenGL context is made current again after each frame. With no display, `Q3View_EndRendering`
+  posts `kQ3ErrorBadDrawContext`. A pixel type 1.6 doesn't have is refused. The engine's draw contexts have no mask,
+  so turning one on is refused. The interactive renderer's settings (CSG equation, RAVE vendor and engine, double
+  buffer bypass, context hints and texture filter) are kept on every renderer, as Quesa keeps them, and change
+  nothing that's drawn; there are no RAVE draw contexts. The view's state, its matrices and styles, is read only
+  while a model is submitted, and outside that fails without posting an error, as Quesa's does. A bounding sphere
+  is the sphere around the bounding box, as Quesa's loop makes it. A hit's path is given with an allocated array
+  of group positions, which `Q3HitPath_EmptyData` frees.
+- **Idling, cancelling and culling.** The view calls its idle method, or its idle progress method in its place,
+  once at the end of each pass of every loop, with no progress measured (0 of 0), as Apple says a renderer that
+  doesn't measure it does; `Q3XView_IdleProgress` passes a renderer's own. A method that returns `kQ3Failure`
+  cancels the loop, as `Q3View_Cancel` does: what's submitted after fails with the loop's not-started error, and
+  its end returns `kQ3ViewStatusCancelled`. A cancelled frame isn't drawn, not even cleared; a cancelled writing
+  loop takes back what it wrote; a cancelled pick keeps its hits unsorted. The end frame method is called as
+  `Q3View_EndRendering` finishes a frame, since the engine draws it before returning. `Q3View_AllowAllGroupCulling`
+  turns off display groups' culling by their bounding box, and `Q3DisplayGroup_CalcAndUseBoundingBox` measures a
+  group with a bounding loop, subdivided 20 by 20 as Quesa measures it. A display group's state has 1.6's bits:
+  drawn is bit 0 and inline bit 1.
+- **Attribute state.** `Q3View_GetAttributeSetState` makes a new set of what's been submitted over the default
+  set, NULL outside a loop. `Q3View_GetAttributeState` writes, through its data, a pointer to the value, as Apple's
+  documentation and Quesa have it, or NULL for a type the view has none of; the value stays until the view's next
+  call, and a surface shader's handle comes without a reference.
+- **Quesa's additions refused.** The headers still declare what Quesa added, but the C ABI is 1.6's: Quesa's values
+  are refused (the emissive colour and metallic attributes, the remove-front backfacing style, the full-screen
+  anti-alias mode, mirrored-repeat UV boundaries, the smooth cubic spot fall-off, the OpenGL, cartoon and hidden
+  line renderer types, and the TriMesh face and barycentric pick details), and its functions are stubs
+  (`Q3NondirectionalIllumination_New`, `Q3Pick_GetFaceTolerance` and the rest).
 - **QuickDraw 3D 1.6 over Quesa.** Where the two differ, the C ABI answers as 1.6 does. Rational points' distances,
   ratios and affine combinations take every coordinate as it is, `w` too, where Quesa divides by `w`.
   `Q3BoundingSphere_SetFromRationalPoints4D` fits the sphere as `SetFromPoints3D` does, where Quesa grows it point by
@@ -283,11 +343,14 @@ rebuilt for Linux; then Perry, which calls it directly. Tools/quickdraw3d-abi ho
 - **Building.** SwiftPM's `QuickDraw3D` product is for development. CMake builds the shipped library
   (`SCENE_BUILD_QUICKDRAW3D`, on by default): `libQuickDraw3D.so.1`, or `libQuickDraw3D.1.dylib` (current version
   1.6.0, compatibility version 1.0.0), exporting the API and nothing else, Swift's symbols included, with its headers
-  installed in `include/QuickDraw3D`. `check-exports.sh` checks a built library's exports against `symbols.txt`.
-- **Not yet.** The other families, one at a time, in the order Bugdom needs them: sets and attributes, geometry,
-  transforms, styles, shaders and textures, cameras, lights, draw contexts, renderers, views and picking; then
-  path and `FSSpec` storage, file idle methods and external references, and the rest of shared objects' edit
-  tracking. Not planned:
+  installed in `include/QuickDraw3D`. It links SceneSDL and SDL3 to draw pixmaps, so it needs `SCENE_BUILD_SDL`.
+  `check-exports.sh` checks a built library's exports against `symbols.txt`.
+- **Not yet.** Mac draw contexts over the program's window; draw context masks, renderer configuration, and mesh
+  parts' components, faces, edges and vertices with the mesh functions; then pixmap markers and pixmap textures,
+  which hold a storage object the program can change under them, custom elements in sets and shapes (`Q3Set_Add`, `Q3Shape_AddElement`), path and `FSSpec` storage, file idle
+  methods and external references, and the rest of shared objects' edit tracking. Every 1.6 function Bugdom 1.3.0
+  calls is implemented; what it calls beside them (`Q3SDLDrawContext_New`, the blending and z-write transparency
+  styles, `Q3Object_SetProperty`, `Q3Object_AddElement`) is Quesa's. Not planned:
   the Controller and Tracker (`QD3DController.h`), the Viewer, QuickTime's compressed pixmap textures, Windows draw
   contexts and storage, a renderer plug-in's `XDrawRegion`, and 1.5's `Q3ElementClass_Register` and
   `Q3AttributeClass_Register`. Quesa's nullability annotations are kept, but for the objects, positions and classes

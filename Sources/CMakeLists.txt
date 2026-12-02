@@ -28,11 +28,6 @@ target_link_libraries(SceneModelGraph PUBLIC SceneModel SceneGraph)
 scene_add_library(SceneQuickDraw3D)
 target_link_libraries(SceneQuickDraw3D PUBLIC SceneCore SceneGraph SceneFormats)
 
-if(SCENE_BUILD_QUICKDRAW3D)
-  include(QuickDraw3DLibrary)
-  scene_add_quickdraw3d_library(SceneQuickDraw3D)
-endif()
-
 scene_add_library(SceneSCN)
 target_link_libraries(SceneSCN PUBLIC SceneCore SceneGraph SceneFormats SceneUSD)
 
@@ -60,4 +55,15 @@ endif()
 if(SCENE_BUILD_SDL)
   scene_add_library(SceneSDL)
   target_link_libraries(SceneSDL PUBLIC SceneCore SDL3Swift)
+  # SCNView and SCNRenderer draw offscreen through it; without it they draw nothing.
+  target_link_libraries(SceneSCN PUBLIC SceneSDL)
+endif()
+
+# libQuickDraw3D draws pixmap draw contexts with SceneSDL's offscreen OpenGL.
+if(SCENE_BUILD_QUICKDRAW3D)
+  if(NOT SCENE_BUILD_SDL)
+    message(FATAL_ERROR "SCENE_BUILD_QUICKDRAW3D needs SCENE_BUILD_SDL")
+  endif()
+  include(QuickDraw3DLibrary)
+  scene_add_quickdraw3d_library(SceneQuickDraw3D SceneSDL)
 endif()

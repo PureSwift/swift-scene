@@ -15,7 +15,8 @@ import SceneQuickDraw3DABI
 
     // MARK: System
 
-    @Test func initializingIsCountedAndTheVersionIs16() {
+    /// On the main thread, as the last `Q3Exit` stops what draws pixmaps, whose SDL video is the main thread's.
+    @Test @MainActor func initializingIsCountedAndTheVersionIs16() {
         #expect(Q3Initialize() == kQ3Success && Q3Initialize() == kQ3Success)
         #expect(Q3IsInitialized() == kQ3True)
         #expect(Q3Exit() == kQ3Success && Q3IsInitialized() == kQ3True)
@@ -48,10 +49,12 @@ import SceneQuickDraw3DABI
 
     @Test func unimplementedFunctionsPostAndReturnZero() {
         Q3ErrorManager.withOwnState {
-            #expect(Q3View_New() == nil)
+            #expect(Q3Mesh_New() == nil)
             var first = kQ3ErrorNone
             #expect(Q3Error_Get(&first) == kQ3ErrorUnimplemented && first == kQ3ErrorUnimplemented)
-            #expect(Q3Set_New() == nil && Q3Error_Get(nil) == kQ3ErrorUnimplemented)
+            let view = Q3View_New()!
+            defer { _ = Q3Object_Dispose(view) }
+            #expect(Q3ViewHints_New(view) == nil && Q3Error_Get(nil) == kQ3ErrorUnimplemented)
         }
     }
 

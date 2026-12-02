@@ -43,6 +43,8 @@ public final class SCNScene: NSObject {
 
     public override convenience init() {
         self.init(wrapping: Scene())
+        // As SceneKit's: no background of its own, so a view's background colour shows.
+        background.contents = nil
     }
 
     /// The SceneKit face of a SceneGraph scene and its nodes, which it shares.

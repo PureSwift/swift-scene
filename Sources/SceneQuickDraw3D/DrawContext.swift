@@ -14,16 +14,21 @@ public enum Q3DrawContextClearImageMethod: UInt32, Hashable, Sendable {
 public struct Q3DrawContextData: Hashable, Sendable {
     public var clearImageMethod: Q3DrawContextClearImageMethod
     public var clearImageColor: Q3ColorARGB
-    /// The part of the target drawn into, in pixels from the top left; nil for all of it.
-    public var pane: Q3Area?
+    /// The part of the target drawn into, in pixels from the top left, when `paneState` is on. It's kept while
+    /// the state is off, as QuickDraw 3D keeps it.
+    public var pane: Q3Area
+    /// Whether the pane is drawn into rather than all of the target.
+    public var paneState: Bool
     public var isDoubleBuffered: Bool
 
+    /// A pane, when given, turns the pane state on.
     public init(clearImageMethod: Q3DrawContextClearImageMethod = .withColor,
                 clearImageColor: Q3ColorARGB = Q3ColorARGB(a: 1, r: 1, g: 1, b: 1),
                 pane: Q3Area? = nil, isDoubleBuffered: Bool = true) {
         self.clearImageMethod = clearImageMethod
         self.clearImageColor = clearImageColor
-        self.pane = pane
+        self.pane = pane ?? Q3Area(min: .zero, max: .zero)
+        self.paneState = pane != nil
         self.isDoubleBuffered = isDoubleBuffered
     }
 }
@@ -42,9 +47,9 @@ open class Q3DrawContext: Q3SharedObject {
     /// The target's size in pixels.
     open var size: (width: Int, height: Int) { (0, 0) }
 
-    /// `Q3DrawContext_GetPane`: the pane, or the whole target.
+    /// `Q3DrawContext_GetPane`: the pane when its state is on, or the whole target.
     public var pane: Q3Area {
-        data.pane ?? Q3Area(min: .zero, max: Q3Point2D(Float(size.width), Float(size.height)))
+        data.paneState ? data.pane : Q3Area(min: .zero, max: Q3Point2D(Float(size.width), Float(size.height)))
     }
 
     /// Starts a frame, cleared as the data says.
@@ -56,13 +61,17 @@ open class Q3DrawContext: Q3SharedObject {
     /// Draws the frame.
     open func endFrame() throws(Q3Error) {}
 
-    /// The target the frame is drawn into, with its clear colour.
+    /// Drops the frame without drawing it, as a cancelled rendering loop does.
+    open func cancelFrame() {}
+
+    /// The target the frame is drawn into, with its clear colour. QuickDraw 3D's colours are drawn as they are,
+    /// with no gamma, so the target is in the display color space.
     public var renderTarget: RenderTargetDescriptor {
         let size = size
         let clear = data.clearImageMethod == .withColor
             ? SIMD4(data.clearImageColor.r, data.clearImageColor.g, data.clearImageColor.b, data.clearImageColor.a)
             : nil
-        return RenderTargetDescriptor(width: size.width, height: size.height, clearColor: clear)
+        return RenderTargetDescriptor(width: size.width, height: size.height, clearColor: clear, colorSpace: .display)
     }
 }
 
@@ -103,6 +112,10 @@ public final class Q3BackendDrawContext<Backend: RenderBackend>: Q3DrawContext {
 
     override public func encode(_ command: RenderCommand) {
         commands?.encode(command)
+    }
+
+    override public func cancelFrame() {
+        commands = nil
     }
 
     override public func endFrame() throws(Q3Error) {

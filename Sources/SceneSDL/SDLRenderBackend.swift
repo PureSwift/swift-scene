@@ -1,11 +1,12 @@
 import SceneCore
 import SDL3Swift
+import CSDL3
 
 /// A window with an OpenGL context, as a `RenderBackend`: each frame's commands are drawn into the window and
 /// shown.
 ///
 /// SDL's video functions are the main thread's, so a backend is made, used and released there.
-public final class SDLRenderBackend: RenderBackend {
+public final class SDLRenderBackend: SnapshotRenderBackend {
 
     /// Which OpenGL to ask for.
     public enum Profile: Hashable, Sendable {
@@ -73,9 +74,16 @@ public final class SDLRenderBackend: RenderBackend {
     }
 
     deinit {
-        // The renderer's objects go while their context is still current.
+        // The renderer's objects go while their context is still current. Once SDL's video has stopped, as when an
+        // app quits, the context and GL itself are gone, and so are the objects.
+        guard Self.isVideoRunning else { return }
         try? context.makeCurrent(in: window)
         renderer.releaseResources()
+    }
+
+    /// Whether SDL's video is still running, so GL can still be called.
+    static var isVideoRunning: Bool {
+        SDL_WasInit(SDL_INIT_VIDEO) != 0
     }
 
     /// A target the size of the window's drawable, in pixels.
@@ -88,12 +96,17 @@ public final class SDLRenderBackend: RenderBackend {
 
     public func beginFrame(target: RenderTargetDescriptor) throws(RenderError) -> RecordedCommandBuffer {
         guard target.width > 0, target.height > 0 else { throw .targetUnavailable }
+        try makeCurrent()
+        return RecordedCommandBuffer(target: target)
+    }
+
+    /// Makes the window's context the current one, for drawing or for making and freeing GL objects.
+    public func makeCurrent() throws(RenderError) {
         do {
             try context.makeCurrent(in: window)
         } catch {
             throw .backendFailure(error.errorMessage)
         }
-        return RecordedCommandBuffer(target: target)
     }
 
     public func endFrame(_ commands: consuming RecordedCommandBuffer) throws(RenderError) {
@@ -105,13 +118,10 @@ public final class SDLRenderBackend: RenderBackend {
         }
     }
 
-    /// Draws a frame without showing it and reads it back: for screenshots.
+    /// Draws a frame without showing it and reads it back: for screenshots. It is drawn into the window's framebuffer,
+    /// so it can be no larger than the window, and has the window's samples.
     public func snapshot(_ commands: RecordedCommandBuffer) throws(RenderError) -> ImageBuffer {
-        do {
-            try context.makeCurrent(in: window)
-        } catch {
-            throw .backendFailure(error.errorMessage)
-        }
+        try makeCurrent()
         renderer.draw(commands)
         return renderer.readPixels(width: commands.target.width, height: commands.target.height)
     }

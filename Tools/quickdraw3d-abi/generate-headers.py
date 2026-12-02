@@ -6,8 +6,9 @@
 Quesa's headers (BSD) declare QuickDraw 3D's API and Quesa's own extensions to it. This takes each QuesaX.h, keeps
 what QuickDraw 3D declares (QUESA_ALLOW_QD3D_EXTENSIONS off, and none of Quesa's Cocoa, Win32 or X11 sections),
 and writes it as QD3DX.h, with QD3D.h's platform discovery replaced by preamble.h. Quesa left out QuickDraw 3D's
-classic Macintosh API, so each additions/QD3DX.h, declared from Apple's QuickDraw 3D documentation, is added to its
-header before the C++ postamble.
+classic Macintosh API, and renamed some of Apple's constants, so each additions/QD3DX.h, declared from Apple's
+QuickDraw 3D documentation, is added to its header before the C++ postamble. Where Quesa changed a 1.6 value, it's
+put back.
 
 The headers are committed, so building needs neither Quesa nor this script; run it again to pick up a new Quesa.
 """
@@ -42,6 +43,14 @@ UNIFDEF = [
 # Quesa's extensions its switch doesn't cover, which use types only the extensions declare.
 REMOVALS = {
     "QuesaRenderer": [r"/\*!\n\t@struct\t\tTQ3RendererPassInfo.*?\n};\n"],
+}
+
+# Values Quesa changed from QuickDraw 3D 1.6's, as (pattern, replacement), each expected once.
+SUBSTITUTIONS = {
+    # 1.6 counts the attribute types up to the surface shader (11); Quesa's count takes in its emissive colour
+    # and metallic attributes.
+    "QuesaSet": [(r"(kQ3AttributeTypeNumTypes\s+= )14,(\s+)// N/A",
+                  r"\g<1>12,\g<2>// N/A, as QuickDraw 3D 1.6 counts them")],
 }
 
 # Where a header's additions go, when it uses them before the C++ postamble.
@@ -82,6 +91,15 @@ def generate(source: pathlib.Path, name: str) -> str:
         sys.exit(f"unifdef failed on {source.name}: {result.stderr}")
     text = result.stdout
 
+    if name == "Quesa":
+        # Quesa fixes its enums' types only for C++ and Objective-C, where Clang on Apple's platforms always is. In C
+        # elsewhere they'd have none, so Swift would import their constants with other types than on a Mac: Clang
+        # fixes them in C too.
+        old = "#if QUESA_CPP11 || __has_feature(objc_fixed_enum)"
+        if text.count(old) != 1:
+            sys.exit(f"{source.name}: expected one '{old}'")
+        text = text.replace(old, old + " || __has_extension(c_fixed_enum)")
+
     text = re.sub(r'#include "Quesa(\w*)\.h"', r'#include "QD3D\1.h"', text)
     text = re.sub(r"\bQUESA_(\w+)_HDR\b", r"QD3D_\1_HDR", text)
     text = text.replace("QUESA_HDR", "QD3D_HDR")
@@ -95,12 +113,17 @@ def generate(source: pathlib.Path, name: str) -> str:
         if count != 1:
             sys.exit(f"{source.name}: expected one match of {pattern!r}, found {count}")
 
+    for pattern, replacement in SUBSTITUTIONS.get(name, []):
+        text, count = re.subn(pattern, replacement, text)
+        if count != 1:
+            sys.exit(f"{source.name}: expected one match of {pattern!r}, found {count}")
+
     additions = HERE / "additions" / f"{apple_name(name)}.h"
     if additions.exists():
         at = section(text, INSERT_BEFORE.get(name, "C++ postamble"))
         text = text[:at] + additions.read_text() + "\n\n\n\n\n" + text[at:]
 
-    note = NOTE.format(source=source.name, additions=", with its classic Macintosh API added"
+    note = NOTE.format(source=source.name, additions=", with what Apple declares and Quesa left out added"
                        if additions.exists() else "")
     return note + text
 

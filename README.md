@@ -180,6 +180,14 @@ controllers follow a `CAKeyframeAnimation`'s or `CABasicAnimation`'s values over
 size, colour and angle; where there is no QuartzCore, SceneSCN has those classes. Particles are drawn unlit, colour
 variation strays per channel rather than in hue, and physics, image sequences, events and modifiers aren't supported.
 
+`SCNRenderer` and `SCNView` draw offscreen with OpenGL through SceneSDL's `SDLOffscreenRenderBackend`. That backend
+draws into a framebuffer the size of the frame, multisampled as `antialiasingMode` asks, and reads it back. Without
+UIKit or AppKit, `SCNView` isn't a view class: it holds the view's frame, scale and SceneKit's settings, and the UI
+toolkit hosting it calls `renderFrame(atTime:)` once per display refresh while `needsFrame` is true. That call runs
+SceneKit's frame loop and returns the frame's pixels: the `SCNSceneRendererDelegate` updates, the scene moves on
+while `isPlaying`, then it draws. The host also handles gestures. `SCNRenderer(backend:)` draws with any other
+backend.
+
 `SCNAction`s run on nodes through SceneGraph's actions, and constraints (`SCNLookAtConstraint`,
 `SCNBillboardConstraint`, `SCNDistanceConstraint`, `SCNAccelerationConstraint`, `SCNTransformConstraint`) through its
 constraints, so the scene's updates run a node's actions, then its constraints. Blocks get the `SCNNode`. Inside an
@@ -190,8 +198,8 @@ transforms set as a matrix, materials, lights and cameras change at once.
 
 What draws differently from SceneKit, for now: `lightingEnvironment` lights as an ambient light of its mean colour;
 `multiply` tints the diffuse colour before lighting; animations start and stop without blending; box chamfers, fog,
-shadows and reflections are kept but not drawn. Hit testing, `SCNView`, `SCNRenderer`, physics, and the replicator,
-slider, IK and avoid-occluder constraints are not there yet.
+shadows and reflections are kept but not drawn; scene time doesn't loop or go back. Hit testing, physics, and the
+replicator, slider, IK and avoid-occluder constraints are not there yet.
 
 ## Standard asset readers
 
@@ -420,9 +428,12 @@ code models; with a display, they draw through SDL and OpenGL.
 
 `libQuickDraw3D` is QuickDraw 3D 1.6's C API over `SceneQuickDraw3D`, for programs written against Apple's
 headers. It exports every function they declare. So far the system, Error Manager, math, object, group,
-storage and file functions are implemented, enough to read a 3DMF model's objects; the rest post
-`kQ3ErrorUnimplemented`. CMake builds and installs it with its headers, which a program
-includes as it included Apple's:
+storage and file functions are implemented, enough to read a 3DMF model's objects, and the attribute set,
+geometry, transform, style, shader and texture functions, enough to build and change the shapes a game draws,
+and the camera, light, draw context, renderer, view and pick functions, enough to set up a view, render, measure
+and pick; the rest post `kQ3ErrorUnimplemented`. A view draws into a pixmap draw context's pixmap through SDL's
+OpenGL, offscreen, for the program to put on screen as it likes. CMake builds and installs it with its headers,
+which a program includes as it included Apple's:
 
 ```c
 #include <QD3D.h>

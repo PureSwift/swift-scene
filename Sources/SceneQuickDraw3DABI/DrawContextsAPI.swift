@@ -1,0 +1,171 @@
+// QD3DDrawContext.h: draw contexts and pixmap draw contexts.
+
+import CQuickDraw3D
+import SceneQuickDraw3D
+
+extension TQ3Area {
+    init(_ area: Q3Area) { self.init(min: TQ3Point2D(area.min), max: TQ3Point2D(area.max)) }
+    var q3: Q3Area { Q3Area(min: min.q3, max: max.q3) }
+}
+
+/// `kQ3DrawContextTypePixmap`: a draw context over a pixmap the program owns, which `Rasterizer` draws each
+/// frame into. The pixmap is kept as the program gave it, for `Q3PixmapDrawContext_GetPixmap`.
+final class PixmapDrawContext: Q3PixmapDrawContext {
+
+    private(set) var source: TQ3Pixmap
+
+    init(pixmap: TQ3Pixmap, data: Q3DrawContextData) throws(Q3Error) {
+        source = pixmap
+        super.init(pixmap: try Q3PixmapBuffer(pixmap), data: data)
+        rasterize = Rasterizer.snapshot
+    }
+
+    func setPixmap(_ pixmap: TQ3Pixmap) throws(Q3Error) {
+        self.pixmap = try Q3PixmapBuffer(pixmap)
+        source = pixmap
+    }
+}
+
+extension Q3PixmapBuffer {
+    /// The program's pixmap, refused when its pixel type or byte order isn't one QuickDraw 3D has.
+    init(_ pixmap: TQ3Pixmap) throws(Q3Error) {
+        self.init(bytes: UnsafeMutableRawBufferPointer(start: pixmap.image, count: Int(pixmap.rowBytes) * Int(pixmap.height)),
+                  width: Int(pixmap.width), height: Int(pixmap.height), rowBytes: Int(pixmap.rowBytes),
+                  pixelType: try enumValue(pixmap.pixelType.rawValue), byteOrder: try enumValue(pixmap.byteOrder.rawValue))
+    }
+}
+
+extension Q3DrawContextData {
+    /// The engine's draw contexts have no mask, so one that's turned on is refused.
+    init(_ data: TQ3DrawContextData) throws(Q3Error) {
+        guard !data.maskState.isTrue else { throw .unsupportedFunctionality }
+        self.init(clearImageMethod: try enumValue(data.clearImageMethod.rawValue), clearImageColor: data.clearImageColor.q3,
+                  isDoubleBuffered: data.doubleBufferState.isTrue)
+        pane = data.pane.q3
+        paneState = data.paneState.isTrue
+    }
+}
+
+extension TQ3DrawContextData {
+    /// The context's data, with its whole target as the pane when its pane state is off, as Quesa gives it.
+    init(_ context: Q3DrawContext) {
+        let data = context.data
+        self.init(clearImageMethod: TQ3DrawContextClearImageMethod(rawValue: data.clearImageMethod.rawValue),
+                  clearImageColor: TQ3ColorARGB(data.clearImageColor), pane: TQ3Area(context.pane),
+                  paneState: TQ3Boolean(data.paneState), mask: TQ3Bitmap(), maskState: kQ3False,
+                  doubleBufferState: TQ3Boolean(data.isDoubleBuffered))
+    }
+}
+
+private func drawContext(_ handle: TQ3DrawContextObject) throws(Q3Error) -> Q3DrawContext {
+    try object(handle, as: Q3DrawContext.self)
+}
+
+// MARK: - Draw contexts
+
+@c @implementation
+public func Q3DrawContext_GetType(_ drawContext: TQ3DrawContextObject) -> TQ3ObjectType {
+    subtype(of: drawContext, below: .drawContext)
+}
+
+@c @implementation
+public func Q3DrawContext_SetData(_ context: TQ3DrawContextObject, _ contextData: UnsafePointer<TQ3DrawContextData>) -> TQ3Status {
+    attempt { () throws(Q3Error) in try drawContext(context).data = try Q3DrawContextData(contextData.pointee) }
+}
+
+@c @implementation
+public func Q3DrawContext_GetData(_ context: TQ3DrawContextObject, _ contextData: UnsafeMutablePointer<TQ3DrawContextData>) -> TQ3Status {
+    attempt { () throws(Q3Error) in contextData.pointee = TQ3DrawContextData(try drawContext(context)) }
+}
+
+@c @implementation
+public func Q3DrawContext_SetClearImageColor(_ context: TQ3DrawContextObject, _ color: UnsafePointer<TQ3ColorARGB>) -> TQ3Status {
+    attempt { () throws(Q3Error) in try drawContext(context).data.clearImageColor = color.pointee.q3 }
+}
+
+@c @implementation
+public func Q3DrawContext_GetClearImageColor(_ context: TQ3DrawContextObject, _ color: UnsafeMutablePointer<TQ3ColorARGB>) -> TQ3Status {
+    attempt { () throws(Q3Error) in color.pointee = TQ3ColorARGB(try drawContext(context).data.clearImageColor) }
+}
+
+/// Sets the pane, which is drawn into once the pane state is on.
+@c @implementation
+public func Q3DrawContext_SetPane(_ context: TQ3DrawContextObject, _ pane: UnsafePointer<TQ3Area>) -> TQ3Status {
+    attempt { () throws(Q3Error) in try drawContext(context).data.pane = pane.pointee.q3 }
+}
+
+/// The pane when its state is on, or the whole target.
+@c @implementation
+public func Q3DrawContext_GetPane(_ context: TQ3DrawContextObject, _ pane: UnsafeMutablePointer<TQ3Area>) -> TQ3Status {
+    attempt { () throws(Q3Error) in pane.pointee = TQ3Area(try drawContext(context).pane) }
+}
+
+@c @implementation
+public func Q3DrawContext_SetPaneState(_ context: TQ3DrawContextObject, _ state: TQ3Boolean) -> TQ3Status {
+    attempt { () throws(Q3Error) in try drawContext(context).data.paneState = state.isTrue }
+}
+
+@c @implementation
+public func Q3DrawContext_GetPaneState(_ context: TQ3DrawContextObject, _ state: UnsafeMutablePointer<TQ3Boolean>) -> TQ3Status {
+    attempt { () throws(Q3Error) in state.pointee = TQ3Boolean(try drawContext(context).data.paneState) }
+}
+
+@c @implementation
+public func Q3DrawContext_SetClearImageMethod(_ context: TQ3DrawContextObject, _ method: TQ3DrawContextClearImageMethod) -> TQ3Status {
+    attempt { () throws(Q3Error) in try drawContext(context).data.clearImageMethod = try enumValue(method.rawValue) }
+}
+
+@c @implementation
+public func Q3DrawContext_GetClearImageMethod(_ context: TQ3DrawContextObject,
+                                             _ method: UnsafeMutablePointer<TQ3DrawContextClearImageMethod>) -> TQ3Status {
+    attempt { () throws(Q3Error) in
+        method.pointee = TQ3DrawContextClearImageMethod(rawValue: try drawContext(context).data.clearImageMethod.rawValue)
+    }
+}
+
+/// The engine's draw contexts have no mask: turning it off succeeds, and turning it on is refused.
+@c @implementation
+public func Q3DrawContext_SetMaskState(_ context: TQ3DrawContextObject, _ state: TQ3Boolean) -> TQ3Status {
+    attempt { () throws(Q3Error) in
+        _ = try drawContext(context)
+        guard !state.isTrue else { throw .unsupportedFunctionality }
+    }
+}
+
+@c @implementation
+public func Q3DrawContext_GetMaskState(_ context: TQ3DrawContextObject, _ state: UnsafeMutablePointer<TQ3Boolean>) -> TQ3Status {
+    attempt { () throws(Q3Error) in
+        _ = try drawContext(context)
+        state.pointee = kQ3False
+    }
+}
+
+@c @implementation
+public func Q3DrawContext_SetDoubleBufferState(_ context: TQ3DrawContextObject, _ state: TQ3Boolean) -> TQ3Status {
+    attempt { () throws(Q3Error) in try drawContext(context).data.isDoubleBuffered = state.isTrue }
+}
+
+@c @implementation
+public func Q3DrawContext_GetDoubleBufferState(_ context: TQ3DrawContextObject, _ state: UnsafeMutablePointer<TQ3Boolean>) -> TQ3Status {
+    attempt { () throws(Q3Error) in state.pointee = TQ3Boolean(try drawContext(context).data.isDoubleBuffered) }
+}
+
+// MARK: - Pixmap draw contexts
+
+@c @implementation
+public func Q3PixmapDrawContext_New(_ contextData: UnsafePointer<TQ3PixmapDrawContextData>) -> TQ3DrawContextObject? {
+    attempt(failing: nil) { () throws(Q3Error) -> TQ3DrawContextObject? in
+        let data = contextData.pointee
+        return handle(try PixmapDrawContext(pixmap: data.pixmap, data: try Q3DrawContextData(data.drawContextData)))
+    }
+}
+
+@c @implementation
+public func Q3PixmapDrawContext_SetPixmap(_ drawContext: TQ3DrawContextObject, _ pixmap: UnsafePointer<TQ3Pixmap>) -> TQ3Status {
+    attempt { () throws(Q3Error) in try object(drawContext, as: PixmapDrawContext.self).setPixmap(pixmap.pointee) }
+}
+
+@c @implementation
+public func Q3PixmapDrawContext_GetPixmap(_ drawContext: TQ3DrawContextObject, _ pixmap: UnsafeMutablePointer<TQ3Pixmap>) -> TQ3Status {
+    attempt { () throws(Q3Error) in pixmap.pointee = try object(drawContext, as: PixmapDrawContext.self).source }
+}

@@ -21,7 +21,7 @@ public final class OpenGLRenderer {
     /// Whether the context is OpenGL ES.
     public let isES: Bool
 
-    private let gl: GLFunctions
+    let gl: GLFunctions
 
     /// A linked program and its uniform locations: the one without shader modifiers, or one per distinct set.
     private final class Program {
@@ -41,9 +41,10 @@ public final class OpenGLRenderer {
     /// has them are skipped; `prepareShaderModifiers(_:)` reports the same error when it's called first.
     public private(set) var shaderModifierErrors: [[ShaderModifierEntryPoint: String]: GLError] = [:]
 
-    // The frame's camera and lights, sent again when a draw switches program.
+    // The frame's camera, lights and gamma, sent again when a draw switches program.
     private var frameCamera = CameraUniforms(viewMatrix: .identity, projectionMatrix: .identity)
     private var frameLights: [LightInstance] = []
+    private var frameGamma: Float = 2.2
     private var meshes: [UInt64: MeshResource] = [:]
     private var scratch: MeshResource?
     private struct TextureKey: Hashable {
@@ -130,6 +131,7 @@ public final class OpenGLRenderer {
         program = next
         gl.useProgram(next.name)
         uniform("u_diffuseTexture") { gl.uniform1i($0, 0) }
+        uniform("u_gamma") { gl.uniform1f($0, frameGamma) }
         setMatrix("u_viewProjection", frameCamera.viewProjectionMatrix)
         setVector3("u_cameraPosition", [frameCamera.position])
         setLights(frameLights)
@@ -171,9 +173,11 @@ public final class OpenGLRenderer {
         let target = frame.target
         gl.viewport(0, 0, GLsizei(target.width), GLsizei(target.height))
         gl.depthMask(GLConstant.true_)
+        // Linear colours are written as sRGB; display colours as they are.
+        frameGamma = target.colorSpace == .linear ? 2.2 : 1
         if let clear = target.clearColor {
-            // The clear colour is linear, the framebuffer sRGB.
-            func encode(_ c: Float) -> Float { Elementary.pow(max(c, 0), 1 / 2.2) }
+            let gamma = frameGamma
+            func encode(_ c: Float) -> Float { gamma == 1 ? c : Elementary.pow(max(c, 0), 1 / gamma) }
             gl.clearColor(encode(clear.x), encode(clear.y), encode(clear.z), clear.w)
             gl.clear(GLConstant.colorBufferBit | GLConstant.depthBufferBit)
         } else {
@@ -187,6 +191,7 @@ public final class OpenGLRenderer {
             polygonMode(GLConstant.frontAndBack, isWireframe ? GLConstant.line : GLConstant.fill)
         }
         uniform("u_diffuseTexture") { gl.uniform1i($0, 0) }
+        uniform("u_gamma") { gl.uniform1f($0, frameGamma) }
 
         frameCamera = CameraUniforms(viewMatrix: .identity, projectionMatrix: .identity)
         frameLights = []

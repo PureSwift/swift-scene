@@ -78,6 +78,30 @@ import SceneUSD
         }
     }
 
+    /// Blender writes `ColorSpaceAPI` on its textures and materials, alongside or in place of
+    /// `inputs:sourceColorSpace`.
+    @Test func readsColorSpaceAPI() throws {
+        let archive = try package()
+        let source = "token inputs:sourceColorSpace = \"sRGB\""
+        for new in [
+            "uniform token colorSpace:name = \"srgb_rec709_display\"\n" + source,
+            "uniform token colorSpace:name = \"srgb_rec709_display\"",
+        ] {
+            let value = try material(try modified(archive, replacing: source, with: new))
+            #expect(value.diffuse.contents == .texture(.image(image)))
+        }
+        // A colour texture named as data is linear, which strictly isn't allowed for diffuse.
+        let data = try modified(archive, replacing: source, with: "uniform token colorSpace:name = \"data\"")
+        #expect(throws: SceneFormatError.self) { try material(data) }
+        let surface = "token outputs:surface.connect"
+        let material = try modified(archive, replacing: surface,
+                                    with: "uniform token colorSpace:name = \"lin_rec709_scene\"\n" + surface)
+        #expect(try self.material(material).diffuse.contents == .texture(.image(image)))
+        let layer = try #require(archive.defaultLayer)
+        let text = String(decoding: layer.data, as: UTF8.self)
+        #expect(text.contains(source) && text.contains(surface))
+    }
+
     @Test func rejectsUnsupportedGraphsAndMissingResources() throws {
         let archive = try package()
         for (old, new) in [

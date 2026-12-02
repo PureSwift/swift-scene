@@ -11,6 +11,25 @@ open class Q3Renderer: Q3SharedObject {
 
     override open class var typeHierarchy: [Q3ObjectType] { [.shared, .renderer] }
 
+    // The interactive renderer's settings, which every renderer keeps, as Quesa's do. They start at zero. The
+    // engine draws without RAVE, so none of them changes what's drawn.
+
+    /// `Q3InteractiveRenderer_SetCSGEquation`.
+    public var csgEquation: UInt32 = 0 { didSet { edited() } }
+    /// `Q3InteractiveRenderer_SetPreferences`: the RAVE vendor asked for.
+    public var raveVendorID: Int32 = 0 { didSet { edited() } }
+    /// `Q3InteractiveRenderer_SetPreferences`: the RAVE engine asked for.
+    public var raveEngineID: Int32 = 0 { didSet { edited() } }
+    /// `Q3InteractiveRenderer_SetDoubleBufferBypass`.
+    public var doubleBufferBypass = false { didSet { edited() } }
+    /// `Q3InteractiveRenderer_SetRAVEContextHints`.
+    public var raveContextHints: UInt32 = 0 { didSet { edited() } }
+    /// `Q3InteractiveRenderer_SetRAVETextureFilter`, which Quesa sets without marking the renderer edited.
+    public var raveTextureFilter: UInt32 = 0
+
+    /// `Q3Renderer_IsInteractive`: whether it draws as a model is submitted, as all but the generic renderer do.
+    open var isInteractive: Bool { true }
+
     open func startFrame(_ view: Q3View, drawContext: Q3DrawContext) {}
 
     open func startPass(_ view: Q3View, camera: Q3Camera, lights: [Q3Light]) {}
@@ -38,6 +57,8 @@ public final class Q3GenericRenderer: Q3Renderer {
     public override init() {}
 
     override public class var typeHierarchy: [Q3ObjectType] { [.shared, .renderer, .genericRenderer] }
+
+    override public var isInteractive: Bool { false }
 
     override public func duplicate() throws(Q3Error) -> Q3Object { Q3GenericRenderer() }
 }
@@ -224,6 +245,7 @@ public final class Q3InteractiveRenderer: Q3Renderer {
         if let texture = (a.surfaceShader as? Q3TextureShader)?.texture {
             hasher.combine(ObjectIdentifier(texture))
             hasher.combine(texture.editIndex)
+            if let mipmap = texture as? Q3MipmapTexture { hasher.combine(mipmap.imageEditIndex) }
         }
         hasher.combine(state.illumination)
         hasher.combine(state.backfacing)

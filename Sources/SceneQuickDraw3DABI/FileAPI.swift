@@ -118,3 +118,17 @@ public func Q3File_GetReadInGroup(_ theFile: TQ3FileObject,
                                   _ readGroupState: UnsafeMutablePointer<TQ3FileReadGroupState>) -> TQ3Status {
     attempt { () throws(Q3Error) in readGroupState.pointee = try file(theFile).readGroupState.rawValue }
 }
+
+// MARK: - Writing loops
+
+@c @implementation
+public func Q3View_StartWriting(_ view: TQ3ViewObject, _ theFile: TQ3FileObject) -> TQ3Status {
+    attempt { () throws(Q3Error) in try object(view, as: Q3View.self).startWriting(try file(theFile)) }
+}
+
+@c @implementation
+public func Q3View_EndWriting(_ view: TQ3ViewObject) -> TQ3ViewStatus {
+    attempt(failing: kQ3ViewStatusError) { () throws(Q3Error) -> TQ3ViewStatus in
+        TQ3ViewStatus(rawValue: try object(view, as: Q3View.self).endWriting().rawValue)
+    }
+}

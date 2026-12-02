@@ -1,0 +1,150 @@
+// QD3DRenderer.h: renderers, and the interactive renderer's settings.
+
+import CQuickDraw3D
+import SceneQuickDraw3D
+
+private func renderer(_ handle: TQ3RendererObject) throws(Q3Error) -> Q3Renderer {
+    try object(handle, as: Q3Renderer.self)
+}
+
+/// A renderer of one of QuickDraw 3D's types: generic, interactive or wireframe. Quesa's OpenGL, cartoon and
+/// hidden line types are refused.
+func newRenderer(ofType type: TQ3ObjectType) throws(Q3Error) -> Q3Renderer {
+    let type = Q3ObjectType(type)
+    guard [.genericRenderer, .interactiveRenderer, .wireFrameRenderer].contains(type) else { throw .invalidObjectType }
+    return try Q3Renderer.new(ofType: type)
+}
+
+// MARK: - Renderers
+
+@c @implementation
+public func Q3Renderer_NewFromType(_ rendererObjectType: TQ3ObjectType) -> TQ3RendererObject? {
+    attempt(failing: nil) { () throws(Q3Error) -> TQ3RendererObject? in handle(try newRenderer(ofType: rendererObjectType)) }
+}
+
+@c @implementation
+public func Q3Renderer_GetType(_ renderer: TQ3RendererObject) -> TQ3ObjectType {
+    subtype(of: renderer, below: .renderer)
+}
+
+@c @implementation
+public func Q3Renderer_IsInteractive(_ renderer: TQ3RendererObject) -> TQ3Boolean {
+    attempt(failing: kQ3False) { () throws(Q3Error) -> TQ3Boolean in TQ3Boolean(try SceneQuickDraw3DABI.renderer(renderer).isInteractive) }
+}
+
+/// None of the engine's renderers has a configuration dialog.
+@c @implementation
+public func Q3Renderer_HasModalConfigure(_ renderer: TQ3RendererObject) -> TQ3Boolean {
+    attempt(failing: kQ3False) { () throws(Q3Error) -> TQ3Boolean in
+        _ = try SceneQuickDraw3DABI.renderer(renderer)
+        return kQ3False
+    }
+}
+
+/// Fails without posting an error, as Quesa does for a renderer with no configuration dialog.
+@c @implementation
+public func Q3Renderer_ModalConfigure(_ renderer: TQ3RendererObject, _ dialogAnchor: TQ3DialogAnchor,
+                                      _ cancelled: UnsafeMutablePointer<TQ3Boolean>) -> TQ3Status {
+    attempt(failing: kQ3Failure) { () throws(Q3Error) -> TQ3Status in
+        _ = try SceneQuickDraw3DABI.renderer(renderer)
+        return kQ3Failure
+    }
+}
+
+/// Writes a size of zero and fails without posting an error, as Quesa does for a renderer with no configuration.
+@c @implementation
+public func Q3Renderer_GetConfigurationData(_ renderer: TQ3RendererObject, _ dataBuffer: UnsafeMutablePointer<UInt8>?,
+                                            _ bufferSize: TQ3Uns32, _ actualDataSize: UnsafeMutablePointer<TQ3Uns32>) -> TQ3Status {
+    attempt(failing: kQ3Failure) { () throws(Q3Error) -> TQ3Status in
+        actualDataSize.pointee = 0
+        _ = try SceneQuickDraw3DABI.renderer(renderer)
+        return kQ3Failure
+    }
+}
+
+/// Fails without posting an error, as Quesa does for a renderer with no configuration.
+@c @implementation
+public func Q3Renderer_SetConfigurationData(_ renderer: TQ3RendererObject, _ dataBuffer: UnsafeMutablePointer<UInt8>,
+                                            _ bufferSize: TQ3Uns32) -> TQ3Status {
+    attempt(failing: kQ3Failure) { () throws(Q3Error) -> TQ3Status in
+        _ = try SceneQuickDraw3DABI.renderer(renderer)
+        return kQ3Failure
+    }
+}
+
+// MARK: - Interactive renderer settings
+//
+// Every renderer keeps them, as Quesa's do. The engine draws without RAVE, so they change nothing that's drawn.
+
+@c @implementation
+public func Q3InteractiveRenderer_SetCSGEquation(_ renderer: TQ3RendererObject, _ equation: TQ3CSGEquation) -> TQ3Status {
+    attempt { () throws(Q3Error) in try SceneQuickDraw3DABI.renderer(renderer).csgEquation = equation.rawValue }
+}
+
+@c @implementation
+public func Q3InteractiveRenderer_GetCSGEquation(_ renderer: TQ3RendererObject,
+                                                 _ equation: UnsafeMutablePointer<TQ3CSGEquation>) -> TQ3Status {
+    attempt { () throws(Q3Error) in equation.pointee = TQ3CSGEquation(rawValue: try SceneQuickDraw3DABI.renderer(renderer).csgEquation) }
+}
+
+@c @implementation
+public func Q3InteractiveRenderer_SetPreferences(_ renderer: TQ3RendererObject, _ vendorID: TQ3RaveVendorID,
+                                                 _ engineID: TQ3RaveEngineID) -> TQ3Status {
+    attempt { () throws(Q3Error) in
+        let renderer = try SceneQuickDraw3DABI.renderer(renderer)
+        renderer.raveVendorID = vendorID.rawValue
+        renderer.raveEngineID = engineID.rawValue
+    }
+}
+
+@c @implementation
+public func Q3InteractiveRenderer_GetPreferences(_ renderer: TQ3RendererObject, _ vendorID: UnsafeMutablePointer<TQ3RaveVendorID>,
+                                                _ engineID: UnsafeMutablePointer<TQ3RaveEngineID>) -> TQ3Status {
+    attempt { () throws(Q3Error) in
+        let renderer = try SceneQuickDraw3DABI.renderer(renderer)
+        vendorID.pointee = TQ3RaveVendorID(rawValue: renderer.raveVendorID)
+        engineID.pointee = TQ3RaveEngineID(rawValue: renderer.raveEngineID)
+    }
+}
+
+@c @implementation
+public func Q3InteractiveRenderer_SetDoubleBufferBypass(_ renderer: TQ3RendererObject, _ bypass: TQ3Boolean) -> TQ3Status {
+    attempt { () throws(Q3Error) in try SceneQuickDraw3DABI.renderer(renderer).doubleBufferBypass = bypass.isTrue }
+}
+
+@c @implementation
+public func Q3InteractiveRenderer_GetDoubleBufferBypass(_ renderer: TQ3RendererObject, _ bypass: UnsafeMutablePointer<TQ3Boolean>) -> TQ3Status {
+    attempt { () throws(Q3Error) in bypass.pointee = TQ3Boolean(try SceneQuickDraw3DABI.renderer(renderer).doubleBufferBypass) }
+}
+
+@c @implementation
+public func Q3InteractiveRenderer_SetRAVEContextHints(_ renderer: TQ3RendererObject, _ RAVEContextHints: TQ3Uns32) -> TQ3Status {
+    attempt { () throws(Q3Error) in try SceneQuickDraw3DABI.renderer(renderer).raveContextHints = RAVEContextHints }
+}
+
+@c @implementation
+public func Q3InteractiveRenderer_GetRAVEContextHints(_ renderer: TQ3RendererObject, _ RAVEContextHints: UnsafeMutablePointer<TQ3Uns32>) -> TQ3Status {
+    attempt { () throws(Q3Error) in RAVEContextHints.pointee = try SceneQuickDraw3DABI.renderer(renderer).raveContextHints }
+}
+
+@c @implementation
+public func Q3InteractiveRenderer_SetRAVETextureFilter(_ renderer: TQ3RendererObject, _ raveTextureFilterValue: TQ3TextureFilter) -> TQ3Status {
+    attempt { () throws(Q3Error) in try SceneQuickDraw3DABI.renderer(renderer).raveTextureFilter = raveTextureFilterValue.rawValue }
+}
+
+@c @implementation
+public func Q3InteractiveRenderer_GetRAVETextureFilter(_ renderer: TQ3RendererObject,
+                                                       _ raveTextureFilterValue: UnsafeMutablePointer<TQ3TextureFilter>) -> TQ3Status {
+    attempt { () throws(Q3Error) in
+        raveTextureFilterValue.pointee = TQ3TextureFilter(rawValue: try SceneQuickDraw3DABI.renderer(renderer).raveTextureFilter)
+    }
+}
+
+/// There are no RAVE draw contexts: the engine draws without RAVE.
+@c @implementation
+public func Q3InteractiveRenderer_CountRAVEDrawContexts(_ renderer: TQ3RendererObject, _ numRAVEContexts: UnsafeMutablePointer<TQ3Uns32>) -> TQ3Status {
+    attempt { () throws(Q3Error) in
+        _ = try SceneQuickDraw3DABI.renderer(renderer)
+        numRAVEContexts.pointee = 0
+    }
+}

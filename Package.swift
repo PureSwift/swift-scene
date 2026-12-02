@@ -128,7 +128,8 @@ let package = Package(
         // module name so it builds on every platform, beside Apple's framework too.
         .target(
             name: "SceneSCN",
-            dependencies: ["SceneCore", "SceneGraph", "SceneFormats", "SceneUSD"],
+            // SceneSDL draws SCNView and SCNRenderer offscreen.
+            dependencies: ["SceneCore", "SceneGraph", "SceneFormats", "SceneUSD", "SceneSDL"],
             swiftSettings: swiftSettings
         ),
         // QuickDraw 3D, Swift-first: its object model, geometry, attributes, styles, views and interactive renderer,
@@ -145,10 +146,11 @@ let package = Package(
             exclude: ["QuickDraw3D.exp", "QuickDraw3D.vers"],
             cSettings: [.define("Q3_EXPORT_SYMBOLS")]
         ),
-        // QuickDraw 3D's C functions over SceneQuickDraw3D, one `@c @implementation` each.
+        // QuickDraw 3D's C functions over SceneQuickDraw3D, one `@c @implementation` each. SceneSDL's offscreen
+        // OpenGL draws pixmap draw contexts.
         .target(
             name: "SceneQuickDraw3DABI",
-            dependencies: ["CQuickDraw3D", "SceneQuickDraw3D"],
+            dependencies: ["CQuickDraw3D", "SceneQuickDraw3D", "SceneSDL", .product(name: "SDL3Swift", package: "SDL")],
             swiftSettings: swiftSettings
         ),
         // Rigid body physics over Box3D, on Linux and macOS.
@@ -237,7 +239,8 @@ let package = Package(
         ),
         .testTarget(
             name: "SceneQuickDraw3DABITests",
-            dependencies: ["SceneQuickDraw3DABI", "CQuickDraw3D", "SceneQuickDraw3D"],
+            dependencies: ["SceneQuickDraw3DABI", "CQuickDraw3D", "SceneQuickDraw3D", "SceneSDL",
+                           .product(name: "SDL3Swift", package: "SDL")],
             swiftSettings: swiftSettings
         ),
         .testTarget(

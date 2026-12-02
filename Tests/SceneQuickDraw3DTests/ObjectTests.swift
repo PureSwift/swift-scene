@@ -113,4 +113,29 @@ import Testing
         #expect(abs(q.x) < 1e-6 && abs(q.y - 1) < 1e-6)
         #expect(Q3Transform(.reset).matrix == .identity)
     }
+
+    /// A mipmap texture over a storage reads the storage's bytes, so a change to the storage shows in the texture.
+    @Test func mipmapTexturesReadTheirStorage() {
+        let storage = Q3MemoryStorage([1, 2, 3, 4])
+        let texture = Q3MipmapTexture(storage: storage, useMipmapping: false, pixelType: .argb32,
+                                      mipmaps: [.init(width: 1, height: 1, rowBytes: 4, offset: 0)])
+        #expect(storage.isReferenced && texture.image == [1, 2, 3, 4])
+        let edit = texture.imageEditIndex
+        storage.set([5, 6, 7, 8])
+        #expect(texture.image == [5, 6, 7, 8] && texture.imageEditIndex != edit)
+
+        // A texture made from bytes hands out a storage over them, and reads from it after.
+        let own = Q3MipmapTexture(image: [9, 9, 9, 9], useMipmapping: false, pixelType: .argb32,
+                                  mipmaps: [.init(width: 1, height: 1, rowBytes: 4, offset: 0)])
+        let made = own.imageStorage()
+        #expect(own.storage === made && own.imageStorage() === made)
+        (made as? Q3MemoryStorage)?.set([0, 0, 0, 0])
+        #expect(own.image == [0, 0, 0, 0])
+
+        // Its copy keeps the bytes, not the storage; setting its image lets the storage go.
+        let copy = (try? own.duplicate()) as? Q3MipmapTexture
+        #expect(copy?.storage == nil && copy?.image == [0, 0, 0, 0])
+        texture.image = [1, 1, 1, 1]
+        #expect(texture.storage == nil && !storage.isReferenced)
+    }
 }
