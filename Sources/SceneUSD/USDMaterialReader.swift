@@ -170,7 +170,8 @@ struct USDMaterialReader {
             return nil
         }
         if strict {
-            for property in material.properties where property.name != "outputs:surface.connect" {
+            // `ColorSpaceAPI` names the colour space of the material's values; it adds no interface.
+            for property in material.properties where !["outputs:surface.connect", "colorSpace:name"].contains(property.name) {
                 throw .unsupported("USD material interface or additional output: \(property.name)")
             }
         }
@@ -288,7 +289,7 @@ struct USDMaterialReader {
         let allowed: Set<String> = ["info:id", "outputs:surface", "inputs:diffuseColor", "inputs:emissiveColor",
             "inputs:metallic", "inputs:roughness", "inputs:opacity", "inputs:opacityThreshold", "inputs:ior",
             "inputs:useSpecularWorkflow", "inputs:clearcoat", "inputs:displacement", "inputs:occlusion", "inputs:normal",
-            "inputs:diffuseColor.connect", "inputs:opacity.connect", "inputs:emissiveColor.connect", "inputs:metallic.connect", "inputs:roughness.connect", "inputs:normal.connect", "inputs:occlusion.connect"]
+            "inputs:diffuseColor.connect", "inputs:opacity.connect", "inputs:emissiveColor.connect", "inputs:metallic.connect", "inputs:roughness.connect", "inputs:normal.connect", "inputs:occlusion.connect", "colorSpace:name"]
         if strict {
             for property in shader.properties where !allowed.contains(property.name) {
                 throw .unsupported("USD shader input or connection: \(property.name); opt into geometryOnly")
