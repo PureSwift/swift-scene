@@ -257,7 +257,7 @@ import Testing
             stage.prim(at: path).setMetadata(USDToken(operation.key!), value: try literal(operation.type!, operation.value!.text))
             return true
         case "clearMetadata":
-            stage.prim(at: path).clearMetadata(USDToken(operation.key!))
+            try stage.prim(at: path).clearMetadata(USDToken(operation.key!))
             return true
         case "setDocumentation":
             stage.prim(at: path).documentation = operation.value!.text
@@ -266,7 +266,7 @@ import Testing
             stage.prim(at: path).isHidden = operation.value!.flag
             return true
         case "setCustomDataByKey":
-            stage.prim(at: path).setCustomDataByKey(operation.key!, value: try literal(operation.type!, operation.value!.text))
+            stage.prim(at: path).setCustomDataByKey(USDToken(operation.key!), value: try literal(operation.type!, operation.value!.text))
             return true
         default:
             Issue.record("Unknown operation \(operation.op)")
