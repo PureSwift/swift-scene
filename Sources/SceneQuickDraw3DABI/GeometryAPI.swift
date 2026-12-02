@@ -11,7 +11,7 @@ import SceneQuickDraw3D
 // MARK: - Conversions
 
 /// The attribute set a handle names, or none.
-private func setObject(_ handle: TQ3AttributeSet?) throws(Q3Error) -> Q3AttributeSet? {
+func setObject(_ handle: TQ3AttributeSet?) throws(Q3Error) -> Q3AttributeSet? {
     guard let handle else { return nil }
     return try object(handle, as: Q3AttributeSet.self)
 }
@@ -30,41 +30,41 @@ extension TQ3Vertex3D {
 }
 
 /// The `count` elements at `base`, which may be NULL when there are none.
-private func elements<T>(_ base: UnsafePointer<T>?, _ count: TQ3Uns32) -> UnsafeBufferPointer<T> {
+func elements<T>(_ base: UnsafePointer<T>?, _ count: TQ3Uns32) -> UnsafeBufferPointer<T> {
     UnsafeBufferPointer(start: count > 0 ? base : nil, count: base == nil ? 0 : Int(count))
 }
 
 /// An array the caller frees with an `EmptyData` function. It holds at least one element, so it's never NULL.
-private func allocate<T>(_ values: [T]) -> UnsafeMutablePointer<T> {
+func allocate<T>(_ values: [T]) -> UnsafeMutablePointer<T> {
     let array = UnsafeMutablePointer<T>.allocate(capacity: max(values.count, 1))
     for (index, value) in values.enumerated() { (array + index).initialize(to: value) }
     return array
 }
 
 /// An array the caller frees with an `EmptyData` function, or NULL for none.
-private func allocateIfAny<T>(_ values: [T]) -> UnsafeMutablePointer<T>? {
+func allocateIfAny<T>(_ values: [T]) -> UnsafeMutablePointer<T>? {
     values.isEmpty ? nil : allocate(values)
 }
 
 /// Frees an array from `allocate` that a struct's never-NULL field points to. An emptied struct holds NULL there,
 /// which the field's Swift type can't, so its bits are tested.
-private func free<T>(_ array: UnsafeMutablePointer<T>) {
+func free<T>(_ array: UnsafeMutablePointer<T>) {
     if unsafeBitCast(array, to: UInt.self) != 0 { array.deallocate() }
 }
 
 /// Zeroes a struct `EmptyData` emptied, so emptying it twice does nothing.
-private func zero<T>(_ data: UnsafeMutablePointer<T>) {
+func zero<T>(_ data: UnsafeMutablePointer<T>) {
     UnsafeMutableRawPointer(data).initializeMemory(as: UInt8.self, repeating: 0, count: MemoryLayout<T>.size)
 }
 
 /// An index into a TriMesh's arrays: `kQ3ArrayIndexNULL` is -1.
-private func index(_ value: TQ3Uns32) -> Int { value == 0xFFFF_FFFF ? -1 : Int(value) }
+func index(_ value: TQ3Uns32) -> Int { value == 0xFFFF_FFFF ? -1 : Int(value) }
 
-private func cIndex(_ value: Int) -> TQ3Uns32 { value < 0 ? 0xFFFF_FFFF : TQ3Uns32(truncatingIfNeeded: value) }
+func cIndex(_ value: Int) -> TQ3Uns32 { value < 0 ? 0xFFFF_FFFF : TQ3Uns32(truncatingIfNeeded: value) }
 
 // MARK: - Geometries
 
-private func newGeometry<D: Q3GeometryData>(_ make: () throws(Q3Error) -> (D, Q3AttributeSet?)) -> TQ3GeometryObject? {
+func newGeometry<D: Q3GeometryData>(_ make: () throws(Q3Error) -> (D, Q3AttributeSet?)) -> TQ3GeometryObject? {
     attempt(failing: nil) { () throws(Q3Error) -> TQ3GeometryObject? in
         let (data, set) = try make()
         return handle(Q3GeometryObject(data, attributeSet: set))
@@ -72,7 +72,7 @@ private func newGeometry<D: Q3GeometryData>(_ make: () throws(Q3Error) -> (D, Q3
 }
 
 /// Immediate mode: a geometry made for the one call.
-private func submitGeometry<D: Q3GeometryData>(_ view: TQ3ViewObject,
+func submitGeometry<D: Q3GeometryData>(_ view: TQ3ViewObject,
                                                _ make: () throws(Q3Error) -> (D, Q3AttributeSet?)) -> TQ3Status {
     submit(to: view) { () throws(Q3Error) in
         let (data, set) = try make()
@@ -80,11 +80,11 @@ private func submitGeometry<D: Q3GeometryData>(_ view: TQ3ViewObject,
     }
 }
 
-private func geometry<D: Q3GeometryData>(_ handle: TQ3GeometryObject, _ type: D.Type) throws(Q3Error) -> Q3GeometryObject<D> {
+func geometry<D: Q3GeometryData>(_ handle: TQ3GeometryObject, _ type: D.Type) throws(Q3Error) -> Q3GeometryObject<D> {
     try object(handle, as: Q3GeometryObject<D>.self)
 }
 
-private func getData<D: Q3GeometryData>(_ handle: TQ3GeometryObject, _ type: D.Type,
+func getData<D: Q3GeometryData>(_ handle: TQ3GeometryObject, _ type: D.Type,
                                         _ write: (D, Q3AttributeSet?) -> Void) -> TQ3Status {
     attempt { () throws(Q3Error) in
         let geometry = try geometry(handle, type)
@@ -92,7 +92,7 @@ private func getData<D: Q3GeometryData>(_ handle: TQ3GeometryObject, _ type: D.T
     }
 }
 
-private func setData<D: Q3GeometryData>(_ handle: TQ3GeometryObject,
+func setData<D: Q3GeometryData>(_ handle: TQ3GeometryObject,
                                         _ make: () throws(Q3Error) -> (D, Q3AttributeSet?)) -> TQ3Status {
     attempt { () throws(Q3Error) in
         let geometry = try geometry(handle, D.self)
@@ -103,7 +103,7 @@ private func setData<D: Q3GeometryData>(_ handle: TQ3GeometryObject,
 }
 
 /// Changes part of a geometry's data.
-private func change<D: Q3GeometryData>(_ handle: TQ3GeometryObject, _ type: D.Type,
+func change<D: Q3GeometryData>(_ handle: TQ3GeometryObject, _ type: D.Type,
                                        _ change: (inout D) throws(Q3Error) -> Void) -> TQ3Status {
     attempt { () throws(Q3Error) in
         let geometry = try geometry(handle, type)
@@ -114,13 +114,13 @@ private func change<D: Q3GeometryData>(_ handle: TQ3GeometryObject, _ type: D.Ty
 }
 
 /// Reads part of a geometry's data.
-private func read<D: Q3GeometryData>(_ handle: TQ3GeometryObject, _ type: D.Type,
+func read<D: Q3GeometryData>(_ handle: TQ3GeometryObject, _ type: D.Type,
                                      _ read: (D) throws(Q3Error) -> Void) -> TQ3Status {
     attempt { () throws(Q3Error) in try read(geometry(handle, type).data) }
 }
 
 /// A vertex index the geometry has: `kQ3ErrorParameterOutOfRange` for one it doesn't.
-private func checked(_ index: TQ3Uns32, below count: Int) throws(Q3Error) -> Int {
+func checked(_ index: TQ3Uns32, below count: Int) throws(Q3Error) -> Int {
     guard Int(index) < count else { throw .parameterOutOfRange }
     return Int(index)
 }
@@ -150,12 +150,12 @@ public func Q3Geometry_Submit(_ geometry: TQ3GeometryObject, _ view: TQ3ViewObje
 }
 
 /// Writes a vertex's attribute set, with a reference the caller disposes of, or NULL.
-private func getVertexAttributeSet(_ vertices: [Q3Vertex3D], _ index: TQ3Uns32,
+func getVertexAttributeSet(_ vertices: [Q3Vertex3D], _ index: TQ3Uns32,
                                    _ attributeSet: UnsafeMutablePointer<TQ3AttributeSet?>) throws(Q3Error) {
     attributeSet.pointee = vertices[try checked(index, below: vertices.count)].attributeSet.map(reference)
 }
 
-private func setVertexAttributeSet(_ vertices: inout [Q3Vertex3D], _ index: TQ3Uns32,
+func setVertexAttributeSet(_ vertices: inout [Q3Vertex3D], _ index: TQ3Uns32,
                                    _ attributeSet: TQ3AttributeSet?) throws(Q3Error) {
     vertices[try checked(index, below: vertices.count)].attributeSet = try setObject(attributeSet)
 }

@@ -271,14 +271,16 @@ rebuilt for Linux; then Perry, which calls it directly. Tools/quickdraw3d-abi ho
   state operators; groups, display, ordered display, light and info groups, and every way of walking their
   positions; storage and memory storage; file objects, opened, read object by object and closed; sets and
   attribute sets, with every built-in attribute; geometries' attribute sets, and points, lines, polylines,
-  triangles, polygons, ellipses and TriMeshes, retained and immediate; every transform and every style 1.6 has;
+  triangles, polygons, ellipses, TriMeshes, boxes, disks, ellipsoids, cones, cylinders, tori, general polygons,
+  polyhedra, trigrids, NURB curves and patches, and bitmap markers with the bitmap functions, retained and
+  immediate; every transform and every style 1.6 has;
   shaders' UV transforms and boundaries, illumination and texture shaders; mipmap textures; orthographic, view
   plane and view angle cameras; ambient, directional, point and spot lights; draw contexts and pixmap draw
   contexts; renderers by type, with the interactive renderer's settings; views, their rendering, bounding and
   picking loops, and the matrices and styles of their state; and window point, window rectangle and world ray
   picks, their hit lists and every detail 1.6 has, and shape parts. Each but the Error Manager's `_Get` and `_Post`
   starts by clearing what was last reported, and a function given an object of the wrong class posts
-  `kQ3ErrorInvalidObjectType` and fails. 620 functions in all; 465 are stubs.
+  `kQ3ErrorInvalidObjectType` and fails. 796 functions in all; 289 are stubs.
 - **Objects.** A handle is the engine object's address. It holds a Swift reference for each QuickDraw 3D reference
   the program holds: a function that hands out an object with a reference retains it, and `Q3Object_Dispose` gives
   up the engine's reference and the Swift one. A group position names its object's place, not its index, so it
@@ -290,8 +292,11 @@ rebuilt for Linux; then Perry, which calls it directly. Tools/quickdraw3d-abi ho
 - **Data.** `New` and `SetData` keep nothing of the program's structs but references to the attribute sets and
   shaders in them. `GetData` allocates the arrays it gives out, with a reference to each attribute set and surface
   shader in them, and `EmptyData` frees them, gives up the references and zeroes the struct, as Quesa's do. A
-  TriMesh's empty bounding box is measured from its points. An immediate-mode `Submit` makes the object for the one
-  call and disposes of it after; `Q3Attribute_Submit` submits an attribute set of one.
+  TriMesh's empty bounding box is measured from its points. A box's face sets and a trigrid's facet sets come as
+  an array, or NULL when it has none; a marker keeps a copy of its bitmap, and hands out copies the program frees
+  with `Q3Bitmap_Empty`. A NULL struct given to a box's or a quadric's `New` is refused, as 1.6 makes no default
+  geometry. An immediate-mode `Submit` makes the object for the one call and disposes of it after;
+  `Q3Attribute_Submit` submits an attribute set of one.
 - **Views.** A view is set up as a game sets it up, from a draw context, a camera, a light group and a renderer,
   each held with a reference and handed out with another. A draw context keeps its pane apart from its pane state,
   as QuickDraw 3D does: setting the pane draws into it only once the state is on, and until then
@@ -341,8 +346,8 @@ rebuilt for Linux; then Perry, which calls it directly. Tools/quickdraw3d-abi ho
   installed in `include/QuickDraw3D`. It links SceneSDL and SDL3 to draw pixmaps, so it needs `SCENE_BUILD_SDL`.
   `check-exports.sh` checks a built library's exports against `symbols.txt`.
 - **Not yet.** Mac draw contexts over the program's window; draw context masks, renderer configuration, and mesh
-  parts' components, faces, edges and vertices with the mesh functions; then the other geometries, pixmap textures,
-  custom elements in sets and shapes (`Q3Set_Add`, `Q3Shape_AddElement`), path and `FSSpec` storage, file idle
+  parts' components, faces, edges and vertices with the mesh functions; then pixmap markers and pixmap textures,
+  which hold a storage object the program can change under them, custom elements in sets and shapes (`Q3Set_Add`, `Q3Shape_AddElement`), path and `FSSpec` storage, file idle
   methods and external references, and the rest of shared objects' edit tracking. Every 1.6 function Bugdom 1.3.0
   calls is implemented; what it calls beside them (`Q3SDLDrawContext_New`, the blending and z-write transparency
   styles, `Q3Object_SetProperty`, `Q3Object_AddElement`) is Quesa's. Not planned:
