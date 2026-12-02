@@ -15,6 +15,18 @@ public final class Material {
         set { descriptor.name = newValue }
     }
 
+    /// GLSL snippets the OpenGL backend runs for this material, as SceneKit's `shaderModifiers`.
+    public var shaderModifiers: [ShaderModifierEntryPoint: String] {
+        get { descriptor.shaderModifiers }
+        set { descriptor.shaderModifiers = newValue }
+    }
+
+    /// Values for the shader modifiers' `#pragma arguments` uniforms.
+    public var shaderUniforms: [String: ShaderUniformValue] {
+        get { descriptor.shaderUniforms }
+        set { descriptor.shaderUniforms = newValue }
+    }
+
     public var lightingModel: LightingModel {
         get { descriptor.lightingModel }
         set { descriptor.lightingModel = newValue }
