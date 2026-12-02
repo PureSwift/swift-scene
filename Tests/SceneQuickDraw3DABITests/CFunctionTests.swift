@@ -49,10 +49,14 @@ import SceneQuickDraw3DABI
 
     @Test func unimplementedFunctionsPostAndReturnZero() {
         Q3ErrorManager.withOwnState {
-            #expect(Q3IOProxyDisplayGroup_New() == nil)
+            // Quesa's own, which QuickDraw 3D 1.6 never had.
+            var pane = TQ3Area()
+            #expect(Q3GenericDrawContext_New(&pane) == nil)
             var first = kQ3ErrorNone
             #expect(Q3Error_Get(&first) == kQ3ErrorUnimplemented && first == kQ3ErrorUnimplemented)
-            #expect(Q3HandleStorage_New(nil, 0) == nil && Q3Error_Get(nil) == kQ3ErrorUnimplemented)
+            let storage = Q3MemoryStorage_New(nil, 0)!
+            #expect(Q3Storage_Close(storage) == kQ3Failure && Q3Error_Get(nil) == kQ3ErrorUnimplemented)
+            _ = Q3Object_Dispose(storage)
         }
     }
 
