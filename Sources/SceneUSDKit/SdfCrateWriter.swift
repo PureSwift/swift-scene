@@ -156,6 +156,15 @@ private struct CrateWriter {
                     writer.append(writer.string(selections[key]!))
                 }
             }
+        case "relocates":
+            guard let map = value.relocatesValue else { break }
+            return try outOfLine(58) { writer in
+                writer.append(UInt64(map.count))
+                for source in map.keys.sorted(by: { $0.text < $1.text }) {
+                    writer.append(try writer.path(source.text))
+                    writer.append(try writer.path(map[source]!.text))
+                }
+            }
         case "timeSamples":
             guard let samples = value.timeSampleMap else { break }
             let times = samples.keys.sorted()
