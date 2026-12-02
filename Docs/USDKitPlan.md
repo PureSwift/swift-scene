@@ -93,8 +93,7 @@ traverse `descendants`, `definePrim`, `references.add`, `addTransformOperation` 
    targets and attribute connections mapped through arcs, and composed metadata (dictionaries merged, list
    operations applied): 13 stages compose as OpenUSD 26.11 composes them, with payloads loaded and not
    (`generate-stage-reference.py`). Schema-defined properties came with the schema registry, and prototypes with
-   instancing (below). Left for later: Apple's `USDStage.Object` and the generic `MetadataCollection`, and the metadata setters,
-   which are authoring.
+   instancing (below), and stage objects and their metadata after them (below).
 4. **Authoring stages (done).** Stages compose again after edits to their layers (each layer counts its
    edits); the edit target (the root layer, or a variant in a layer through `VariantSet.withEditTarget`);
    `definePrim` (typeless `def`s for ancestors the stage doesn't define, stopping at a prim that doesn't come out
@@ -164,6 +163,23 @@ an instance), and nothing is authored on them or in a prototype, as both OpenUSD
 and `InstancingTests` what OpenUSD 26.11 does on stages Apple's can't read (variants, `instanceable` in USDA). Flattening
 shares instance keys with the stage. Apple's API has nothing more for instancing: no list of a stage's prototypes,
 and no predicate that traverses instance proxies.
+
+**Stage objects and metadata (done, after instancing).** `USDStage.Object` is a prim or property: `object(at:)` gives
+a prim (invalid, with an empty path, where the stage has none) or a property of a prim the stage has, and objects
+convert to and from `USDPrim`, `Property`, `Attribute` and `Relationship`. Every stage object reads and writes its
+metadata through `MetadataCollection`, as `UsdObject` does: typed reads take the strongest opinion holding the type
+(nothing converts), key paths reach into dictionaries, and `allMetadata` and `allAuthoredMetadata` compose every
+field but those holding children, arcs and values. A dictionary opinion merges weaker dictionaries in but resolves to a
+weaker opinion that isn't one, as OpenUSD's composer does. A property a schema defines counts its definition's
+`custom`, `typeName` and `variability` as authored and takes its other fields as fallbacks (a dictionary only beneath
+an authored one), with `default`; the pseudo-root's metadata is the session and root layers' (not their sublayers').
+Writes go to the edit target's spec, values as given; only fields OpenUSD's schema registers for the object's spec
+type are written or cleared (others throw), and clearing a key path drops the dictionaries it empties. `USDValue`
+prints as Apple's does, `USDValue(core: …)` with OpenUSD's `VtValue` text. The metadata scenario
+(`MetadataScenarios.swift`) observes what Apple's USDKit observes (it ends the process reading an invalid prim's
+metadata, so the scenario reads none), the stage reference compares each prim's and property's authored metadata with
+OpenUSD's `GetAllAuthoredMetadata`, and `MetadataTests` checks schema properties, the pseudo-root and dictionary
+composition against OpenUSD 26.11.
 
 Each phase ends with its differential tests passing on macOS, its recorded tests on Linux, and the Foundation check.
 
