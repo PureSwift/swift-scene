@@ -11,9 +11,11 @@ import SceneFormats
 /// Quesa leaves unknown objects for the caller to ignore. Writing makes the file's objects from the objects given,
 /// in binary or text.
 ///
-/// Not carried: NURB patch trim loops, view hints, surface tangents, custom elements, and mipmaps past the first
-/// level (Quesa reads only that one). A polyhedron, which Quesa doesn't read or write, is its data's fields in order,
-/// with its vertices', triangles' and edges' attribute sets as vertex, face and geometry attribute set lists.
+/// Not carried: view hints, surface tangents, custom elements, and mipmaps past the first level (Quesa reads only
+/// that one). A polyhedron, which Quesa doesn't read or write, is its data's fields in order, with its vertices',
+/// triangles' and edges' attribute sets as vertex, face and geometry attribute set lists.
+///
+/// A number that isn't finite is read as 1, and posts `Q3Warning.readInfiniteFloatingPointNumber`, as in Quesa.
 public enum Q3Metafile {
 
     /// `Q3File_ReadObject` for each object of a file's bytes.
@@ -23,11 +25,17 @@ public enum Q3Metafile {
 
     /// The objects of a parsed metafile.
     public static func read(_ metafile: Metafile3D) throws(SceneFormatError) -> [Q3SharedObject] {
-        var objects: [Q3SharedObject] = []
-        for object in metafile.objects {
-            if let read = try Reader.object(object) { objects.append(read) }
+        let warn: @Sendable () -> Void = { Q3ErrorManager.post(.readInfiniteFloatingPointNumber) }
+        let read = MetafileDataReader.$onInfiniteNumber.withValue(warn) {
+            Result { () throws(SceneFormatError) -> [Q3SharedObject] in
+                var objects: [Q3SharedObject] = []
+                for object in metafile.objects {
+                    if let read = try Reader.object(object) { objects.append(read) }
+                }
+                return objects
+            }
         }
-        return objects
+        return try read.get()
     }
 
     /// `Q3Object_Submit` in a writing loop: a metafile of the objects.
@@ -842,16 +850,15 @@ private enum Reader {
         }
         var triangles: [SIMD3<Int>] = []
         for _ in 0..<triangleCount {
-            let t = SIMD3(try index(below: pointCount), try index(below: pointCount), try index(below: pointCount))
-            guard t.x < pointCount, t.y < pointCount, t.z < pointCount else { throw .malformed("A triangle past \(pointCount) points", offset: nil) }
-            triangles.append(t)
+            triangles.append(SIMD3(try index(below: pointCount), try index(below: pointCount), try index(below: pointCount)))
         }
         var edges: [Q3TriMeshEdge] = []
-        func signed(_ value: Int, below count: Int) -> Int { value >= count ? -1 : value }
+        // kQ3ArrayIndexNULL, every bit of the index set, for an edge without a triangle on that side.
+        let none = triangleCount >= 0x10000 ? 0xFFFF_FFFF : triangleCount >= 0x100 ? 0xFFFF : 0xFF
         for _ in 0..<edgeCount {
             let points = SIMD2(try index(below: pointCount), try index(below: pointCount))
             let a = try index(below: triangleCount), b = try index(below: triangleCount)
-            edges.append(Q3TriMeshEdge(pointIndices: points, triangleIndices: SIMD2(signed(a, below: triangleCount), signed(b, below: triangleCount))))
+            edges.append(Q3TriMeshEdge(pointIndices: points, triangleIndices: SIMD2(a == none ? -1 : a, b == none ? -1 : b)))
         }
         let points = try Self.points(pointCount, &r)
         let bBox = r.isAtEnd ? nil : try boundingBox(&r)
@@ -875,8 +882,13 @@ private enum Reader {
             guard let type = Q3AttributeType(rawValue: typeValue), let values = try attributeValues(type, count: count, &a) else { continue }
             arrays[which].append(Q3TriMeshAttributeData(attributeType: type, values: values, isUsed: used))
         }
-        return Q3TriMeshData(triangles: triangles, triangleAttributeTypes: arrays[0], edges: edges, edgeAttributeTypes: arrays[1],
-                             points: points, vertexAttributeTypes: arrays[2], bBox: bBox)
+        let data = Q3TriMeshData(triangles: triangles, triangleAttributeTypes: arrays[0], edges: edges, edgeAttributeTypes: arrays[1],
+                                 points: points, vertexAttributeTypes: arrays[2], bBox: bBox)
+        do {
+            return try data.validated()
+        } catch {
+            throw .malformed("A TriMesh's triangle or edge past its \(pointCount) points", offset: nil)
+        }
     }
 
     /// A TriMesh array's values, or nil for a type it can't hold.
