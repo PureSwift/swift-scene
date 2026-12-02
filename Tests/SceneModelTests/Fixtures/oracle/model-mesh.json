@@ -196,6 +196,19 @@
       ]
     },
     {
+      "label" : "indexBufferAs16.length",
+      "values" : [
+        192
+      ]
+    },
+    {
+      "label" : "indexBufferAs.fromUInt16.lengths",
+      "values" : [
+        48,
+        48
+      ]
+    },
+    {
       "label" : "triangles.indexType",
       "values" : [
         32
