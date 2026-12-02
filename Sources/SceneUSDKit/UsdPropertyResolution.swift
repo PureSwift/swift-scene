@@ -11,12 +11,25 @@ import Musl
 
 extension UsdPrimEntry {
     /// The names of the properties its specs author, in dictionary order, as `UsdPrim::GetAuthoredPropertyNames`.
-    var propertyNames: [String] {
+    var authoredPropertyNames: [String] {
         var names = Set<String>()
         for node in index.nodes {
             for name in node.layer.names(USDLayer.Path(unchecked: node.path), "properties") { names.insert(name.string) }
         }
         return names.sorted(by: UsdDictionaryOrder.less)
+    }
+
+    /// The names of the properties its specs author or its schemas define, in dictionary order, as
+    /// `UsdPrim::GetPropertyNames`.
+    var propertyNames: [String] {
+        Set(authoredPropertyNames).union(definition.properties.keys).sorted(by: UsdDictionaryOrder.less)
+    }
+
+    /// What its type and applied API schemas define.
+    var definition: UsdPrimDefinition {
+        let typeName = index.field("typeName")?.value(as: USDToken.self)?.string ?? ""
+        let apiSchemas = UsdComposer.composedList(index.nodes, "apiSchemas", USDToken.self).map(\.string)
+        return UsdSchemaRegistry.definition(typeName: typeName, apiSchemas: apiSchemas)
     }
 
     /// The specs of a property, strongest first, each at its path in its layer.
@@ -26,6 +39,12 @@ extension UsdPrimEntry {
             guard let spec = node.layer.specs[path], spec.type == .attribute || spec.type == .relationship else { return nil }
             return UsdNode(layer: node.layer, path: path, offset: node.offset, mappings: node.mappings, stackIdentifier: node.stackIdentifier)
         }
+    }
+
+    /// The specs of a property, strongest first, with its schema's definition, if it has one, last: the opinions its
+    /// value, type and metadata resolve from.
+    func resolvedPropertyNodes(_ name: String) -> [UsdNode] {
+        propertyNodes(name) + (definition.node(name).map { [$0] } ?? [])
     }
 }
 
