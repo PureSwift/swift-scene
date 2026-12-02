@@ -2,6 +2,7 @@
 
 import CQuickDraw3D
 import SceneQuickDraw3D
+import Synchronization
 
 extension TQ3Area {
     init(_ area: Q3Area) { self.init(min: TQ3Point2D(area.min), max: TQ3Point2D(area.max)) }
@@ -168,4 +169,45 @@ public func Q3PixmapDrawContext_SetPixmap(_ drawContext: TQ3DrawContextObject, _
 @c @implementation
 public func Q3PixmapDrawContext_GetPixmap(_ drawContext: TQ3DrawContextObject, _ pixmap: UnsafeMutablePointer<TQ3Pixmap>) -> TQ3Status {
     attempt { () throws(Q3Error) in pixmap.pointee = try object(drawContext, as: PixmapDrawContext.self).source }
+}
+
+// MARK: - Validation
+
+/// Each draw context's edit index when its renderer last cleared its validation flags.
+private final class Validation: @unchecked Sendable {
+    weak var context: Q3DrawContext?
+    let editIndex: UInt32
+
+    init(_ context: Q3DrawContext) {
+        self.context = context
+        editIndex = context.editIndex
+    }
+}
+
+private let validations = Mutex<[ObjectIdentifier: Validation]>([:])
+
+/// Marks the draw context's state as what its renderer has seen.
+@c @implementation
+public func Q3XDrawContext_ClearValidationFlags(_ drawContext: TQ3DrawContextObject) -> TQ3Status {
+    attempt { () throws(Q3Error) in
+        let context = try SceneQuickDraw3DABI.drawContext(drawContext)
+        validations.withLock { validations in
+            validations = validations.filter { $0.value.context != nil }
+            validations[ObjectIdentifier(context)] = Validation(context)
+        }
+    }
+}
+
+/// `kQ3XDrawContextValidationAll` when the draw context has changed since its flags were last cleared, or never
+/// were; `kQ3XDrawContextValidationClearFlags` when it hasn't. The engine doesn't tell one part of its state from
+/// another, so a change marks all of it.
+@c @implementation
+public func Q3XDrawContext_GetValidationFlags(_ drawContext: TQ3DrawContextObject,
+                                              _ validationFlags: UnsafeMutablePointer<TQ3XDrawContextValidation>) -> TQ3Status {
+    attempt { () throws(Q3Error) in
+        let context = try SceneQuickDraw3DABI.drawContext(drawContext)
+        let seen = validations.withLock { $0[ObjectIdentifier(context)].flatMap { $0.context === context ? $0.editIndex : nil } }
+        validationFlags.pointee = seen == context.editIndex ? TQ3XDrawContextValidation(kQ3XDrawContextValidationClearFlags.rawValue)
+                                                            : TQ3XDrawContextValidation(kQ3XDrawContextValidationAll.rawValue)
+    }
 }
