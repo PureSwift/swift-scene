@@ -207,6 +207,31 @@ open class Q3DisplayGroup: Q3Group {
     }
 }
 
+/// `Q3IOProxyDisplayGroup_New`: several representations of one object, of which a view draws only the first
+/// it can draw, as Apple's "I/O Proxy Display Groups" describes.
+public final class Q3IOProxyDisplayGroup: Q3DisplayGroup {
+
+    public override init() {}
+
+    override public class var typeHierarchy: [Q3ObjectType] { [.shared, .shape, .group, .displayGroup, .ioProxyDisplayGroup] }
+
+    override public func duplicate() throws(Q3Error) -> Q3Object {
+        let copy = Q3IOProxyDisplayGroup()
+        try copyDisplayGroup(to: copy)
+        return copy
+    }
+
+    override public func submit(to view: Q3View) throws(Q3Error) {
+        guard state.contains(.isDrawn) else { return }
+        if view.mode == .picking, !state.contains(.isPicked) { return }
+        guard let position = objects.firstIndex(where: \.isDrawable) else { return }
+        let isInline = state.contains(.isInline)
+        if !isInline { try view.push() }
+        try view.submit(objects[position], in: self, at: position)
+        if !isInline { try view.pop() }
+    }
+}
+
 /// `Q3OrderedDisplayGroup_New`: kept in QuickDraw 3D's order — transforms, styles, attribute sets, shaders,
 /// geometry, groups, then anything else — and in insertion order within each.
 public final class Q3OrderedDisplayGroup: Q3DisplayGroup {
