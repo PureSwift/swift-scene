@@ -1,0 +1,32 @@
+//=============================================================================
+//      Macintosh dialog anchor
+//-----------------------------------------------------------------------------
+// The Mac OS form of the dialog anchor, as Apple's QuickDraw 3D documentation
+// declares it, which Quesa dropped. The documentation doesn't spell out the
+// event handler; it takes an event while the dialog is up, as Mac OS's modal
+// dialog filters do, and says whether it handled it.
+
+/*!
+ *  @typedef
+ *      TQ3MacOSDialogEventHandler
+ *  @discussion
+ *      Handles an event for the client while a renderer's modal dialog is up.
+ *
+ *  @param event            The event.
+ *  @result                 Whether the client handled it.
+ */
+typedef Q3_CALLBACK_API_C(TQ3Boolean, TQ3MacOSDialogEventHandler)(
+                            const EventRecord * _Nonnull event);
+
+
+/*!
+ *  @struct
+ *      TQ3DialogAnchor
+ *  @discussion
+ *      What a renderer's modal configure dialog needs from its client.
+ *
+ *  @field clientEventHandler   Handles the client's events while the dialog is up.
+ */
+typedef struct TQ3DialogAnchor {
+    TQ3MacOSDialogEventHandler _Nullable        clientEventHandler;
+} TQ3DialogAnchor;
