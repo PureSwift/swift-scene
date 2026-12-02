@@ -258,6 +258,8 @@ import SceneCore
         let part = try #require(left.shapePart as? Q3MeshFacePart)
         #expect(part.face == 0 && part.shape === mesh && part.mesh === mesh)
         #expect(part.leafType == .meshFacePart && part.shapePartType == .meshPart && part.meshPartType == .meshFacePart)
+        // The squares share an edge: one component.
+        #expect(part.component?.faces == [0, 1] && part.component?.vertices == Array(0..<6))
         let right = try #require(try partHit(mesh, parts: .face, at: try window(Q3Point3D(0.5, 0, 0))))
         #expect((right.shapePart as? Q3MeshFacePart)?.face == 1)
 
@@ -340,5 +342,36 @@ import SceneCore
         #expect(mesh.referenceCount == 3 && hit.shapePart?.referenceCount == 1)
         ray.emptyHitList()
         #expect(mesh.referenceCount == 1)
+    }
+
+    // MARK: Behind the camera
+
+    @Test func primitivesReachingBehindTheCameraArePickedWhereShown() throws {
+        // The camera is at z = 5: each reaches from in front of it to behind it.
+        let line = Q3Line(Q3LineData(Q3Vertex3D(Q3Point3D(0, -0.5, 0)), Q3Vertex3D(Q3Point3D(0, -0.5, 10))))
+        let floor = Q3Triangle(Q3TriangleData(Q3Vertex3D(Q3Point3D(-1, -0.5, 0)), Q3Vertex3D(Q3Point3D(1, -0.5, 0)),
+                                              Q3Vertex3D(Q3Point3D(0, -0.5, 10))))
+        let behind = Q3Line(Q3LineData(Q3Vertex3D(Q3Point3D(0, -0.5, 6)), Q3Vertex3D(Q3Point3D(0, -0.5, 10))))
+        func rectHits(_ geometry: Q3Geometry, around p: Q3Point3D) throws -> Bool {
+            let w = try window(p)
+            let pick = Q3WindowRectPick(rect: Q3Area(min: w - Q3Point2D(2, 2), max: w + Q3Point2D(2, 2)), data: Q3PickData(mask: .object))
+            try self.pick(pick) { try $0.submit(geometry) }
+            return pick.numHits == 1
+        }
+        #expect(try rectHits(line, around: Q3Point3D(0, -0.5, 0)))
+        #expect(try rectHits(line, around: Q3Point3D(0, -0.5, 3)))
+        #expect(try rectHits(floor, around: Q3Point3D(0.2, -0.5, 1)))
+        // Not where the line would project from behind the camera, nor anything wholly behind it.
+        #expect(try !rectHits(line, around: Q3Point3D(0, 0.5, 0)))
+        let all = Q3WindowRectPick(rect: Q3Area(min: .zero, max: Q3Point2D(64, 64)), data: Q3PickData(mask: .object))
+        try pick(all) { try $0.submit(behind) }
+        #expect(all.numHits == 0)
+
+        // A window point on the line where it shows.
+        let point = Q3WindowPointPick(point: try window(Q3Point3D(0, -0.5, 3)), data: Q3PickData(mask: [.xyz, .distance]))
+        try pick(point) { try $0.submit(line) }
+        let hit = try #require(point.hits.first)
+        expect(hit.xyz, Q3Point3D(0, -0.5, 3), tolerance: 0.01)
+        #expect(abs(hit.distance - Float(4.25).squareRoot()) < 0.01)
     }
 }

@@ -227,7 +227,10 @@ let package = Package(
         ),
         .testTarget(
             name: "SceneViewerTests",
-            dependencies: ["scene-viewer", "SceneCore", "SceneGraph", "SceneFormats"],
+            dependencies: [
+                "scene-viewer", "SceneCore", "SceneGraph", "SceneFormats",
+                .product(name: "ArgumentParser", package: "swift-argument-parser"),
+            ],
             swiftSettings: swiftSettings
         ),
         .testTarget(

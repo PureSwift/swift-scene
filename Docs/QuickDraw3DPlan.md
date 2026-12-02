@@ -133,10 +133,15 @@ modes.
   parts are about as near, or one lies on the nearest, vertices win over edges and edges over faces, the order
   Apple's chapter gives. A rectangle hits each part in or across it. Quesa never made mesh parts, so Apple's
   documentation is the only reference.
-- **Not yet.** `Q3MeshPart_GetComponent`, since meshes here keep no components, and primitives reaching behind the
-  camera in window rectangle picks.
+- **Mesh components.** A mesh's `edges`, each once, and its `components`, as Apple defines them: vertices joined by
+  unbroken paths of edges, with their edges and faces, a vertex on no edge being one of its own. A part's
+  `component`, a component's bounding box, and whether a component or the whole mesh is orientable, its faces
+  turnable so that every shared edge runs opposite ways in the two. They are worked out from the mesh as it is, so
+  `Q3Mesh_DelayUpdates` has nothing to delay.
+- **The hither plane.** Window picks test only what lies beyond the hither plane, as only that is drawn: lines and
+  polygons reaching behind it are cut where they cross it, and points behind it are missed.
 
 ## Not in this milestone
 
-Mesh components, custom classes, error and warning callbacks, shadows, storage objects beyond memory, the
+Custom classes, error and warning callbacks, shadows, storage objects beyond memory, the
 wireframe and cartoon renderers, and the C ABI.

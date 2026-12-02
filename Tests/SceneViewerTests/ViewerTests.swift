@@ -1,3 +1,4 @@
+import ArgumentParser
 import Foundation
 import Testing
 import SceneCore
@@ -22,9 +23,9 @@ import SceneFormats
         def Material "Material" {}
         """
         try Data(source.utf8).write(to: file)
-        let options = Options(["--geometry-only", file.path])
-        #expect(options.geometryOnly)
-        let asset = makeViewerAsset(url: file, geometryOnly: options.geometryOnly)
+        let command = try SceneViewer.parse(["--geometry-only", file.path])
+        #expect(command.geometryOnly && command.file == file.path)
+        let asset = makeViewerAsset(url: file, geometryOnly: command.geometryOnly)
         // Without a surface, the material is the default one.
         _ = try makeViewerAsset(url: file).load()
         let scene = prepareScene(try asset.load())
