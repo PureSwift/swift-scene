@@ -14,16 +14,21 @@ public enum Q3DrawContextClearImageMethod: UInt32, Hashable, Sendable {
 public struct Q3DrawContextData: Hashable, Sendable {
     public var clearImageMethod: Q3DrawContextClearImageMethod
     public var clearImageColor: Q3ColorARGB
-    /// The part of the target drawn into, in pixels from the top left; nil for all of it.
-    public var pane: Q3Area?
+    /// The part of the target drawn into, in pixels from the top left, when `paneState` is on. It's kept while
+    /// the state is off, as QuickDraw 3D keeps it.
+    public var pane: Q3Area
+    /// Whether the pane is drawn into rather than all of the target.
+    public var paneState: Bool
     public var isDoubleBuffered: Bool
 
+    /// A pane, when given, turns the pane state on.
     public init(clearImageMethod: Q3DrawContextClearImageMethod = .withColor,
                 clearImageColor: Q3ColorARGB = Q3ColorARGB(a: 1, r: 1, g: 1, b: 1),
                 pane: Q3Area? = nil, isDoubleBuffered: Bool = true) {
         self.clearImageMethod = clearImageMethod
         self.clearImageColor = clearImageColor
-        self.pane = pane
+        self.pane = pane ?? Q3Area(min: .zero, max: .zero)
+        self.paneState = pane != nil
         self.isDoubleBuffered = isDoubleBuffered
     }
 }
@@ -42,9 +47,9 @@ open class Q3DrawContext: Q3SharedObject {
     /// The target's size in pixels.
     open var size: (width: Int, height: Int) { (0, 0) }
 
-    /// `Q3DrawContext_GetPane`: the pane, or the whole target.
+    /// `Q3DrawContext_GetPane`: the pane when its state is on, or the whole target.
     public var pane: Q3Area {
-        data.pane ?? Q3Area(min: .zero, max: Q3Point2D(Float(size.width), Float(size.height)))
+        data.paneState ? data.pane : Q3Area(min: .zero, max: Q3Point2D(Float(size.width), Float(size.height)))
     }
 
     /// Starts a frame, cleared as the data says.
