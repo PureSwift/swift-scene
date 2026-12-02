@@ -406,21 +406,27 @@ public struct Q3MeshData: Q3GeometryData {
     public var vertices: [Q3Vertex3D]
     public var faces: [Face]
     public var corners: [Corner]
+    /// The attribute sets of edges that have one, by the indices of the edge's vertices, the lower first.
+    public var edgeAttributeSets: [SIMD2<Int>: Q3AttributeSet]
 
-    public init(vertices: [Q3Vertex3D], faces: [Face], corners: [Corner] = []) {
+    public init(vertices: [Q3Vertex3D], faces: [Face], corners: [Corner] = [],
+                edgeAttributeSets: [SIMD2<Int>: Q3AttributeSet] = [:]) {
         self.vertices = vertices
         self.faces = faces
         self.corners = corners
+        self.edgeAttributeSets = edgeAttributeSets
     }
 
     public static var geometryType: Q3ObjectType { .mesh }
     public var attributeSets: [Q3AttributeSet?] {
         vertices.map(\.attributeSet) + faces.map(\.attributeSet) + corners.map(\.attributeSet)
+            + edgeAttributeSets.values.map { $0 }
     }
     public func duplicated() -> Self {
         Q3MeshData(vertices: vertices.map(duplicate),
                    faces: faces.map { Face(contours: $0.contours, attributeSet: duplicate($0.attributeSet)) },
-                   corners: corners.map { Corner(vertex: $0.vertex, faces: $0.faces, attributeSet: duplicate($0.attributeSet)) })
+                   corners: corners.map { Corner(vertex: $0.vertex, faces: $0.faces, attributeSet: duplicate($0.attributeSet)) },
+                   edgeAttributeSets: edgeAttributeSets.mapValues { $0.duplicateSet() })
     }
 
     public func decompose(_ context: Q3DecompositionContext) -> Q3Decomposition {
