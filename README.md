@@ -493,8 +493,9 @@ beside Apple's framework too. On platforms without Apple's framework, the `USDKi
 - **Authoring stages (done):** prims, attributes and values, relationships, connections, metadata,
   composition arcs, variant sets, API schemas, transform operations, layer muting, up axis and units, in the edit
   target (the root layer, or a variant), checked against OpenUSD 26.11 (`Fixtures/authoring/scenarios.json`). Each
-  authoring call posts one `ObjectsDidChange` with the paths it resynced and those whose information changed, as
-  OpenUSD's notices report them; edits made directly through `USDLayer` aren't notified.
+  authoring call, and each edit made directly through `USDLayer`, posts one `ObjectsDidChange` to every observing
+  stage that uses the edited layer, with the paths it resynced and those whose information changed, as OpenUSD's
+  notices report them.
 - **Saving and exporting stages (done):** `save` and `saveSessionLayers` write the edited layers the stage uses,
   and `reload` reads them again. `exportFlattened` writes the composed stage as one USDA or Crate layer, as
   OpenUSD's `UsdStage::Export` does: prims in composed order with their resolved values (samples in stage time),
