@@ -52,7 +52,7 @@ public final class SceneRenderer<Backend: RenderBackend> {
         let frustum = isFrustumCullingEnabled ? camera.frustum : nil
         // By rendering order, then opaque before translucent, as SceneKit draws.
         var layers: [Int: (opaque: [DrawCall], translucent: [(depth: Float, call: DrawCall)])] = [:]
-        collect(scene.rootNode, parentWorld: .identity, opacity: 1, frustum: frustum) { order, call in
+        collect(scene.rootNode, parentWorld: .identity, opacity: 1, frustum: frustum, view: camera.viewMatrix) { order, call in
             if call.material.isTranslucent || call.opacity < 1 {
                 let center = call.worldTransform.transformPoint(call.mesh.bounds.center)
                 layers[order, default: ([], [])].translucent.append(((camera.viewMatrix.transformPoint(center)).z, call))
@@ -121,6 +121,7 @@ public final class SceneRenderer<Backend: RenderBackend> {
         parentWorld: Matrix4x4,
         opacity parentOpacity: Float,
         frustum: Frustum?,
+        view: Matrix4x4,
         _ emit: (Int, DrawCall) -> Void
     ) {
         let visibility = node.visibility
@@ -144,8 +145,22 @@ public final class SceneRenderer<Backend: RenderBackend> {
                 }
             }
         }
+        if !node.particleSystems.isEmpty, visibility.categoryBitMask & categoryBitMask != 0 {
+            // Streamed each frame: the quads face the camera, and the particles move.
+            for (system, mesh) in node.particleMeshes(world: world, view: view)
+            where frustum.map({ $0.intersects(mesh.bounds) }) ?? true {
+                emit(node.renderingOrder, DrawCall(
+                    meshKey: nil,
+                    mesh: mesh,
+                    submeshIndex: 0,
+                    material: system.material,
+                    worldTransform: .identity,
+                    opacity: opacity
+                ))
+            }
+        }
         for child in node.children {
-            collect(child, parentWorld: world, opacity: opacity, frustum: frustum, emit)
+            collect(child, parentWorld: world, opacity: opacity, frustum: frustum, view: view, emit)
         }
     }
 }
