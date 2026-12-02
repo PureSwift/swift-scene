@@ -9,6 +9,104 @@ extension Q3ObjectType {
     public static let windowPointPick = Q3ObjectType("pkwp")
     public static let windowRectPick = Q3ObjectType("pkwr")
     public static let worldRayPick = Q3ObjectType("pkry")
+    public static let shapePart = Q3ObjectType("sprt")
+    public static let meshPart = Q3ObjectType("spmh")
+    public static let meshFacePart = Q3ObjectType("mfac")
+    public static let meshEdgePart = Q3ObjectType("medg")
+    public static let meshVertexPart = Q3ObjectType("mvtx")
+}
+
+/// `TQ3PickParts`: which parts of a mesh a pick may hit, as the pick parts style sets it, and which part a hit is.
+public struct Q3PickParts: OptionSet, Hashable, Sendable {
+    public let rawValue: UInt32
+    public init(rawValue: UInt32) { self.rawValue = rawValue }
+
+    /// Whole objects only: `kQ3PickPartsObject`.
+    public static let object: Q3PickParts = []
+    public static let face = Q3PickParts(rawValue: 1 << 0)
+    public static let edge = Q3PickParts(rawValue: 1 << 1)
+    public static let vertex = Q3PickParts(rawValue: 1 << 2)
+}
+
+/// `TQ3ShapePartObject`: a part of a shape a pick hit. Meshes are the only shapes with parts.
+open class Q3ShapePart: Q3SharedObject {
+
+    /// `Q3ShapePart_GetShape`: the shape the part belongs to, which the part holds a reference to.
+    public let shape: Q3Shape
+
+    init(shape: Q3Shape) {
+        self.shape = shape.addReference()
+    }
+
+    override open class var typeHierarchy: [Q3ObjectType] { [.shared, .shapePart] }
+
+    /// `Q3ShapePart_GetType`.
+    public var shapePartType: Q3ObjectType {
+        let types = Self.typeHierarchy
+        return types.count > 2 ? types[2] : .invalid
+    }
+
+    override open func disposeContents() {
+        shape.dispose()
+    }
+}
+
+/// `TQ3MeshPartObject`: a face, edge or vertex of a mesh.
+open class Q3MeshPart: Q3ShapePart {
+
+    /// The mesh the part belongs to.
+    public var mesh: Q3Mesh? { shape as? Q3Mesh }
+
+    override open class var typeHierarchy: [Q3ObjectType] { [.shared, .shapePart, .meshPart] }
+
+    /// `Q3MeshPart_GetType`.
+    public var meshPartType: Q3ObjectType {
+        let types = Self.typeHierarchy
+        return types.count > 3 ? types[3] : .invalid
+    }
+}
+
+/// `TQ3MeshFacePartObject`.
+public final class Q3MeshFacePart: Q3MeshPart {
+
+    /// `Q3MeshFacePart_GetFace`: the index of the face in the mesh's faces.
+    public let face: Int
+
+    init(mesh: Q3Mesh, face: Int) {
+        self.face = face
+        super.init(shape: mesh)
+    }
+
+    override public class var typeHierarchy: [Q3ObjectType] { [.shared, .shapePart, .meshPart, .meshFacePart] }
+}
+
+/// `TQ3MeshEdgePartObject`.
+public final class Q3MeshEdgePart: Q3MeshPart {
+
+    /// `Q3MeshEdgePart_GetEdge`: the indices of the edge's vertices, in the order a face's contour first runs
+    /// through them.
+    public let vertices: SIMD2<Int>
+
+    init(mesh: Q3Mesh, vertices: SIMD2<Int>) {
+        self.vertices = vertices
+        super.init(shape: mesh)
+    }
+
+    override public class var typeHierarchy: [Q3ObjectType] { [.shared, .shapePart, .meshPart, .meshEdgePart] }
+}
+
+/// `TQ3MeshVertexPartObject`.
+public final class Q3MeshVertexPart: Q3MeshPart {
+
+    /// `Q3MeshVertexPart_GetVertex`: the index of the vertex in the mesh's vertices.
+    public let vertex: Int
+
+    init(mesh: Q3Mesh, vertex: Int) {
+        self.vertex = vertex
+        super.init(shape: mesh)
+    }
+
+    override public class var typeHierarchy: [Q3ObjectType] { [.shared, .shapePart, .meshPart, .meshVertexPart] }
 }
 
 /// `TQ3PickSort`: how a hit list is ordered by distance from the pick's origin.
@@ -91,6 +189,10 @@ public struct Q3Hit {
     public var xyz = Q3Point3D.zero
     public var distance: Float = 0
     public var normal = Q3Vector3D.zero
+    /// The mesh face, edge or vertex hit, when the pick parts style asks for parts.
+    public var shapePart: Q3ShapePart?
+    /// What kind of part was hit: `.object` for a whole object.
+    public var pickPart = Q3PickParts.object
     public var uv = Q3Param2D.zero
     public var triMeshFace = 0
     public var barycentric = Q3Param2D.zero
@@ -134,8 +236,7 @@ open class Q3Pick: Q3Object {
     /// empties it.
     public func emptyHitList() {
         for hit in hits {
-            hit.object?.dispose()
-            hit.path.rootGroup?.dispose()
+            release(hit)
         }
         hits = []
     }
@@ -146,7 +247,14 @@ open class Q3Pick: Q3Object {
     func add(_ hit: Q3Hit) {
         hit.object?.addReference()
         hit.path.rootGroup?.addReference()
+        hit.shapePart?.addReference()
         hits.append(hit)
+    }
+
+    private func release(_ hit: Q3Hit) {
+        hit.object?.dispose()
+        hit.path.rootGroup?.dispose()
+        hit.shapePart?.dispose()
     }
 
     /// Sorts the list and keeps as many hits as asked for, when a picking loop ends.
@@ -159,10 +267,7 @@ open class Q3Pick: Q3Object {
             }
         }
         if data.numHitsToReturn > 0, hits.count > data.numHitsToReturn {
-            for hit in hits[data.numHitsToReturn...] {
-                hit.object?.dispose()
-                hit.path.rootGroup?.dispose()
-            }
+            for hit in hits[data.numHitsToReturn...] { release(hit) }
             hits.removeSubrange(data.numHitsToReturn...)
         }
     }
@@ -253,6 +358,11 @@ struct Q3PickTester {
             return testMarker(location: marker.location, offset: marker.offset, isActive: marker.isActive,
                               size: marker.size)
         }
+        return test(d)
+    }
+
+    /// The hit on a decomposition's primitives.
+    func test(_ d: Q3Decomposition) -> (hit: Bool, contact: Contact?) {
         let world = d.points.map { localToWorld.transform($0) }
         let n = d.primitive.vertexCount
         var nearest: Contact?
@@ -367,7 +477,129 @@ struct Q3PickTester {
         return Contact(xyz: p, sortDistance: along)
     }
 
+    // MARK: Mesh parts
+
+    /// A face, edge or vertex of a mesh, by index.
+    enum MeshPart: Equatable {
+        case face(Int)
+        /// Two vertices, in the order a contour first runs through them.
+        case edge(Int, Int)
+        case vertex(Int)
+
+        var kind: Q3PickParts {
+            switch self {
+            case .face: .face
+            case .edge: .edge
+            case .vertex: .vertex
+            }
+        }
+    }
+
+    /// The parts of a mesh a pick hits, of the kinds asked for: the one nearest for a window point or a ray,
+    /// each one in or across a rectangle.
+    ///
+    /// Where parts are about as near, a vertex wins over an edge and an edge over a face, as Apple's picking chapter
+    /// gives the order; so does a vertex or edge of the nearest part, which lies on it.
+    func testMesh(_ mesh: Q3MeshData, parts: Q3PickParts, context: Q3DecompositionContext) -> [(part: MeshPart, contact: Contact?)] {
+        let world = mesh.vertices.map { localToWorld.transform($0.point) }
+        var candidates: [(part: MeshPart, contact: Contact?)] = []
+        let rect = (pick as? Q3WindowRectPick)?.rect
+
+        if parts.contains(.vertex) {
+            for (v, p) in world.enumerated() {
+                if let rect {
+                    if let worldToWindow, let w = Self.window(p, worldToWindow), Self.contains(rect, w.xy) {
+                        candidates.append((.vertex(v), nil))
+                    }
+                } else if let contact = pointContact(p) {
+                    candidates.append((.vertex(v), contact))
+                }
+            }
+        }
+        if parts.contains(.edge) {
+            for (a, b) in Self.edges(of: mesh) {
+                if let rect {
+                    if let worldToWindow, let wa = Self.window(world[a], worldToWindow),
+                       let wb = Self.window(world[b], worldToWindow), Self.segment(wa.xy, wb.xy, meets: rect) {
+                        candidates.append((.edge(a, b), nil))
+                    }
+                } else if let contact = lineContact(world[a], world[b]) {
+                    candidates.append((.edge(a, b), contact))
+                }
+            }
+        }
+        if parts.contains(.face) {
+            for f in mesh.faces.indices {
+                let result = test(Self.decomposition(of: mesh, face: f, context: context))
+                if result.hit { candidates.append((.face(f), result.contact)) }
+            }
+        }
+        if rect != nil || !pick.isMetric { return candidates }
+
+        let hits = candidates.compactMap { c in c.contact.map { (part: c.part, contact: $0) } }
+        guard let nearest = hits.min(by: { $0.contact.sortDistance < $1.contact.sortDistance }) else { return [] }
+        let slack = max(abs(nearest.contact.sortDistance) * 0.01, 1e-5)
+        let priority: [Q3PickParts] = [.vertex, .edge, .face]
+        let ranked = hits.sorted {
+            let p0 = priority.firstIndex(of: $0.part.kind)!, p1 = priority.firstIndex(of: $1.part.kind)!
+            return p0 != p1 ? p0 < p1 : $0.contact.sortDistance < $1.contact.sortDistance
+        }
+        let winner = ranked.first {
+            $0.contact.sortDistance <= nearest.contact.sortDistance + slack || Self.part($0.part, lies: nearest.part, in: mesh)
+        } ?? nearest
+        return [(winner.part, winner.contact)]
+    }
+
+    /// The mesh's edges, each once, as its faces' contours run through them.
+    static func edges(of mesh: Q3MeshData) -> [(Int, Int)] {
+        var seen = Set<SIMD2<Int>>()
+        var edges: [(Int, Int)] = []
+        for face in mesh.faces {
+            for contour in face.contours {
+                let valid = contour.filter { $0 >= 0 && $0 < mesh.vertices.count }
+                guard valid.count > 1 else { continue }
+                for i in valid.indices {
+                    let a = valid[i], b = valid[(i + 1) % valid.count]
+                    guard a != b, seen.insert(SIMD2(min(a, b), max(a, b))).inserted else { continue }
+                    edges.append((a, b))
+                }
+            }
+        }
+        return edges
+    }
+
+    /// One face of a mesh, triangulated as the mesh triangulates it, with its corners.
+    static func decomposition(of mesh: Q3MeshData, face f: Int, context: Q3DecompositionContext) -> Q3Decomposition {
+        let corners = mesh.corners.filter { $0.faces.contains(f) }.map {
+            Q3MeshData.Corner(vertex: $0.vertex, faces: [0], attributeSet: $0.attributeSet)
+        }
+        return Q3MeshData(vertices: mesh.vertices, faces: [mesh.faces[f]], corners: corners).decompose(context)
+    }
+
+    /// Whether a vertex lies on an edge or a face, or an edge on a face.
+    static func part(_ part: MeshPart, lies other: MeshPart, in mesh: Q3MeshData) -> Bool {
+        switch (part, other) {
+        case let (.vertex(v), .edge(a, b)):
+            return v == a || v == b
+        case let (.vertex(v), .face(f)):
+            return mesh.faces[f].contours.contains { $0.contains(v) }
+        case let (.edge(a, b), .face(f)):
+            return mesh.faces[f].contours.contains { contour in
+                contour.indices.contains { i in
+                    let c = contour[i], d = contour[(i + 1) % contour.count]
+                    return (c == a && d == b) || (c == b && d == a)
+                }
+            }
+        default:
+            return false
+        }
+    }
+
     // MARK: Rectangles
+
+    static func contains(_ rect: Q3Area, _ p: Q3Point2D) -> Bool {
+        p.x >= rect.min.x && p.x <= rect.max.x && p.y >= rect.min.y && p.y <= rect.max.y
+    }
 
     /// Whether a primitive's projection meets the rectangle: crosses it or lies within it.
     private func overlaps(_ points: [Q3Point3D], _ rect: Q3Area) -> Bool {
@@ -378,8 +610,7 @@ struct Q3PickTester {
             guard let w = Self.window(p, worldToWindow) else { return false }
             window.append(w.xy)
         }
-        func inside(_ p: Q3Point2D) -> Bool { p.x >= rect.min.x && p.x <= rect.max.x && p.y >= rect.min.y && p.y <= rect.max.y }
-        if window.contains(where: inside) { return true }
+        if window.contains(where: { Self.contains(rect, $0) }) { return true }
         guard window.count > 1 else { return false }
         for i in window.indices where window.count > 2 || i == 0 {
             if Self.segment(window[i], window[(i + 1) % window.count], meets: rect) { return true }
