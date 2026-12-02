@@ -237,4 +237,43 @@ import SceneCore
         // A fog style isn't translucent.
         #expect(!material.isTranslucent)
     }
+
+    @Test func theWireFrameRendererDrawsLinesUnlit() throws {
+        let renderer = try Q3Renderer.new(ofType: .wireFrameRenderer)
+        #expect(renderer is Q3WireFrameRenderer && renderer.leafType == .wireFrameRenderer)
+        #expect(try renderer.duplicate() is Q3WireFrameRenderer)
+
+        let (view, backend) = makeView()
+        view.renderer = renderer
+        renderer.dispose()
+        let box = Q3Box(Q3BoxData(origin: Q3Point3D(-0.5, -0.5, -0.5), orientation: Q3Vector3D(0, 1, 0),
+                                  majorAxis: Q3Vector3D(0, 0, 1), minorAxis: Q3Vector3D(1, 0, 0)),
+                        attributeSet: Q3AttributeSet([.diffuseColor(Q3ColorRGB(1, 0, 0))]))
+        let point = Q3Point(Q3PointData(point: Q3Point3D(0, 0, 2)))
+        try view.startRendering()
+        // The Phong shader and the lights are ignored.
+        try view.submit(Q3IlluminationShader(.phong))
+        try view.submit(box)
+        try view.submit(point)
+        try view.submit(Q3Style(.fill(.points)))
+        try view.submit(box)
+        try view.endRendering()
+
+        let frame = try #require(backend.lastFrame)
+        guard case .setLights(let lights) = frame.commands[1] else {
+            Issue.record("No lights")
+            return
+        }
+        #expect(lights.isEmpty)
+        let draws = frame.drawCalls
+        try #require(draws.count == 3)
+        #expect(draws.allSatisfy { $0.material.lightingModel == .unlit })
+        let primitives = draws.map { $0.mesh.submeshes[$0.submeshIndex].primitive }
+        #expect(primitives == [.lines, .points, .points])
+        // Each of the box's 12 triangles as three lines, in its diffuse colour.
+        #expect(draws[0].mesh.vertexCount == 12 * 6)
+        let colors = try #require(draws[0].mesh.stream(.color))
+        #expect(Array(colors[0]) == [1, 0, 0, 1])
+        #expect((view.renderer as? Q3WireFrameRenderer)?.frameDrawCalls.count == 3)
+    }
 }

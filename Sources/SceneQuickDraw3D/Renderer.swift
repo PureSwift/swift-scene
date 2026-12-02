@@ -27,6 +27,7 @@ open class Q3Renderer: Q3SharedObject {
         switch type {
         case .genericRenderer: Q3GenericRenderer()
         case .interactiveRenderer, .openGLRenderer: Q3InteractiveRenderer()
+        case .wireFrameRenderer: Q3WireFrameRenderer()
         default: throw .invalidObjectType
         }
     }
@@ -41,16 +42,75 @@ public final class Q3GenericRenderer: Q3Renderer {
     override public func duplicate() throws(Q3Error) -> Q3Object { Q3GenericRenderer() }
 }
 
+/// `kQ3RendererTypeWireFrame`: a line drawing, as Apple's "Renderer Objects" chapter describes it. It ignores the
+/// view's lights and the standard illumination and texture shaders, so each line takes its geometry's diffuse colour;
+/// surfaces draw as the edges of their triangles, as the interactive renderer's edges fill style draws them, while
+/// lines, points and a points fill style draw as they are, and markers on top. Quesa has no wireframe renderer, so
+/// Apple's description is the only reference.
+public final class Q3WireFrameRenderer: Q3Renderer {
+
+    private let lines = Q3InteractiveRenderer(wireFrame: true)
+
+    public override init() {}
+
+    override public class var typeHierarchy: [Q3ObjectType] { [.shared, .renderer, .wireFrameRenderer] }
+
+    override public func duplicate() throws(Q3Error) -> Q3Object { Q3WireFrameRenderer() }
+
+    /// Draw calls made this frame, for tests, in the order the interactive renderer makes them.
+    public var frameDrawCalls: [DrawCall] { lines.frameDrawCalls }
+
+    override public func startFrame(_ view: Q3View, drawContext: Q3DrawContext) {
+        lines.startFrame(view, drawContext: drawContext)
+    }
+
+    override public func startPass(_ view: Q3View, camera: Q3Camera, lights: [Q3Light]) {
+        lines.startPass(view, camera: camera, lights: lights)
+    }
+
+    override public func submitGeometry(_ geometry: Q3Geometry, view: Q3View) {
+        lines.submitGeometry(geometry, view: view)
+    }
+
+    override public func endPass(_ view: Q3View) -> Q3ViewStatus {
+        lines.endPass(view)
+    }
+
+    override public func endFrame(_ view: Q3View) {
+        lines.endFrame(view)
+    }
+}
+
 /// `kQ3RendererTypeInteractive`: draws through the draw context's render backend, as Quesa's OpenGL renderer does:
 /// opaque geometry as it comes, transparent geometry after it, back to front, then markers on top.
 public final class Q3InteractiveRenderer: Q3Renderer {
 
-    public override init() {}
+    /// Whether it draws as the wireframe renderer: lines, unlit.
+    let drawsWireFrame: Bool
+
+    public override init() {
+        drawsWireFrame = false
+    }
+
+    init(wireFrame: Bool) {
+        drawsWireFrame = wireFrame
+    }
 
     override public class var typeHierarchy: [Q3ObjectType] { [.shared, .renderer, .interactiveRenderer] }
 
     /// A new renderer of the same type, as Quesa duplicates them.
     override public func duplicate() throws(Q3Error) -> Q3Object { Q3InteractiveRenderer() }
+
+    /// The state a geometry draws with: as the view has it, or as the wireframe renderer draws, which lights and
+    /// shades nothing and draws surfaces as the edges of their triangles. A points fill style still draws points.
+    private func drawingState(_ view: Q3View) -> Q3ViewState {
+        var state = view.state
+        if drawsWireFrame {
+            state.illumination = .null
+            if state.fill == .filled { state.fill = .edges }
+        }
+        return state
+    }
 
     private weak var drawContext: Q3DrawContext?
     private var worldToView = Q3Matrix4x4.identity
@@ -80,7 +140,7 @@ public final class Q3InteractiveRenderer: Q3Renderer {
         overlays = []
         drawContext?.encode(.setCamera(CameraUniforms(viewMatrix: camera.worldToView.engineMatrix,
                                                       projectionMatrix: camera.viewToClip.engineMatrix)))
-        drawContext?.encode(.setLights(lights.compactMap(Self.lightInstance)))
+        drawContext?.encode(.setLights(drawsWireFrame ? [] : lights.compactMap(Self.lightInstance)))
     }
 
     override public func endPass(_ view: Q3View) -> Q3ViewStatus {
@@ -102,7 +162,7 @@ public final class Q3InteractiveRenderer: Q3Renderer {
     }
 
     override public func submitGeometry(_ geometry: Q3Geometry, view: Q3View) {
-        let state = view.state
+        let state = drawingState(view)
         let id = ObjectIdentifier(geometry)
         let signature = Self.signature(geometry, state)
         let draws: [(key: ResourceKey, mesh: MeshBuffer, material: MaterialDescriptor, transparent: Bool)]

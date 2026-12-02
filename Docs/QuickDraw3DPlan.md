@@ -1,6 +1,6 @@
 # Plan: a Swift-first QuickDraw 3D for swift-scene
 
-Status: Phases 1 to 5 done, and the renderer gaps closed (2026-12-02); what remains is below.
+Status: Phases 1 to 5 done, the renderer gaps closed and the wireframe renderer added (2026-12-02); what remains is below.
 
 QuickDraw 3D's object model and rendering semantics, written in Swift, the way `SceneModel` is Model I/O's. The new
 `SceneQuickDraw3D` module keeps the API's shape: objects, shared objects with reference counts and edit indices,
@@ -160,6 +160,14 @@ modes.
   of its own. Quesa's other warnings are for what this module doesn't have: plug-in registration, file storage,
   the OpenGL renderer's shaders, unsupported subdivision (screen space subdivision is supported here).
 
+## The wireframe renderer
+
+`Q3WireFrameRenderer`, made by `Q3Renderer.new(ofType: .wireFrameRenderer)`, as Apple's "Renderer Objects" chapter
+describes it: it draws with lines, and ignores lights and the illumination shaders. It draws what the interactive
+renderer draws, through the same backend, but unlit, in the geometries' colours, and with surfaces drawn as the
+edges of the triangles they're split into, as the edges fill style draws them; the points fill style still draws
+points. Quesa has no wireframe renderer, so Apple's documentation is the only reference.
+
 ## Not in this milestone
 
-Custom classes, shadows, storage objects beyond memory, the wireframe and cartoon renderers, and the C ABI.
+Custom classes, shadows, storage objects beyond memory, the cartoon renderer, and the C ABI.
