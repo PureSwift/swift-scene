@@ -316,13 +316,39 @@ public final class Q3View: Q3Object {
         }
         let ray = pickRay(pick, worldToWindow: worldToWindow)
         let tester = Q3PickTester(pick: pick, localToWorld: state.localToWorld, worldToWindow: worldToWindow, ray: ray)
+
+        // A mesh's faces, edges or vertices, when the pick parts style asks for them.
+        let parts = Q3PickParts(rawValue: state.pickParts).intersection([.face, .edge, .vertex])
+        if !parts.isEmpty, let mesh = geometry as? Q3Mesh {
+            for found in tester.testMesh(mesh.data, parts: parts, context: decompositionContext) {
+                let part: Q3MeshPart = switch found.part {
+                case .face(let f): Q3MeshFacePart(mesh: mesh, face: f)
+                case .edge(let a, let b): Q3MeshEdgePart(mesh: mesh, vertices: SIMD2(a, b))
+                case .vertex(let v): Q3MeshVertexPart(mesh: mesh, vertex: v)
+                }
+                addHit(geometry, to: pick, ray: ray, contact: found.contact, part: part, kind: found.part.kind)
+                part.dispose()
+            }
+            return
+        }
+
         let decomposition = Q3PickTester.marker(geometry) == nil ? geometry.decompose(decompositionContext) : Q3Decomposition(.points)
         let result = tester.test(geometry, decomposition: decomposition)
         guard result.hit else { return }
+        addHit(geometry, to: pick, ray: ray, contact: result.contact, part: nil, kind: .object)
+    }
 
+    /// Adds a hit on the geometry with what the view's state and the contact tell, as much as the pick asks for.
+    private func addHit(_ geometry: Q3Geometry, to pick: Q3Pick, ray: Q3Ray3D?, contact: Q3PickTester.Contact?,
+                        part: Q3ShapePart?, kind: Q3PickParts) {
         // What's always known, then what the contact tells.
-        var available: Q3PickDetail = [.pickID, .object, .localToWorldMatrix]
+        var available: Q3PickDetail = [.pickID, .object, .localToWorldMatrix, .pickPart]
         var hit = Q3Hit(validMask: [])
+        hit.pickPart = kind
+        if let part {
+            available.insert(.shapePart)
+            hit.shapePart = part
+        }
         hit.pickID = state.pickID
         hit.object = geometry
         hit.localToWorld = state.localToWorld
@@ -330,7 +356,7 @@ public final class Q3View: Q3Object {
             available.insert(.path)
             hit.path = Q3HitPath(rootGroup: root.group, positions: groupPath.map(\.position))
         }
-        if let contact = result.contact, let ray {
+        if let contact, let ray {
             available.formUnion([.xyz, .distance])
             hit.xyz = contact.xyz
             hit.distance = Q3Math.length(contact.xyz - ray.origin)
@@ -355,6 +381,8 @@ public final class Q3View: Q3Object {
         hit.validMask = pick.data.mask.intersection(available)
         if !hit.validMask.contains(.object) { hit.object = nil }
         if !hit.validMask.contains(.path) { hit.path = Q3HitPath(rootGroup: nil, positions: []) }
+        if !hit.validMask.contains(.shapePart) { hit.shapePart = nil }
+        if !hit.validMask.contains(.pickPart) { hit.pickPart = .object }
         pick.add(hit)
     }
 
