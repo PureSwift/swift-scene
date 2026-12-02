@@ -256,6 +256,16 @@ Q3MemoryStorage_Set
 Q3MemoryStorage_NewBuffer
 Q3MemoryStorage_SetBuffer
 Q3MemoryStorage_GetBuffer
+Q3HandleStorage_New
+Q3HandleStorage_Set
+Q3HandleStorage_Get
+Q3MacintoshStorage_New
+Q3MacintoshStorage_Set
+Q3MacintoshStorage_Get
+Q3MacintoshStorage_GetType
+Q3FSSpecStorage_New
+Q3FSSpecStorage_Set
+Q3FSSpecStorage_Get
 
 # QD3DIO.h: file objects
 Q3File_New
@@ -962,6 +972,8 @@ Q3PixmapDrawContext_SetPixmap
 Q3PixmapDrawContext_GetPixmap
 Q3XDrawContext_ClearValidationFlags
 Q3XDrawContext_GetValidationFlags
+Q3DrawContext_SetMask
+Q3DrawContext_GetMask
 
 # QD3DRenderer.h
 Q3Renderer_NewFromType
@@ -985,6 +997,7 @@ Q3InteractiveRenderer_CountRAVEDrawContexts
 Q3XView_IdleProgress
 Q3XView_EndFrame
 Q3RendererClass_GetNickNameString
+Q3InteractiveRenderer_GetRAVEDrawContexts
 
 # QD3DView.h
 Q3View_New
