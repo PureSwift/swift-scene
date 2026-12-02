@@ -22,8 +22,28 @@ public final class OpenGLRenderer {
     public let isES: Bool
 
     private let gl: GLFunctions
-    private let program: GLuint
-    private var uniformLocations: [String: GLint] = [:]
+
+    /// A linked program and its uniform locations: the one without shader modifiers, or one per distinct set.
+    private final class Program {
+        let name: GLuint
+        let modifiers: GLShaders.Modifiers
+        var uniformLocations: [String: GLint] = [:]
+        init(name: GLuint, modifiers: GLShaders.Modifiers) {
+            self.name = name
+            self.modifiers = modifiers
+        }
+    }
+    private let standardProgram: Program
+    private var modifiedPrograms: [[ShaderModifierEntryPoint: String]: Program] = [:]
+    private var program: Program
+
+    /// Shader modifiers that failed to compile or link, with the compiler's or linker's log. Draws whose material
+    /// has them are skipped; `prepareShaderModifiers(_:)` reports the same error when it's called first.
+    public private(set) var shaderModifierErrors: [[ShaderModifierEntryPoint: String]: GLError] = [:]
+
+    // The frame's camera and lights, sent again when a draw switches program.
+    private var frameCamera = CameraUniforms(viewMatrix: .identity, projectionMatrix: .identity)
+    private var frameLights: [LightInstance] = []
     private var meshes: [UInt64: MeshResource] = [:]
     private var scratch: MeshResource?
     private struct TextureKey: Hashable {
@@ -45,7 +65,9 @@ public final class OpenGLRenderer {
         self.vendor = gl.string(GLConstant.vendor) ?? ""
         self.renderer = gl.string(GLConstant.renderer) ?? ""
         self.version = gl.string(GLConstant.version) ?? ""
-        self.program = try Self.makeProgram(gl, isES: isES)
+        let standard = GLShaders.Modifiers([:])
+        self.standardProgram = Program(name: try Self.makeProgram(gl, isES: isES, modifiers: standard), modifiers: standard)
+        self.program = standardProgram
         gl.genTextures(1, &whiteTexture)
         gl.bindTexture(GLConstant.texture2D, whiteTexture)
         let white: [UInt8] = [255, 255, 255, 255]
@@ -75,7 +97,42 @@ public final class OpenGLRenderer {
         }
         textures.removeAll()
         gl.deleteTextures(1, &whiteTexture)
-        gl.deleteProgram(program)
+        gl.deleteProgram(standardProgram.name)
+        for modified in modifiedPrograms.values { gl.deleteProgram(modified.name) }
+        modifiedPrograms.removeAll()
+        shaderModifierErrors.removeAll()
+    }
+
+    /// Compiles and links the program for a set of shader modifiers now, rather than at its first draw, so a host can
+    /// report a snippet's compiler errors. The context must be current.
+    public func prepareShaderModifiers(_ modifiers: [ShaderModifierEntryPoint: String]) throws(GLError) {
+        _ = try programResult(for: modifiers).get()
+    }
+
+    private func programResult(for modifiers: [ShaderModifierEntryPoint: String]) -> Result<Program, GLError> {
+        if modifiers.isEmpty { return .success(standardProgram) }
+        if let known = modifiedPrograms[modifiers] { return .success(known) }
+        if let error = shaderModifierErrors[modifiers] { return .failure(error) }
+        let parsed = GLShaders.Modifiers(modifiers)
+        do {
+            let made = Program(name: try Self.makeProgram(gl, isES: isES, modifiers: parsed), modifiers: parsed)
+            modifiedPrograms[modifiers] = made
+            return .success(made)
+        } catch {
+            shaderModifierErrors[modifiers] = error
+            return .failure(error)
+        }
+    }
+
+    /// Makes a program current, with the frame's camera and lights.
+    private func use(_ next: Program) {
+        guard next !== program else { return }
+        program = next
+        gl.useProgram(next.name)
+        uniform("u_diffuseTexture") { gl.uniform1i($0, 0) }
+        setMatrix("u_viewProjection", frameCamera.viewProjectionMatrix)
+        setVector3("u_cameraPosition", [frameCamera.position])
+        setLights(frameLights)
     }
 
     // MARK: Drawing
@@ -94,7 +151,8 @@ public final class OpenGLRenderer {
         } else {
             gl.clear(GLConstant.depthBufferBit)
         }
-        gl.useProgram(program)
+        program = standardProgram
+        gl.useProgram(standardProgram.name)
         gl.frontFace(GLConstant.ccw)
         gl.depthFunc(GLConstant.lessOrEqual)
         if let polygonMode = gl.polygonMode {
@@ -102,17 +160,20 @@ public final class OpenGLRenderer {
         }
         uniform("u_diffuseTexture") { gl.uniform1i($0, 0) }
 
-        var camera = CameraUniforms(viewMatrix: .identity, projectionMatrix: .identity)
+        frameCamera = CameraUniforms(viewMatrix: .identity, projectionMatrix: .identity)
+        frameLights = []
+        setLights([])
         for command in frame.commands {
             switch command {
             case .setCamera(let uniforms):
-                camera = uniforms
+                frameCamera = uniforms
                 setMatrix("u_viewProjection", uniforms.viewProjectionMatrix)
                 setVector3("u_cameraPosition", [uniforms.position])
             case .setLights(let lights):
+                frameLights = lights
                 setLights(lights)
             case .draw(let call):
-                draw(call, camera: camera)
+                draw(call, camera: frameCamera)
             }
         }
         gl.bindVertexArray(0)
@@ -120,6 +181,9 @@ public final class OpenGLRenderer {
     }
 
     private func draw(_ call: DrawCall, camera: CameraUniforms) {
+        // A material whose shader modifiers don't compile is not drawn; the error is in `shaderModifierErrors`.
+        guard case .success(let next) = programResult(for: call.material.shaderModifiers) else { return }
+        use(next)
         var call = call
         let wire = isWireframe && call.material.readsFromDepthBuffer
         if let polygonMode = gl.polygonMode {
@@ -223,7 +287,8 @@ public final class OpenGLRenderer {
         case .opaque: alphaMode = 1; cutoff = 0
         case .mask(let value): alphaMode = 2; cutoff = value
         }
-        uniform("u_alphaMode") { gl.uniform1i($0, alphaMode) }
+        // `#pragma opaque` ignores alpha, as SceneKit does.
+        uniform("u_alphaMode") { gl.uniform1i($0, program.modifiers.isOpaque ? 1 : alphaMode) }
         uniform("u_alphaCutoff") { gl.uniform1f($0, cutoff) }
 
         func rgb(_ property: MaterialProperty) -> SIMD3<Float> {
@@ -240,6 +305,18 @@ public final class OpenGLRenderer {
         uniform("u_roughness") { gl.uniform1f($0, (material.roughness.color?.x ?? 1) * material.roughnessFactor) }
         uniform("u_opacity") { gl.uniform1f($0, material.transparency * opacity) }
         uniform("u_isDoubleSided") { gl.uniform1i($0, material.isDoubleSided ? 1 : 0) }
+        for (name, value) in material.shaderUniforms {
+            switch value {
+            case .int(let int): uniform(name) { gl.uniform1i($0, int) }
+            case .float(let float): uniform(name) { gl.uniform1f($0, float) }
+            case .vector2(let vector):
+                let elements = [vector.x, vector.y]
+                uniform(name) { location in elements.withUnsafeBufferPointer { gl.uniform2fv(location, 1, $0.baseAddress) } }
+            case .vector3(let vector): setVector3(name, [vector])
+            case .vector4(let vector): setVector4(name, vector)
+            case .matrix4(let matrix): setMatrix(name, matrix)
+            }
+        }
 
         if material.isDoubleSided {
             gl.disable(GLConstant.cullFace)
@@ -299,11 +376,11 @@ public final class OpenGLRenderer {
 
     private func uniform(_ name: String, _ set: (GLint) -> Void) {
         let location: GLint
-        if let known = uniformLocations[name] {
+        if let known = program.uniformLocations[name] {
             location = known
         } else {
-            location = gl.getUniformLocation(program, name)
-            uniformLocations[name] = location
+            location = gl.getUniformLocation(program.name, name)
+            program.uniformLocations[name] = location
         }
         // A uniform the compiler optimized away has no location.
         if location >= 0 { set(location) }
@@ -574,12 +651,12 @@ public final class OpenGLRenderer {
 
     // MARK: Program
 
-    private static func makeProgram(_ gl: GLFunctions, isES: Bool) throws(GLError) -> GLuint {
+    private static func makeProgram(_ gl: GLFunctions, isES: Bool, modifiers: GLShaders.Modifiers) throws(GLError) -> GLuint {
         let header = GLShaders.header(isES: isES)
-        let vertex = try compile(gl, GLConstant.vertexShader, header + GLShaders.vertex)
+        let vertex = try compile(gl, GLConstant.vertexShader, header + GLShaders.vertex(modifiers))
         let fragment: GLuint
         do {
-            fragment = try compile(gl, GLConstant.fragmentShader, header + GLShaders.fragment)
+            fragment = try compile(gl, GLConstant.fragmentShader, header + GLShaders.fragment(modifiers))
         } catch {
             gl.deleteShader(vertex)
             throw error

@@ -115,6 +115,36 @@ swift run scene-viewer model.dae --normals --snapshot model.bmp
 swift run scene-viewer --geometry-only model.usdz --inspector
 ```
 
+## Shader modifiers
+
+Materials take GLSL snippets at SceneKit's four entry points, with the same pragmas and variable names, so most
+`SCNShadable` snippets port by changing Metal types to GLSL ones:
+
+```swift
+material.shaderModifiers[.surface] = """
+#pragma arguments
+vec4 tint;
+#pragma body
+_surface.diffuse *= tint;
+"""
+material.shaderUniforms["tint"] = .vector4(SIMD4(1, 0.5, 0.5, 1))
+```
+
+| Entry point | Reads and writes |
+| --- | --- |
+| `.geometry` | `_geometry.position`, `normal`, `tangent`, `color`, `texcoords[0...1]`, in model space |
+| `.surface` | `_surface.diffuse`, `ambient`, `specular`, `emission` (linear `vec4`), `normal`, `position`, `view`, `shininess`, `metalness`, `roughness`, `ambientOcclusion`, `diffuseTexcoord` |
+| `.lightingModel` | `_light.direction` (toward the light) and `intensity`, adding to `_lightingContribution.diffuse` and `specular`; runs once per non-ambient light in place of the built-in model |
+| `.fragment` | `_output.color`, linear, before sRGB encoding |
+
+`#pragma arguments` lines become uniforms set from `shaderUniforms` (int, float, vectors, 4×4 matrix); code before
+`#pragma body` is global declarations, and a snippet without pragmas is all body. `#pragma transparent` makes a
+legacy material blend; `#pragma opaque` ignores alpha. Unlike SceneKit, positions and normals are in world space,
+and sampler arguments are not supported. Each distinct set of snippets compiles once into its own program;
+`OpenGLRenderer.prepareShaderModifiers(_:)` compiles ahead of time and throws the compiler log, while a snippet that
+fails at draw time skips that draw and is kept in `shaderModifierErrors`. Values persist per program, so every
+material sharing snippets should set all of their arguments. GLB, USD and 3DMF exporters reject shader modifiers.
+
 ## Standard asset readers
 
 All readers provide synchronous `decodeScene(_:)` and the async `SceneAssetDecoder.decode(_:)` API, with typed

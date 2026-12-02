@@ -204,6 +204,9 @@ private struct GLBWriter {
     }
 
     mutating func material(_ m: MaterialDescriptor, opacity: Float, attributes: [String: Int]) throws(SceneFormatError) -> Int {
+        guard m.shaderModifiers.isEmpty, m.shaderUniforms.isEmpty else {
+            throw .unsupported("GLB shader modifiers")
+        }
         guard m.transparent.contents == .none, m.cullMode == .back,
               m.blendMode == .alpha || m.blendMode == .replace,
               m.readsFromDepthBuffer, m.writesToDepthBuffer else {
