@@ -40,8 +40,10 @@ let package = Package(
         .package(url: "https://github.com/PureSwift/swift-png.git", branch: "master"),
         // Pin before the Span API so the package retains its macOS 15 deployment target.
         .package(url: "https://github.com/PureSwift/swift-jpeg.git", revision: "902863baa351bc20907c70d6fc076d6954d51edc"),
-        // Pre-1.0: source-stable only within a minor version.
-        .package(url: "https://github.com/apple/swift-binary-parsing.git", .upToNextMinor(from: "0.0.4")),
+        // PureSwift's fork, which builds with swift-syntax 604, as swift-pef uses; it has
+        // no tags of its own.
+        .package(url: "https://github.com/PureSwift/swift-binary-parsing.git", branch: "main"),
+        .package(url: "https://github.com/apple/swift-argument-parser.git", from: "1.8.0"),
     ],
     targets: [
         // Math, spatial primitives, ECS storage, mesh and material descriptors, and the renderer protocols.
@@ -142,7 +144,8 @@ let package = Package(
         ),
         .executableTarget(
             name: "scene-convert",
-            dependencies: ["SceneCore", "SceneGraph", "SceneFormats", "SceneUSD"],
+            dependencies: ["SceneCore", "SceneGraph", "SceneFormats", "SceneUSD",
+                           .product(name: "ArgumentParser", package: "swift-argument-parser")],
             path: "Tools/scene-convert",
             swiftSettings: swiftSettings
         ),
@@ -155,6 +158,7 @@ let package = Package(
                 "SceneUSD",
                 "SceneSDL",
                 .product(name: "SDL3Swift", package: "SDL"),
+                .product(name: "ArgumentParser", package: "swift-argument-parser"),
             ],
             path: "Tools/scene-viewer",
             swiftSettings: swiftSettings
