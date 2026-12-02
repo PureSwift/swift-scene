@@ -9,6 +9,8 @@ Q3GetVersion
 Q3GetReleaseVersion
 Q3Bitmap_Empty
 Q3Bitmap_GetImageSize
+Q3XSharedLibrary_Register
+Q3XSharedLibrary_Unregister
 
 # QD3DErrors.h, and the Error Manager's half of QD3DExtension.h
 Q3Error_Register
@@ -176,6 +178,8 @@ Q3Shared_Edited
 Q3Shape_GetType
 Q3Shape_GetSet
 Q3Shape_SetSet
+Q3Shared_ClearEditTracking
+Q3Shared_GetEditTrackingState
 Q3Shape_AddElement
 Q3Shape_GetElement
 Q3Shape_ContainsElement
@@ -198,6 +202,8 @@ Q3StateOperator_Submit
 Q3Group_New
 Q3DisplayGroup_New
 Q3OrderedDisplayGroup_New
+Q3IOProxyDisplayGroup_New
+Q3XGroup_GetPositionPrivate
 Q3LightGroup_New
 Q3InfoGroup_New
 Q3Group_GetType
@@ -895,6 +901,8 @@ Q3DrawContext_GetDoubleBufferState
 Q3PixmapDrawContext_New
 Q3PixmapDrawContext_SetPixmap
 Q3PixmapDrawContext_GetPixmap
+Q3XDrawContext_ClearValidationFlags
+Q3XDrawContext_GetValidationFlags
 
 # QD3DRenderer.h
 Q3Renderer_NewFromType
@@ -917,6 +925,7 @@ Q3InteractiveRenderer_GetRAVETextureFilter
 Q3InteractiveRenderer_CountRAVEDrawContexts
 Q3XView_IdleProgress
 Q3XView_EndFrame
+Q3RendererClass_GetNickNameString
 
 # QD3DView.h
 Q3View_New
