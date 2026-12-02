@@ -69,6 +69,7 @@ package enum Elementary {
     package static func sin(_ x: Double) -> Double { sinDouble(x) }
     package static func cos(_ x: Double) -> Double { cosDouble(x) }
     package static func tan(_ x: Double) -> Double { tanDouble(x) }
+    package static func acos(_ x: Double) -> Double { acosDouble(x) }
     package static func atan(_ x: Double) -> Double { atanDouble(x) }
     package static func atan2(_ y: Double, _ x: Double) -> Double { atan2Double(y, x) }
     package static func pow(_ x: Double, _ y: Double) -> Double { powDouble(x, y) }
@@ -80,6 +81,7 @@ package enum Elementary {
 private func sinDouble(_ x: Double) -> Double { sin(x) }
 private func cosDouble(_ x: Double) -> Double { cos(x) }
 private func tanDouble(_ x: Double) -> Double { tan(x) }
+private func acosDouble(_ x: Double) -> Double { acos(x) }
 private func atanDouble(_ x: Double) -> Double { atan(x) }
 private func atan2Double(_ y: Double, _ x: Double) -> Double { atan2(y, x) }
 private func powDouble(_ x: Double, _ y: Double) -> Double { pow(x, y) }
