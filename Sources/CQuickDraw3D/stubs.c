@@ -133,22 +133,6 @@ float Q3FisheyeCamera_CalcFocalLength(const TQ3Vector2D * _Nonnull inSensorSize,
     return 0;
 }
 
-TQ3Status Q3DrawContext_SetMask(TQ3DrawContextObject _Nonnull context, const TQ3Bitmap * _Nonnull mask)
-{
-    (void) context;
-    (void) mask;
-    cquickdraw3d_unimplemented("Q3DrawContext_SetMask");
-    return 0;
-}
-
-TQ3Status Q3DrawContext_GetMask(TQ3DrawContextObject _Nonnull context, TQ3Bitmap * _Nonnull mask)
-{
-    (void) context;
-    (void) mask;
-    cquickdraw3d_unimplemented("Q3DrawContext_GetMask");
-    return 0;
-}
-
 TQ3DrawContextObject  _Nullable Q3GenericDrawContext_New(const TQ3Area * _Nonnull contextPane)
 {
     (void) contextPane;
@@ -278,17 +262,6 @@ TQ3Status Q3View_GetIlluminationShaderState(TQ3ViewObject _Nonnull theView, TQ3O
     return 0;
 }
 
-TQ3Status Q3InteractiveRenderer_GetRAVEDrawContexts(TQ3RendererObject _Nonnull renderer, TQADrawContext * _Nonnull * _Nonnull raveDrawContextList, TQAEngine * _Nonnull * _Nonnull raveDrawingEnginesList, TQ3Uns32 * _Nonnull numRAVEContexts, TQ3RaveDestroyCallback _Nonnull raveDestroyCallback)
-{
-    (void) renderer;
-    (void) raveDrawContextList;
-    (void) raveDrawingEnginesList;
-    (void) numRAVEContexts;
-    (void) raveDestroyCallback;
-    cquickdraw3d_unimplemented("Q3InteractiveRenderer_GetRAVEDrawContexts");
-    return 0;
-}
-
 TQ3Status Q3PointLight_GetRadius(TQ3LightObject _Nonnull light, TQ3Float32 * _Nonnull radius)
 {
     (void) light;
@@ -379,84 +352,5 @@ TQ3Status Q3FileStreamStorage_Set(TQ3StorageObject _Nonnull theStorage, FILE * _
     (void) theStorage;
     (void) theStream;
     cquickdraw3d_unimplemented("Q3FileStreamStorage_Set");
-    return 0;
-}
-
-TQ3StorageObject  _Nullable Q3HandleStorage_New(Handle _Nullable handle, TQ3Uns32 validSize)
-{
-    (void) handle;
-    (void) validSize;
-    cquickdraw3d_unimplemented("Q3HandleStorage_New");
-    return 0;
-}
-
-TQ3Status Q3HandleStorage_Set(TQ3StorageObject _Nonnull storage, Handle _Nullable handle, TQ3Uns32 validSize)
-{
-    (void) storage;
-    (void) handle;
-    (void) validSize;
-    cquickdraw3d_unimplemented("Q3HandleStorage_Set");
-    return 0;
-}
-
-TQ3Status Q3HandleStorage_Get(TQ3StorageObject _Nonnull storage, Handle  _Nullable * _Nonnull handle, TQ3Uns32 * _Nonnull validSize)
-{
-    (void) storage;
-    (void) handle;
-    (void) validSize;
-    cquickdraw3d_unimplemented("Q3HandleStorage_Get");
-    return 0;
-}
-
-TQ3StorageObject  _Nullable Q3MacintoshStorage_New(int16_t fsRefNum)
-{
-    (void) fsRefNum;
-    cquickdraw3d_unimplemented("Q3MacintoshStorage_New");
-    return 0;
-}
-
-TQ3Status Q3MacintoshStorage_Set(TQ3StorageObject _Nonnull storage, int16_t fsRefNum)
-{
-    (void) storage;
-    (void) fsRefNum;
-    cquickdraw3d_unimplemented("Q3MacintoshStorage_Set");
-    return 0;
-}
-
-TQ3Status Q3MacintoshStorage_Get(TQ3StorageObject _Nonnull storage, int16_t * _Nonnull fsRefNum)
-{
-    (void) storage;
-    (void) fsRefNum;
-    cquickdraw3d_unimplemented("Q3MacintoshStorage_Get");
-    return 0;
-}
-
-TQ3ObjectType Q3MacintoshStorage_GetType(TQ3StorageObject _Nonnull storage)
-{
-    (void) storage;
-    cquickdraw3d_unimplemented("Q3MacintoshStorage_GetType");
-    return 0;
-}
-
-TQ3StorageObject  _Nullable Q3FSSpecStorage_New(const FSSpec * _Nonnull fs)
-{
-    (void) fs;
-    cquickdraw3d_unimplemented("Q3FSSpecStorage_New");
-    return 0;
-}
-
-TQ3Status Q3FSSpecStorage_Set(TQ3StorageObject _Nonnull storage, const FSSpec * _Nonnull fs)
-{
-    (void) storage;
-    (void) fs;
-    cquickdraw3d_unimplemented("Q3FSSpecStorage_Set");
-    return 0;
-}
-
-TQ3Status Q3FSSpecStorage_Get(TQ3StorageObject _Nonnull storage, FSSpec * _Nonnull fs)
-{
-    (void) storage;
-    (void) fs;
-    cquickdraw3d_unimplemented("Q3FSSpecStorage_Get");
     return 0;
 }
