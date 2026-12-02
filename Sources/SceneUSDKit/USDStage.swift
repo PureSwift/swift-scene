@@ -172,7 +172,7 @@ public struct USDStage: Sendable {
     /// Mutes or unmutes a layer: its root prims are resynced, and the stage's metadata changes.
     private func setMuted(_ identifier: String, _ muted: Bool) {
         guard data.isMuted(identifier) != muted else { return }
-        let roots = SdfLayerData.find(identifier).map { $0.names(.absoluteRoot, "primChildren").map { "/" + $0.string } } ?? []
+        let roots = data.openedLayer(identifier).map { $0.names(.absoluteRoot, "primChildren").map { "/" + $0.string } } ?? []
         data.setMuted(identifier, muted)
         data.post((roots.sorted(), ["/"]))
     }
