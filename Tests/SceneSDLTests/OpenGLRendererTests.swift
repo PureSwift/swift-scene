@@ -126,6 +126,24 @@ struct OpenGLRendererTests {
         #expect(pixel(image, x: 0, y: 0) == SIMD4(0, 0, 0, 255))
     }
 
+    /// Linear colours are written as sRGB; display colours, QuickDraw 3D's, as they are.
+    @Test(arguments: [(RenderTargetDescriptor.ColorSpace.linear, 186 as UInt8, 136 as UInt8),
+                      (.display, 128, 64)])
+    func colorSpaceDecidesTheGamma(_ colorSpace: RenderTargetDescriptor.ColorSpace, _ half: UInt8, _ quarter: UInt8) throws {
+        let backend = try makeBackend()
+        var commands = RecordedCommandBuffer(target: RenderTargetDescriptor(
+            width: 64, height: 64, clearColor: SIMD4(0.25, 0.25, 0.25, 1), colorSpace: colorSpace))
+        commands.setCamera(CameraUniforms(
+            viewMatrix: .lookAt(eye: SIMD3(0, 0, 4), target: .zero, up: SIMD3(0, 1, 0)),
+            projectionMatrix: .perspective(verticalFieldOfView: .pi / 3, aspectRatio: 1, near: 0.1, far: 10)
+        ))
+        commands.drawImmediate(quad, materials: [.unlit(color: SIMD4(0.5, 0.5, 0.5, 1))], transform: .identity)
+        let image = try backend.snapshot(commands)
+        let middle = pixel(image, x: 32, y: 32), corner = pixel(image, x: 0, y: 0)
+        #expect(abs(Int(middle.x) - Int(half)) <= 1, "\(middle)")
+        #expect(abs(Int(corner.x) - Int(quarter)) <= 1, "\(corner)")
+    }
+
     @Test func samplesTextureRightWayUp() throws {
         let backend = try makeBackend()
         // Two rows: red on top, blue below.
