@@ -15,6 +15,7 @@ public final class Geometry {
     public var source: Source {
         didSet {
             cachedMesh = nil
+            cachedTranslucentColors = nil
             key.revision &+= 1
         }
     }
@@ -34,6 +35,8 @@ public final class Geometry {
     private var storedMaterials: [Material]
 
     private var cachedMesh: MeshBuffer?
+
+    private var cachedTranslucentColors: Bool?
 
     public init(_ source: Source, materials: [Material] = []) {
         self.source = source
@@ -61,6 +64,18 @@ public final class Geometry {
     }
 
     public var boundingBox: BoundingBox { mesh.bounds }
+
+    /// Whether the mesh has vertex colours with alpha below 1, read once for each source. SceneKit blends such a
+    /// geometry, so its `legacy` materials draw translucent.
+    public var hasTranslucentVertexColors: Bool {
+        if let cachedTranslucentColors { return cachedTranslucentColors }
+        var translucent = false
+        if let colors = mesh.stream(.color), colors.componentCount == 4 {
+            translucent = stride(from: 3, to: colors.data.count, by: 4).contains { colors.data[$0] < 1 }
+        }
+        cachedTranslucentColors = translucent
+        return translucent
+    }
 
     public var firstMaterial: Material? {
         get { materials.first }

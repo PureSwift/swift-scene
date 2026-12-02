@@ -178,6 +178,30 @@ struct OpenGLRendererTests {
         #expect(blend.x > 180 && blend.y > 55 && blend.y < 75)
     }
 
+    /// Translucent, additive and multiplied quads over an opaque clear leave the frame opaque, and blend colour
+    /// as before.
+    @Test func blendingKeepsAnOpaqueFrameOpaque() throws {
+        let backend = try makeBackend()
+        func render(_ mode: BlendMode, color: SIMD4<Float>) throws -> SIMD4<UInt8> {
+            var material = MaterialDescriptor.unlit(color: color)
+            material.alphaMode = .blend
+            material.blendMode = mode
+            var commands = RecordedCommandBuffer(target: RenderTargetDescriptor(
+                width: 64, height: 64, clearColor: SIMD4(0.5, 0.5, 0.5, 1), colorSpace: .display))
+            commands.setCamera(CameraUniforms(viewMatrix: .identity, projectionMatrix: .identity))
+            commands.drawImmediate(quad, materials: [material], transform: .identity)
+            return pixel(try backend.snapshot(commands), x: 32, y: 32)
+        }
+        let over = try render(.alpha, color: SIMD4(1, 0, 0, 0.25))
+        #expect(over.w == 255, "\(over)")
+        #expect(abs(Int(over.x) - 160) <= 2 && abs(Int(over.y) - 96) <= 2, "\(over)")
+        let added = try render(.add, color: SIMD4(0, 0, 0.5, 0.5))
+        #expect(added.w == 255, "\(added)")
+        #expect(abs(Int(added.z) - 191) <= 2 && abs(Int(added.x) - 128) <= 2, "\(added)")
+        let multiplied = try render(.multiply, color: SIMD4(0.5, 1, 1, 0.5))
+        #expect(multiplied.w == 255, "\(multiplied)")
+    }
+
     @Test func secondaryUVsAndSamplerIsolation() throws {
         let backend = try makeBackend()
         let image = ImageBuffer(width: 2, height: 1, format: .rgba8, pixels: [255, 0, 0, 255, 0, 255, 0, 255])

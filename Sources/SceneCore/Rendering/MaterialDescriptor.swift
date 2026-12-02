@@ -57,6 +57,34 @@ public struct ImageBuffer: Hashable, Sendable {
         self.pixels = pixels
     }
 
+    /// Whether every pixel is fully opaque: formats without alpha always are. Reads every pixel.
+    public var isOpaque: Bool {
+        let alphaOffset: Int
+        switch format {
+        case .rgb8, .rgb555, .r8: return true
+        case .rgba8, .bgra8: alphaOffset = 3
+        case .argb8: alphaOffset = 0
+        case .rgba32Float:
+            return pixels.withUnsafeBytes { bytes in
+                (0..<height).allSatisfy { y in
+                    (0..<width).allSatisfy { x in
+                        bytes.loadUnaligned(fromByteOffset: y * bytesPerRow + x * 16 + 12, as: Float.self) >= 1
+                    }
+                }
+            }
+        }
+        return pixels.withUnsafeBufferPointer { bytes in
+            for y in 0..<height {
+                var offset = y * bytesPerRow + alphaOffset
+                for _ in 0..<width {
+                    if bytes[offset] != 255 { return false }
+                    offset += 4
+                }
+            }
+            return true
+        }
+    }
+
     /// Hashes the size, the format and up to 64 evenly spaced pixel bytes, not every byte: renderers key their
     /// textures by image each frame, and hashing a large texture's every byte then costs milliseconds. Equal images
     /// still hash the same, and `==` still compares every byte, returning early for the same pixel storage.
@@ -150,6 +178,11 @@ public struct MaterialProperty: Hashable, Sendable {
 
     /// How a texture is laid over the texture coordinates.
     public var contentsTransform: Matrix4x4
+
+    /// Whether the contents are an image with pixels that aren't fully opaque. SceneKit blends a material whose
+    /// diffuse image has them, so `legacy` translucency reads it; whoever sets an image sets it, as scanning the
+    /// image at each draw would cost too much.
+    public var hasTranslucentImage = false
 
     public init(
         _ contents: MaterialContents = .none,
@@ -327,7 +360,8 @@ public struct MaterialDescriptor: Hashable, Sendable {
         switch alphaMode {
         case .opaque, .mask: false
         case .blend: true
-        case .legacy: transparency < 1 || (diffuse.color.map { $0.w < 1 } ?? false) || transparent.contents != .none
+        case .legacy: transparency < 1 || (diffuse.color.map { $0.w < 1 } ?? false) || diffuse.hasTranslucentImage
+            || transparent.contents != .none
             || shaderModifiers.values.contains { ShaderModifierSource(parsing: $0).isTransparent }
         }
     }

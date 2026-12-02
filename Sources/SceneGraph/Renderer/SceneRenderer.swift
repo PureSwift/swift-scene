@@ -134,11 +134,14 @@ public final class SceneRenderer<Backend: RenderBackend> {
             let visible = frustum.map { $0.intersects(mesh.bounds.transformed(by: world)) } ?? true
             if visible {
                 for index in mesh.submeshes.indices where !mesh.submeshes[index].range.isEmpty {
+                    var material = geometry.material(forSubmesh: index).descriptor
+                    // Vertex colours with alpha make SceneKit's materials blend, as their diffuse alpha does.
+                    if material.alphaMode == .legacy, geometry.hasTranslucentVertexColors { material.alphaMode = .blend }
                     emit(node.renderingOrder, DrawCall(
                         meshKey: geometry.key,
                         mesh: mesh,
                         submeshIndex: index,
-                        material: geometry.material(forSubmesh: index).descriptor,
+                        material: material,
                         worldTransform: world,
                         opacity: opacity
                     ))

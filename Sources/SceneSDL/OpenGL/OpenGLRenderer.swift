@@ -367,10 +367,16 @@ public final class OpenGLRenderer {
         gl.depthMask(material.writesToDepthBuffer ? GLConstant.true_ : GLConstant.false_)
         if material.isTranslucent || opacity < 1 || material.blendMode == .add || material.blendMode == .multiply {
             gl.enable(GLConstant.blend)
+            // Colour blends by the mode; alpha composites over what's there, so a frame drawn over an opaque
+            // clear stays opaque. Blending alpha like colour left translucent water's pixels translucent in the
+            // frame, which a compositor showing it as premultiplied draws as garbage.
             switch material.blendMode {
-            case .alpha: gl.blendFunc(GLConstant.srcAlpha, GLConstant.oneMinusSrcAlpha)
-            case .add: gl.blendFunc(GLConstant.srcAlpha, GLConstant.one)
-            case .multiply: gl.blendFunc(GLConstant.dstColor, GLConstant.zero)
+            case .alpha:
+                gl.blendFuncSeparate(GLConstant.srcAlpha, GLConstant.oneMinusSrcAlpha, GLConstant.one, GLConstant.oneMinusSrcAlpha)
+            case .add:
+                gl.blendFuncSeparate(GLConstant.srcAlpha, GLConstant.one, GLConstant.zero, GLConstant.one)
+            case .multiply:
+                gl.blendFuncSeparate(GLConstant.dstColor, GLConstant.zero, GLConstant.zero, GLConstant.one)
             case .replace: gl.disable(GLConstant.blend)
             }
         } else {

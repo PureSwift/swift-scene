@@ -119,6 +119,7 @@ struct GLFunctions {
     let cullFace: @convention(c) (GLenum) -> Void
     let frontFace: @convention(c) (GLenum) -> Void
     let blendFunc: @convention(c) (GLenum, GLenum) -> Void
+    let blendFuncSeparate: @convention(c) (GLenum, GLenum, GLenum, GLenum) -> Void
     /// Desktop GL only.
     let polygonMode: (@convention(c) (GLenum, GLenum) -> Void)?
     let getError: @convention(c) () -> GLenum
@@ -199,6 +200,7 @@ struct GLFunctions {
         cullFace = try load("glCullFace")
         frontFace = try load("glFrontFace")
         blendFunc = try load("glBlendFunc")
+        blendFuncSeparate = try load("glBlendFuncSeparate")
         polygonMode = loader("glPolygonMode").map { unsafeBitCast($0, to: (@convention(c) (GLenum, GLenum) -> Void).self) }
         getError = try load("glGetError")
         getString = try load("glGetString")
