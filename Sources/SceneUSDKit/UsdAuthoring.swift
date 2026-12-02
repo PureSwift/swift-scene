@@ -23,6 +23,7 @@ extension UsdStageData {
     /// with `specifier`, and each missing ancestor's as `def` when `definesAncestors` and the stage doesn't define it,
     /// else `over`. Nil when a spec can't be created (a variant spec the target names is missing).
     func primSpec(_ stagePath: String, specifier: USDPrim.Specifier, definesAncestors: Bool = false) -> String? {
+        guard !isInstancingProxy(stagePath) else { return nil }
         let layer = targetLayer
         let target = editTarget
         let path = USDLayer.Path(unchecked: stagePath)
@@ -52,6 +53,7 @@ extension UsdStageData {
     /// `fields` when missing.
     func propertySpec(_ stagePath: String, type: USDLayer.SpecType, fields: [(String, USDValue)]) -> String? {
         let path = USDLayer.Path(unchecked: stagePath)
+        guard !isInstancingProxy(path.primPath.text) else { return nil }
         let specPath = editTarget.specPath(stagePath)
         let layer = targetLayer
         if let existing = layer.specs[specPath] { return existing.type == type ? specPath : nil }
