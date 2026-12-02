@@ -92,8 +92,8 @@ traverse `descendants`, `definePrim`, `references.add`, `addTransformOperation` 
    (samples retimed by layer offsets, held or interpolated as USD does, blocks, and value clips), relationship
    targets and attribute connections mapped through arcs, and composed metadata (dictionaries merged, list
    operations applied): 13 stages compose as OpenUSD 26.11 composes them, with payloads loaded and not
-   (`generate-stage-reference.py`). Schema-defined properties came with the schema registry (below). Left for later:
-   instance prototypes, Apple's `USDStage.Object` and the generic `MetadataCollection`, and the metadata setters,
+   (`generate-stage-reference.py`). Schema-defined properties came with the schema registry, and prototypes with
+   instancing (below). Left for later: Apple's `USDStage.Object` and the generic `MetadataCollection`, and the metadata setters,
    which are authoring.
 4. **Authoring stages (done).** Stages compose again after edits to their layers (each layer counts its
    edits); the edit target (the root layer, or a variant in a layer through `VariantSet.withEditTarget`);
@@ -148,6 +148,22 @@ observes what OpenUSD observes (`generate-schema-reference.py`), and each of the
 properties, types, variability and applied schemas OpenUSD's does. Apple's USDKit on macOS 27.0.1 knows the schema
 types (inheritance and which schemas apply match it) but loads no definitions, since it can't parse the USDA they're
 written in, so OpenUSD is the reference for the rest.
+
+**Instancing (done, after the schema registry).** As OpenUSD's `Usd_InstanceCache`: an instance's key is the sites its
+own arcs bring in (not those its ancestors' arcs do, nor its own opinions on its descendants), with their time
+offsets, and the variants it selects; instances with the same key share a prototype, `/__Prototype_N` at the root, an
+untyped `def` without properties or metadata whose children compose from the first instance's sites alone.
+Prototypes nest: an instance inside a prototype shares the prototype of the stage's instances like it. New prototypes
+are numbered as OpenUSD numbers them with `USD_ASSIGN_PROTOTYPES_DETERMINISTICALLY` set (by their first instance's
+path, the stage's instances before those in prototypes), and a prototype keeps its number while it has instances, as
+OpenUSD's counter does; by default OpenUSD numbers them in its hash table's order, so the scenario names prototypes
+by their first instance. The prims below an instance are instance proxies, its prototype's prims at its paths, which
+the stage's traversals visit as `UsdPrimRange` does with instance proxies off (they don't reach a prototype or below
+an instance), and nothing is authored on them or in a prototype, as both OpenUSD and Apple refuse. `prototype` and
+`isPrototype` report them. The instancing scenario (`InstanceScenarios.swift`) observes what Apple's USDKit observes,
+and `InstancingTests` what OpenUSD 26.11 does on stages Apple's can't read (variants, `instanceable` in USDA). Flattening
+shares instance keys with the stage. Apple's API has nothing more for instancing: no list of a stage's prototypes,
+and no predicate that traverses instance proxies.
 
 Each phase ends with its differential tests passing on macOS, its recorded tests on Linux, and the Foundation check.
 
