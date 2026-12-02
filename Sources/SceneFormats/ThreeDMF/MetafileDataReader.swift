@@ -91,7 +91,20 @@ package struct MetafileDataReader {
         }
     }
 
+    /// Told of each number read that isn't finite, which is read as 1, as Quesa's `e3float32_validate` reads it.
+    @TaskLocal package static var onInfiniteNumber: (@Sendable () -> Void)?
+
+    /// A float, or 1 for one that isn't finite.
     package mutating func float32() throws(SceneFormatError) -> Float {
+        let value = try anyFloat32()
+        guard value.isFinite else {
+            Self.onInfiniteNumber?()
+            return 1
+        }
+        return value
+    }
+
+    private mutating func anyFloat32() throws(SceneFormatError) -> Float {
         switch data {
         case .binary:
             return Float(bitPattern: try uint32())
