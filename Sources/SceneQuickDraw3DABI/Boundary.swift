@@ -84,6 +84,23 @@ extension TQ3SphericalPoint {
     var q3: Q3SphericalPoint { Q3SphericalPoint(rho: rho, theta: theta, phi: phi) }
 }
 
+extension TQ3Tangent2D {
+    init(_ t: Q3Tangent2D) { self.init(uTangent: TQ3Vector3D(t.uTangent), vTangent: TQ3Vector3D(t.vTangent)) }
+    var q3: Q3Tangent2D { Q3Tangent2D(uTangent: uTangent.q3, vTangent: vTangent.q3) }
+}
+
+// MARK: - Colours
+
+extension TQ3ColorRGB {
+    init(_ c: Q3ColorRGB) { self.init(r: c.x, g: c.y, b: c.z) }
+    var q3: Q3ColorRGB { Q3ColorRGB(r, g, b) }
+}
+
+extension TQ3ColorARGB {
+    init(_ c: Q3ColorARGB) { self.init(a: c.a, r: c.r, g: c.g, b: c.b) }
+    var q3: Q3ColorARGB { Q3ColorARGB(a: a, r: r, g: g, b: b) }
+}
+
 // MARK: - Matrices and quaternions
 
 extension TQ3Matrix3x3 {
@@ -158,6 +175,30 @@ func object(_ handle: OpaquePointer) -> Q3Object {
 func object<T: Q3Object>(_ handle: OpaquePointer, as type: T.Type) throws(Q3Error) -> T {
     guard let object = object(handle) as? T else { throw .invalidObjectType }
     return object
+}
+
+/// The object behind a handle, as a class whose objects differ by their leaf type, as styles and transforms do.
+func object<T: Q3Object>(_ handle: OpaquePointer, as type: T.Type, leaf: Q3ObjectType) throws(Q3Error) -> T {
+    let object = try object(handle, as: type)
+    guard object.leafType == leaf else { throw .invalidObjectType }
+    return object
+}
+
+/// An immediate-mode submit: the object is made for the one call, submitted, and disposed of.
+func submit(to view: TQ3ViewObject, _ make: () throws(Q3Error) -> Q3SharedObject) -> TQ3Status {
+    attempt { () throws(Q3Error) in
+        let immediate = try make()
+        defer { immediate.dispose() }
+        try object(view, as: Q3View.self).submit(immediate)
+    }
+}
+
+/// Gives up a reference a function handed out inside a struct, as the `EmptyData` functions do: what
+/// `Q3Object_Dispose` does, without starting a call of its own.
+func dispose(_ handle: OpaquePointer?) {
+    guard let handle else { return }
+    (object(handle) as? Q3SharedObject)?.dispose()
+    release(handle)
 }
 
 /// Releases the Swift reference a handle holds, as `Q3Object_Dispose` gives up the caller's.

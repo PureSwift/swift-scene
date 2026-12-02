@@ -1,6 +1,6 @@
 # Plan: a Swift-first QuickDraw 3D for swift-scene
 
-Status: Phases 1 to 7 done, the renderer gaps closed, and the wireframe renderer, view hints and custom attributes added; the C ABI begun, its system, Error Manager, math, object, group, storage and file functions done (2026-12-02); what remains is below.
+Status: Phases 1 to 7 done, the renderer gaps closed, and the wireframe renderer, view hints and custom attributes added; the C ABI begun, its system, Error Manager, math, object, group, storage and file functions done, then its sets and attributes, geometry, transforms, styles, shaders and textures (2026-12-02); what remains is below.
 
 QuickDraw 3D's object model and rendering semantics, written in Swift, the way `SceneModel` is Model I/O's. The new
 `SceneQuickDraw3D` module keeps the API's shape: objects, shared objects with reference counts and edit indices,
@@ -262,15 +262,25 @@ rebuilt for Linux; then Perry, which calls it directly. Tools/quickdraw3d-abi ho
   its declaration in the header: the system functions (`Q3Initialize` counted, as Quesa counts it; version 1.6,
   release `0x01608000`), the Error Manager's, and all 133 math functions; objects, shared objects, shapes' sets and
   state operators; groups, display, ordered display, light and info groups, and every way of walking their
-  positions; storage and memory storage; and file objects, opened, read object by object and closed. Each
+  positions; storage and memory storage; file objects, opened, read object by object and closed; sets and
+  attribute sets, with every built-in attribute; geometries' attribute sets, and points, lines, polylines,
+  triangles, polygons, ellipses and TriMeshes, retained and immediate; every transform and every style 1.6 has;
+  shaders' UV transforms and boundaries, illumination and texture shaders; and mipmap textures. Each
   but the Error Manager's `_Get` and `_Post` starts by clearing what was last reported, and a function given an
-  object of the wrong class posts `kQ3ErrorInvalidObjectType` and fails. 232 functions in all; 853 are stubs.
+  object of the wrong class posts `kQ3ErrorInvalidObjectType` and fails. 431 functions in all; 654 are stubs.
 - **Objects.** A handle is the engine object's address. It holds a Swift reference for each QuickDraw 3D reference
   the program holds: a function that hands out an object with a reference retains it, and `Q3Object_Dispose` gives
   up the engine's reference and the Swift one. A group position names its object's place, not its index, so it
   stays valid as others are added and removed, as Bugdom keeps a light's position to remove it later. A memory
   storage made over the program's buffer uses it in place without copying, and `Q3MemoryStorage_GetBuffer` gives
-  out the storage's own buffer to change in place, as Bugdom's textures do.
+  out the storage's own buffer to change in place, as Bugdom's textures do. A mipmap texture reads its image from
+  its storage whenever the storage changes, and `Q3MipmapTexture_GetMipmap` gives out that storage, so a program
+  that writes into it changes the texture, as Bugdom's terrain does.
+- **Data.** `New` and `SetData` keep nothing of the program's structs but references to the attribute sets and
+  shaders in them. `GetData` allocates the arrays it gives out, with a reference to each attribute set and surface
+  shader in them, and `EmptyData` frees them, gives up the references and zeroes the struct, as Quesa's do. A
+  TriMesh's empty bounding box is measured from its points. An immediate-mode `Submit` makes the object for the one
+  call and disposes of it after; `Q3Attribute_Submit` submits an attribute set of one.
 - **QuickDraw 3D 1.6 over Quesa.** Where the two differ, the C ABI answers as 1.6 does. Rational points' distances,
   ratios and affine combinations take every coordinate as it is, `w` too, where Quesa divides by `w`.
   `Q3BoundingSphere_SetFromRationalPoints4D` fits the sphere as `SetFromPoints3D` does, where Quesa grows it point by
@@ -284,9 +294,9 @@ rebuilt for Linux; then Perry, which calls it directly. Tools/quickdraw3d-abi ho
   (`SCENE_BUILD_QUICKDRAW3D`, on by default): `libQuickDraw3D.so.1`, or `libQuickDraw3D.1.dylib` (current version
   1.6.0, compatibility version 1.0.0), exporting the API and nothing else, Swift's symbols included, with its headers
   installed in `include/QuickDraw3D`. `check-exports.sh` checks a built library's exports against `symbols.txt`.
-- **Not yet.** The other families, one at a time, in the order Bugdom needs them: sets and attributes, geometry,
-  transforms, styles, shaders and textures, cameras, lights, draw contexts, renderers, views and picking; then
-  path and `FSSpec` storage, file idle methods and external references, and the rest of shared objects' edit
+- **Not yet.** The other families, one at a time, in the order Bugdom needs them: cameras, lights, draw contexts,
+  renderers, views and picking; then the other geometries, pixmap textures, custom elements in sets and objects
+  (`Q3Set_Add`, `Q3Object_AddElement`), path and `FSSpec` storage, file idle methods and external references, and the rest of shared objects' edit
   tracking. Not planned:
   the Controller and Tracker (`QD3DController.h`), the Viewer, QuickTime's compressed pixmap textures, Windows draw
   contexts and storage, a renderer plug-in's `XDrawRegion`, and 1.5's `Q3ElementClass_Register` and

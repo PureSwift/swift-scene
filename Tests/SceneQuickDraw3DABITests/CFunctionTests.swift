@@ -51,7 +51,7 @@ import SceneQuickDraw3DABI
             #expect(Q3View_New() == nil)
             var first = kQ3ErrorNone
             #expect(Q3Error_Get(&first) == kQ3ErrorUnimplemented && first == kQ3ErrorUnimplemented)
-            #expect(Q3Set_New() == nil && Q3Error_Get(nil) == kQ3ErrorUnimplemented)
+            #expect(Q3Mesh_New() == nil && Q3Error_Get(nil) == kQ3ErrorUnimplemented)
         }
     }
 
