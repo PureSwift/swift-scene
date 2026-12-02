@@ -188,6 +188,14 @@ SceneKit's frame loop and returns the frame's pixels: the `SCNSceneRendererDeleg
 while `isPlaying`, then it draws. The host also handles gestures. `SCNRenderer(backend:)` draws with any other
 backend.
 
+`hitTest(_:options:)`, `projectPoint` and `unprojectPoint` work on a view's bounds, or on the last frame an
+`SCNRenderer` drew, in points from the top left on every platform, with depths from 0 at the near plane to 1 at the
+far one. Hit tests meet triangles in the node's own space, by SceneKit's options: search mode, back faces (except on
+double-sided materials), bounding boxes only, hidden nodes, categories, a root node, and the camera's depth range.
+Results give the node, element, triangle, local and world points and normals, and texture coordinates.
+`SCNNode.hitTestWithSegment(from:to:options:)` searches a node and those below it, and `isNode(_:insideFrustumOf:)` and
+`nodesInsideFrustum(of:)` test bounds against the camera's frustum. Skinned meshes are hit in their rest pose.
+
 `SCNAction`s run on nodes through SceneGraph's actions, and constraints (`SCNLookAtConstraint`,
 `SCNBillboardConstraint`, `SCNDistanceConstraint`, `SCNAccelerationConstraint`, `SCNTransformConstraint`) through its
 constraints, so the scene's updates run a node's actions, then its constraints. Blocks get the `SCNNode`. Inside an
@@ -198,8 +206,8 @@ transforms set as a matrix, materials, lights and cameras change at once.
 
 What draws differently from SceneKit, for now: `lightingEnvironment` lights as an ambient light of its mean colour;
 `multiply` tints the diffuse colour before lighting; animations start and stop without blending; box chamfers, fog,
-shadows and reflections are kept but not drawn; scene time doesn't loop or go back. Hit testing, physics, and the
-replicator, slider, IK and avoid-occluder constraints are not there yet.
+shadows and reflections are kept but not drawn; scene time doesn't loop or go back. Physics, and the replicator,
+slider, IK and avoid-occluder constraints, are not there yet.
 
 ## Standard asset readers
 

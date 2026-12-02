@@ -24,7 +24,8 @@ public enum SCNAntialiasingMode: UInt, Sendable {
 
 /// What SceneKit's renderers have in common: `SCNView` and `SCNRenderer`.
 ///
-/// Hit testing and point projection aren't here yet.
+/// Points on screen are in points from the top left, as UIKit's, whatever the platform; a renderer's are on the
+/// last frame it drew, a view's on its bounds. Depths run from 0 at the camera's near plane to 1 at its far one.
 public protocol SCNSceneRenderer: AnyObject {
 
     var scene: SCNScene? { get set }
@@ -51,6 +52,21 @@ public protocol SCNSceneRenderer: AnyObject {
     var showsStatistics: Bool { get set }
 
     var delegate: (any SCNSceneRendererDelegate)? { get set }
+
+    /// The nodes under a point, by the options; by default the nearest hit only.
+    func hitTest(_ point: CGPoint, options: [SCNHitTestOption: Any]?) -> [SCNHitTestResult]
+
+    /// A point in the scene on screen: x and y in points, z its depth.
+    func projectPoint(_ point: SCNVector3) -> SCNVector3
+
+    /// The point in the scene at a point on screen and a depth.
+    func unprojectPoint(_ point: SCNVector3) -> SCNVector3
+
+    /// Whether any geometry of the node, or of those below it, is in view from a node.
+    func isNode(_ node: SCNNode, insideFrustumOf pointOfView: SCNNode) -> Bool
+
+    /// The nodes with geometry in view from a node.
+    func nodesInsideFrustum(of pointOfView: SCNNode) -> [SCNNode]
 }
 
 /// Called at each step of a renderer's frame, in this order: update, animations applied, physics simulated,

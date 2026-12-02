@@ -22,6 +22,9 @@ open class SCNRenderer: NSObject, SCNSceneRenderer {
     /// The last frame's time, which the next measures its step from.
     private var lastUpdateTime: TimeInterval?
 
+    /// The size of the last frame drawn, which points on screen are on.
+    var viewportSize = CGSize(width: 1, height: 1)
+
     /// Draws with a backend: frames go to its target, and `snapshot` reads them back when it can.
     public init<Backend: RenderBackend>(backend: Backend) {
         drawer = SCNFrameDrawer(backend)
@@ -94,6 +97,29 @@ open class SCNRenderer: NSObject, SCNSceneRenderer {
 
     open weak var delegate: (any SCNSceneRendererDelegate)?
 
+    // MARK: Points and hits
+
+    /// The nodes under a point on the last frame drawn.
+    open func hitTest(_ point: CGPoint, options: [SCNHitTestOption: Any]? = nil) -> [SCNHitTestResult] {
+        hitTest(point, options: options, viewport: viewportSize)
+    }
+
+    open func projectPoint(_ point: SCNVector3) -> SCNVector3 {
+        SCNVector3(projectPoint(SIMD3(point), viewport: viewportSize))
+    }
+
+    open func unprojectPoint(_ point: SCNVector3) -> SCNVector3 {
+        SCNVector3(unprojectPoint(SIMD3(point), viewport: viewportSize))
+    }
+
+    open func isNode(_ node: SCNNode, insideFrustumOf pointOfView: SCNNode) -> Bool {
+        isNode(node, insideFrustumOf: pointOfView, viewport: viewportSize)
+    }
+
+    open func nodesInsideFrustum(of pointOfView: SCNNode) -> [SCNNode] {
+        nodesInsideFrustum(of: pointOfView, viewport: viewportSize)
+    }
+
     // MARK: Frames
 
     /// Moves the scene on to a time: the delegate updates, then the scene moves by the time since the last update
@@ -114,12 +140,14 @@ open class SCNRenderer: NSObject, SCNSceneRenderer {
     /// Updates to a time and draws the scene into the backend's target, the size of the viewport in pixels.
     open func render(atTime time: TimeInterval, viewport: CGRect) {
         update(atTime: time)
+        viewportSize = viewport.size
         _ = try? draw(atTime: time, target: target(viewport.size, sampleCount: 1, background: nil), read: false)
     }
 
     /// The scene drawn at a time into memory, without moving it on or calling the delegate's update: nil when the
     /// backend can't read frames back.
     open func snapshot(atTime time: TimeInterval, with size: CGSize, antialiasingMode: SCNAntialiasingMode) -> ImageBuffer? {
+        viewportSize = size
         let target = target(size, sampleCount: antialiasingMode.sampleCount, background: nil)
         return try? draw(atTime: time, target: target, read: true)
     }
