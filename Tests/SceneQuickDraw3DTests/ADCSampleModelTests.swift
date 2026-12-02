@@ -11,9 +11,14 @@ import SceneFormats
 import SceneGraph
 @testable import SceneQuickDraw3D
 
-/// Apple's QuickDraw 3D sample code models, when the July 2009 ADC Reference Library sits beside this package or a
-/// folder above it. They aren't copied here.
+/// Apple's QuickDraw 3D sample code models, in `QUICKDRAW3D_ASSETS` (Tools/fetch-quickdraw3d-assets.sh fetches them
+/// there), or when the July 2009 ADC Reference Library sits beside this package or a folder above it. They aren't
+/// copied here.
 private let adcSampleCode: String? = {
+    if let assets = getenv("QUICKDRAW3D_ASSETS") {
+        let path = String(cString: assets) + "/ADC-reference-library-2009-july/samplecode"
+        return access(path, R_OK) == 0 ? path : nil
+    }
     var root = "/" + String(#filePath).split(separator: "/").dropLast(3).joined(separator: "/")
     for _ in 0..<5 {
         let path = root + "/../ADC-reference-library-2009-july/samplecode"
@@ -48,6 +53,12 @@ private func readFile(_ path: String) -> [UInt8]? {
         bytes += buffer[0..<count]
     }
     return bytes
+}
+
+/// With `SCENE_REQUIRE_QUICKDRAW3D_ASSETS=1`, as in CI, missing models fail rather than skip.
+@Test(.enabled(if: getenv("SCENE_REQUIRE_QUICKDRAW3D_ASSETS").map { String(cString: $0) } == "1"))
+func adcSampleModelsAreThere() {
+    #expect(adcSampleCode != nil, "No ADC sample code; Tools/fetch-quickdraw3d-assets.sh fetches it into QUICKDRAW3D_ASSETS")
 }
 
 @Suite(.enabled(if: adcSampleCode != nil, "Needs the ADC Reference Library beside this package"))
