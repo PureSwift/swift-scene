@@ -158,6 +158,43 @@ public final class PhysicsBody {
         set { if isValid { b3Body_SetAwake(id, newValue) } }
     }
 
+    /// How much gravity pulls it: 0 for none, 1 for all.
+    public var gravityScale: Float {
+        get { isValid ? b3Body_GetGravityScale(id) : 1 }
+        set { if isValid { b3Body_SetGravityScale(id, newValue) } }
+    }
+
+    /// Whether it may fall asleep once it rests.
+    public var isSleepEnabled: Bool {
+        get { isValid && b3Body_IsSleepEnabled(id) }
+        set { if isValid { b3Body_EnableSleep(id, newValue) } }
+    }
+
+    /// Continuous collision against other moving bodies, for fast small things.
+    public var isBullet: Bool {
+        get { isValid && b3Body_IsBullet(id) }
+        set { if isValid { b3Body_SetBullet(id, newValue) } }
+    }
+
+    /// Whether it keeps its orientation whatever pushes it.
+    public var isRotationFixed: Bool {
+        get { isValid && b3Body_IsFixedRotation(id) }
+        set { if isValid { b3Body_SetFixedRotation(id, newValue) } }
+    }
+
+    /// Moves a kinematic body to a place over a time step, by the velocity that takes it there, so it pushes what it
+    /// meets on the way rather than jumping through it.
+    public func move(to target: Transform, over seconds: Float) {
+        guard isValid, seconds > 0 else { return }
+        let place = b3Transform(p: b3Vec3(target.translation), q: b3Quat(target.rotation.normalized))
+        b3Body_SetTargetTransform(id, place, seconds, true)
+    }
+
+    /// Its centre of mass in the world.
+    public var worldCenterOfMass: SIMD3<Float> {
+        isValid ? SIMD3(b3Body_GetWorldCenter(id)) : position
+    }
+
     // MARK: Forces
 
     /// A force through the center of mass, for the next step.

@@ -62,7 +62,30 @@ public final class SCNScene: NSObject {
         }
         environmentLight.light = Light(LightDescriptor(kind: .ambient, intensity: 0))
         scene.rootNode.addChild(environmentLight)
-        scene.systems.append(AnimationSystem(root: rootNode))
+        scene.systems.append(AnimationSystem(root: rootNode, scene: self))
+    }
+
+    // MARK: Hooks
+
+    private static let hookLock = NSLock()
+
+    private nonisolated(unsafe) static var hooks: [String: (SCNScene) -> Void] = [:]
+
+    /// Runs code of a module built on SceneSCN with every scene's updates, as its animations move on, under a key of the
+    /// module's own: SceneSCNPhysics gives a scene with bodies its world this way. Setting a key again replaces its code.
+    package static func setUpdateHook(_ key: String, _ hook: @escaping (SCNScene) -> Void) {
+        hookLock.lock()
+        defer { hookLock.unlock() }
+        hooks[key] = hook
+    }
+
+    fileprivate func runUpdateHooks() {
+        Self.hookLock.lock()
+        let hooks = Array(Self.hooks.values)
+        Self.hookLock.unlock()
+        for hook in hooks {
+            hook(self)
+        }
     }
 
     /// Reads a scene file: USD (`.usdz`, `.usda`, `.usdc`, `.usd`), glTF, Collada, `.scn`, OBJ, 3DMF, PLY or STL.
@@ -181,11 +204,15 @@ final class AnimationSystem: SceneSystem {
 
     weak var root: SCNNode?
 
-    init(root: SCNNode) {
+    weak var owner: SCNScene?
+
+    init(root: SCNNode, scene: SCNScene) {
         self.root = root
+        self.owner = scene
     }
 
     func update(_ scene: Scene, by delta: Duration) {
+        owner?.runUpdateHooks()
         let (seconds, attoseconds) = delta.components
         root?.advanceAnimations(by: Double(seconds) + Double(attoseconds) * 1e-18)
     }

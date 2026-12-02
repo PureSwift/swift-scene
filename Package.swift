@@ -43,6 +43,7 @@ let package = Package(
         .library(name: "ScenePhysics", targets: ["ScenePhysics"]),
         .library(name: "SceneSDL", targets: ["SceneSDL"]),
         .library(name: "SceneSCN", targets: ["SceneSCN"]),
+        .library(name: "SceneSCNPhysics", targets: ["SceneSCNPhysics"]),
         .library(name: "SceneKit", targets: [buildsSceneKitModule ? "SceneKit" : "SceneSCN"]),
         .executable(name: "scene-convert", targets: ["scene-convert"]),
         .executable(name: "scene-viewer", targets: ["scene-viewer"]),
@@ -130,6 +131,13 @@ let package = Package(
             name: "SceneSCN",
             // SceneSDL draws SCNView and SCNRenderer offscreen.
             dependencies: ["SceneCore", "SceneGraph", "SceneFormats", "SceneUSD", "SceneSDL"],
+            swiftSettings: swiftSettings
+        ),
+        // SceneKit's physics (SCNPhysicsBody, SCNPhysicsShape, SCNPhysicsWorld, its joints) on ScenePhysics: a module
+        // of its own, so SceneKit's API doesn't need Box3D. Empty where ScenePhysics is.
+        .target(
+            name: "SceneSCNPhysics",
+            dependencies: ["SceneCore", "SceneGraph", "SceneSCN", "ScenePhysics"],
             swiftSettings: swiftSettings
         ),
         // QuickDraw 3D, Swift-first: its object model, geometry, attributes, styles, views and interactive renderer,
@@ -282,6 +290,11 @@ let package = Package(
                 "SceneSDL",
                 .product(name: "SDL3Swift", package: "SDL"),
             ],
+            swiftSettings: swiftSettings
+        ),
+        .testTarget(
+            name: "SceneSCNPhysicsTests",
+            dependencies: ["SceneSCNPhysics", "SceneSCN", "SceneCore", "SceneGraph", "ScenePhysics"],
             swiftSettings: swiftSettings
         ),
         .testTarget(

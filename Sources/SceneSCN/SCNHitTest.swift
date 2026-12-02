@@ -79,7 +79,8 @@ public final class SCNHitTestResult: NSObject {
     /// Texture coordinates there, by mapping channel.
     private let coordinates: (Int) -> SIMD2<Float>?
 
-    init(
+    /// A result; modules built on SceneSCN make them too, as SceneSCNPhysics's ray tests do.
+    package init(
         node: SCNNode,
         geometryIndex: Int,
         faceIndex: Int,
