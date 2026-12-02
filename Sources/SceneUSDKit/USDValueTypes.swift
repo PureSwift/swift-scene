@@ -61,6 +61,7 @@ extension USDValue {
             get { _storage[1] }
             set { _storage[1] = newValue }
         }
+        public var simd: SIMD2<Float16> { _storage }
         public subscript(index: Int) -> Float16 {
             get { _storage[index] }
             set { _storage[index] = newValue }
@@ -160,6 +161,7 @@ extension USDValue {
             get { _storage[2] }
             set { _storage[2] = newValue }
         }
+        public var simd: SIMD3<Float16> { _storage }
         public subscript(index: Int) -> Float16 {
             get { _storage[index] }
             set { _storage[index] = newValue }
@@ -275,6 +277,7 @@ extension USDValue {
             get { _storage[3] }
             set { _storage[3] = newValue }
         }
+        public var simd: SIMD4<Float16> { _storage }
         public subscript(index: Int) -> Float16 {
             get { _storage[index] }
             set { _storage[index] = newValue }
