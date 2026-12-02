@@ -70,7 +70,7 @@ public struct USDPrimvar: Sendable {
     public init?(_ prim: USDPrim, name: String, types: [String], width: Int, fallback: String,
                  topology: USDMeshTopology, grouped: Bool = false) throws(SceneFormatError) {
         // Indices without values (or with blocked ones) index nothing, as in OpenUSD.
-        guard let value = try USDRead.attribute(prim, name, types: types) else { return nil }
+        guard let value = try USDRead.heldAttribute(prim, name, types: types) else { return nil }
         let metadata = prim[property: name]?.metadata ?? [:]
         let interpolation = try USDRead.string(metadata["interpolation"] ?? .string(fallback))
         let expected: Int
@@ -102,7 +102,7 @@ public struct USDPrimvar: Sendable {
                 values.append(width == 1 ? [try USDRead.scalar(value)] : try USDRead.tuple(value, count: width))
             }
         }
-        if let value = try USDRead.attribute(prim, name + ":indices", types: ["int[]"]) {
+        if let value = try USDRead.heldAttribute(prim, name + ":indices", types: ["int[]"]) {
             let parsed = try USDRead.integers(value)
             guard parsed.count == expected else { return nil }
             guard parsed.allSatisfy({ values.indices.contains($0) }) else { throw USDRead.invalid("Invalid USD primvar indices") }

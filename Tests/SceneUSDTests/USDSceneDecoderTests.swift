@@ -134,6 +134,25 @@ import SceneGraph
         #expect(mesh.stream(.normal)?.data.enumerated().allSatisfy { $0.offset % 3 == 2 ? $0.element == -1 : $0.element == 0 } == true)
     }
 
+    @Test func timeSampledPrimvarIndicesAreRead() throws {
+        // Blender writes a skinned mesh's UV indices only as a time sample.
+        let scene = try decode("""
+        def Mesh "Mesh" {
+            point3f[] points = [(0,0,0), (1,0,0), (0,1,0)]
+            int[] faceVertexCounts = [3]
+            int[] faceVertexIndices = [0,1,2]
+            uniform token subdivisionScheme = "none"
+            texCoord2f[] primvars:st = [(0,0), (1,0)] (interpolation = "faceVarying")
+            int[] primvars:st:indices.timeSamples = {
+                1: [1,0,1],
+                2: [0,0,0],
+            }
+        }
+        """)
+        let uv = try #require(scene.rootNode.children.first?.geometry?.mesh.stream(.textureCoordinate(0)))
+        #expect(uv.data == [1,1, 0,1, 1,1])
+    }
+
     @Test func authoredTangentsAreImportedWithIndices() throws {
         let scene = try decode("""
         def Mesh "Mesh" {
