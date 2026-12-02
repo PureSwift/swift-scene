@@ -30,4 +30,5 @@ let scenarios: [(name: String, run: @Sendable () -> Observations)] = [
     ("layers", LayerScenarios.run),
     ("schemas", SchemaScenarios.run),
     ("instances", InstanceScenarios.run),
+    ("metadata", MetadataScenarios.run),
 ]
