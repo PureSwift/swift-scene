@@ -138,6 +138,7 @@ public extension MetafileObjectType {
     static let point = MetafileObjectType("pnt ")
     static let marker = MetafileObjectType("mrkr")
     static let pixmapMarker = MetafileObjectType("mrkp")
+    static let polyhedron = MetafileObjectType("plhd")
     static let generalPolygonHint = MetafileObjectType("gplh")
     static let meshCorners = MetafileObjectType("crnr")
     static let meshEdges = MetafileObjectType("edge")
@@ -162,6 +163,12 @@ public extension MetafileObjectType {
     static let fillStyle = MetafileObjectType("fist")
     static let interpolationStyle = MetafileObjectType("intp")
     static let castShadowsStyle = MetafileObjectType("cash")
+    static let receiveShadowsStyle = MetafileObjectType("rcsh")
+    static let highlightStyle = MetafileObjectType("high")
+    static let pickIDStyle = MetafileObjectType("pkid")
+    static let pickPartsStyle = MetafileObjectType("pkpt")
+    static let antiAliasStyle = MetafileObjectType("anti")
+    static let fogStyle = MetafileObjectType("fogg")
 
     // Lights
     static let ambientLight = MetafileObjectType("ambn")
@@ -229,7 +236,7 @@ public extension MetafileObjectType {
         ("TriMesh", .triMesh), ("Triangle", .triangle), ("Polygon", .polygon), ("Box", .box),
         ("GeneralPolygon", .generalPolygon), ("Mesh", .mesh), ("TriGrid", .triGrid), ("NURBCurve", .nurbCurve),
         ("NURBPatch", .nurbPatch), ("Line", .line), ("PolyLine", .polyLine), ("Ellipse", .ellipse), ("Point", .point),
-        ("Marker", .marker), ("PixmapMarker", .pixmapMarker), ("GeneralPolygonHint", .generalPolygonHint),
+        ("Marker", .marker), ("PixmapMarker", .pixmapMarker), ("Polyhedron", .polyhedron), ("GeneralPolygonHint", .generalPolygonHint),
         ("MeshCorners", .meshCorners), ("MeshEdges", .meshEdges), ("FaceAttributeSetList", .faceAttributeSetList),
         ("VertexAttributeSetList", .vertexAttributeSetList), ("GeometryAttributeSetList", .geometryAttributeSetList),
         ("Ellipsoid", .ellipsoid), ("Cone", .cone), ("Cylinder", .cylinder), ("Disk", .disk), ("Torus", .torus),
@@ -237,7 +244,9 @@ public extension MetafileObjectType {
         ("FaceCapAttributeSet", .faceCapAttributeSet), ("InteriorCapAttributeSet", .interiorCapAttributeSet),
         ("SubdivisionStyle", .subdivisionStyle), ("BackfacingStyle", .backfacingStyle),
         ("OrientationStyle", .orientationStyle), ("FillStyle", .fillStyle), ("InterpolationStyle", .interpolationStyle),
-        ("CastShadowsStyle", .castShadowsStyle),
+        ("CastShadowsStyle", .castShadowsStyle), ("ReceiveShadowsStyle", .receiveShadowsStyle),
+        ("HighlightStyle", .highlightStyle), ("PickIDStyle", .pickIDStyle), ("PickPartsStyle", .pickPartsStyle),
+        ("AntiAliasStyle", .antiAliasStyle), ("FogStyle", .fogStyle),
         ("AmbientLight", .ambientLight), ("DirectionalLight", .directionalLight), ("PointLight", .pointLight),
         ("SpotLight", .spotLight), ("LightData", .lightData),
         ("OrthographicCamera", .orthographicCamera), ("ViewPlaneCamera", .viewPlaneCamera),
@@ -290,7 +299,7 @@ public struct MetafileObject: Sendable {
     }
 
     /// A reader for the object's data.
-    func reader() -> MetafileDataReader {
+    package func reader() -> MetafileDataReader {
         MetafileDataReader(data)
     }
 }
@@ -318,6 +327,11 @@ public struct BinaryMetafileData: Sendable {
         self.file = file
         self.range = range
         self.byteOrder = byteOrder
+    }
+
+    /// An object's data from bytes of its own, as a writer makes them.
+    package init(bytes: [UInt8], byteOrder: Metafile3D.ByteOrder) {
+        self.init(file: bytes, range: bytes.withParserSpan { (span) throws(Never) in span.parserRange }, byteOrder: byteOrder)
     }
 
     /// The object's bytes.
