@@ -301,6 +301,20 @@ public func Q3DisplayGroup_SetAndUseBoundingBox(_ group: TQ3GroupObject, _ bBox:
     }
 }
 
+/// Measures the group with a bounding loop on the view, which mustn't be in a loop of its own. Exact and
+/// approximate bounds are computed alike. A cancelled loop fails, posting nothing, and leaves the group as it was.
+@c @implementation
+public func Q3DisplayGroup_CalcAndUseBoundingBox(_ group: TQ3GroupObject, _ computeBounds: TQ3ComputeBounds,
+                                                 _ view: TQ3ViewObject) -> TQ3Status {
+    attempt(failing: kQ3Failure) { () throws(Q3Error) -> TQ3Status in
+        guard computeBounds == kQ3ComputeBoundsExact || computeBounds == kQ3ComputeBoundsApproximate else {
+            throw .parameterOutOfRange
+        }
+        let group = try displayGroup(group)
+        return try group.calculateAndUseBoundingBox(with: try object(view, as: Q3View.self)) ? kQ3Success : kQ3Failure
+    }
+}
+
 /// Fails, posting nothing, when the group has no box, as QuickDraw 3D does.
 @c @implementation
 public func Q3DisplayGroup_GetBoundingBox(_ group: TQ3GroupObject, _ bBox: UnsafeMutablePointer<TQ3BoundingBox>) -> TQ3Status {
