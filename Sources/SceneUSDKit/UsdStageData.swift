@@ -33,6 +33,10 @@ final class UsdStageData: @unchecked Sendable {
         /// composed prims: which prims a change in a layer affects.
         var reads: [String: [(layer: ObjectIdentifier, path: String)]] = [:]
         var snapshotGeneration = 0
+        /// The prototypes the stage's instances share, found when first asked for.
+        var instancing: UsdInstancing?
+        /// The prototypes last found, kept across changes so a prototype whose instances remain keeps its path.
+        var lastInstancing = UsdInstancing()
     }
     private let state = Mutex(State())
     let notices = UsdStageObservers()
@@ -61,6 +65,15 @@ final class UsdStageData: @unchecked Sendable {
             return result
         }
     }
+
+    /// The prototypes the stage's instances share, as last found; dropped when a layer changes.
+    var cachedInstancing: UsdInstancing? {
+        get { refresh(); return state.withLock { $0.instancing } }
+        set { state.withLock { $0.instancing = newValue; if let newValue { $0.lastInstancing = newValue } } }
+    }
+
+    /// The prototypes last found, whatever has changed since.
+    var lastInstancing: UsdInstancing { state.withLock { $0.lastInstancing } }
 
     /// The specs each prim composed so far reads.
     var primReads: [String: [(layer: ObjectIdentifier, path: String)]] { state.withLock { $0.reads } }
@@ -94,6 +107,7 @@ final class UsdStageData: @unchecked Sendable {
             $0.stacks = [:]
             $0.rootStack = nil
             $0.prims = [:]
+            $0.instancing = nil
         }
     }
 
@@ -153,6 +167,7 @@ final class UsdStageData: @unchecked Sendable {
             $0.stacks = [:]
             $0.rootStack = nil
             $0.prims = [:]
+            $0.instancing = nil
         }
     }
 
@@ -164,6 +179,7 @@ final class UsdStageData: @unchecked Sendable {
             $0.stacks = [:]
             $0.rootStack = nil
             $0.prims = [:]
+            $0.instancing = nil
         }
     }
 
@@ -245,23 +261,29 @@ final class UsdStageData: @unchecked Sendable {
             return UsdPrimEntry(path: "/", index: UsdPrimIndex(path: "/", sites: [], selections: [:], hasUnloadedPayload: false, hasArcs: false),
                                 childSeeds: [root], childNames: names, parentFlags: nil)
         }
+        if let source = prototypeSource(path) { return Self.prototypeRoot(path, source: source) }
         let primPath = USDLayer.Path(unchecked: path)
         guard primPath.isAbsolute, primPath.kind == .prim, !path.contains("{"), let parentPath = primPath.parent,
-              let parent = prim(parentPath.text), parent.childNames.contains(primPath.name.string) else { return nil }
-        let seeds = parent.childSeeds.map { $0.extended(primPath.name.string) }
+              let parent = prim(parentPath.text) else { return nil }
+        // An instance's children are instance proxies: its prototype's prims, composed from its own sites.
+        let name = primPath.name.string
+        let (names, seeds) = parent.flags.isInstance ? (parent.instanceChildNames, parent.instanceSites) : (parent.childNames, parent.childSeeds)
+        guard names.contains(name) else { return nil }
+        return entry(path, seeds: seeds.map { $0.extended(name) }, parent: parent)
+    }
+
+    /// The prim at `path` composed from `seeds` (its parent's sites, extended to it), as a child of `parent`; nil
+    /// when no site has a spec for it.
+    func entry(_ path: String, seeds: [UsdSite], parent: UsdPrimEntry) -> UsdPrimEntry? {
         let index = composer.index(path: path, seeds: seeds)
         guard !index.sites.isEmpty else { return nil }
         let flags = UsdPrimFlags(index: index, parent: parent.flags)
-        var childNames: [String] = []
-        // An inactive, unloaded or instance prim has no children on the stage.
-        if flags.isActive && !index.hasUnloadedPayload && !flags.isInstance {
-            for node in index.nodes.reversed() {
-                for name in node.layer.names(USDLayer.Path(unchecked: node.path), "primChildren") where !childNames.contains(name.string) {
-                    childNames.append(name.string)
-                }
-            }
-        }
-        return UsdPrimEntry(path: path, index: index, childSeeds: index.sites, childNames: childNames, parentFlags: parent.flags)
+        // What an instance shares with others of its prototype: the sites its own arcs bring in, not those its
+        // ancestors' do, as `PcpInstanceKey` collects instanceable nodes.
+        let inherited = Set(seeds.map(\.key))
+        return UsdPrimEntry(path: path, index: index, childSeeds: index.sites, childNames: Self.childNames(index.nodes, flags: flags, index: index),
+                            parentFlags: parent.flags, instanceSites: flags.isInstance ? index.sites.filter { !inherited.contains($0.key) } : [],
+                            isInstanceProxy: parent.flags.isInstance || parent.isInstanceProxy)
     }
 
     /// The prims under the prim at `path`, as `UsdPrimRange` visits them: depth first, a prim before its children,
@@ -278,8 +300,10 @@ final class UsdStageData: @unchecked Sendable {
         return result
     }
 
+    /// A prim's children: none for an instance, but an instance proxy's are its prototype's, as proxies.
     func children(of entry: UsdPrimEntry) -> [UsdPrimEntry] {
-        entry.childNames.compactMap { prim(USDLayer.Path(unchecked: entry.path).appendingChild(USDToken($0)).text) }
+        let names = entry.isInstanceProxy && entry.flags.isInstance ? entry.instanceChildNames : entry.childNames
+        return names.compactMap { prim(USDLayer.Path(unchecked: entry.path).appendingChild(USDToken($0)).text) }
     }
 }
 
@@ -290,14 +314,27 @@ struct UsdPrimEntry {
     let childSeeds: [UsdSite]
     let childNames: [String]
     let flags: UsdPrimFlags
+    /// For an instance, the sites its prototype composes from: those its own arcs bring in.
+    let instanceSites: [UsdSite]
+    /// Whether the prim is below an instance: one of its prototype's prims, at the instance's path.
+    let isInstanceProxy: Bool
+    /// Whether the prim is a prototype's root, `/__Prototype_N`.
+    let isPrototype: Bool
 
-    init(path: String, index: UsdPrimIndex, childSeeds: [UsdSite], childNames: [String], parentFlags: UsdPrimFlags?) {
+    init(path: String, index: UsdPrimIndex, childSeeds: [UsdSite], childNames: [String], parentFlags: UsdPrimFlags?,
+         instanceSites: [UsdSite] = [], isInstanceProxy: Bool = false, isPrototype: Bool = false) {
         self.path = path
         self.index = index
         self.childSeeds = childSeeds
         self.childNames = childNames
         flags = parentFlags == nil ? .pseudoRoot : UsdPrimFlags(index: index, parent: parentFlags!)
+        self.instanceSites = instanceSites
+        self.isInstanceProxy = isInstanceProxy
+        self.isPrototype = isPrototype
     }
+
+    /// For an instance, its prototype's children's names.
+    var instanceChildNames: [String] { UsdStageData.names(instanceSites.flatMap(\.specs)) }
 }
 
 /// What `UsdPrim`'s flags say of a prim, from its opinions and its parent's flags.
