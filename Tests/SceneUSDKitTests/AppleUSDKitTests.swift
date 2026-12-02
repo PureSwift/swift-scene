@@ -20,6 +20,10 @@ import Testing
             ("import.", "Apple's USDKit can't parse USDA on macOS 27.0.1"),
             ("specs.", "Apple's USDKit can't parse USDA on macOS 27.0.1"),
         ],
+        "objects": [
+            ("specs.usda.", "Apple's USDKit can't reopen its USDA export on macOS 27.0.1"),
+            ("specs.usdc.relocates", "Apple's USDKit drops prim relocates from Crate on macOS 27.0.1"),
+        ],
     ]
 
     static func isPending(_ scenario: String, _ key: String) -> Bool {
