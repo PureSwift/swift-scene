@@ -250,7 +250,9 @@ rebuilt for Linux; then Perry, which calls it directly. Tools/quickdraw3d-abi ho
   Quesa's BSD headers by `generate-headers.py`, with Quesa's extensions taken out
   (`QUESA_ALLOW_QD3D_EXTENSIONS=0`). They add the classic Mac API Quesa lacks, from Apple's documentation:
   `Q3MacDrawContext_*`, handle, Macintosh and `FSSpec` storage, `Q3MacintoshError_Get`, `Q3XMacintoshError_Post` and
-  the renderer dialog's `TQ3DialogAnchor`. Its Mac types are Apple's when their headers come first, `MacTypes.h`'s on
+  the renderer dialog's `TQ3DialogAnchor`. They give Apple's names for the constants Quesa renamed
+  (`kQ3PickDetailMaskPart`, `kQ3CSGEquationnAaBorCanD`, `kQAVendor_Mentor`) and 1.6's `kQ3AttributeTypeNumTypes`,
+  12, where Quesa counts its own attributes too. Its Mac types are Apple's when their headers come first, `MacTypes.h`'s on
   Apple platforms, or declared; an includer that declares its own, as Perry does, defines `QD3D_HAS_MAC_TYPES`.
   Apple's 32-bit `long`s are `TQ3Int32` and `TQ3Uns32`. `TQ3MacOSDialogEventHandler`'s signature, which the
   documentation doesn't give, is assumed to be `TQ3Boolean (*)(const EventRecord *)`. `check-headers.sh` compiles
