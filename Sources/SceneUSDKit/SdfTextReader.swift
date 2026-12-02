@@ -90,11 +90,29 @@ struct SdfTextReader {
                     key = try word()
                 }
                 try expect("=")
-                let raw = try value()
-                try setMetadata(path, key: key, operation: operation, raw: raw, context: context)
+                if context == .prim, key == "relocates", operation == nil {
+                    data.setField(path, "relocates", .relocates(try relocates(at: path)))
+                } else {
+                    let raw = try value()
+                    try setMetadata(path, key: key, operation: operation, raw: raw, context: context)
+                }
             }
             _ = try accept(";")
         }
+    }
+
+    /// `{ <source>: <target>, … }`, each path made absolute at the prim that authors it.
+    private mutating func relocates(at path: USDLayer.Path) throws -> USDLayer.RelocatesMap {
+        try expect("{")
+        var map: USDLayer.RelocatesMap = [:]
+        while !(try accept("}")) {
+            let source = try Self.path(try value())
+            try expect(":")
+            let target = try Self.path(try value())
+            map[Self.anchored(source, at: path)] = Self.anchored(target, at: path)
+            _ = try accept(",")
+        }
+        return map
     }
 
     private mutating func setMetadata(_ path: USDLayer.Path, key: String, operation: String?, raw: Raw, context: Context) throws {
