@@ -61,6 +61,9 @@ open class Q3DrawContext: Q3SharedObject {
     /// Draws the frame.
     open func endFrame() throws(Q3Error) {}
 
+    /// Drops the frame without drawing it, as a cancelled rendering loop does.
+    open func cancelFrame() {}
+
     /// The target the frame is drawn into, with its clear colour. QuickDraw 3D's colours are drawn as they are,
     /// with no gamma, so the target is in the display color space.
     public var renderTarget: RenderTargetDescriptor {
@@ -109,6 +112,10 @@ public final class Q3BackendDrawContext<Backend: RenderBackend>: Q3DrawContext {
 
     override public func encode(_ command: RenderCommand) {
         commands?.encode(command)
+    }
+
+    override public func cancelFrame() {
+        commands = nil
     }
 
     override public func endFrame() throws(Q3Error) {
