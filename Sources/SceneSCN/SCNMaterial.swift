@@ -94,6 +94,7 @@ public final class SCNMaterialProperty: NSObject {
 
     public init(contents: Any) {
         materialProperty = MaterialProperty(materialContents(contents))
+        materialProperty.hasTranslucentImage = Self.hasTranslucentImage(materialProperty.contents)
         storedContents = contents
         super.init()
     }
@@ -116,8 +117,20 @@ public final class SCNMaterialProperty: NSObject {
         get { storedContents }
         set {
             storedContents = newValue
-            update { $0.contents = materialContents(newValue) }
+            let contents = materialContents(newValue)
+            let translucent = Self.hasTranslucentImage(contents)
+            update {
+                $0.contents = contents
+                $0.hasTranslucentImage = translucent
+            }
         }
+    }
+
+    /// Whether contents are an image in memory with pixels that aren't fully opaque, which makes SceneKit blend a
+    /// material that shows it.
+    private static func hasTranslucentImage(_ contents: MaterialContents) -> Bool {
+        guard case .texture(.image(let image)) = contents else { return false }
+        return !image.isOpaque
     }
 
     public var intensity: CGFloat {
