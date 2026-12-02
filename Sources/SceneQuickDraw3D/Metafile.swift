@@ -282,6 +282,9 @@ private enum Reader {
             shared = try texture(object)
         case .viewHints:
             shared = try viewHints(object)
+        case .cString:
+            var r = object.reader()
+            shared = Q3CString(try r.string())
         case .ambientLight, .directionalLight, .pointLight, .spotLight:
             shared = try light(object, type: type)
         case .orthographicCamera, .viewPlaneCamera, .viewAngleAspectCamera:
@@ -1195,6 +1198,10 @@ private struct Writer {
         case let hints as Q3ViewHints: written = try viewHints(hints)
         case let unknown as Q3UnknownBinary: written = self.unknown(unknown)
         case let unknown as Q3UnknownText: written = self.unknown(unknown)
+        case let string as Q3CString:
+            var p = Payload()
+            p.string(string.string)
+            written = make(.cString, p)
         default: written = nil
         }
         return written
@@ -1328,13 +1335,6 @@ private struct Writer {
                 p.vector(box.max)
                 p.boolean(box.isEmpty)
                 children.append(make(.displayGroupBoundingBox, p))
-            }
-        }
-        if let info = group as? Q3InfoGroup {
-            for string in info.strings {
-                var p = Payload()
-                p.string(string)
-                children.append(make(.cString, p))
             }
         }
         for member in group.objects {
