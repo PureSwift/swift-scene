@@ -110,8 +110,13 @@ traverse `descendants`, `definePrim`, `references.add`, `addTransformOperation` 
    several) with the paths it resynced (new prims, property specs added or removed, composition fields, prims whose
    composition reads a resynced one) and the paths whose information only changed (values, other metadata, targets,
    stage metadata), matching OpenUSD's notices for every scenario's calls taken together. A stage composes again
-   only after edits to its own layers (each layer counts its edits). Left for later: notices for edits made
-   directly through `USDLayer` rather than the stage.
+   only after edits to its own layers (each layer counts its edits). Edits made directly through `USDLayer` are
+   notified too: each public layer call, like each stage call, is a change block, as OpenUSD's `SdfChangeBlock`s
+   make them, and when the outermost one ends every stage with observers that has opened an edited layer posts one
+   notice (`layerEdits` matches OpenUSD's notices call by call). The stage making the edits keeps the prims composed
+   before them; another stage classifies against the prims it last composed, reading only what it keeps, so stages
+   on other threads aren't composed from under them. Replacing a layer's contents (`importContents`, `reload`)
+   reports the specs removed and added and the fields that differ, as OpenUSD does.
 5. **Export (done).** `save` writes every edited, non-anonymous layer the stage uses outside the session layer's
    stack (each layer knows whether it has unsaved edits), `saveSessionLayers` those in it, and `reload` reads them
    all again. `exportFlattened` (and the `FilePath` overload) writes the stage as `UsdStage::Export` does: one layer
