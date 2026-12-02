@@ -99,17 +99,50 @@ import SceneQuickDraw3DABI
         }
     }
 
-    @Test func aDrawContextHasNoMask() throws {
-        try Q3ErrorManager.withOwnState {
-            var pixels = [UInt8](repeating: 0, count: Int(width * height * 4))
-            try pixels.withUnsafeMutableBytes { bytes in
-                let context = try #require(pixmapContext(over: bytes.baseAddress!))
-                defer { _ = Q3Object_Dispose(context) }
-                #expect(Q3DrawContext_SetMaskState(context, kQ3False) == kQ3Success)
-                #expect(Q3DrawContext_SetMaskState(context, kQ3True) == kQ3Failure)
-                #expect(Q3Error_Get(nil) == kQ3ErrorUnsupportedFunctionality)
+    @Test func aDrawContextKeepsItsMask() throws {
+        var pixels = [UInt8](repeating: 0, count: Int(width * height * 4))
+        try pixels.withUnsafeMutableBytes { bytes in
+            let context = try #require(pixmapContext(over: bytes.baseAddress!))
+            defer { _ = Q3Object_Dispose(context) }
+            // No mask yet: an empty bitmap, and the state off.
+            var mask = TQ3Bitmap(image: nil, width: 9, height: 9, rowBytes: 9, bitOrder: kQ3EndianBig)
+            var state = kQ3True
+            #expect(Q3DrawContext_GetMask(context, &mask) == kQ3Success && mask.image == nil && mask.width == 0)
+            #expect(Q3DrawContext_GetMaskState(context, &state) == kQ3Success && state == kQ3False)
+
+            var image: [UInt8] = [0b1010_0000, 0b0101_0000]
+            try image.withUnsafeMutableBufferPointer { image in
+                var given = TQ3Bitmap(image: image.baseAddress, width: 4, height: 2, rowBytes: 1, bitOrder: kQ3EndianBig)
+                #expect(Q3DrawContext_SetMask(context, &given) == kQ3Success)
+                #expect(Q3DrawContext_SetMaskState(context, kQ3True) == kQ3Success)
+                // A copy was kept.
+                image[0] = 0
             }
+            #expect(Q3DrawContext_GetMaskState(context, &state) == kQ3Success && state == kQ3True)
+            #expect(Q3DrawContext_GetMask(context, &mask) == kQ3Success && mask.width == 4 && mask.height == 2)
+            #expect(mask.image?[0] == 0b1010_0000 && mask.image?[1] == 0b0101_0000)
+            #expect(Q3Bitmap_Empty(&mask) == kQ3Success && mask.image == nil)
+
+            // The data carries it, its image the context's own, and sets it back.
+            var data = TQ3DrawContextData()
+            #expect(Q3DrawContext_GetData(context, &data) == kQ3Success)
+            #expect(data.maskState == kQ3True && data.mask.width == 4 && data.mask.image?[1] == 0b0101_0000)
+            data.mask.image?[1] = 0b1111_0000
+            #expect(Q3DrawContext_SetData(context, &data) == kQ3Success)
+            #expect(Q3DrawContext_GetMask(context, &mask) == kQ3Success && mask.image?[1] == 0b1111_0000)
+            #expect(Q3Bitmap_Empty(&mask) == kQ3Success)
         }
+    }
+
+    @Test func aRendererHasNoRAVEDrawContexts() throws {
+        let renderer = try #require(Q3Renderer_NewFromType(kQ3RendererTypeInteractive))
+        defer { _ = Q3Object_Dispose(renderer) }
+        let contexts = UnsafeMutablePointer<OpaquePointer>.allocate(capacity: 1)
+        let engines = UnsafeMutablePointer<OpaquePointer>.allocate(capacity: 1)
+        defer { contexts.deallocate(); engines.deallocate() }
+        var count: TQ3Uns32 = 9
+        let status = Q3InteractiveRenderer_GetRAVEDrawContexts(renderer, contexts, engines, &count, { _ in })
+        #expect(status == kQ3Success && count == 0)
     }
 
     @Test func renderersAreMadeByQuickDraw3DsTypes() throws {
