@@ -249,6 +249,10 @@ public final class Q3PixmapTexture: Q3Texture {
 }
 
 /// `Q3MipmapTexture_New`: the largest of its images is drawn; the renderer makes its own smaller ones.
+///
+/// Its image is bytes of its own, or a storage object's, as QuickDraw 3D's `TQ3Mipmap` holds it. A storage's bytes
+/// are read again whenever the texture is drawn after the storage changes, so a program that changes a texture's
+/// storage, as Bugdom changes its terrain's, changes the texture.
 public final class Q3MipmapTexture: Q3Texture {
 
     /// `TQ3MipmapImage`.
@@ -263,7 +267,24 @@ public final class Q3MipmapTexture: Q3Texture {
         }
     }
 
-    public var image: [UInt8] { didSet { edited() } }
+    /// The storage the image is read from, if it has one. The texture holds a reference to it.
+    public private(set) var storage: Q3Storage?
+
+    private var bytes: [UInt8]
+
+    /// The image: the storage's bytes, or its own. Setting it drops the storage.
+    public var image: [UInt8] {
+        get {
+            guard let storage else { return bytes }
+            return (try? storage.contents()) ?? []
+        }
+        set {
+            setStorage(nil)
+            bytes = newValue
+            edited()
+        }
+    }
+
     public var useMipmapping: Bool { didSet { edited() } }
     public var pixelType: Q3PixelType { didSet { edited() } }
     public var bitOrder: Q3Endian
@@ -272,7 +293,7 @@ public final class Q3MipmapTexture: Q3Texture {
 
     public init(image: [UInt8], useMipmapping: Bool, pixelType: Q3PixelType, bitOrder: Q3Endian = .big,
                 byteOrder: Q3Endian = .big, mipmaps: [Image]) {
-        self.image = image
+        bytes = image
         self.useMipmapping = useMipmapping
         self.pixelType = pixelType
         self.bitOrder = bitOrder
@@ -280,18 +301,63 @@ public final class Q3MipmapTexture: Q3Texture {
         self.mipmaps = mipmaps
     }
 
+    /// `Q3MipmapTexture_New` with a storage: the image is read from it.
+    public convenience init(storage: Q3Storage, useMipmapping: Bool, pixelType: Q3PixelType, bitOrder: Q3Endian = .big,
+                            byteOrder: Q3Endian = .big, mipmaps: [Image]) {
+        self.init(image: [], useMipmapping: useMipmapping, pixelType: pixelType, bitOrder: bitOrder,
+                  byteOrder: byteOrder, mipmaps: mipmaps)
+        setStorage(storage)
+    }
+
     override public class var typeHierarchy: [Q3ObjectType] { [.shared, .texture, .mipmapTexture] }
 
+    /// Reads the image from a storage from now on, or from its own bytes with nil, holding a reference to it.
+    public func setStorage(_ newStorage: Q3Storage?) {
+        guard newStorage !== storage else { return }
+        newStorage?.addReference()
+        storage?.dispose()
+        storage = newStorage
+        edited()
+    }
+
+    /// The storage holding the image, for `Q3MipmapTexture_GetMipmap`: its storage, or a memory storage made from
+    /// its bytes, which it reads from afterwards, so changes made to it show.
+    public func imageStorage() -> Q3Storage {
+        if let storage { return storage }
+        let made = Q3MemoryStorage(bytes)
+        setStorage(made)
+        made.dispose()
+        bytes = []
+        return made
+    }
+
+    /// Changes whenever the texture or its storage does, for a renderer to know when to read the image again.
+    public var imageEditIndex: Int {
+        var hasher = Hasher()
+        hasher.combine(editIndex)
+        hasher.combine(storage.map(ObjectIdentifier.init))
+        hasher.combine(storage?.editIndex)
+        return hasher.finalize()
+    }
+
+    /// A copy holds a copy of the image, not the storage.
     override public func duplicate() throws(Q3Error) -> Q3Object {
         Q3MipmapTexture(image: image, useMipmapping: useMipmapping, pixelType: pixelType, bitOrder: bitOrder,
                         byteOrder: byteOrder, mipmaps: mipmaps)
+    }
+
+    override public func disposeContents() {
+        super.disposeContents()
+        storage?.dispose()
+        storage = nil
     }
 
     private var base: Q3StoragePixmap {
         guard let first = mipmaps.first else {
             return Q3StoragePixmap(image: [255, 255, 255, 255], width: 1, height: 1, rowBytes: 4, pixelType: .argb32)
         }
-        return Q3StoragePixmap(image: Array(image[first.offset...]), width: first.width, height: first.height,
+        let image = self.image
+        return Q3StoragePixmap(image: Array(image[min(max(first.offset, 0), image.count)...]), width: first.width, height: first.height,
                                rowBytes: first.rowBytes, pixelType: pixelType, bitOrder: bitOrder, byteOrder: byteOrder)
     }
 
