@@ -156,6 +156,7 @@ public enum Q3Error: Int32, Error, Hashable, Sendable {
     case drawContextNotSet = -28412
     case nonInvertibleMatrix = -28411
     case renderingNotStarted = -28410
+    case pickingNotStarted = -28409
     case boundsNotStarted = -28408
     case invalidGeometryType = -28401
     case invalidPositionForGroup = -28399
