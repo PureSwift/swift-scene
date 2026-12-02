@@ -113,6 +113,30 @@ open class SCNView: NSObject, SCNSceneRenderer {
         set { renderer.delegate = newValue }
     }
 
+    // MARK: Points and hits
+
+    /// The nodes under a point in the view, in points from its top left.
+    open func hitTest(_ point: CGPoint, options: [SCNHitTestOption: Any]? = nil) -> [SCNHitTestResult] {
+        renderer.hitTest(point, options: options, viewport: bounds.size)
+    }
+
+    /// A point in the scene in the view: x and y in points from its top left, z its depth.
+    open func projectPoint(_ point: SCNVector3) -> SCNVector3 {
+        SCNVector3(renderer.projectPoint(SIMD3(point), viewport: bounds.size))
+    }
+
+    open func unprojectPoint(_ point: SCNVector3) -> SCNVector3 {
+        SCNVector3(renderer.unprojectPoint(SIMD3(point), viewport: bounds.size))
+    }
+
+    open func isNode(_ node: SCNNode, insideFrustumOf pointOfView: SCNNode) -> Bool {
+        renderer.isNode(node, insideFrustumOf: pointOfView, viewport: bounds.size)
+    }
+
+    open func nodesInsideFrustum(of pointOfView: SCNNode) -> [SCNNode] {
+        renderer.nodesInsideFrustum(of: pointOfView, viewport: bounds.size)
+    }
+
     // MARK: Frames
 
     /// Asks for one more frame, after a change the host can't see.
