@@ -11,8 +11,8 @@ import SceneFormats
 /// `Q3File` reads them as unknown objects, as Quesa does, and writing puts unknown objects back. Writing makes the
 /// file's objects from the objects given, in binary or text.
 ///
-/// Not carried: view hints, surface tangents, custom elements, and mipmaps past the first level (Quesa reads only
-/// that one). A polyhedron, which Quesa doesn't read or write, is its data's fields in order, with its vertices',
+/// Not carried: surface tangents, custom elements, mipmaps past the first level (Quesa reads only that one), and
+/// view hints' renderer and mask (Quesa carries neither). A polyhedron, which Quesa doesn't read or write, is its data's fields in order, with its vertices',
 /// triangles' and edges' attribute sets as vertex, face and geometry attribute set lists.
 ///
 /// A number that isn't finite is read as 1, and posts `Q3Warning.readInfiniteFloatingPointNumber`, as in Quesa.
@@ -272,6 +272,8 @@ private enum Reader {
         case .nondirectionalIllumination: shared = Q3IlluminationShader(.nondirectional)
         case .pixmapTexture, .mipmapTexture:
             shared = try texture(object)
+        case .viewHints:
+            shared = try viewHints(object)
         case .ambientLight, .directionalLight, .pointLight, .spotLight:
             shared = try light(object, type: type)
         case .orthographicCamera, .viewPlaneCamera, .viewAngleAspectCamera:
@@ -406,6 +408,43 @@ private enum Reader {
             }
         }
         return group
+    }
+
+    /// View hints, as Quesa reads them: a camera, lights in a group or loose, an attribute set, a clear colour
+    /// (which sets clearing with it) and dimensions. A renderer isn't read, as Quesa doesn't, so the interactive one
+    /// stays.
+    static func viewHints(_ object: MetafileObject) throws(Error) -> Q3ViewHints {
+        let hints = Q3ViewHints()
+        for child in object.children {
+            var r = child.reader()
+            switch child.type {
+            case .imageClearColor:
+                let argb = try r.floats(4)
+                hints.clearImageMethod = .withColor
+                hints.clearImageColor = Q3ColorARGB(a: argb[0], r: argb[1], g: argb[2], b: argb[3])
+            case .imageDimensions:
+                hints.isDimensionsValid = true
+                hints.width = try r.uint32()
+                hints.height = try r.uint32()
+            default:
+                guard let read = try Self.object(child) else { continue }
+                defer { read.dispose() }
+                switch read {
+                case let camera as Q3Camera: hints.camera = camera
+                case let group as Q3LightGroup: hints.lightGroup = group
+                case let light as Q3Light:
+                    if hints.lightGroup == nil {
+                        let group = Q3LightGroup()
+                        hints.lightGroup = group
+                        group.dispose()
+                    }
+                    _ = try? hints.lightGroup?.add(light)
+                case let set as Q3AttributeSet: hints.attributeSet = set
+                default: break
+                }
+            }
+        }
+        return hints
     }
 
     /// An object this doesn't make, as Quesa's readers keep one: a binary object's type and data, or a text
@@ -1083,6 +1122,7 @@ private struct Writer {
         case let transform as Q3Transform: written = self.transform(transform)
         case let style as Q3Style: written = try self.style(style)
         case let geometry as Q3Geometry: written = try self.geometry(geometry)
+        case let hints as Q3ViewHints: written = try viewHints(hints)
         case let unknown as Q3UnknownBinary: written = self.unknown(unknown)
         case let unknown as Q3UnknownText: written = self.unknown(unknown)
         default: written = nil
@@ -1093,6 +1133,30 @@ private struct Writer {
             written?.children.append(make(MetafileObjectType.nameElement, payload))
         }
         return written
+    }
+
+    // MARK: View hints
+
+    /// View hints as Quesa writes them: the camera, each light loose, the attribute set, then the clear colour
+    /// when clearing with it and the dimensions when they're given. The renderer and mask aren't written.
+    func viewHints(_ hints: Q3ViewHints) throws(Error) -> MetafileObject {
+        var children: [MetafileObject] = []
+        if let camera = hints.camera { children.append(self.camera(camera)) }
+        for light in hints.lightGroup?.lights ?? [] { children.append(self.light(light)) }
+        if let set = hints.attributeSet { children.append(try attributeSet(set)) }
+        if hints.clearImageMethod == .withColor {
+            var p = Payload()
+            let c = hints.clearImageColor
+            p.floats([c.a, c.r, c.g, c.b])
+            children.append(make(.imageClearColor, p))
+        }
+        if hints.isDimensionsValid {
+            var p = Payload()
+            p.uint32(hints.width)
+            p.uint32(hints.height)
+            children.append(make(.imageDimensions, p))
+        }
+        return make(leaf: .viewHints, children: children)
     }
 
     // MARK: Unknown objects
