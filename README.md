@@ -472,8 +472,13 @@ beside Apple's framework too. On platforms without Apple's framework, the `USDKi
 - **Stages (reading done):** stages open from files, text, data or layers and compose as OpenUSD does
   (sublayers, references, payloads, inherits, specializes, variants, layer offsets and value clips): prims with
   their flags and traversal, authored properties with values at time codes, targets, connections and metadata,
-  checked against OpenUSD 26.11 (`Fixtures/generate-stage-reference.py`). Schema-defined properties nothing
-  authors aren't listed yet.
+  checked against OpenUSD 26.11 (`Fixtures/generate-stage-reference.py`).
+- **Schemas (done):** OpenUSD 26.11's schema registry, generated into `UsdSchemaDefinitions.swift`
+  (`Tools/generate-usd-schemas.py`): prims list the properties their type and applied API schemas define, with
+  their types, variability and fallback values, and the API schemas those build in; `isSchema` follows schema
+  inheritance, and `applyAPISchema` refuses what isn't an applicable API schema. Checked against OpenUSD
+  (`Fixtures/generate-schema-reference.py`) for every concrete typed and applied API schema, and against Apple's
+  USDKit for inheritance and which schemas apply (on macOS 27.0.1 it loads no schema definitions).
 - **Authoring stages (done):** prims, attributes and values, relationships, connections, metadata,
   composition arcs, variant sets, API schemas, transform operations, layer muting, up axis and units, in the edit
   target (the root layer, or a variant), checked against OpenUSD 26.11 (`Fixtures/authoring/scenarios.json`). Each
