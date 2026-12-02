@@ -109,8 +109,9 @@ public enum Q3ObjectHierarchy {
                                make: make, codable: T.self as? any Q3MetafileCodable.Type, element: nil))
     }
 
-    /// Registers a custom element type, giving it a type of its own, as `Q3XElementClass_Register` does. Returns
-    /// that type; registering the same type again returns the one it has.
+    /// Registers a custom element type, giving it a type of its own, as `Q3XElementClass_Register` does, below
+    /// `Element`; a custom attribute, as `Q3XAttributeClass_Register` does, below `Attribute`. Returns that type;
+    /// registering the same type again returns the one it has.
     @discardableResult
     public static func register<E: Q3CustomElement>(element: E.Type) throws(Q3Error) -> Q3ObjectType {
         try tree.withLock { (tree: inout Tree) throws(Q3Error) -> Q3ObjectType in
@@ -120,7 +121,8 @@ public enum Q3ObjectHierarchy {
             }
             let type = Q3ObjectType(rawValue: tree.nextCustomType)
             tree.nextCustomType -= 1
-            tree.insert(ClassInfo(type: type, name: E.elementName, parent: .element, isCustom: true,
+            let parent: Q3ObjectType = E.self is any Q3CustomAttribute.Type ? .attribute : .element
+            tree.insert(ClassInfo(type: type, name: E.elementName, parent: parent, isCustom: true,
                                   make: nil, codable: nil, element: E.self))
             return type
         }
@@ -163,6 +165,7 @@ public enum Q3ObjectHierarchy {
         // Roots
         add(.view, "View", nil)
         add(.element, "Element", nil)
+        add(.attribute, "Attribute", .element)
         add(.pick, "Pick", nil)
         add(.shared, "SharedObject", nil)
         // Picks
