@@ -82,6 +82,15 @@ def generate(source: pathlib.Path, name: str) -> str:
         sys.exit(f"unifdef failed on {source.name}: {result.stderr}")
     text = result.stdout
 
+    if name == "Quesa":
+        # Quesa fixes its enums' types only for C++ and Objective-C, where Clang on Apple's platforms always is. In C
+        # elsewhere they'd have none, so Swift would import their constants with other types than on a Mac: Clang
+        # fixes them in C too.
+        old = "#if QUESA_CPP11 || __has_feature(objc_fixed_enum)"
+        if text.count(old) != 1:
+            sys.exit(f"{source.name}: expected one '{old}'")
+        text = text.replace(old, old + " || __has_extension(c_fixed_enum)")
+
     text = re.sub(r'#include "Quesa(\w*)\.h"', r'#include "QD3D\1.h"', text)
     text = re.sub(r"\bQUESA_(\w+)_HDR\b", r"QD3D_\1_HDR", text)
     text = text.replace("QUESA_HDR", "QD3D_HDR")
