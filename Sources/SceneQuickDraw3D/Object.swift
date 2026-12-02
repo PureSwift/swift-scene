@@ -224,9 +224,19 @@ open class Q3SharedObject: Q3Object {
     /// `Q3Shared_IsReferenced`: whether something besides the caller holds a reference.
     public var isReferenced: Bool { referenceCount > 1 }
 
+    /// `Q3Shared_GetEditTrackingState`: whether the object has changed since `clearEditTracking()`, or since it
+    /// was made.
+    public private(set) var isEditTracked = false
+
     /// `Q3Shared_Edited`.
     public func edited() {
         editIndex &+= 1
+        isEditTracked = true
+    }
+
+    /// `Q3Shared_ClearEditTracking`.
+    public func clearEditTracking() {
+        isEditTracked = false
     }
 
     /// Releases the references this object holds, when its own count reaches zero.
