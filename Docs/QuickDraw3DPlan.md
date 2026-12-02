@@ -1,6 +1,6 @@
 # Plan: a Swift-first QuickDraw 3D for swift-scene
 
-Status: Phases 1 to 6 done, the renderer gaps closed and the wireframe renderer added (2026-12-02); what remains is below.
+Status: Phases 1 to 6 done, the renderer gaps closed, and the wireframe renderer and view hints added (2026-12-02); what remains is below.
 
 QuickDraw 3D's object model and rendering semantics, written in Swift, the way `SceneModel` is Model I/O's. The new
 `SceneQuickDraw3D` module keeps the API's shape: objects, shared objects with reference counts and edit indices,
@@ -63,7 +63,7 @@ in binary (either byte order) or text. `Metafile3D`'s payload reader is `package
 either encoding. Reading and writing a file gives back the same objects, and every Quesa sample model reads, writes
 back as the same object types and draws.
 
-Not carried: view hints, surface tangents in attribute sets, custom elements, and mipmap
+Not carried: surface tangents in attribute sets, custom elements, and mipmap
 levels past the first (Quesa reads only that one). Quesa neither reads nor writes polyhedra, so a polyhedron is
 `TQ3PolyhedronData`'s fields in order, with its vertex, triangle and edge sets as vertex, face and geometry attribute
 set lists. TriMesh attribute arrays are written without use arrays, their unused values written all the same.
@@ -182,8 +182,21 @@ modes.
   Binary files are written in the machine's byte order, or the other with the swap mode, as Quesa writes them, or
   in text; stream and database files aren't written, as Quesa doesn't write them.
 - **Not carried.** Macintosh, Windows, Unix `FILE` and handle storage, which belong to the C provider; Quesa's
-  external references, idle methods and end-of-container and end-of-data tests, which serve custom readers; and
-  view hints, read as unknown objects.
+  external references, idle methods and end-of-container and end-of-data tests, which serve custom readers.
+
+## View hints
+
+`Q3ViewHints`, as Apple's "File Objects" chapter and Quesa's E3IOData have them: a renderer, camera, light group and
+attribute set, each held by reference; the image's dimensions and a mask, each with a state saying whether it's
+given; and the clear image method and colour. Made with no view, it holds the interactive renderer and nothing
+else; made from a view, it takes the view's renderer, camera, lights and default attributes, and its draw context's
+clearing (draw contexts here have no mask). Nothing applies them to a view: an application reads them from a file
+and uses what it likes.
+
+3DMF carries them as Quesa does: the camera, the lights (written loose, read loose or in a light group), the
+attribute set, an `ImageClearColor` when clearing with a colour, and `ImageDimensions` when they're given. Quesa
+neither writes nor reads the renderer or the mask, so neither travels: a view hints object read holds the
+interactive renderer.
 
 ## The wireframe renderer
 
@@ -195,4 +208,4 @@ points. Quesa has no wireframe renderer, so Apple's documentation is the only re
 
 ## Not in this milestone
 
-Custom classes, shadows, view hints, the cartoon renderer, and the C ABI.
+Custom classes, shadows, the cartoon renderer, and the C ABI.

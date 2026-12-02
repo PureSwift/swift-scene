@@ -41,6 +41,7 @@ public struct Q3ObjectType: RawRepresentable, Hashable, Sendable, CustomStringCo
     public static let storage = Q3ObjectType("strg")
     public static let file = Q3ObjectType("file")
     public static let endGroup = Q3ObjectType("endg")
+    public static let viewHints = Q3ObjectType("vwhn")
 
     // Storage
     public static let memoryStorage = Q3ObjectType("mems")
