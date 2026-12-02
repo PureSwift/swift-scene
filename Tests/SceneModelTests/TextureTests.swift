@@ -109,6 +109,19 @@ import Testing
         #expect(mip.count == theirs.count && zip(mip, theirs).allSatisfy { abs(Int($0) - Int($1)) <= tolerance }, "\(file) level 1")
     }
 
+    @Test func writtenFilesHoldColorsDividedByAlpha() throws {
+        var translucent: [UInt8] = []
+        for index in 0..<16 { translucent += [UInt8(index * 16), UInt8(255 - index * 8), UInt8(index * 5), [255, 128, 64, 0][index % 4]] }
+        let written = ModelTexture(data: translucent, topLeftOrigin: true, name: "written", dimensions: SIMD2(4, 4), rowStride: 16,
+                                   channelCount: 4, channelEncoding: .uInt8, isCube: false)
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("scene-model-written-\(UUID().uuidString).png")
+        defer { try? FileManager.default.removeItem(at: file) }
+        #expect(written.write(to: file) == (try Self.reference.get().flag("written.ok")))
+        let read = ModelURLTexture(url: file, name: "written")
+        try Self.expectDescription(read, "written")
+        try Self.expectTexels(read, "written")
+    }
+
     @Test func aMissingNameHasNoTexture() throws {
         #expect(ModelTexture.named("missing-texture") == nil)
         #expect((try Self.reference.get().string("named")) == "nil")
