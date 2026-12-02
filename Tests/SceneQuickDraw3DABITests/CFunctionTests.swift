@@ -52,9 +52,7 @@ import SceneQuickDraw3DABI
             #expect(Q3IOProxyDisplayGroup_New() == nil)
             var first = kQ3ErrorNone
             #expect(Q3Error_Get(&first) == kQ3ErrorUnimplemented && first == kQ3ErrorUnimplemented)
-            let view = Q3View_New()!
-            defer { _ = Q3Object_Dispose(view) }
-            #expect(Q3ViewHints_New(view) == nil && Q3Error_Get(nil) == kQ3ErrorUnimplemented)
+            #expect(Q3HandleStorage_New(nil, 0) == nil && Q3Error_Get(nil) == kQ3ErrorUnimplemented)
         }
     }
 
