@@ -130,7 +130,7 @@ typedef enum TQ3AttributeTypes QUESA_ENUM_BASE(TQ3Int32) {
     kQ3AttributeTypeSurfaceShader               = 11,           // TQ3SurfaceShaderObject
     kQ3AttributeTypeEmissiveColor               = 12,           // TQ3ColorRGB
     kQ3AttributeTypeMetallic                    = 13,           // float, usually 0.0 or 1.0
-    kQ3AttributeTypeNumTypes                    = 14,           // N/A
+    kQ3AttributeTypeNumTypes                    = 12,           // N/A, as QuickDraw 3D 1.6 counts them
     kQ3AttributeTypeSize32                      = 0x7FFFFFFF
 } TQ3AttributeTypes;
 
