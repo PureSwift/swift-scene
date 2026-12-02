@@ -119,7 +119,9 @@ import SceneUSDKit
         #expect(stage.pseudoRoot.path == .absoluteRoot)
         #expect(stage.descendants.map(\.path) == ["/World", "/World/Box"] && stage.allDescendants.count == 2)
         #expect(stage.defaultPrim == nil && !stage.hasDefaultPrim)
-        #expect(prim.children.isEmpty && prim.attributes.isEmpty && prim.properties.isEmpty)
+        #expect(prim.children.isEmpty && prim.authoredAttributes.isEmpty && prim.authoredProperties.isEmpty)
+        // Its schema defines its attributes, with their fallbacks.
+        #expect(prim.attributes.count == 24 && prim.properties.count == 25 && prim.attribute(named: "doubleSided").isValid)
         #expect(prim.descendants(where: [.isModel, !.isActive]).isEmpty)
         let attribute = prim.makeAttribute(named: "size", as: .float3)
         #expect(attribute.isValid && attribute.name == "size" && attribute.path == "/World/Box.size")
