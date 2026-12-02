@@ -208,6 +208,8 @@ public struct USDStage: Sendable {
     private func _definePrim(at path: USDLayer.Path, type: USDToken = "") -> USDPrim {
         let prim = USDPrim(stage: self, path: path)
         guard path.isAbsolute, path.kind == .prim else { return prim }
+        // Nothing is authored in a prototype or below an instance.
+        guard !data.isInstancingProxy(path.text) else { return USDPrim(stage: self, path: .empty) }
         // As OpenUSD does: each ancestor the stage doesn't define, from the top, is defined as a typeless `def`, and
         // defining stops at the first prim that isn't then on the stage (one under an inactive prim, say).
         for ancestor in path.ancestors.reversed() + [path] {
@@ -232,6 +234,7 @@ public struct USDStage: Sendable {
 
     private func _overridePrim(at path: USDLayer.Path) -> USDPrim {
         let prim = USDPrim(stage: self, path: path)
+        guard path.kind != .prim || !data.isInstancingProxy(path.text) else { return USDPrim(stage: self, path: .empty) }
         if !prim.isValid, path.isAbsolute, path.kind == .prim { _ = data.primSpec(path.text, specifier: .over) }
         return prim
     }
