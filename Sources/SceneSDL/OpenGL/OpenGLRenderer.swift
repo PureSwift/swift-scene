@@ -134,6 +134,7 @@ public final class OpenGLRenderer {
         uniform("u_gamma") { gl.uniform1f($0, frameGamma) }
         setMatrix("u_viewProjection", frameCamera.viewProjectionMatrix)
         setVector3("u_cameraPosition", [frameCamera.position])
+        setVector4("u_eye", frameCamera.eye)
         setLights(frameLights)
         if !next.modifiers.isEmpty { setSceneKitFrame(frameCamera) }
     }
@@ -202,6 +203,7 @@ public final class OpenGLRenderer {
                 frameCamera = uniforms
                 setMatrix("u_viewProjection", uniforms.viewProjectionMatrix)
                 setVector3("u_cameraPosition", [uniforms.position])
+                setVector4("u_eye", uniforms.eye)
                 if !program.modifiers.isEmpty { setSceneKitFrame(uniforms) }
             case .setLights(let lights):
                 frameLights = lights
