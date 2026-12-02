@@ -1,0 +1,116 @@
+import Testing
+@testable import SceneQuickDraw3D
+
+/// The object system's contract, as Apple's "Object Concepts", "Attribute Objects" and "Group Objects" state it.
+@Suite struct ObjectTests {
+
+    @Test func typesWalkTheClassTree() {
+        let triangle = Q3Triangle(Q3TriangleData(Q3Point3D(0, 0, 0), Q3Point3D(1, 0, 0), Q3Point3D(0, 1, 0)))
+        #expect(triangle.leafType == .triangle)
+        #expect(triangle.type == .shared)
+        #expect(triangle.isType(.geometry) && triangle.isType(.shape) && !triangle.isType(.group))
+        #expect(triangle.isDrawable)
+        #expect(Q3Style(.fill(.edges)).leafType == .fillStyle)
+        #expect(Q3Transform(.reset).leafType == .resetTransform)
+        #expect(Q3IlluminationShader(.phong).isType(.phongIllumination))
+        #expect(Q3Light(.ambient).leafType == .ambientLight)
+        #expect(Q3ObjectType.triMesh.description == "'tmsh'")
+        #expect(Q3ObjectType.triMesh.rawValue == 0x746D_7368)
+    }
+
+    @Test func referenceCounts() throws {
+        let set = Q3AttributeSet([.diffuseColor(Q3ColorRGB(1, 0, 0))])
+        #expect(set.referenceCount == 1 && !set.isReferenced)
+        let box = Q3Box(Q3BoxData(), attributeSet: set)
+        #expect(set.referenceCount == 2)
+        let group = Q3DisplayGroup()
+        try group.add(box)
+        try group.add(box)
+        // Each insertion holds a reference.
+        #expect(box.referenceCount == 3)
+        box.dispose()
+        #expect(box.referenceCount == 2)
+        // Disposing the group releases what it holds, and then the box its set.
+        #expect(group.dispose())
+        #expect(box.referenceCount == 0)
+        #expect(set.referenceCount == 1)
+        // Replacing a held object releases the old one.
+        let view = Q3View()
+        let first = Q3InteractiveRenderer(), second = Q3GenericRenderer()
+        view.renderer = first
+        #expect(first.referenceCount == 2)
+        view.renderer = second
+        #expect(first.referenceCount == 1 && second.referenceCount == 2)
+    }
+
+    @Test func editIndexChangesWithTheObject() {
+        let light = Q3Light(.ambient)
+        let before = light.editIndex
+        light.data.brightness = 0.5
+        #expect(light.editIndex != before)
+        let set = Q3AttributeSet()
+        let index = set.editIndex
+        set.add(.specularControl(10))
+        #expect(set.editIndex != index)
+    }
+
+    @Test func attributeSetsInherit() {
+        let parent = Q3AttributeSet([.diffuseColor(Q3ColorRGB(1, 0, 0)), .specularControl(8)])
+        let child = Q3AttributeSet([.diffuseColor(Q3ColorRGB(0, 1, 0)), .normal(Q3Vector3D(0, 0, 1))])
+        let result = child.inheriting(from: parent)
+        #expect(result.diffuseColor == Q3ColorRGB(0, 1, 0))
+        #expect(result.contains(.specularControl) && result.contains(.normal))
+        #expect(result.types == [.normal, .diffuseColor, .specularControl])
+        // Adding replaces, clearing removes.
+        child.add(.diffuseColor(Q3ColorRGB(0, 0, 1)))
+        #expect(child.diffuseColor == Q3ColorRGB(0, 0, 1))
+        child.clear(.diffuseColor)
+        #expect(!child.contains(.diffuseColor))
+        // A surface shader attribute holds its shader.
+        let shader = Q3TextureShader(texture: Q3PixmapTexture(Q3StoragePixmap(image: [0, 0, 0, 0], width: 1, height: 1, rowBytes: 4, pixelType: .argb32)))
+        child.add(.surfaceShader(shader))
+        #expect(shader.referenceCount == 2)
+        child.empty()
+        #expect(shader.referenceCount == 1)
+    }
+
+    @Test func duplicatesAreDeep() throws {
+        let vertexSet = Q3AttributeSet([.diffuseColor(Q3ColorRGB(1, 0, 0))])
+        let triangle = Q3Triangle(Q3TriangleData(Q3Vertex3D(.zero, attributeSet: vertexSet), Q3Vertex3D(Q3Point3D(1, 0, 0)),
+                                                 Q3Vertex3D(Q3Point3D(0, 1, 0))))
+        let copy = try #require(try triangle.duplicate() as? Q3Triangle)
+        #expect(copy.referenceCount == 1)
+        #expect(copy.data.vertices[0].attributeSet !== vertexSet)
+        #expect(copy.data.vertices[0].attributeSet?.diffuseColor == Q3ColorRGB(1, 0, 0))
+        #expect(copy.data.vertices[0].attributeSet?.referenceCount == 1)
+        #expect(vertexSet.referenceCount == 2)
+        // Views and draw contexts can't be.
+        #expect(throws: Q3Error.invalidObjectClass) { try Q3View().duplicate() }
+    }
+
+    @Test func orderedDisplayGroupsSortByType() throws {
+        let group = Q3OrderedDisplayGroup()
+        let geometry = Q3Point(Q3PointData(point: .zero))
+        let style = Q3Style(.backfacing(.remove))
+        let transform = Q3Transform(.translate(Q3Vector3D(1, 0, 0)))
+        let set = Q3AttributeSet()
+        let shader = Q3IlluminationShader(.lambert)
+        for object: Q3SharedObject in [geometry, style, shader, set, transform] { try group.add(object) }
+        #expect(group.objects.map { ObjectIdentifier($0) } == [transform, style, set, shader, geometry].map { ObjectIdentifier($0) })
+        #expect(group.count(ofType: .style) == 1)
+        group.empty(ofType: .geometry)
+        #expect(group.objects.count == 4)
+        // A light group takes only lights.
+        #expect(throws: Q3Error.invalidObjectType) { try Q3LightGroup().add(geometry) }
+    }
+
+    @Test func transformMatrices() {
+        let rotate = Q3Transform(.rotateAboutPoint(axis: .z, radians: .pi / 2, about: Q3Point3D(1, 0, 0)))
+        let p = rotate.matrix.transform(Q3Point3D(2, 0, 0))
+        #expect(abs(p.x - 1) < 1e-6 && abs(p.y - 1) < 1e-6)
+        let axis = Q3Transform(.rotateAboutAxis(origin: .zero, orientation: Q3Vector3D(0, 0, 2), radians: .pi / 2))
+        let q = axis.matrix.transform(Q3Point3D(1, 0, 0))
+        #expect(abs(q.x) < 1e-6 && abs(q.y - 1) < 1e-6)
+        #expect(Q3Transform(.reset).matrix == .identity)
+    }
+}
