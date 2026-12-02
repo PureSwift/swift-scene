@@ -50,6 +50,10 @@ if(SCENE_BUILD_PHYSICS)
 
   scene_add_library(ScenePhysics)
   target_link_libraries(ScenePhysics PUBLIC SceneCore SceneGraph CBox3D)
+
+  # SceneKit's physics API, over ScenePhysics.
+  scene_add_library(SceneSCNPhysics)
+  target_link_libraries(SceneSCNPhysics PUBLIC SceneCore SceneGraph SceneSCN ScenePhysics)
 endif()
 
 if(SCENE_BUILD_SDL)
