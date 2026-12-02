@@ -21,6 +21,12 @@ option(BUILD_SHARED_LIBS "Build shared libraries" ON)
 option(SCENE_BUILD_PHYSICS "Build ScenePhysics, over Box3D" ON)
 option(SCENE_BUILD_SDL "Build SceneSDL and scene-viewer, over SDL3Swift" ON)
 option(SCENE_BUILD_TOOLS "Build scene-convert, and scene-viewer with SCENE_BUILD_SDL" ON)
+option(SCENE_BUILD_QUICKDRAW3D "Build libQuickDraw3D, QuickDraw 3D 1.6's C API" ON)
+
+if(SCENE_BUILD_QUICKDRAW3D)
+  # The C half of libQuickDraw3D: the stubs of functions not yet in Swift.
+  enable_language(C)
+endif()
 
 set(CMAKE_Swift_LANGUAGE_VERSION 6)
 
