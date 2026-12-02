@@ -250,6 +250,10 @@ try write("mesh", "MDLMesh, MDLSubmesh and MDLSubmeshTopology") { r in
     r.values("indexBufferAs8", [Double(as8.length)] + bytes(as8).prefix(6))
     let as32 = flatSubmesh.indexBuffer(asIndexType: .uInt32)
     r.value("indexBufferAs32.length", as32.length)
+    r.value("indexBufferAs16.length", flatSubmesh.indexBuffer(asIndexType: .uInt16).length)
+    let narrow = MDLSubmesh(indexBuffer: MDLMeshBufferDataAllocator().newBuffer(with: Data(count: 12), type: .index), indexCount: 6,
+                            indexType: .uInt16, geometryType: .triangles, material: nil)
+    r.values("indexBufferAs.fromUInt16.lengths", [MDLIndexBitDepth.uInt8, .uInt32].map { Double(narrow.indexBuffer(asIndexType: $0).length) })
     r.value("triangles.indexType", flatSubmesh.indexType.rawValue)
 
     // A mesh made from buffers: its bounding box, vertex count and allocator.
@@ -706,6 +710,9 @@ try write("objects", "MDLObject, MDLObjectContainer and MDLAsset as containers")
                                    assetBox.maxBounds.x, assetBox.maxBounds.y, assetBox.maxBounds.z].map(Double.init))
     r.text("asset.objectAtPath./group", (asset.object(atPath: "/group") as MDLObject?)?.name ?? "nil")
     r.text("asset.objectAtPath./root/o1/m2", (asset.object(atPath: "/root/o1/m2") as MDLObject?)?.name ?? "nil")
+    for path in ["root/o1/m2", "group", "//group", "/group/", "/root//o1", "o1", ""] {
+        r.text("asset.objectAtPath.\(path)", (asset.object(atPath: path) as MDLObject?)?.name ?? "nil")
+    }
 }
 
 // MARK: Cameras and lights
