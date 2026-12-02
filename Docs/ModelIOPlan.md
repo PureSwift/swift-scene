@@ -1,6 +1,6 @@
 # Plan: a Swift-first Model I/O for swift-scene, under Perry's provider
 
-Status: Phases 0 to 6 done (2026-12-02); Phase 7 under way: families 1 to 7 and the transform stack moved.
+Status: Phases 0 to 7 done (2026-12-02): every `MDL*` family in Perry runs on SceneModel.
 
 Phase 0 delivered:
 - **FoundationEssentials port.** SceneFormats, SceneUSD and USDKit import FoundationEssentials on Linux and Foundation
@@ -459,13 +459,21 @@ Progress (2026-12-02), each change gated by Perry's Sculptor fixture matching Ap
   - Apple's resolvers check no file, unlike the engine's. Perry's peers answer as Apple's do, and the engine reaches
     them through their messages.
   - The engine's `write(to:)` now divides colors by alpha, as Model I/O does.
-- Still to move: the skeleton, packed joint animation and the animation bind component (family 8), and family 9.
-- Gaps found so far:
+- The skeleton, packed joint animation and the animation bind component (the rest of family 8) moved in Perry #531.
+- Voxels, light probes and photometric lights (family 9) moved in Perry #532. Baking had moved with family 5 in #523.
+  - `-[MDLLight irradianceAtPoint:]` now returns a CGColor, as Apple declares it, and plausible lights gained `color`.
+  - The engine now keeps a voxel's shell when it's set again, and gives an array that has never had voxels the
+    extent and box Model I/O does (swift-scene #45).
+- Gaps found:
   - double-precision values are kept as floats;
   - there is no stereoscopic camera;
   - `apply` drops an app's own submesh objects;
   - the engine has no irradiance cube or cube from images;
-  - Perry's CoreGraphics makes no float images, so a float texture has no CGImage.
+  - Perry's CoreGraphics makes no float images, so a float texture has no CGImage;
+  - converting a voxel array without shells to a signed shell field doesn't add the shell inside and out that Model
+    I/O does;
+  - the default 6500 K light color is within a hundredth of Model I/O's, not exact;
+  - voxel indices come in z, y, x order, not Model I/O's own.
 
 Optional, later: `SceneModelGraph` lets PerrySceneKit implement `SCNScene(mdlAsset:)` and `SCNGeometry(mdlMesh:)`.
 
