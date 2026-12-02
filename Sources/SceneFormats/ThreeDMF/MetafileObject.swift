@@ -67,11 +67,19 @@ public enum MetafileObjectType: Hashable, Sendable {
     }
 
     /// The type a text metafile's class name stands for.
-    init(className: String) {
+    package init(className: String) {
         if let code = MetafileObjectType.codesByClassName[className.lowercased()] {
             self = .code(code)
         } else {
             self = .custom(className)
+        }
+    }
+
+    /// The class name a text metafile gives the type: a custom class's own, or QuickDraw 3D's for a code it names.
+    package var className: String? {
+        switch self {
+        case .custom(let name): name
+        case .code: Self.classNames.first { $0.1 == self }?.0
         }
     }
 

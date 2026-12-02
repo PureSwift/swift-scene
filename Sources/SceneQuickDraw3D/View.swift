@@ -68,7 +68,7 @@ public struct Q3ViewState {
 public final class Q3View: Q3Object {
 
     public enum Mode: Hashable, Sendable {
-        case idle, drawing, bounds, picking
+        case idle, drawing, bounds, picking, writing
     }
 
     /// `Q3View_SetCamera`: the view holds a reference to it.
@@ -86,6 +86,7 @@ public final class Q3View: Q3Object {
     private var stack: [Q3ViewState] = []
     private var bounds = Q3BoundingBox.empty
     private var pick: Q3Pick?
+    private var file: Q3File?
     /// The groups being submitted while picking, outermost first, with the position of the object within each.
     private var groupPath: [(group: Q3Group, position: Int)] = []
 
@@ -124,7 +125,7 @@ public final class Q3View: Q3Object {
     }
 
     deinit {
-        for object: Q3SharedObject? in [camera, lightGroup, renderer, drawContext, defaultAttributeSet] {
+        for object: Q3SharedObject? in [camera, lightGroup, renderer, drawContext, defaultAttributeSet, file] {
             object?.dispose()
         }
     }
@@ -171,9 +172,14 @@ public final class Q3View: Q3Object {
         state.attributes.apply(defaultAttributeSet)
     }
 
-    /// `Q3Object_Submit`: hands an object to the view, within a rendering, bounding or picking loop.
+    /// `Q3Object_Submit`: hands an object to the view, within a rendering, bounding, picking or writing loop.
+    /// Writing, a shared object is written to the file whole, a group with its contents.
     public func submit(_ object: Q3Object) throws(Q3Error) {
         guard mode != .idle else { throw .viewNotStarted }
+        if mode == .writing {
+            if let shared = object as? Q3SharedObject { file?.write(shared) }
+            return
+        }
         try object.submit(to: self)
     }
 
@@ -229,6 +235,8 @@ public final class Q3View: Q3Object {
             bounds.formUnion(geometry.decompose(decompositionContext).bounds.transformed(by: state.localToWorld))
         case .picking:
             if let pick { pickGeometry(geometry, with: pick) }
+        case .writing:
+            file?.write(geometry)
         }
     }
 
@@ -264,6 +272,34 @@ public final class Q3View: Q3Object {
         guard mode == .bounds else { throw .boundsNotStarted }
         mode = .idle
         return bounds
+    }
+
+    // MARK: Writing
+
+    /// `Q3View_StartWriting`: submits write objects to the file, which must be open for writing. The view holds a
+    /// reference to it until the loop ends.
+    public func startWriting(_ file: Q3File) throws(Q3Error) {
+        guard mode == .idle else { throw .renderingIsActive }
+        guard file.isWriting else { throw .fileNotOpen }
+        mode = .writing
+        pass = 1
+        self.file = file.addReference()
+        stack.removeAll()
+        resetState()
+    }
+
+    /// `Q3View_EndWriting`: writes what was submitted, and every object written to the file before, to its
+    /// storage.
+    @discardableResult
+    public func endWriting() throws(Q3Error) -> Q3ViewStatus {
+        guard mode == .writing, let file else { throw .beginWriteNotCalled }
+        defer {
+            file.dispose()
+            self.file = nil
+            mode = .idle
+        }
+        try file.flush()
+        return .done
     }
 
     // MARK: Picking

@@ -1,6 +1,6 @@
 # Plan: a Swift-first QuickDraw 3D for swift-scene
 
-Status: Phases 1 to 5 done, the renderer gaps closed and the wireframe renderer added (2026-12-02); what remains is below.
+Status: Phases 1 to 6 done, the renderer gaps closed and the wireframe renderer added (2026-12-02); what remains is below.
 
 QuickDraw 3D's object model and rendering semantics, written in Swift, the way `SceneModel` is Model I/O's. The new
 `SceneQuickDraw3D` module keeps the API's shape: objects, shared objects with reference counts and edit indices,
@@ -157,8 +157,33 @@ modes.
   which, as `Q3TriMesh_New` does, fails on a triangle or edge naming a point it hasn't; and, in debug builds, the
   inverse of a quaternion that isn't of unit length.
 - **Not carried.** Platform errors (`Q3MacintoshError_Get` and its kin): the module makes no operating system calls
-  of its own. Quesa's other warnings are for what this module doesn't have: plug-in registration, file storage,
+  of its own. Quesa's other warnings are for what this module doesn't have: plug-in registration, platform file storage,
   the OpenGL renderer's shaders, unsupported subdivision (screen space subdivision is supported here).
+
+## Phase 6: storage and file objects
+
+- **Storage.** `Q3Storage`, read and written by offset, opened and closed by the file using it. `Q3MemoryStorage`
+  holds bytes, growing as it's written, or as far as a fixed buffer's capacity, as Quesa's storage over a caller's
+  buffer does; reading at its end fails, as in Quesa, and opening it for writing starts it empty. `Q3PathStorage`
+  is Quesa's storage of a file named by its path, opened for reading or made afresh for writing through the C
+  library; its path changes, and it's copied, only while it's closed.
+- **Files.** `Q3File`, as Apple's "File Objects" chapter and Quesa's E3IO have it: a storage, set while closed;
+  `openRead`, which reports the file's mode (normal, stream or database, and text); `nextObjectType`,
+  `isNextObject(ofType:)`, `readObject`, `skipObject` and `isEndOfFile`; the version; `close` and `cancel`.
+  Objects are read as `Q3Metafile` reads them. Reading objects in groups, a group comes empty, with its state, and
+  its contents follow one by one, up to a `Q3EndGroup`, while the read group state reports being inside it. The
+  file is parsed whole when it opens rather than as it's read.
+- **Unknown objects.** An object the reader doesn't make is read as `Q3UnknownBinary` (its type code or custom
+  class name, its data and byte order) or `Q3UnknownText` (its class name and values), with the dirty flag, and is
+  written back as it was read: a binary one to a binary file of its byte order, a text one to a text file. Inside
+  groups, and through `Q3Metafile.read`, they're still left out.
+- **Writing.** `openWrite` and a view's writing loop, `startWriting` and `endWriting`: a shared object submitted is
+  written whole, a group with its contents, and the loop's end writes every object written so far to the storage.
+  Binary files are written in the machine's byte order, or the other with the swap mode, as Quesa writes them, or
+  in text; stream and database files aren't written, as Quesa doesn't write them.
+- **Not carried.** Macintosh, Windows, Unix `FILE` and handle storage, which belong to the C provider; Quesa's
+  external references, idle methods and end-of-container and end-of-data tests, which serve custom readers; and
+  view hints, read as unknown objects.
 
 ## The wireframe renderer
 
@@ -170,4 +195,4 @@ points. Quesa has no wireframe renderer, so Apple's documentation is the only re
 
 ## Not in this milestone
 
-Custom classes, shadows, storage objects beyond memory, the cartoon renderer, and the C ABI.
+Custom classes, shadows, view hints, the cartoon renderer, and the C ABI.

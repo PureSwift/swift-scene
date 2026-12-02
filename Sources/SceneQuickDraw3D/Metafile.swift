@@ -7,9 +7,9 @@ import SceneFormats
 /// `Q3File`'s reading and writing of 3DMF, through SceneFormats' `Metafile3D` codec.
 ///
 /// Reading makes a QuickDraw 3D object of each object of the file it knows, with its attribute sets, shaders and
-/// children; the caller holds the one reference to each object returned. Objects it doesn't know are left out, as
-/// Quesa leaves unknown objects for the caller to ignore. Writing makes the file's objects from the objects given,
-/// in binary or text.
+/// children; the caller holds the one reference to each object returned. Objects it doesn't know are left out here;
+/// `Q3File` reads them as unknown objects, as Quesa does, and writing puts unknown objects back. Writing makes the
+/// file's objects from the objects given, in binary or text.
 ///
 /// Not carried: view hints, surface tangents, custom elements, and mipmaps past the first level (Quesa reads only
 /// that one). A polyhedron, which Quesa doesn't read or write, is its data's fields in order, with its vertices',
@@ -25,17 +25,36 @@ public enum Q3Metafile {
 
     /// The objects of a parsed metafile.
     public static func read(_ metafile: Metafile3D) throws(SceneFormatError) -> [Q3SharedObject] {
-        let warn: @Sendable () -> Void = { Q3ErrorManager.post(.readInfiniteFloatingPointNumber) }
-        let read = MetafileDataReader.$onInfiniteNumber.withValue(warn) {
-            Result { () throws(SceneFormatError) -> [Q3SharedObject] in
-                var objects: [Q3SharedObject] = []
-                for object in metafile.objects {
-                    if let read = try Reader.object(object) { objects.append(read) }
-                }
-                return objects
+        try reading { () throws(SceneFormatError) in
+            var objects: [Q3SharedObject] = []
+            for object in metafile.objects {
+                if let read = try Reader.object(object) { objects.append(read) }
             }
+            return objects
         }
-        return try read.get()
+    }
+
+    /// Reads with numbers that aren't finite posting their warning.
+    private static func reading<T>(_ body: () throws(SceneFormatError) -> T) throws(SceneFormatError) -> T {
+        let warn: @Sendable () -> Void = { Q3ErrorManager.post(.readInfiniteFloatingPointNumber) }
+        return try MetafileDataReader.$onInfiniteNumber.withValue(warn) { Result(catching: body) }.get()
+    }
+
+    /// The object a file object reads for one of the file's: as `read` makes it, or an unknown object for one it
+    /// doesn't make. A group comes without its contents unless `withContents`.
+    static func fileObject(_ object: MetafileObject, withContents: Bool) throws(SceneFormatError) -> Q3SharedObject {
+        var object = object
+        if !withContents, groupMembers(object) != nil {
+            object.children = object.children.filter { !Reader.isGroupMember($0) }
+        }
+        let read = try reading { () throws(SceneFormatError) in try Reader.object(object) }
+        return read ?? Reader.unknown(object)
+    }
+
+    /// A group's contents, or nil for an object that isn't a group.
+    static func groupMembers(_ object: MetafileObject) -> [MetafileObject]? {
+        guard let type = object.type.quickDraw3D, Reader.groupTypes.contains(type) else { return nil }
+        return object.children.filter(Reader.isGroupMember)
     }
 
     /// `Q3Object_Submit` in a writing loop: a metafile of the objects.
@@ -229,12 +248,19 @@ private enum Reader {
 
     typealias Error = SceneFormatError
 
+    static let groupTypes: Set<Q3ObjectType> = [.group, .displayGroup, .orderedDisplayGroup, .ioProxyDisplayGroup, .lightGroup, .infoGroup]
+
+    /// Whether a group's child is one of its contents rather than its state or name.
+    static func isGroupMember(_ child: MetafileObject) -> Bool {
+        ![.displayGroupState, .displayGroupBoundingBox, .cString, .nameElement].contains(child.type)
+    }
+
     /// An object of the file, or nil for one this doesn't make.
     static func object(_ object: MetafileObject) throws(Error) -> Q3SharedObject? {
         guard let type = object.type.quickDraw3D else { return nil }
         let shared: Q3SharedObject?
         switch type {
-        case .group, .displayGroup, .orderedDisplayGroup, .ioProxyDisplayGroup, .lightGroup, .infoGroup:
+        case _ where groupTypes.contains(type):
             shared = try group(object, type: type)
         case .attributeSet:
             shared = try attributeSet(object)
@@ -380,6 +406,21 @@ private enum Reader {
             }
         }
         return group
+    }
+
+    /// An object this doesn't make, as Quesa's readers keep one: a binary object's type and data, or a text
+    /// object's class name and values.
+    static func unknown(_ object: MetafileObject) -> Q3Unknown {
+        switch object.data {
+        case .binary(let data):
+            let code = object.type.code.map { Q3ObjectType(rawValue: Int32(bitPattern: $0)) } ?? .invalid
+            let typeString: String? = if case .custom(let name) = object.type { name } else { nil }
+            return Q3UnknownBinary(objectType: code, typeString: typeString, contents: Array(data.bytes),
+                                   byteOrder: data.byteOrder == .bigEndian ? .big : .little)
+        case .text(let tokens):
+            return Q3UnknownText(objectName: object.type.className ?? object.type.description,
+                                 contents: tokens.joined(separator: " "))
+        }
     }
 
     static func boundingBox(_ r: inout MetafileDataReader) throws(Error) -> Q3BoundingBox {
@@ -1042,6 +1083,8 @@ private struct Writer {
         case let transform as Q3Transform: written = self.transform(transform)
         case let style as Q3Style: written = try self.style(style)
         case let geometry as Q3Geometry: written = try self.geometry(geometry)
+        case let unknown as Q3UnknownBinary: written = self.unknown(unknown)
+        case let unknown as Q3UnknownText: written = self.unknown(unknown)
         default: written = nil
         }
         if let shape = object as? Q3Shape, let name = shape.name, written != nil {
@@ -1050,6 +1093,24 @@ private struct Writer {
             written?.children.append(make(MetafileObjectType.nameElement, payload))
         }
         return written
+    }
+
+    // MARK: Unknown objects
+
+    /// An unknown binary object's type and data as they were read, in a binary file of its byte order; other files
+    /// leave it out.
+    func unknown(_ object: Q3UnknownBinary) -> MetafileObject? {
+        let order: Metafile3D.ByteOrder = object.byteOrder == .big ? .bigEndian : .littleEndian
+        guard encoding == .binary(order) else { return nil }
+        let type: MetafileObjectType = object.typeString.map { .custom($0) } ?? .code(UInt32(bitPattern: object.objectType.rawValue))
+        return MetafileObject(type: type, data: .binary(BinaryMetafileData(bytes: object.contents, byteOrder: order)))
+    }
+
+    /// An unknown text object's class and values, in a text file; binary files leave it out.
+    func unknown(_ object: Q3UnknownText) -> MetafileObject? {
+        guard encoding == .text else { return nil }
+        return MetafileObject(type: MetafileObjectType(className: object.objectName),
+                              data: .text(TextMetafileParser.tokenize(Array(object.contents.utf8))))
     }
 
     // MARK: Sets

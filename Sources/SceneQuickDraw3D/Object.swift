@@ -38,6 +38,13 @@ public struct Q3ObjectType: RawRepresentable, Hashable, Sendable, CustomStringCo
     public static let set = Q3ObjectType("set ")
     public static let drawContext = Q3ObjectType("dctx")
     public static let texture = Q3ObjectType("txtr")
+    public static let storage = Q3ObjectType("strg")
+    public static let file = Q3ObjectType("file")
+    public static let endGroup = Q3ObjectType("endg")
+
+    // Storage
+    public static let memoryStorage = Q3ObjectType("mems")
+    public static let pathStorage = Q3ObjectType("Qstp")
 
     // Renderers
     public static let genericRenderer = Q3ObjectType("gnrr")
@@ -62,6 +69,10 @@ public struct Q3ObjectType: RawRepresentable, Hashable, Sendable, CustomStringCo
     public static let stateOperator = Q3ObjectType("stop")
     public static let group = Q3ObjectType("grup")
     public static let unknown = Q3ObjectType("unkn")
+
+    // Unknown objects
+    public static let unknownText = Q3ObjectType("uktx")
+    public static let unknownBinary = Q3ObjectType("ukbn")
 
     // Geometry
     public static let box = Q3ObjectType("box ")
