@@ -69,8 +69,8 @@ traverse `descendants`, `definePrim`, `references.add`, `addTransformOperation` 
 
 1. **Values (done).** `USDValue` with OpenUSD's C++ type names, `USDArray`, the vector, quaternion and matrix types,
    asset paths, time codes and offsets, path expressions, and `Attribute.ValueType`, matching 939 observations of
-   Apple's. Left for Phase 2: `USDValue`s holding arrays (from layer fields), the `Spatial` and `simd` matrix
-   conversions, and the `Permission`, `Specifier`, `Variability` and `ListOperation` values.
+   Apple's. Left for Phase 2: `USDValue`s holding arrays (from layer fields), and the `Permission`, `Specifier`,
+   `Variability` and `ListOperation` values. The `simd` and `Spatial` matrix conversions came later (below).
 2. **Layers (done).** In memory, matching Apple's observations: anonymous layers and the registry,
    `SdfData`-style specs with their fields (children lists, specifiers, variability and list operations with the
    C++ type names Apple reports), every spec handle (`USDLayer.Spec`, prim, pseudo-root, property, attribute,
@@ -185,6 +185,24 @@ prints as Apple's does, `USDValue(core: …)` with OpenUSD's `VtValue` text. The
 metadata, so the scenario reads none), the stage reference compares each prim's and property's authored metadata with
 OpenUSD's `GetAllAuthoredMetadata`, and `MetadataTests` checks schema properties, the pseudo-root and dictionary
 composition against OpenUSD 26.11.
+
+**Handles (done, after stage objects).** What was left of Apple's interface once the phases were done. Prims,
+properties, attributes and relationships are `Hashable`, equal when they name the same path on the same stage, and
+describe themselves as OpenUSD's `UsdDescribe` does (`'Xform' instance prim </Inst> with prototype <…> on stage with
+rootLayer @…@, sessionLayer @…@`, or `null prim`); their `init()` is an empty handle on no stage. Stages are equal when
+they're the same stage, and a stage's session layer is named after its root layer, as OpenUSD names it. Properties
+convert to attributes and relationships (`nil` for the other kind) and back, and give their `baseName` and
+`namespace`. Predicates, time codes (with `safeStep`), references and payloads print as Apple's do; references keep
+their `customData`, which their equality includes. A stage's `defaultPrim`, `timeCodesPerSecond` and
+`timeCodeRange` (`0...0` when none is authored) are settable. `ExportOptions` are `Hashable`. Prim specs' children
+and properties are settable (dropping those left out and moving in those from elsewhere), as are their default
+values, substitutions and `relocates`, which OpenUSD 26.11 no longer has on prims but Apple's USDKit keeps: they're
+read and written in USDA (relative to the prim, as Apple writes them) and Crate (value type 58), not composed.
+Half-precision values are metadata values, `Vec2h`…`Vec4h` give their `simd` vectors, and `Matrix3d`/`3f` and
+`Matrix4d`/`4f` convert to and from `simd` and `Spatial`, a row becoming a column as in Apple's. The objects scenario
+(`ObjectScenarios.swift`) observes what Apple's USDKit observes; Apple's USDKit can't reopen the USDA it exports and
+drops relocates from Crate on macOS 27.0.1, so those observations aren't compared. Left out: `USDLayer.ChangeList`,
+which Apple declares but nothing public hands out.
 
 Each phase ends with its differential tests passing on macOS, its recorded tests on Linux, and the Foundation check.
 
