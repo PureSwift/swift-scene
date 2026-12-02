@@ -15,6 +15,8 @@ func subtype(of handle: OpaquePointer, below type: Q3ObjectType) -> TQ3ObjectTyp
 
 /// The object's types from the root down, with a state operator's own type at the end.
 private func typeHierarchy(of object: Q3Object) -> [Q3ObjectType] {
+    // A C class's line is the class tree's.
+    if object is any CInstance { return Q3ObjectHierarchy.hierarchy(of: object.leafType) }
     let hierarchy = type(of: object).typeHierarchy
     return hierarchy.last == object.leafType ? hierarchy : hierarchy + [object.leafType]
 }
