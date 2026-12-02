@@ -28,6 +28,15 @@ class CObjectClass: @unchecked Sendable {
         metaHandler(methodType)
     }
 
+    /// A method's address answered as a number, as the version and inherit methods are.
+    func value(_ methodType: TQ3Uns32) -> UInt? {
+        method(methodType).map { unsafeBitCast($0, to: UInt.self) }
+    }
+
+    // The I/O method types are signed in the headers.
+    func method(_ methodType: Int32) -> TQ3XFunctionPointer? { method(TQ3Uns32(bitPattern: methodType)) }
+    func method<F>(_ methodType: Int32, as function: F.Type) -> F? { method(TQ3Uns32(bitPattern: methodType), as: function) }
+
     func method<F>(_ methodType: TQ3Uns32, as function: F.Type) -> F? {
         method(methodType).map { unsafeBitCast($0, to: F.self) }
     }
@@ -124,10 +133,42 @@ final class CElementData: @unchecked Sendable {
         return copy
     }
 
+    /// Whether its class writes it to a file.
+    var isWritten: Bool { elementClass.method(kQ3XMethodTypeObjectWrite) != nil }
+
+    /// Writes it through its class's traverse and write methods. The traverse method is given a set standing in
+    /// for the one that holds it.
+    func write(to writer: inout Q3MetafileWriter) throws(Q3Error) {
+        let set = Q3Set()
+        let setHandle = handle(set)
+        defer { release(setHandle) }
+        try writeThroughMethods(elementClass, object: setHandle, data: bytes, to: &writer)
+    }
+
     deinit {
         _ = elementClass.delete?(bytes)
         bytes.deallocate()
     }
+}
+
+/// The class a C element's read closure reads, which is known only once it's registered.
+private final class ElementClassBox: @unchecked Sendable {
+    var elementClass: CElementClass?
+}
+
+/// Reads an element through its class's read data method, which adds it to the set it's given: a set made for the
+/// call, from which the element is taken.
+private func readElement(_ box: ElementClassBox, _ reader: inout Q3MetafileReader) throws(Q3Error) -> any Q3CustomElement {
+    guard let elementClass = box.elementClass,
+          let readData = elementClass.method(kQ3XMethodTypeObjectReadData, as: TQ3XObjectReadDataMethod.self) else {
+        throw .invalidObjectClass
+    }
+    let set = Q3Set()
+    let setHandle = handle(set)
+    defer { release(setHandle) }
+    let status = withFileHandle { file in withReader(&reader) { readData(setHandle, file) } }
+    guard status == kQ3Success, let element = set.element(ofType: elementClass.type) else { throw .invalidMetafilePrimitive }
+    return element
 }
 
 /// A C program's element in a set.
@@ -135,8 +176,8 @@ struct CElement: Q3CustomElement {
     let data: CElementData
 
     static var elementName: String { "" }
-    var isWritten: Bool { false }
-    func write(to writer: inout Q3MetafileWriter) throws(Q3Error) { throw .invalidMetafilePrimitive }
+    var isWritten: Bool { data.isWritten }
+    func write(to writer: inout Q3MetafileWriter) throws(Q3Error) { try data.write(to: &writer) }
     init(from reader: inout Q3MetafileReader) throws(Q3Error) { throw .invalidMetafilePrimitive }
     init(_ data: CElementData) { self.data = data }
     func duplicate() -> CElement { CElement(data.copied(with: data.elementClass.copyDuplicate)) }
@@ -147,8 +188,8 @@ struct CAttribute: Q3CustomAttribute {
     let data: CElementData
 
     static var elementName: String { "" }
-    var isWritten: Bool { false }
-    func write(to writer: inout Q3MetafileWriter) throws(Q3Error) { throw .invalidMetafilePrimitive }
+    var isWritten: Bool { data.isWritten }
+    func write(to writer: inout Q3MetafileWriter) throws(Q3Error) { try data.write(to: &writer) }
     init(from reader: inout Q3MetafileReader) throws(Q3Error) { throw .invalidMetafilePrimitive }
     init(_ data: CElementData) { self.data = data }
     func duplicate() -> CAttribute { CAttribute(data.copied(with: data.elementClass.copyDuplicate)) }
@@ -172,9 +213,15 @@ private func registerElementClass(_ elementType: UnsafeMutablePointer<TQ3Element
                                   isAttribute: Bool) -> TQ3XObjectClass? {
     attempt(failing: nil) { () throws(Q3Error) -> TQ3XObjectClass? in
         let name = String(cString: name)
-        let type = try Q3ObjectHierarchy.register(elementNamed: name, isAttribute: isAttribute, read: nil)
+        let box = ElementClassBox()
+        var read: (@Sendable (inout Q3MetafileReader) throws(Q3Error) -> any Q3CustomElement)?
+        if metaHandler(TQ3XMethodType(bitPattern: kQ3XMethodTypeObjectReadData)) != nil {
+            read = { (reader: inout Q3MetafileReader) throws(Q3Error) -> any Q3CustomElement in try readElement(box, &reader) }
+        }
+        let type = try Q3ObjectHierarchy.register(elementNamed: name, isAttribute: isAttribute, read: read)
         let elementClass = CElementClass(type: type, name: name, size: Int(size), isAttribute: isAttribute,
                                          metaHandler: metaHandler)
+        box.elementClass = elementClass
         cClasses.withLock { $0[type] = elementClass }
         elementType.pointee = type.rawValue
         return elementClass.handle
