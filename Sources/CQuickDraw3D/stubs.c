@@ -292,20 +292,6 @@ TQ3XObjectClass  _Nullable Q3XObject_GetClass(TQ3Object _Nonnull object)
     return 0;
 }
 
-TQ3Status Q3XSharedLibrary_Register(TQ3XSharedLibraryInfo * _Nonnull sharedLibraryInfo)
-{
-    (void) sharedLibraryInfo;
-    cquickdraw3d_unimplemented("Q3XSharedLibrary_Register");
-    return 0;
-}
-
-TQ3Status Q3XSharedLibrary_Unregister(TQ3Uns32 sharedLibrary)
-{
-    (void) sharedLibrary;
-    cquickdraw3d_unimplemented("Q3XSharedLibrary_Unregister");
-    return 0;
-}
-
 TQ3Uns32 Q3GeneralPolygon_GetNumContours(TQ3GeometryObject _Nonnull generalPolygon)
 {
     (void) generalPolygon;
@@ -342,33 +328,11 @@ void Q3TriMesh_SetNakedGeometry(TQ3GeometryObject _Nonnull inTriMesh, TQ3Geometr
     cquickdraw3d_unimplemented("Q3TriMesh_SetNakedGeometry");
 }
 
-TQ3GroupObject  _Nullable Q3IOProxyDisplayGroup_New(void)
-{
-    cquickdraw3d_unimplemented("Q3IOProxyDisplayGroup_New");
-    return 0;
-}
-
-void * _Nullable Q3XGroup_GetPositionPrivate(TQ3GroupObject _Nonnull group, TQ3GroupPosition _Nonnull position)
-{
-    (void) group;
-    (void) position;
-    cquickdraw3d_unimplemented("Q3XGroup_GetPositionPrivate");
-    return 0;
-}
-
 TQ3Status Q3View_GetIlluminationShaderState(TQ3ViewObject _Nonnull theView, TQ3ObjectType * _Nonnull outType)
 {
     (void) theView;
     (void) outType;
     cquickdraw3d_unimplemented("Q3View_GetIlluminationShaderState");
-    return 0;
-}
-
-TQ3Status Q3RendererClass_GetNickNameString(TQ3ObjectType rendererClassType, char * _Nonnull rendererClassString)
-{
-    (void) rendererClassType;
-    (void) rendererClassString;
-    cquickdraw3d_unimplemented("Q3RendererClass_GetNickNameString");
     return 0;
 }
 
@@ -380,21 +344,6 @@ TQ3Status Q3InteractiveRenderer_GetRAVEDrawContexts(TQ3RendererObject _Nonnull r
     (void) numRAVEContexts;
     (void) raveDestroyCallback;
     cquickdraw3d_unimplemented("Q3InteractiveRenderer_GetRAVEDrawContexts");
-    return 0;
-}
-
-TQ3Status Q3XDrawContext_ClearValidationFlags(TQ3DrawContextObject _Nonnull drawContext)
-{
-    (void) drawContext;
-    cquickdraw3d_unimplemented("Q3XDrawContext_ClearValidationFlags");
-    return 0;
-}
-
-TQ3Status Q3XDrawContext_GetValidationFlags(TQ3DrawContextObject _Nonnull drawContext, TQ3XDrawContextValidation * _Nonnull validationFlags)
-{
-    (void) drawContext;
-    (void) validationFlags;
-    cquickdraw3d_unimplemented("Q3XDrawContext_GetValidationFlags");
     return 0;
 }
 
@@ -446,20 +395,6 @@ TQ3GroupObject  _Nullable Q3File_GetExternalReferences(TQ3FileObject _Nonnull th
 {
     (void) theFile;
     cquickdraw3d_unimplemented("Q3File_GetExternalReferences");
-    return 0;
-}
-
-TQ3Status Q3Shared_ClearEditTracking(TQ3SharedObject _Nonnull sharedObject)
-{
-    (void) sharedObject;
-    cquickdraw3d_unimplemented("Q3Shared_ClearEditTracking");
-    return 0;
-}
-
-TQ3Boolean Q3Shared_GetEditTrackingState(TQ3SharedObject _Nonnull sharedObject)
-{
-    (void) sharedObject;
-    cquickdraw3d_unimplemented("Q3Shared_GetEditTrackingState");
     return 0;
 }
 
