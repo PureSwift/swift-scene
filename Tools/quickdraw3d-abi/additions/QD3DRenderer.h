@@ -30,3 +30,14 @@ typedef Q3_CALLBACK_API_C(TQ3Boolean, TQ3MacOSDialogEventHandler)(
 typedef struct TQ3DialogAnchor {
     TQ3MacOSDialogEventHandler _Nullable        clientEventHandler;
 } TQ3DialogAnchor;
+
+
+
+
+//=============================================================================
+//      Apple's names
+//-----------------------------------------------------------------------------
+// Apple's documentation names these two constants, which Quesa renamed: the
+// last CSG equation, and RAVE vendor 3.
+#define kQ3CSGEquationnAaBorCanD                kQ3CSGEquationnAaBorCanB
+#define kQAVendor_Mentor                        kQAVendor_DesignMark

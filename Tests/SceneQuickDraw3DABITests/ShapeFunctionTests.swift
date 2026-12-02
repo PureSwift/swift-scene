@@ -78,6 +78,32 @@ import SceneQuickDraw3DABI
         }
     }
 
+    /// The C API is QuickDraw 3D 1.6's: the values and functions Quesa added, which its headers still name, are refused.
+    @Test func quesasAdditionsAreRefused() throws {
+        try Q3ErrorManager.withOwnState {
+            let set = try #require(Q3AttributeSet_New())
+            defer { _ = Q3Object_Dispose(set) }
+            var glow = TQ3ColorRGB(r: 1, g: 1, b: 1)
+            #expect(Q3AttributeSet_Add(set, kQ3AttributeTypeEmissiveColor.rawValue, &glow) == kQ3Failure)
+            #expect(Q3Error_Get(nil) == kQ3ErrorAttributeInvalidType)
+
+            #expect(Q3BackfacingStyle_New(kQ3BackfacingStyleRemoveFront) == nil)
+            #expect(Q3Error_Get(nil) == kQ3ErrorParameterOutOfRange)
+            // Quesa's full-screen mask, which the headers leave out.
+            var antiAlias = TQ3AntiAliasStyleData(state: kQ3On, mode: 4, quality: 1)
+            #expect(Q3AntiAliasStyle_New(&antiAlias) == nil)
+            #expect(Q3Error_Get(nil) == kQ3ErrorParameterOutOfRange)
+
+            let shader = try #require(Q3PhongIllumination_New())
+            defer { _ = Q3Object_Dispose(shader) }
+            #expect(Q3Shader_SetUBoundary(shader, kQ3ShaderUVBoundaryMirrorRepeat) == kQ3Failure)
+            #expect(Q3Error_Get(nil) == kQ3ErrorParameterOutOfRange)
+
+            #expect(Q3Point_New(nil) == nil && Q3Error_Get(nil) == kQ3ErrorNULLParameter)
+            #expect(Q3NondirectionalIllumination_New() == nil && Q3Error_Get(nil) == kQ3ErrorUnimplemented)
+        }
+    }
+
     // MARK: Styles and transforms
 
     @Test func stylesAreReadAndChangedByType() throws {

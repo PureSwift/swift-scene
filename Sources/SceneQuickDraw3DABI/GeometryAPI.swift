@@ -163,7 +163,7 @@ private func setVertexAttributeSet(_ vertices: inout [Q3Vertex3D], _ index: TQ3U
 // MARK: - Point
 
 private func point(_ data: UnsafePointer<TQ3PointData>?) throws(Q3Error) -> (Q3PointData, Q3AttributeSet?) {
-    guard let data = data?.pointee else { return (Q3PointData(point: .zero), nil) }
+    guard let data = data?.pointee else { throw .nullParameter }
     return (Q3PointData(point: data.point.q3), try setObject(data.pointAttributeSet))
 }
 
@@ -526,7 +526,7 @@ public func Q3Polygon_SetVertexAttributeSet(_ polygon: TQ3GeometryObject, _ inde
 // MARK: - Ellipse
 
 private func ellipse(_ data: UnsafePointer<TQ3EllipseData>?) throws(Q3Error) -> (Q3EllipseData, Q3AttributeSet?) {
-    guard let data = data?.pointee else { return (Q3EllipseData(), nil) }
+    guard let data = data?.pointee else { throw .nullParameter }
     return (Q3EllipseData(origin: data.origin.q3, majorRadius: data.majorRadius.q3, minorRadius: data.minorRadius.q3,
                           uMin: data.uMin, uMax: data.uMax), try setObject(data.ellipseAttributeSet))
 }
@@ -601,7 +601,7 @@ private func attributeArrays(_ arrays: UnsafePointer<TQ3TriMeshAttributeData>?, 
                              elements elementCount: TQ3Uns32) throws(Q3Error) -> [Q3TriMeshAttributeData] {
     var result: [Q3TriMeshAttributeData] = []
     for array in elements(arrays, count) {
-        guard let type = Q3AttributeType(rawValue: array.attributeType) else { throw .attributeInvalidType }
+        guard let type = Q3AttributeType(qd3d: array.attributeType) else { throw .attributeInvalidType }
         guard let data = array.data else { throw .nullParameter }
         let n = Int(elementCount), size = attributeSize(type)
         let isUsed = array.attributeUseArray.map { use in (0..<n).map { use[$0] != 0 } }

@@ -413,8 +413,9 @@ code models; with a display, they draw through SDL and OpenGL.
 `libQuickDraw3D` is QuickDraw 3D 1.6's C API over `SceneQuickDraw3D`, for programs written against Apple's
 headers. It exports every function they declare. So far the system, Error Manager, math, object, group,
 storage and file functions are implemented, enough to read a 3DMF model's objects, and the attribute set,
-geometry, transform, style, shader and texture functions, enough to build and change the shapes a game draws;
-the rest post `kQ3ErrorUnimplemented`. CMake builds and installs it with its headers, which a program
+geometry, transform, style, shader and texture functions, enough to build and change the shapes a game draws,
+and the camera, light, draw context, renderer, view and pick functions, enough to set up a view, render, measure
+and pick; the rest post `kQ3ErrorUnimplemented`. CMake builds and installs it with its headers, which a program
 includes as it included Apple's:
 
 ```c

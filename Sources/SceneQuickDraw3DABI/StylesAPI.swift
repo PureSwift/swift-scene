@@ -161,14 +161,21 @@ public func Q3FillStyle_Set(_ styleObject: TQ3StyleObject, _ fillStyle: TQ3FillS
 
 // MARK: - Backfacing
 
+/// QuickDraw 3D's backfacing styles: Quesa's remove-front is refused.
+private func backfacing(_ style: TQ3BackfacingStyle) throws(Q3Error) -> Q3BackfacingStyle {
+    let value: Q3BackfacingStyle = try enumValue(style.rawValue)
+    guard value != .removeFront else { throw .parameterOutOfRange }
+    return value
+}
+
 @c @implementation
 public func Q3BackfacingStyle_New(_ backfacingStyle: TQ3BackfacingStyle) -> TQ3StyleObject? {
-    newStyle { () throws(Q3Error) in .backfacing(try enumValue(backfacingStyle.rawValue)) }
+    newStyle { () throws(Q3Error) in .backfacing(try backfacing(backfacingStyle)) }
 }
 
 @c @implementation
 public func Q3BackfacingStyle_Submit(_ backfacingStyle: TQ3BackfacingStyle, _ view: TQ3ViewObject) -> TQ3Status {
-    submitStyle(view) { () throws(Q3Error) in .backfacing(try enumValue(backfacingStyle.rawValue)) }
+    submitStyle(view) { () throws(Q3Error) in .backfacing(try backfacing(backfacingStyle)) }
 }
 
 @c @implementation
@@ -181,7 +188,7 @@ public func Q3BackfacingStyle_Get(_ backfacingObject: TQ3StyleObject,
 
 @c @implementation
 public func Q3BackfacingStyle_Set(_ backfacingObject: TQ3StyleObject, _ backfacingStyle: TQ3BackfacingStyle) -> TQ3Status {
-    setStyle(backfacingObject, .backfacingStyle) { () throws(Q3Error) in .backfacing(try enumValue(backfacingStyle.rawValue)) }
+    setStyle(backfacingObject, .backfacingStyle) { () throws(Q3Error) in .backfacing(try backfacing(backfacingStyle)) }
 }
 
 // MARK: - Interpolation
@@ -274,7 +281,10 @@ public func Q3OrientationStyle_Set(_ frontFacingDirectionObject: TQ3StyleObject,
 // MARK: - Anti-aliasing
 
 extension Q3AntiAliasStyle {
-    init(_ data: TQ3AntiAliasStyleData) {
+    /// QuickDraw 3D's modes, edges and filled: Quesa's full-screen mask is refused.
+    init(_ data: TQ3AntiAliasStyleData) throws(Q3Error) {
+        let modes = TQ3AntiAliasMode(kQ3AntiAliasModeMaskEdges.rawValue | kQ3AntiAliasModeMaskFilled.rawValue)
+        guard data.mode & ~modes == 0 else { throw .parameterOutOfRange }
         self.init(isOn: data.state != kQ3Off, mode: data.mode, quality: data.quality)
     }
 }
@@ -287,12 +297,12 @@ extension TQ3AntiAliasStyleData {
 
 @c @implementation
 public func Q3AntiAliasStyle_New(_ data: UnsafePointer<TQ3AntiAliasStyleData>) -> TQ3StyleObject? {
-    newStyle { .antiAlias(Q3AntiAliasStyle(data.pointee)) }
+    newStyle { () throws(Q3Error) in .antiAlias(try Q3AntiAliasStyle(data.pointee)) }
 }
 
 @c @implementation
 public func Q3AntiAliasStyle_Submit(_ data: UnsafePointer<TQ3AntiAliasStyleData>, _ view: TQ3ViewObject) -> TQ3Status {
-    submitStyle(view) { .antiAlias(Q3AntiAliasStyle(data.pointee)) }
+    submitStyle(view) { () throws(Q3Error) in .antiAlias(try Q3AntiAliasStyle(data.pointee)) }
 }
 
 @c @implementation
@@ -302,7 +312,7 @@ public func Q3AntiAliasStyle_GetData(_ styleObject: TQ3StyleObject, _ data: Unsa
 
 @c @implementation
 public func Q3AntiAliasStyle_SetData(_ styleObject: TQ3StyleObject, _ data: UnsafePointer<TQ3AntiAliasStyleData>) -> TQ3Status {
-    setStyle(styleObject, .antiAliasStyle) { .antiAlias(Q3AntiAliasStyle(data.pointee)) }
+    setStyle(styleObject, .antiAliasStyle) { () throws(Q3Error) in .antiAlias(try Q3AntiAliasStyle(data.pointee)) }
 }
 
 // MARK: - Fog

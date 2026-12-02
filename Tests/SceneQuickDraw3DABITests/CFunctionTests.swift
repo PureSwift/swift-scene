@@ -48,10 +48,12 @@ import SceneQuickDraw3DABI
 
     @Test func unimplementedFunctionsPostAndReturnZero() {
         Q3ErrorManager.withOwnState {
-            #expect(Q3View_New() == nil)
+            #expect(Q3Mesh_New() == nil)
             var first = kQ3ErrorNone
             #expect(Q3Error_Get(&first) == kQ3ErrorUnimplemented && first == kQ3ErrorUnimplemented)
-            #expect(Q3Mesh_New() == nil && Q3Error_Get(nil) == kQ3ErrorUnimplemented)
+            let view = Q3View_New()!
+            defer { _ = Q3Object_Dispose(view) }
+            #expect(Q3ViewHints_New(view) == nil && Q3Error_Get(nil) == kQ3ErrorUnimplemented)
         }
     }
 

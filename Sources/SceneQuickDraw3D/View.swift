@@ -85,6 +85,8 @@ public final class Q3View: Q3Object {
     public internal(set) var state = Q3ViewState()
     private var stack: [Q3ViewState] = []
     private var bounds = Q3BoundingBox.empty
+    /// Whether a bounds loop ends with a sphere rather than a box.
+    private var measuresSphere = false
     private var pick: Q3Pick?
     private var file: Q3File?
     /// The groups being submitted while picking, outermost first, with the position of the object within each.
@@ -263,15 +265,36 @@ public final class Q3View: Q3Object {
         mode = .bounds
         pass = 1
         bounds = .empty
+        measuresSphere = false
         stack.removeAll()
         resetState()
     }
 
     /// `Q3View_EndBoundingBox`: the model's bounds in world space.
     public func endBoundingBox() throws(Q3Error) -> Q3BoundingBox {
-        guard mode == .bounds else { throw .boundsNotStarted }
+        guard mode == .bounds, !measuresSphere else { throw .boundsNotStarted }
         mode = .idle
         return bounds
+    }
+
+    /// `Q3View_StartBoundingSphere`: submits measure the model, as for a box.
+    public func startBoundingSphere() throws(Q3Error) {
+        try startBoundingBox()
+        measuresSphere = true
+    }
+
+    /// `Q3View_EndBoundingSphere`: the sphere around the model's bounding box in world space, as Quesa's loop
+    /// derives it.
+    public func endBoundingSphere() throws(Q3Error) -> Q3BoundingSphere {
+        guard mode == .bounds, measuresSphere else { throw .boundsNotStarted }
+        mode = .idle
+        return Q3BoundingSphere(box: bounds)
+    }
+
+    /// `Q3View_IsBoundingBoxVisible`: whether a box in local space may be inside the camera's frustum while
+    /// rendering. Outside rendering, every box is.
+    public func isBoundingBoxVisible(_ box: Q3BoundingBox) -> Bool {
+        !isCulled(box)
     }
 
     // MARK: Writing
