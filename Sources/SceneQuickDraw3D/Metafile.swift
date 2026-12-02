@@ -627,6 +627,24 @@ private enum Reader {
         return points
     }
 
+    /// A NURB patch's TrimLoop children, each of NURBCurve2D curves: order, count, the points (u, v, w), then the knots.
+    static func trimLoops(_ object: MetafileObject) throws(Error) -> [[Q3NURBPatchTrimCurve]] {
+        var loops: [[Q3NURBPatchTrimCurve]] = []
+        for loop in object.children where loop.type == .trimLoop {
+            var curves: [Q3NURBPatchTrimCurve] = []
+            for child in loop.children where child.type == .nurbCurve2D {
+                var r = child.reader()
+                let order = Int(try r.uint32()), count = Int(try r.uint32())
+                guard order < 64, count < 1 << 20 else { throw .malformed("A trim curve of \(count) points", offset: nil) }
+                var points: [Q3RationalPoint3D] = []
+                for _ in 0..<count { points.append(try r.vector3()) }
+                curves.append(Q3NURBPatchTrimCurve(order: order, controlPoints: points, knots: try r.floats(count + order)))
+            }
+            if !curves.isEmpty { loops.append(curves) }
+        }
+        return loops
+    }
+
     static func capSet(_ object: MetafileObject, _ type: MetafileObjectType) throws(Error) -> Q3AttributeSet? {
         try childSet(object, type)
     }
@@ -784,7 +802,8 @@ private enum Reader {
             let points = try rationalPoints(rows * columns, &r)
             let uKnots = try r.floats(columns + uOrder), vKnots = try r.floats(rows + vOrder)
             return try make(Q3NURBPatchData(uOrder: uOrder, vOrder: vOrder, numRows: rows, numColumns: columns,
-                                            controlPoints: points, uKnots: uKnots, vKnots: vKnots), object)
+                                            controlPoints: points, uKnots: uKnots, vKnots: vKnots,
+                                            trimLoops: try trimLoops(object)), object)
         case .marker:
             let location = try r.vector3()
             let x = Int(try r.int32()), y = Int(try r.int32())
@@ -1405,6 +1424,16 @@ private struct Writer {
             for point in d.controlPoints { p.vector(point) }
             p.floats(d.uKnots)
             p.floats(d.vKnots)
+            children += d.trimLoops.map { loop in
+                make(.trimLoop, children: loop.map { curve in
+                    var q = Payload()
+                    q.count(curve.order)
+                    q.count(curve.controlPoints.count)
+                    for point in curve.controlPoints { q.vector(point) }
+                    q.floats(curve.knots)
+                    return make(.nurbCurve2D, q)
+                })
+            }
         case let g as Q3Marker:
             let d = g.data
             p.vector(d.location)

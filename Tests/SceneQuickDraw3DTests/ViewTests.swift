@@ -211,4 +211,30 @@ import SceneCore
         // QuickDraw 3D's v runs up; the engine's down.
         #expect(Array(try #require(draw.mesh.stream(.textureCoordinate(0)))[2]) == [0, 0])
     }
+
+    @Test func lightsAttenuateAndFallOffAsQuesa() throws {
+        let spot = Q3Light(.spot(location: Q3Point3D(0, 5, 0), direction: Q3Vector3D(0, -1, 0), hotAngle: 0.2, outerAngle: 0.4,
+                                 fallOff: .cosine, attenuation: .inverseDistance, castsShadows: false))
+        let instance = try #require(Q3InteractiveRenderer.lightInstance(spot))
+        #expect(instance.light.falloffModel == .reciprocal(constant: 0, linear: 1, quadratic: 0, spot: .cosine))
+        // Half-angles in radians become whole cones in degrees.
+        #expect(abs(instance.light.spotOuterAngle - 0.8 * 180 / .pi) < 1e-4)
+        let point = Q3Light(.point(location: .zero, attenuation: .inverseDistanceSquared, castsShadows: false))
+        #expect(Q3InteractiveRenderer.lightInstance(point)?.light.falloffModel == .reciprocal(constant: 0, linear: 0, quadratic: 1, spot: .none))
+        let off = Q3Light(.point(location: .zero, attenuation: .none, castsShadows: false), data: Q3LightData(isOn: false))
+        #expect(Q3InteractiveRenderer.lightInstance(off) == nil)
+    }
+
+    @Test func fogIsAFragmentModifierTheDrawsDependOn() {
+        var material = MaterialDescriptor()
+        Q3DrawBuilder.applyFog(Q3FogStyle(isOn: false), to: &material)
+        Q3DrawBuilder.applyFog(Q3FogStyle(isOn: true, mode: .alpha), to: &material)
+        #expect(material.shaderModifiers.isEmpty)
+        Q3DrawBuilder.applyFog(Q3FogStyle(isOn: true, mode: .exponential, density: 0.25), to: &material)
+        #expect(material.shaderModifiers[.fragment] == Q3DrawBuilder.fogModifier)
+        #expect(material.shaderUniforms["q3FogMode"] == .int(1))
+        #expect(material.shaderUniforms["q3FogRange"] == .vector3(SIMD3(0, 1, 0.25)))
+        // A fog style isn't translucent.
+        #expect(!material.isTranslucent)
+    }
 }

@@ -72,6 +72,73 @@ struct RenderTests {
         #expect(centre.x > 64 && centre.x < 250 && centre.y < 16 && centre.z < 16, "\(centre)")
     }
 
+    @Test func drawsMarkersOnTopPixelForPixel() throws {
+        let box = redBox()
+        // Eight pixels by two: the left half of the first row set, the right half of the second.
+        let green = Q3AttributeSet([.diffuseColor(Q3ColorRGB(0, 1, 0))])
+        let bitmap = Q3Bitmap(image: [0xF0, 0x0F], width: 8, height: 2, rowBytes: 1)
+        let marker = Q3Marker(Q3MarkerData(location: Q3Point3D(0, 0, 0), xOffset: -4, yOffset: -4, bitmap: bitmap), attributeSet: green)
+        green.dispose()
+        // ARGB: opaque blue, then opaque yellow.
+        let pixmap = Q3StoragePixmap(image: [0xFF, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0x00], width: 2, height: 1, rowBytes: 8, pixelType: .argb32)
+        let pixmapMarker = Q3PixmapMarker(Q3PixmapMarkerData(position: Q3Point3D(0, 0, 0), xOffset: 2, yOffset: 4, pixmap: pixmap))
+        let image = try render { view in
+            try view.submit(box)
+            try view.submit(marker)
+            try view.submit(pixmapMarker)
+        }
+        // The bitmap's top-left is 4 pixels up and left of the centre, over the box; its clear bits show the box.
+        for x in 28..<32 {
+            #expect(pixel(image, x: x, y: 28) == SIMD4(0, 255, 0, 255), "\(x)")
+            #expect(pixel(image, x: x, y: 29).x > 240, "\(x)")
+        }
+        for x in 32..<36 {
+            #expect(pixel(image, x: x, y: 28).x > 240, "\(x)")
+            #expect(pixel(image, x: x, y: 29) == SIMD4(0, 255, 0, 255), "\(x)")
+        }
+        #expect(pixel(image, x: 27, y: 28).x > 240)
+        // The pixmap's pixels, blue then yellow, below and right of the centre.
+        #expect(pixel(image, x: 34, y: 36) == SIMD4(0, 0, 255, 255))
+        #expect(pixel(image, x: 35, y: 36) == SIMD4(255, 255, 0, 255))
+        #expect(pixel(image, x: 36, y: 36).x > 240 && pixel(image, x: 36, y: 36).y < 16)
+    }
+
+    @Test func leavesOutMarkersBehindTheCamera() throws {
+        let bitmap = Q3Bitmap(image: [0xFF], width: 8, height: 1, rowBytes: 1)
+        let marker = Q3Marker(Q3MarkerData(location: Q3Point3D(0, 0, 100), bitmap: bitmap))
+        let image = try render { view in try view.submit(marker) }
+        #expect(!(0..<64).contains { x in (0..<64).contains { y in pixel(image, x: x, y: y) != SIMD4(0, 0, 0, 255) } })
+    }
+
+    /// The red box's centre pixel in blue fog.
+    private func fogged(_ mode: Q3FogStyle.Mode, start: Float = 0, end: Float = 1, density: Float = 0.5) throws -> SIMD4<Int> {
+        let box = redBox()
+        let fog = Q3Style(.fog(Q3FogStyle(isOn: true, mode: mode, fogStart: start, fogEnd: end, density: density,
+                                          color: Q3ColorARGB(a: 1, r: 0, g: 0, b: 1))))
+        let image = try render { view in
+            try view.submit(fog)
+            try view.submit(box)
+        }
+        return pixel(image, x: 32, y: 32)
+    }
+
+    @Test func fadesIntoFogByDistance() throws {
+        // The box is farther than the fog's end: all fog.
+        let thick = try fogged(.linear, start: 0, end: 1)
+        #expect(thick.x < 16 && thick.z > 240, "\(thick)")
+        // It's nearer than the fog's start: none.
+        let thin = try fogged(.linear, start: 100, end: 200)
+        #expect(thin.x > 240 && thin.z < 16, "\(thin)")
+        // Exponential fog falls off with density.
+        let light = try fogged(.exponential, density: 0.01), heavy = try fogged(.exponential, density: 0.5)
+        #expect(light.x > heavy.x && light.z < heavy.z, "\(light) \(heavy)")
+        let squared = try fogged(.exponentialSquared, density: 0.01)
+        #expect(squared.x > light.x, "\(squared) \(light)")
+        // Alpha fog draws none.
+        let alpha = try fogged(.alpha, start: 0, end: 1)
+        #expect(alpha.x > 240 && alpha.z < 16, "\(alpha)")
+    }
+
     @Test func movesGeometryByTransforms() throws {
         let box = redBox()
         let scale = Q3Transform(.scale(Q3Vector3D(0.25, 0.25, 0.25)))

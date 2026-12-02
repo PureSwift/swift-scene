@@ -17,6 +17,25 @@ public struct LightDescriptor: Hashable, Sendable {
         case legacy
         /// Inverse-square distance falloff, range cutoff and squared spot cone for glTF lights.
         case inverseSquare
+        /// OpenGL's fixed-function falloff, as QuickDraw 3D's lights have it: `1 / (constant + linear·d + quadratic·d²)`
+        /// with distance, and a spot cone at full strength to its inner half angle that falls along `spot`, by angle,
+        /// to nothing at its outer one. The start, end and exponent aren't used.
+        case reciprocal(constant: Float, linear: Float, quadratic: Float, spot: SpotFalloff)
+    }
+
+    /// How a spot light's strength falls from its inner cone to its outer one, along `x` from 0 at the inner edge to
+    /// 1 at the outer, as QuickDraw 3D's `TQ3FallOffType` and Quesa's shaders have it.
+    public enum SpotFalloff: Hashable, Sendable {
+        /// Full strength to the outer edge.
+        case none
+        /// `1 − x`.
+        case linear
+        /// `(10^(1 − x) − 1) / 9`.
+        case exponential
+        /// `cos(x · 90°)`.
+        case cosine
+        /// `1 − smoothstep(0, 1, x)`.
+        case smoothCubic
     }
 
     public var falloffModel: FalloffModel

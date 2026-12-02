@@ -341,6 +341,10 @@ repeat {
 let written = try Q3Metafile.write(objects, encoding: .text)
 ```
 
+The interactive renderer draws as Quesa's OpenGL renderer does: lights attenuate and spot lights fall off by its
+terms, markers draw their bitmaps and pixmaps on top of the scene pixel for pixel, NURB patches are cut by their
+trim loops, and fog fades surfaces by distance through a fragment shader modifier.
+
 Matrices act on row vectors, as QuickDraw 3D's do; `Q3Matrix4x4.engineMatrix` gives SceneCore's column-vector
 matrix. Tests check the math against QuickDraw 3D 1.6's output from Quesa's math test, cameras against Quesa's
 matrices, the submit loop through the headless backend, 3DMF round trips in every encoding and, with a Quesa

@@ -744,7 +744,8 @@ public struct Q3NURBCurveData: Q3GeometryData {
     }
 }
 
-/// `TQ3NURBPatchTrimCurveData` and `TQ3NURBPatchTrimLoopData`: kept, not yet cut out of the patch.
+/// `TQ3NURBPatchTrimCurveData`: a curve in the patch's (u, v) parameter space, its points' u and v multiplied by their
+/// weights. A trim loop's curves run end to end, and what lies to their left is drawn.
 public struct Q3NURBPatchTrimCurve: Hashable, Sendable {
     public var order: Int
     public var controlPoints: [Q3RationalPoint3D]
@@ -785,7 +786,11 @@ public struct Q3NURBPatchData: Q3GeometryData {
 
     public func decompose(_ context: Q3DecompositionContext) -> Q3Decomposition {
         let patch = NURBSPatch(uOrder: uOrder, vOrder: vOrder, rows: numRows, columns: numColumns,
-                               controlPoints: controlPoints, uKnots: uKnots, vKnots: vKnots)
+                               controlPoints: controlPoints, uKnots: uKnots, vKnots: vKnots,
+                               trimLoops: trimLoops.map { loop in
+                                   loop.map { NURBSCurve(order: $0.order, controlPoints: $0.controlPoints.map { SIMD4($0.x, $0.y, 0, $0.z) },
+                                                         knots: $0.knots) }
+                               })
         guard patch.isValid else { return Q3Decomposition(.triangles) }
         return Q3Decomposition(mesh: patch.makeMesh(segmentsPerSpan: nurbsSegments(context)))
     }
@@ -833,7 +838,7 @@ public struct Q3MarkerData: Q3GeometryData {
     public static var geometryType: Q3ObjectType { .marker }
     public func duplicated() -> Self { self }
 
-    /// Its place, as a point: the screen-aligned bitmap isn't drawn yet.
+    /// Its place, as a point. The interactive renderer draws its image instead, screen-aligned.
     public func decompose(_ context: Q3DecompositionContext) -> Q3Decomposition {
         Q3PointData(point: location).decompose(context)
     }
@@ -856,7 +861,7 @@ public struct Q3PixmapMarkerData: Q3GeometryData {
     public static var geometryType: Q3ObjectType { .pixmapMarker }
     public func duplicated() -> Self { self }
 
-    /// Its place, as a point: the screen-aligned pixmap isn't drawn yet.
+    /// Its place, as a point. The interactive renderer draws its image instead, screen-aligned.
     public func decompose(_ context: Q3DecompositionContext) -> Q3Decomposition {
         Q3PointData(point: position).decompose(context)
     }

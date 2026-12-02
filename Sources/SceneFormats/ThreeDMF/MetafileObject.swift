@@ -132,6 +132,10 @@ public extension MetafileObjectType {
     static let triGrid = MetafileObjectType("trig")
     static let nurbCurve = MetafileObjectType("nrbc")
     static let nurbPatch = MetafileObjectType("nrbp")
+    /// A NURB patch's trim loop: no data, its NURBCurve2D curves as children.
+    static let trimLoop = MetafileObjectType("trml")
+    /// A curve in a NURB patch's parameter space: order, count, the points (u, v, w), then the knots.
+    static let nurbCurve2D = MetafileObjectType("nb2c")
     static let line = MetafileObjectType("line")
     static let polyLine = MetafileObjectType("plyl")
     static let ellipse = MetafileObjectType("elps")
@@ -235,7 +239,7 @@ public extension MetafileObjectType {
         ("DisplayGroupState", .displayGroupState), ("DisplayGroupBBox", .displayGroupBoundingBox),
         ("TriMesh", .triMesh), ("Triangle", .triangle), ("Polygon", .polygon), ("Box", .box),
         ("GeneralPolygon", .generalPolygon), ("Mesh", .mesh), ("TriGrid", .triGrid), ("NURBCurve", .nurbCurve),
-        ("NURBPatch", .nurbPatch), ("Line", .line), ("PolyLine", .polyLine), ("Ellipse", .ellipse), ("Point", .point),
+        ("NURBPatch", .nurbPatch), ("TrimLoop", .trimLoop), ("NURBCurve2D", .nurbCurve2D), ("Line", .line), ("PolyLine", .polyLine), ("Ellipse", .ellipse), ("Point", .point),
         ("Marker", .marker), ("PixmapMarker", .pixmapMarker), ("Polyhedron", .polyhedron), ("GeneralPolygonHint", .generalPolygonHint),
         ("MeshCorners", .meshCorners), ("MeshEdges", .meshEdges), ("FaceAttributeSetList", .faceAttributeSetList),
         ("VertexAttributeSetList", .vertexAttributeSetList), ("GeometryAttributeSetList", .geometryAttributeSetList),

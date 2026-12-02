@@ -260,4 +260,48 @@ struct OpenGLRendererTests {
         #expect(try render(distance: 1, spotAngle: .pi / 2) < 0.001)
     }
 
+    @Test func reciprocalFalloffAttenuatesAndFallsOffAsQuesa() throws {
+        let backend = try makeBackend()
+        var mesh = quad
+        mesh.streams.append(VertexStream(semantic: .normal, vectors: Array(repeating: SIMD3<Float>(0, 0, 1), count: 4)))
+        /// The quad's centre lit from `distance` straight above, the spot turned `degrees` from it: 20° to its hot
+        /// angle and 30° to its cut-off.
+        func render(_ model: LightDescriptor.FalloffModel, distance: Float = 1, degrees: Float? = nil) throws -> Float {
+            var commands = RecordedCommandBuffer(target: RenderTargetDescriptor(width: 64, height: 64))
+            commands.setCamera(CameraUniforms(viewMatrix: .identity, projectionMatrix: .identity))
+            let light = LightDescriptor(kind: degrees == nil ? .omni : .spot, intensity: 250,
+                spotInnerAngle: 40, spotOuterAngle: 60, falloffModel: model)
+            let transform = Matrix4x4(translation: SIMD3(0, 0, distance))
+                * Matrix4x4(rotation: Quaternion(angle: (degrees ?? 0) * .pi / 180, axis: SIMD3(0, 1, 0)))
+            commands.setLights([LightInstance(light: light, worldTransform: transform)])
+            commands.drawImmediate(mesh, materials: [.lambert(diffuse: SIMD4(repeating: 1))], transform: .identity)
+            return pow(Float(pixel(try backend.snapshot(commands), x: 32, y: 32).x) / 255, 2.2)
+        }
+        func ratio(_ a: Float, _ b: Float) -> Float { a / max(b, 1e-6) }
+        // 1 ÷ (c + l·d + q·d²).
+        let constant = LightDescriptor.FalloffModel.reciprocal(constant: 1, linear: 0, quadratic: 0, spot: .none)
+        let linear = LightDescriptor.FalloffModel.reciprocal(constant: 0, linear: 1, quadratic: 0, spot: .none)
+        let quadratic = LightDescriptor.FalloffModel.reciprocal(constant: 0, linear: 0, quadratic: 1, spot: .none)
+        #expect(abs(ratio(try render(constant, distance: 1), try render(constant, distance: 2)) - 1) < 0.05)
+        #expect(abs(ratio(try render(linear, distance: 1), try render(linear, distance: 2)) - 2) < 0.15)
+        #expect(abs(ratio(try render(quadratic, distance: 1), try render(quadratic, distance: 2)) - 4) < 0.3)
+        // Full strength within the hot angle, none past the cut-off, and between them by the curve. The pixel's centre
+        // is half a pixel off the middle, which turns it a little farther from the spot's axis.
+        let toPixel = SIMD3<Float>(1.0 / 64, 1.0 / 64, -1).normalized
+        let axis = SIMD3<Float>(-sin(25 * Float.pi / 180), 0, -cos(25 * Float.pi / 180))
+        let x = (acos(toPixel.dot(axis)) * 180 / .pi - 20) / 10
+        let expected: [(LightDescriptor.SpotFalloff, Float)] = [
+            (.none, 1), (.linear, 1 - x), (.exponential, (pow(10, 1 - x) - 1) / 9), (.cosine, cos(x * .pi / 2)),
+            (.smoothCubic, 1 - x * x * (3 - 2 * x)),
+        ]
+        for (curve, value) in expected {
+            let model = LightDescriptor.FalloffModel.reciprocal(constant: 1, linear: 0, quadratic: 0, spot: curve)
+            let full = try render(model, degrees: 0)
+            #expect(abs(ratio(try render(model, degrees: 10), full) - 1) < 0.05, "\(curve)")
+            let between = ratio(try render(model, degrees: 25), full)
+            #expect(abs(between - value) < 0.03, "\(curve) \(between) \(value)")
+            #expect(try render(model, degrees: 35) < 0.001, "\(curve)")
+        }
+    }
+
 }

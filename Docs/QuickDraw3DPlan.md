@@ -1,6 +1,6 @@
 # Plan: a Swift-first QuickDraw 3D for swift-scene
 
-Status: Phases 1 to 3 done (2026-12-02); the gaps below remain.
+Status: Phases 1 to 3 done, and the renderer gaps closed (2026-12-02); what remains is below.
 
 QuickDraw 3D's object model and rendering semantics, written in Swift, the way `SceneModel` is Model I/O's. The new
 `SceneQuickDraw3D` module keeps the API's shape: objects, shared objects with reference counts and edit indices,
@@ -63,7 +63,7 @@ in binary (either byte order) or text. `Metafile3D`'s payload reader is `package
 either encoding. Reading and writing a file gives back the same objects, and every Quesa sample model reads, writes
 back as the same object types and draws.
 
-Not carried: NURB patch trim loops, view hints, surface tangents in attribute sets, custom elements, and mipmap
+Not carried: view hints, surface tangents in attribute sets, custom elements, and mipmap
 levels past the first (Quesa reads only that one). Quesa neither reads nor writes polyhedra, so a polyhedron is
 `TQ3PolyhedronData`'s fields in order, with its vertex, triangle and edge sets as vertex, face and geometry attribute
 set lists. TriMesh attribute arrays are written without use arrays, their unused values written all the same.
@@ -95,10 +95,18 @@ QuickDraw 3D itself no longer runs, so Quesa stands in for it:
 
 ## Gaps in the renderer
 
-- Light attenuation and spot fall-off aren't mapped: SceneCore's lights reach as far as they shine.
-- Markers and pixmap markers draw as points at their locations, not as their bitmaps facing the viewer.
-- NURB patch trim loops are kept but not applied.
-- Fog, anti-aliasing, cast and receive shadows and pick styles are kept in the view state but don't change drawing.
+Closed since: light attenuation and spot fall-off follow Quesa's OpenGL renderer (1 ÷ (c + l·d + q·d²), and
+none, linear, exponential, cosine or smooth cubic between the hot angle and the cut-off); markers and pixmap
+markers draw their images on top of the scene, pixel for pixel, their top-left corners offset from where their
+locations fall; NURB patch trim loops cut the patch, read and written as 3DMF's `TrimLoop` and `NURBCurve2D`; and
+fog fades surfaces by distance through a fragment shader modifier, in linear, exponential and exponential-squared
+modes.
+
+- Quesa never applies trim loops, and Apple's documentation doesn't say which side is kept: the patch keeps what
+  lies left of each loop (counter-clockwise loops keep their inside, clockwise ones cut holes), and all of it but
+  the holes when no loop runs counter-clockwise.
+- Alpha fog draws none, as in Quesa. Anti-aliasing, cast and receive shadows and pick styles are kept in the view
+  state but don't change drawing.
 
 ## Not in this milestone
 

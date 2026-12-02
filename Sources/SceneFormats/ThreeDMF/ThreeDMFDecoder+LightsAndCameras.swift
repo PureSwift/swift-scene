@@ -12,7 +12,7 @@ extension ThreeDMFDecoder {
     /// A light as a node: an ambient light; a directional light's direction and whether it casts shadows; a point
     /// light's location, attenuation and shadows; a spot light's location, direction, shadows, attenuation, hot and
     /// outer half-angles and fall-off. A `LightData` child says whether it's on, how bright, and its colour; one
-    /// that's off isn't made. Attenuation by inverse distance isn't kept: lights reach as far as they shine.
+    /// that's off isn't made. Point and spot lights attenuate and fall off as Quesa's OpenGL renderer has them.
     func light(_ object: MetafileObject, state: State) throws(SceneFormatError) -> Node? {
         var r = object.reader()
         var descriptor = LightDescriptor()
@@ -29,17 +29,20 @@ extension ThreeDMFDecoder {
         case .pointLight:
             descriptor.kind = .omni
             if !r.isAtEnd { location = try r.vector3() }
-            if !r.isAtEnd { _ = try r.enumerated(attenuations) }
+            let attenuation = r.isAtEnd ? 0 : try r.enumerated(attenuations)
             if !r.isAtEnd { descriptor.castsShadow = try r.boolean() }
+            descriptor.falloffModel = Self.falloff(attenuation: attenuation, fallOff: 0)
         default:
             descriptor.kind = .spot
             if !r.isAtEnd { location = try r.vector3() }
             if !r.isAtEnd { direction = try r.vector3() }
             if !r.isAtEnd { descriptor.castsShadow = try r.boolean() }
-            if !r.isAtEnd { _ = try r.enumerated(attenuations) }
+            let attenuation = r.isAtEnd ? 0 : try r.enumerated(attenuations)
             // Half-angles in radians; ours are whole cones in degrees.
             if !r.isAtEnd { descriptor.spotInnerAngle = degrees(radians: 2 * (try r.float32())) }
             if !r.isAtEnd { descriptor.spotOuterAngle = degrees(radians: 2 * (try r.float32())) }
+            let fallOff = r.isAtEnd ? 0 : try r.enumerated(["none": 0, "linear": 1, "exponential": 2, "cosine": 3, "smoothcubic": 4])
+            descriptor.falloffModel = Self.falloff(attenuation: attenuation, fallOff: fallOff)
         }
         if let data = object.children.first(where: { $0.type == .lightData }) {
             var d = data.reader()
@@ -58,6 +61,22 @@ extension ThreeDMFDecoder {
         }
         node.transform = state.transform * local
         return node
+    }
+
+    /// `TQ3AttenuationType` and `TQ3FallOffType` as OpenGL's terms, as Quesa's OpenGL renderer sets them.
+    static func falloff(attenuation: UInt32, fallOff: UInt32) -> LightDescriptor.FalloffModel {
+        let spot: LightDescriptor.SpotFalloff = switch fallOff {
+        case 1: .linear
+        case 2: .exponential
+        case 3: .cosine
+        case 4: .smoothCubic
+        default: .none
+        }
+        switch attenuation {
+        case 1: return .reciprocal(constant: 0, linear: 1, quadratic: 0, spot: spot)
+        case 2: return .reciprocal(constant: 0, linear: 0, quadratic: 1, spot: spot)
+        default: return .reciprocal(constant: 1, linear: 0, quadratic: 0, spot: spot)
+        }
     }
 
     // MARK: Cameras
