@@ -17,7 +17,7 @@ open class ModelLight: ModelObject {
     }
 
     /// The light arriving at `point`, as sRGB red, green, blue and alpha. Model I/O's base light gives 0.7 gray
-    /// everywhere, and so does this; the plan's light probe work (Phase 6) gives lights their own.
+    /// everywhere, and so does this; `PhysicallyPlausibleLight` works out its own.
     open func irradiance(at point: SIMD3<Float>) -> SIMD4<Float> {
         SIMD4(0.7, 0.7, 0.7, 1)
     }
@@ -38,6 +38,39 @@ open class PhysicallyPlausibleLight: ModelLight {
     public override init(name: String = "") {
         super.init(name: name)
         lightType = .spot
+    }
+
+    /// The light arriving at `point`, as Model I/O works it out: the color, scaled by the distance attenuation
+    /// `(1 − (d − start) / (end − start))²` (clamped, so 1 up to the start distance and 0 past the end) and, for a
+    /// spot, by a cone factor that is 1 within the inner cone angle of the light's −z axis and falls linearly with
+    /// the angle to 0 at the outer one. A directional or ambient light gives its color everywhere. The light is
+    /// placed by its global transform; alpha is the color's, and lumens don't enter into it.
+    open override func irradiance(at point: SIMD3<Float>) -> SIMD4<Float> {
+        var scale: Float = 1
+        switch lightType {
+        case .directional, .ambient:
+            break
+        default:
+            let world = ModelTransform.globalTransform(of: self, at: 0)
+            let offset = point - world.transformPoint(.zero)
+            let distance = (offset * offset).sum().squareRoot()
+            let span = attenuationEndDistance - attenuationStartDistance
+            let reach = span > 0 ? 1 - Swift.min(Swift.max((distance - attenuationStartDistance) / span, 0), 1)
+                                 : (distance <= attenuationStartDistance ? 1 : 0)
+            scale = reach * reach
+            if lightType == .spot {
+                var axis = world.transformDirection(SIMD3(0, 0, -1))
+                axis /= Swift.max((axis * axis).sum().squareRoot(), .leastNonzeroMagnitude)
+                let cosine = distance > 0 ? Swift.min(Swift.max((offset * axis).sum() / distance, -1), 1) : 1
+                let angle = Elementary.acos(cosine) * 180 / .pi
+                if angle > outerConeAngle {
+                    scale = 0
+                } else if angle > innerConeAngle {
+                    scale *= (outerConeAngle - angle) / (outerConeAngle - innerConeAngle)
+                }
+            }
+        }
+        return SIMD4(color.x * scale, color.y * scale, color.z * scale, color.w)
     }
 
     /// Sets the color to a black body's at `kelvin` (`setColorByTemperature:`).
