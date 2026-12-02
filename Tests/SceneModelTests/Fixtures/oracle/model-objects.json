@@ -201,6 +201,48 @@
       "text" : [
         "m2"
       ]
+    },
+    {
+      "label" : "asset.objectAtPath.root/o1/m2",
+      "text" : [
+        "m2"
+      ]
+    },
+    {
+      "label" : "asset.objectAtPath.group",
+      "text" : [
+        "group"
+      ]
+    },
+    {
+      "label" : "asset.objectAtPath.//group",
+      "text" : [
+        "group"
+      ]
+    },
+    {
+      "label" : "asset.objectAtPath./group/",
+      "text" : [
+        "group"
+      ]
+    },
+    {
+      "label" : "asset.objectAtPath./root//o1",
+      "text" : [
+        "nil"
+      ]
+    },
+    {
+      "label" : "asset.objectAtPath.o1",
+      "text" : [
+        "nil"
+      ]
+    },
+    {
+      "label" : "asset.objectAtPath.",
+      "text" : [
+        "nil"
+      ]
     }
   ],
   "source" : {
