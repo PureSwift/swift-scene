@@ -188,10 +188,18 @@ SceneKit's frame loop and returns the frame's pixels: the `SCNSceneRendererDeleg
 while `isPlaying`, then it draws. The host also handles gestures. `SCNRenderer(backend:)` draws with any other
 backend.
 
+`SCNAction`s run on nodes through SceneGraph's actions, and constraints (`SCNLookAtConstraint`,
+`SCNBillboardConstraint`, `SCNDistanceConstraint`, `SCNAccelerationConstraint`, `SCNTransformConstraint`) through its
+constraints, so the scene's updates run a node's actions, then its constraints. Blocks get the `SCNNode`. Inside an
+`SCNTransaction` with a duration, setting a node's position, orientation, rotation, Euler angles, scale or opacity
+animates it there linearly; the node reads back the value set, and the transaction's completion runs once its
+animations end. An action's `timingFunction` and a transaction's `animationTimingFunction` are kept but not used, and
+transforms set as a matrix, materials, lights and cameras change at once.
+
 What draws differently from SceneKit, for now: `lightingEnvironment` lights as an ambient light of its mean colour;
 `multiply` tints the diffuse colour before lighting; animations start and stop without blending; box chamfers, fog,
-shadows and reflections are kept but not drawn; scene time doesn't loop or go back. Actions (`SCNAction`) and hit
-testing are not there yet.
+shadows and reflections are kept but not drawn; scene time doesn't loop or go back. Hit testing, physics, and the
+replicator, slider, IK and avoid-occluder constraints are not there yet.
 
 ## Standard asset readers
 

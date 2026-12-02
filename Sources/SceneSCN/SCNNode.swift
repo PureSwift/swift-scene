@@ -29,6 +29,15 @@ public final class SCNNode: NSObject, NSCopying {
     /// The SceneKit faces of the node's particle systems, so they come back as they were added.
     var particleSystemWrappers: [SCNParticleSystem] = []
 
+    /// The actions run with a key, so `action(forKey:)` gives back the one run.
+    var keyedActions: [String: SCNAction] = [:]
+
+    /// The constraints as set; the SceneGraph node holds what they made.
+    var storedConstraints: [SCNConstraint]?
+
+    /// Properties a transaction is moving to values set inside it.
+    var implicitAnimations: [SCNAnimatedProperty: SCNImplicitAnimation] = [:]
+
     public override convenience init() {
         self.init(wrapping: Node())
     }
@@ -152,9 +161,21 @@ public final class SCNNode: NSObject, NSCopying {
 
     // MARK: Transform
 
+    // Inside an animating `SCNTransaction`, position, orientation, scale and opacity move to what is set over its
+    // duration; they read back what was set at once, while the SceneGraph node holds where it has got to.
+
+    /// The orientation set, which a transaction may still be moving the node to.
+    private var modelOrientation: (rotation: Quaternion, eulerAngles: SIMD3<Float>?) {
+        if case .orientation(let rotation, let euler)? = animatedTarget(.orientation) { return (rotation, euler) }
+        return (sceneGraphNode.orientation, nil)
+    }
+
     public var simdPosition: SIMD3<Float> {
-        get { sceneGraphNode.position }
-        set { sceneGraphNode.position = newValue }
+        get {
+            if case .position(let value)? = animatedTarget(.position) { return value }
+            return sceneGraphNode.position
+        }
+        set { setAnimated(.position(newValue)) }
     }
 
     public var position: SCNVector3 {
@@ -163,19 +184,23 @@ public final class SCNNode: NSObject, NSCopying {
     }
 
     public var simdOrientation: simd_quatf {
-        get { simdQuaternion(sceneGraphNode.orientation) }
-        set { sceneGraphNode.orientation = coreQuaternion(newValue) }
+        get { simdQuaternion(modelOrientation.rotation) }
+        set { setAnimated(.orientation(coreQuaternion(newValue).normalized, eulerAngles: nil)) }
     }
 
     public var orientation: SCNQuaternion {
-        get { SCNQuaternion(sceneGraphNode.orientation.vector) }
-        set { sceneGraphNode.orientation = Quaternion(vector: SIMD4(newValue)) }
+        get { SCNQuaternion(modelOrientation.rotation.vector) }
+        set { setAnimated(.orientation(Quaternion(vector: SIMD4(newValue)).normalized, eulerAngles: nil)) }
     }
 
     /// The rotation as an axis (x, y, z) and an angle in radians (w).
     public var simdRotation: SIMD4<Float> {
-        get { sceneGraphNode.rotation }
-        set { sceneGraphNode.rotation = newValue }
+        get {
+            guard animatedTarget(.orientation) != nil else { return sceneGraphNode.rotation }
+            let rotation = modelOrientation.rotation
+            return SIMD4(rotation.axis, rotation.angle)
+        }
+        set { setAnimated(.orientation(Quaternion(angle: newValue.w, axis: newValue.xyz).normalized, eulerAngles: nil)) }
     }
 
     public var rotation: SCNVector4 {
@@ -185,8 +210,12 @@ public final class SCNNode: NSObject, NSCopying {
 
     /// Pitch, yaw and roll, in radians, as SceneKit applies them: roll, then yaw, then pitch. They read back as set.
     public var simdEulerAngles: SIMD3<Float> {
-        get { sceneGraphNode.eulerAngles }
-        set { sceneGraphNode.eulerAngles = newValue }
+        get {
+            guard animatedTarget(.orientation) != nil else { return sceneGraphNode.eulerAngles }
+            let model = modelOrientation
+            return model.eulerAngles ?? model.rotation.eulerAngles(sceneKitReadBack: true)
+        }
+        set { setAnimated(.orientation(Quaternion(eulerAngles: newValue).normalized, eulerAngles: newValue)) }
     }
 
     public var eulerAngles: SCNVector3 {
@@ -195,8 +224,11 @@ public final class SCNNode: NSObject, NSCopying {
     }
 
     public var simdScale: SIMD3<Float> {
-        get { sceneGraphNode.scale }
-        set { sceneGraphNode.scale = newValue }
+        get {
+            if case .scale(let value)? = animatedTarget(.scale) { return value }
+            return sceneGraphNode.scale
+        }
+        set { setAnimated(.scale(newValue)) }
     }
 
     public var scale: SCNVector3 {
@@ -214,22 +246,28 @@ public final class SCNNode: NSObject, NSCopying {
         set { sceneGraphNode.pivot = Matrix4x4(newValue) }
     }
 
-    /// The transform within the parent. Setting it takes it apart into position, rotation and scale.
+    /// The transform within the parent. Setting it takes it apart into position, rotation and scale, at once: a
+    /// transform set as a matrix doesn't animate in a transaction.
     public var simdTransform: simd_float4x4 {
         get { simdMatrix(sceneGraphNode.transform) }
-        set { sceneGraphNode.transform = coreMatrix(newValue) }
+        set { setTransform(coreMatrix(newValue)) }
     }
 
     public var transform: SCNMatrix4 {
         get { SCNMatrix4(sceneGraphNode.transform) }
-        set { sceneGraphNode.transform = Matrix4x4(newValue) }
+        set { setTransform(Matrix4x4(newValue)) }
+    }
+
+    private func setTransform(_ matrix: Matrix4x4) {
+        cancelImplicitAnimations([.position, .orientation, .scale])
+        sceneGraphNode.transform = matrix
     }
 
     public var simdWorldTransform: simd_float4x4 {
         get { simdMatrix(sceneGraphNode.worldTransform) }
         set {
             let parentWorld = parent?.sceneGraphNode.worldTransform ?? .identity
-            sceneGraphNode.transform = (parentWorld.inverse ?? .identity) * coreMatrix(newValue)
+            setTransform((parentWorld.inverse ?? .identity) * coreMatrix(newValue))
         }
     }
 
@@ -239,7 +277,10 @@ public final class SCNNode: NSObject, NSCopying {
 
     public var simdWorldPosition: SIMD3<Float> {
         get { sceneGraphNode.worldPosition }
-        set { sceneGraphNode.worldPosition = newValue }
+        set {
+            let parentWorld = parent?.sceneGraphNode.worldTransform ?? .identity
+            simdPosition = (parentWorld.inverse ?? .identity).transformPoint(newValue)
+        }
     }
 
     public var worldPosition: SCNVector3 {
@@ -251,7 +292,7 @@ public final class SCNNode: NSObject, NSCopying {
         get { simdQuaternion(Self.rotation(of: sceneGraphNode.worldTransform)) }
         set {
             let parentRotation = parent.map { Self.rotation(of: $0.sceneGraphNode.worldTransform) } ?? .identity
-            sceneGraphNode.orientation = parentRotation.inverse * coreQuaternion(newValue)
+            setAnimated(.orientation((parentRotation.inverse * coreQuaternion(newValue)).normalized, eulerAngles: nil))
         }
     }
 
@@ -304,7 +345,7 @@ public final class SCNNode: NSObject, NSCopying {
         let toFront = Quaternion(from: localFront.normalized, to: Self.simdLocalFront)
         let world = Quaternion(rotationMatrix: facing) * toFront
         let parentRotation = parent.map { Self.rotation(of: $0.sceneGraphNode.worldTransform) } ?? .identity
-        sceneGraphNode.orientation = parentRotation.inverse * world
+        setAnimated(.orientation((parentRotation.inverse * world).normalized, eulerAngles: nil))
     }
 
     /// Turns the node's -z toward `worldTarget`, keeping the world's y up.
@@ -331,7 +372,7 @@ public final class SCNNode: NSObject, NSCopying {
 
     /// Turns the node by `rotation`, in its own space.
     public func simdLocalRotate(by rotation: simd_quatf) {
-        sceneGraphNode.orientation = sceneGraphNode.orientation * coreQuaternion(rotation)
+        setAnimated(.orientation((modelOrientation.rotation * coreQuaternion(rotation)).normalized, eulerAngles: nil))
     }
 
     public func simdConvertPosition(_ position: SIMD3<Float>, to node: SCNNode?) -> SIMD3<Float> {
@@ -370,8 +411,11 @@ public final class SCNNode: NSObject, NSCopying {
     }
 
     public var opacity: CGFloat {
-        get { CGFloat(sceneGraphNode.opacity) }
-        set { sceneGraphNode.opacity = Float(newValue) }
+        get {
+            if case .opacity(let value)? = animatedTarget(.opacity) { return CGFloat(value) }
+            return CGFloat(sceneGraphNode.opacity)
+        }
+        set { setAnimated(.opacity(Float(newValue))) }
     }
 
     /// When the node's geometry is drawn among the rest: lower first.
@@ -528,6 +572,7 @@ public final class SCNNode: NSObject, NSCopying {
         for (_, player) in players {
             player.advance(by: seconds)
         }
+        advanceImplicitAnimations(by: seconds)
         for child in childList {
             child.advanceAnimations(by: seconds)
         }
