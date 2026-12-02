@@ -138,30 +138,6 @@ public struct Q3ObjectType: RawRepresentable, Hashable, Sendable, CustomStringCo
     public static let infoGroup = Q3ObjectType("info")
 }
 
-/// `TQ3Error`: why a QuickDraw 3D call failed, with Quesa's codes.
-public enum Q3Error: Int32, Error, Hashable, Sendable {
-    case invalidParameter = -28479
-    case invalidData = -28478
-    case invalidObject = -28474
-    case invalidObjectClass = -28473
-    case invalidObjectType = -28472
-    case accessRestricted = -28469
-    case degenerateGeometry = -28460
-    case stateUnavailable = -28436
-    case viewNotStarted = -28419
-    case viewIsStarted = -28418
-    case rendererNotSet = -28417
-    case renderingIsActive = -28416
-    case cameraNotSet = -28413
-    case drawContextNotSet = -28412
-    case nonInvertibleMatrix = -28411
-    case renderingNotStarted = -28410
-    case pickingNotStarted = -28409
-    case boundsNotStarted = -28408
-    case invalidGeometryType = -28401
-    case invalidPositionForGroup = -28399
-}
-
 // MARK: - Objects
 
 /// `TQ3Object`: the root of QuickDraw 3D's class tree.
