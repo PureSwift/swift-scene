@@ -54,73 +54,145 @@ public enum Q3StorageOpenness: Hashable, Sendable {
 
 /// `kQ3StorageTypeMemory`: bytes held in memory.
 ///
-/// `Q3MemoryStorage_New` copies the bytes given and grows as it's written past its end. A storage made over a
-/// buffer of fixed capacity, as `Q3MemoryStorage_NewBuffer` with a caller's buffer is, writes only as far as that
-/// capacity.
+/// Its bytes live in one buffer, which stays where it is until the storage is given another, so a caller may read
+/// and write it in place as `Q3MemoryStorage_GetBuffer` lets a C program do. The buffer is the storage's own, or a
+/// caller's that it borrows without copying, as `Q3MemoryStorage_NewBuffer` does. Its own buffer grows as it's
+/// written past its end, unless made with a fixed capacity; a borrowed one never grows.
 public final class Q3MemoryStorage: Q3Storage {
 
-    /// The data, as far as it's valid: `Q3MemoryStorage_GetBuffer`'s valid size.
-    public private(set) var bytes: [UInt8]
+    /// The whole buffer: the first `validSize` bytes are the data.
+    public private(set) var buffer: UnsafeMutableRawBufferPointer
 
-    /// How far writes may reach, or nil to grow without limit.
-    public private(set) var capacity: Int?
+    /// How many bytes from the start of the buffer are data: `Q3MemoryStorage_GetBuffer`'s valid size.
+    public private(set) var validSize: Int
+
+    /// Whether the buffer is the storage's own, to grow and to free.
+    public private(set) var ownsBuffer: Bool
+
+    private var grows: Bool
 
     /// `Q3MemoryStorage_New`: a copy of the bytes, growing as it's written.
     public init(_ bytes: [UInt8] = []) {
-        self.bytes = bytes
+        buffer = Self.allocate(bytes, count: bytes.count)
+        validSize = bytes.count
+        ownsBuffer = true
+        grows = true
     }
 
-    /// `Q3MemoryStorage_NewBuffer`: the first `validSize` bytes are the data, and writes stop at the buffer's end.
-    public init(buffer: [UInt8], validSize: Int) {
-        bytes = Array(buffer.prefix(max(validSize, 0)))
-        capacity = buffer.count
+    /// A copy of the buffer, whose first `validSize` bytes are the data, with writes stopping at its end.
+    public init(buffer bytes: [UInt8], validSize: Int) {
+        buffer = Self.allocate(bytes, count: bytes.count)
+        self.validSize = min(max(validSize, 0), bytes.count)
+        ownsBuffer = true
+        grows = false
+    }
+
+    /// `Q3MemoryStorage_NewBuffer`: the caller's buffer, used in place and never freed or grown. The caller keeps it
+    /// alive for as long as the storage uses it.
+    public init(borrowing buffer: UnsafeMutableRawBufferPointer, validSize: Int) {
+        self.buffer = buffer
+        self.validSize = min(max(validSize, 0), buffer.count)
+        ownsBuffer = false
+        grows = false
+    }
+
+    deinit {
+        if ownsBuffer { buffer.deallocate() }
     }
 
     override public class var typeHierarchy: [Q3ObjectType] { [.shared, .storage, .memoryStorage] }
 
+    /// The data, as far as it's valid.
+    public var bytes: [UInt8] { Array(buffer.prefix(validSize)) }
+
+    /// How far writes may reach, or nil to grow without limit.
+    public var capacity: Int? { grows ? nil : buffer.count }
+
     override public func duplicate() throws(Q3Error) -> Q3Object {
-        let copy = Q3MemoryStorage(bytes)
-        copy.capacity = capacity
+        let copy = Q3MemoryStorage(Array(buffer))
+        copy.validSize = validSize
+        copy.grows = grows
         return copy
     }
 
-    /// `Q3MemoryStorage_Set`: a copy of the bytes as the data, growing as it's written.
+    /// `Q3MemoryStorage_Set`: a copy of the bytes as the data, in a buffer of its own that grows as it's written.
     public func set(_ bytes: [UInt8]) {
-        self.bytes = bytes
-        capacity = nil
+        replaceBuffer(with: Self.allocate(bytes, count: bytes.count), owned: true)
+        validSize = bytes.count
+        grows = true
         edited()
     }
 
-    /// `Q3MemoryStorage_SetBuffer`.
-    public func set(buffer: [UInt8], validSize: Int) {
-        bytes = Array(buffer.prefix(max(validSize, 0)))
-        capacity = buffer.count
+    /// A copy of the buffer, as `init(buffer:validSize:)` makes.
+    public func set(buffer bytes: [UInt8], validSize: Int) {
+        replaceBuffer(with: Self.allocate(bytes, count: bytes.count), owned: true)
+        self.validSize = min(max(validSize, 0), bytes.count)
+        grows = false
         edited()
+    }
+
+    /// `Q3MemoryStorage_SetBuffer`: the caller's buffer, used in place. Given the buffer it already uses, it only
+    /// takes the new sizes and marks the storage edited, as a caller does after changing the bytes.
+    public func set(borrowing newBuffer: UnsafeMutableRawBufferPointer, validSize: Int) {
+        if newBuffer.baseAddress != buffer.baseAddress {
+            replaceBuffer(with: newBuffer, owned: false)
+            grows = false
+        } else if !ownsBuffer {
+            buffer = newBuffer
+        }
+        self.validSize = min(max(validSize, 0), buffer.count)
+        edited()
+    }
+
+    private func replaceBuffer(with newBuffer: UnsafeMutableRawBufferPointer, owned: Bool) {
+        if ownsBuffer { buffer.deallocate() }
+        buffer = newBuffer
+        ownsBuffer = owned
+    }
+
+    /// A buffer of its own, `count` bytes long, starting with the bytes and zeroed after them.
+    private static func allocate(_ bytes: [UInt8], count: Int) -> UnsafeMutableRawBufferPointer {
+        let made = UnsafeMutableRawBufferPointer.allocate(byteCount: max(count, 1), alignment: 16)
+        made.initializeMemory(as: UInt8.self, repeating: 0)
+        bytes.withUnsafeBytes { made.copyMemory(from: $0) }
+        return UnsafeMutableRawBufferPointer(rebasing: made[0..<count])
+    }
+
+    /// Makes room for `count` bytes, as its own buffer grows: to twice its size at least.
+    private func reserve(_ count: Int) {
+        guard grows, ownsBuffer, count > buffer.count else { return }
+        replaceBuffer(with: Self.allocate(Array(buffer), count: max(count, buffer.count * 2)), owned: true)
     }
 
     /// Opening it for writing starts it empty, as a path storage's file is made afresh.
     override public func open(forWriting: Bool) throws(Q3Error) {
         guard forWriting else { return }
-        bytes = []
+        validSize = 0
         edited()
     }
 
-    override public func size() throws(Q3Error) -> Int { bytes.count }
+    override public func size() throws(Q3Error) -> Int { validSize }
 
     override public func data(at offset: Int, count: Int) throws(Q3Error) -> [UInt8] {
         // As Quesa: reading at or past the end fails.
-        guard offset >= 0, offset < bytes.count else { throw .endOfFile }
-        return Array(bytes[offset..<min(offset + max(count, 0), bytes.count)])
+        guard offset >= 0, offset < validSize else { throw .endOfFile }
+        return Array(buffer[offset..<min(offset + max(count, 0), validSize)])
     }
 
     override public func setData(_ data: [UInt8], at offset: Int) throws(Q3Error) -> Int {
         guard offset >= 0 else { throw .parameterOutOfRange }
         guard !data.isEmpty else { return 0 }
+        reserve(offset + data.count)
         // A fixed buffer takes what fits, and fails when nothing does, as Quesa's does.
-        let end = min(offset + data.count, capacity ?? .max)
+        let end = min(offset + data.count, buffer.count)
         guard end > offset else { throw .wroteLessThanSize }
-        if bytes.count < offset { bytes += [UInt8](repeating: 0, count: offset - bytes.count) }
-        bytes.replaceSubrange(offset..<min(bytes.count, end), with: data[0..<end - offset])
+        if validSize < offset {
+            UnsafeMutableRawBufferPointer(rebasing: buffer[validSize..<offset]).initializeMemory(as: UInt8.self, repeating: 0)
+        }
+        data[0..<end - offset].withUnsafeBytes {
+            UnsafeMutableRawBufferPointer(rebasing: buffer[offset..<end]).copyMemory(from: $0)
+        }
+        validSize = max(validSize, end)
         edited()
         return end - offset
     }
