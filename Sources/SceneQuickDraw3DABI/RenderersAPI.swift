@@ -148,3 +148,23 @@ public func Q3InteractiveRenderer_CountRAVEDrawContexts(_ renderer: TQ3RendererO
         numRAVEContexts.pointee = 0
     }
 }
+
+// MARK: - Renderer classes
+
+/// The name a renderer class shows people, written into the caller's `TQ3ObjectClassNameString`.
+@c @implementation
+public func Q3RendererClass_GetNickNameString(_ rendererClassType: TQ3ObjectType,
+                                              _ rendererClassString: UnsafeMutablePointer<CChar>) -> TQ3Status {
+    rendererClassString.pointee = 0
+    return attempt { () throws(Q3Error) in
+        let name: String
+        switch Q3ObjectType(rendererClassType) {
+        case .genericRenderer: name = "Generic"
+        case .interactiveRenderer: name = "Interactive"
+        case .wireFrameRenderer: name = "WireFrame"
+        default: throw .invalidObjectType
+        }
+        for (index, byte) in name.utf8.enumerated() { rendererClassString[index] = CChar(bitPattern: byte) }
+        rendererClassString[name.utf8.count] = 0
+    }
+}
