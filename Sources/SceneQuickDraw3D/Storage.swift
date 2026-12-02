@@ -57,8 +57,9 @@ public enum Q3StorageOpenness: Hashable, Sendable {
 /// Its bytes live in one buffer, which stays where it is until the storage is given another, so a caller may read
 /// and write it in place as `Q3MemoryStorage_GetBuffer` lets a C program do. The buffer is the storage's own, or a
 /// caller's that it borrows without copying, as `Q3MemoryStorage_NewBuffer` does. Its own buffer grows as it's
-/// written past its end, unless made with a fixed capacity; a borrowed one never grows.
-public final class Q3MemoryStorage: Q3Storage {
+/// written past its end, unless made with a fixed capacity; a borrowed one never grows. A subclass may keep the
+/// buffer somewhere of its own, as QuickDraw 3D's handle storage keeps it in a handle.
+open class Q3MemoryStorage: Q3Storage {
 
     /// The whole buffer: the first `validSize` bytes are the data.
     public private(set) var buffer: UnsafeMutableRawBufferPointer
@@ -100,7 +101,7 @@ public final class Q3MemoryStorage: Q3Storage {
         if ownsBuffer { buffer.deallocate() }
     }
 
-    override public class var typeHierarchy: [Q3ObjectType] { [.shared, .storage, .memoryStorage] }
+    override open class var typeHierarchy: [Q3ObjectType] { [.shared, .storage, .memoryStorage] }
 
     /// The data, as far as it's valid.
     public var bytes: [UInt8] { Array(buffer.prefix(validSize)) }
@@ -108,7 +109,7 @@ public final class Q3MemoryStorage: Q3Storage {
     /// How far writes may reach, or nil to grow without limit.
     public var capacity: Int? { grows ? nil : buffer.count }
 
-    override public func duplicate() throws(Q3Error) -> Q3Object {
+    override open func duplicate() throws(Q3Error) -> Q3Object {
         let copy = Q3MemoryStorage(Array(buffer))
         copy.validSize = validSize
         copy.grows = grows
@@ -179,7 +180,7 @@ public final class Q3MemoryStorage: Q3Storage {
         return Array(buffer[offset..<min(offset + max(count, 0), validSize)])
     }
 
-    override public func setData(_ data: [UInt8], at offset: Int) throws(Q3Error) -> Int {
+    override open func setData(_ data: [UInt8], at offset: Int) throws(Q3Error) -> Int {
         guard offset >= 0 else { throw .parameterOutOfRange }
         guard !data.isEmpty else { return 0 }
         reserve(offset + data.count)
