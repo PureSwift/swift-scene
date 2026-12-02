@@ -442,4 +442,13 @@ public enum USDRead {
         }
         return property.value
     }
+
+    /// An attribute read once rather than over time, such as a primvar: its default value, or, when it has only
+    /// time samples, the earliest, which is what a renderer shows from the start. Exporters such as Blender's write
+    /// a skinned mesh's UV indices that way.
+    public static func heldAttribute(_ prim: USDPrim, _ name: String, types: [String]) throws(SceneFormatError) -> USDValue? {
+        if let value = try attribute(prim, name, types: types) { return value }
+        guard let sample = prim[property: name]?.timeSamples.first, sample.value != .blocked else { return nil }
+        return sample.value
+    }
 }
