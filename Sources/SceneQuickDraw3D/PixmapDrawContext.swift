@@ -136,7 +136,7 @@ open class Q3PixmapDrawContext: Q3DrawContext {
         let rect = paneRect
         let clear = data.clearImageMethod == .withColor ? renderTarget.clearColor : SIMD4<Float>(0, 0, 0, 0)
         frame = RecordedCommandBuffer(target: RenderTargetDescriptor(width: rect.width, height: rect.height,
-                                                                     clearColor: clear))
+                                                                     clearColor: clear, colorSpace: .display))
     }
 
     override open func encode(_ command: RenderCommand) {
