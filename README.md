@@ -479,6 +479,11 @@ beside Apple's framework too. On platforms without Apple's framework, the `USDKi
   instance are instance proxies, its prototype's prims at its paths, and nothing is authored on them or in a
   prototype. Checked against Apple's USDKit (`Scenarios/InstanceScenarios.swift`, prototypes named by their first
   instance, since by default OpenUSD's numbers follow a hash table's order) and OpenUSD 26.11.
+- **Stage objects and metadata (done):** `USDStage.Object` for prims and properties, and the metadata every
+  stage object reads and writes as OpenUSD's `UsdObject` does: typed reads and writes, key paths into dictionaries,
+  composed and authored metadata (with a schema property's definition), `customData`, `assetInfo`,
+  `documentation`, `displayName` and `hidden`; only fields OpenUSD registers for the object's spec type are written.
+  Checked against Apple's USDKit (`Scenarios/MetadataScenarios.swift`) and OpenUSD 26.11.
 - **Schemas (done):** OpenUSD 26.11's schema registry, generated into `UsdSchemaDefinitions.swift`
   (`Tools/generate-usd-schemas.py`): prims list the properties their type and applied API schemas define, with
   their types, variability and fallback values, and the API schemas those build in; `isSchema` follows schema
