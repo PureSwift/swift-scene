@@ -124,6 +124,14 @@ open class Q3Set: Q3SharedObject {
         elementTypes.compactMap { type in elements[type].map { (type, $0) } }
     }
 
+    /// The copies of its custom attributes that pass down.
+    var inheritedAttributes: [(type: Q3ObjectType, attribute: any Q3CustomAttribute)] {
+        customElements.compactMap { type, element in
+            guard let attribute = element as? any Q3CustomAttribute, Swift.type(of: attribute).inherits else { return nil }
+            return (type, attribute.inheritedCopy())
+        }
+    }
+
     func copyElements(to set: Q3Set) {
         set.elements = elements
     }
@@ -188,12 +196,16 @@ public final class Q3AttributeSet: Q3Set {
     public var isEmpty: Bool { values.isEmpty && elementTypes.isEmpty }
 
     /// `Q3AttributeSet_Inherit`: this set's attributes, with the parent's filling the types it lacks. Custom
-    /// elements aren't attributes, so only this set's are kept.
+    /// attributes that inherit pass from either set as their inherited copies, this set's winning; those that don't
+    /// inherit stay behind, as in Quesa. This set's custom elements that aren't attributes are kept.
     public func inheriting(from parent: Q3AttributeSet?) -> Q3AttributeSet {
         let result = Q3AttributeSet()
         for attribute in parent?.attributes ?? [] { result.add(attribute) }
         for attribute in attributes { result.add(attribute) }
-        copyElements(to: result)
+        for (type, element) in customElements where !(element is any Q3CustomAttribute) { result.set(element, ofType: type) }
+        for set in [parent, self] {
+            for (type, attribute) in set?.inheritedAttributes ?? [] { result.set(attribute, ofType: type) }
+        }
         return result
     }
 
@@ -257,15 +269,24 @@ public struct Q3AttributeState {
     public var shadingUV: Q3Param2D?
     public var normal: Q3Vector3D?
     public var surfaceTangent: Q3Tangent2D?
+    /// Custom attributes that inherit, by type.
+    public private(set) var customAttributes: [Q3ObjectType: any Q3CustomAttribute] = [:]
 
     public init() {}
 
-    /// Puts the set's attributes over these. Below the geometry, only `natural` types pass down.
+    /// Puts the set's attributes over these. Below the geometry, only `natural` types pass down. Custom
+    /// attributes that inherit pass as their inherited copies.
     public mutating func apply(_ set: Q3AttributeSet?, naturalOnly: Bool = false) {
         guard let set else { return }
         for attribute in set.attributes where !naturalOnly || attribute.type.inheritsAboveVertices {
             apply(attribute)
         }
+        for (type, attribute) in set.inheritedAttributes { customAttributes[type] = attribute }
+    }
+
+    /// `Q3View_GetAttributeState` for a custom attribute.
+    public func custom<A: Q3CustomAttribute>(_ type: A.Type) -> A? {
+        Q3ObjectHierarchy.elementType(A.self).flatMap { customAttributes[$0] as? A }
     }
 
     public mutating func apply(_ attribute: Q3Attribute) {
