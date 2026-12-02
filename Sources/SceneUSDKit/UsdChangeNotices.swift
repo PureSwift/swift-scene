@@ -5,10 +5,11 @@ import Foundation
 #endif
 import Synchronization
 
-// Change notices: each authoring call on a stage posts one `ObjectsDidChange` with the paths its layer edits resync
-// (whose composition changed: a prim or property added or removed, a composition field edited) and the paths whose
-// information only changed (values, other metadata), as OpenUSD's `UsdNotice::ObjectsChanged` reports them for the
-// call's change blocks together.
+// Change notices: each authoring call on a stage, and each edit made directly through a layer, is a change block, as
+// OpenUSD's `SdfChangeBlock`s make them. When the outermost block ends, every stage with observers that uses a layer
+// it edited posts one `ObjectsDidChange` with the paths those edits resync (whose composition changed: a prim or
+// property added or removed, a composition field edited) and the paths whose information only changed (values, other
+// metadata), as OpenUSD's `UsdNotice::ObjectsChanged` reports them.
 
 extension USDStage {
     /// Something that happened on a stage, which observers can be told of.
@@ -70,27 +71,58 @@ extension UsdStageData {
             state.handlers[state.next] = UsdStageObservers.Handler(call: handler)
             return state.next
         }
+        UsdChangeBlock.register(self)
         return UsdObserverRegistration(stage: self, id: id)
     }
 
-    func removeObserver(_ id: Int) { notices.observers.withLock { _ = $0.handlers.removeValue(forKey: id) } }
+    var hasObservers: Bool { notices.observers.withLock { !$0.handlers.isEmpty } }
 
-    /// Runs an authoring call, then posts one notice for the edits it made to the stage's layers.
-    func changing<R>(_ body: () throws -> R) rethrows -> R {
-        // The layers themselves, held while the call runs, so none is mistaken for another at its address.
-        let used = usedLayers
-        let layers = Set(used.map { ObjectIdentifier($0) })
-        let rootLayers = Set(rootStack.map { ObjectIdentifier($0.layer) })
-        let outermost = SdfLayerData.isRecordingIdle
-        if outermost { beginSnapshot() }
-        SdfLayerData.beginRecording()
-        defer {
-            if let changes = SdfLayerData.endRecording() {
-                let before = outermost ? endSnapshot() : [:]
-                post(classify(changes.filter { layers.contains(ObjectIdentifier($0.layer)) }, before: before, rootLayers: rootLayers))
-            }
+    func removeObserver(_ id: Int) {
+        let isEmpty = notices.observers.withLock { state -> Bool in
+            state.handlers.removeValue(forKey: id)
+            return state.handlers.isEmpty
         }
-        return try withExtendedLifetime(used) { try body() }
+        if isEmpty { UsdChangeBlock.unregister(self) }
+    }
+
+    /// Runs an authoring call as one change block.
+    func changing<R>(_ body: () throws -> R) rethrows -> R { try UsdChangeBlock.run(on: self, body) }
+
+    /// What the stage making a change block's edits knows as it begins: the layers it uses (held, so none is mistaken
+    /// for another at its address) and those in its root layer stack; its prims as composed then are kept as its
+    /// snapshot, since its authoring composes prims again as it goes.
+    struct ChangeBlockStart {
+        let stage: UsdStageData
+        let used: [SdfLayerData]
+        let rootLayers: Set<ObjectIdentifier>
+    }
+
+    func beginChangeBlock() -> ChangeBlockStart {
+        let start = ChangeBlockStart(stage: self, used: usedLayers, rootLayers: Set(rootStack.map { ObjectIdentifier($0.layer) }))
+        beginSnapshot()
+        return start
+    }
+
+    /// Posts a notice for the block's edits to the layers the stage used as it began.
+    func endChangeBlock(_ changes: [SdfLayerData.Change], _ start: ChangeBlockStart) {
+        let before = endSnapshot()
+        let layers = Set(start.used.map { ObjectIdentifier($0) })
+        let relevant = changes.filter { layers.contains(ObjectIdentifier($0.layer)) }
+        guard !relevant.isEmpty else { return }
+        post(classify(relevant, before: before, rootLayers: start.rootLayers))
+    }
+
+    /// Posts a notice for a block's edits to the layers the stage has opened, made other than through it: as nothing
+    /// composed the stage again since, the prims it has composed are as they were before them. This reads only what
+    /// the stage keeps, not its layers, which may be another thread's, unless the edits are to a layer it uses and it
+    /// hasn't yet found its root layer stack.
+    func postEdits(_ changes: [SdfLayerData.Change]) {
+        let (known, before, cachedStack) = cachedState
+        let layers = Set(known.map { ObjectIdentifier($0) })
+        let relevant = changes.filter { layers.contains(ObjectIdentifier($0.layer)) }
+        guard !relevant.isEmpty else { return }
+        let rootLayers = Set((cachedStack ?? rootStack).map { ObjectIdentifier($0.layer) })
+        post(classify(relevant, before: before, rootLayers: rootLayers))
     }
 
     /// Posts a notice unless it's empty.
@@ -108,7 +140,18 @@ extension UsdStageData {
         var resynced = Set<String>(), changed = Set<String>()
         var created = Set<String>()
         func stagePath(_ spec: String) -> USDLayer.Path { USDLayer.Path(unchecked: spec).strippingAllVariantSelections() }
-        func existed(_ path: String) -> Bool { (before[path] ?? nil) != nil }
+        // A prim the stage hadn't composed existed if a layer it has opened, other than where it's new, has a spec for it.
+        let known = cachedState.known
+        let new = Set(changes.compactMap { change -> String? in
+            guard case .created = change.kind else { return nil }
+            return "\(ObjectIdentifier(change.layer).hashValue) \(change.path)"
+        })
+        func existed(_ path: String) -> Bool {
+            if let entry = before[path] { return entry != nil }
+            return known.contains { layer in
+                layer.spec(USDLayer.Path(unchecked: path))?.type == .prim && !new.contains("\(ObjectIdentifier(layer).hashValue) \(path)")
+            }
+        }
         for change in changes {
             let path = stagePath(change.path)
             switch change.kind {
@@ -128,7 +171,7 @@ extension UsdStageData {
             case .field(let name):
                 if change.path == "/" {
                     if Self.listFields.contains(name) { continue }
-                    if name == "subLayers" || name == "subLayerOffsets" { resynced.insert("/") } else { changed.insert("/") }
+                    if Self.stageResyncFields.contains(name) { resynced.insert("/") } else { changed.insert("/") }
                     continue
                 }
                 guard let spec = change.layer.specs[change.path] else { continue }
@@ -184,9 +227,53 @@ extension UsdStageData {
     /// Lists of children, which the specs they list report themselves.
     private static let listFields: Set<String> = ["primChildren", "properties", "variantSetChildren", "variantChildren"]
 
+    /// Layer metadata whose change recomposes the whole stage.
+    private static let stageResyncFields: Set<String> = ["subLayers", "subLayerOffsets", "defaultPrim"]
+
     /// Prim fields whose change changes how the prim composes.
     private static let resyncFields: Set<String> = [
         "typeName", "active", "kind", "references", "payload", "inheritPaths", "specializes", "variantSetNames",
         "variantSelection", "apiSchemas", "instanceable", "clips", "clipSets",
     ]
+}
+
+/// Change blocks, which group layer edits into the notices stages post. Only stages with observers take part, and
+/// with none, edits run as they are.
+enum UsdChangeBlock {
+    private final class Entry: @unchecked Sendable { weak var stage: UsdStageData? }
+    private static let observed = Mutex<[ObjectIdentifier: Entry]>([:])
+    private static let observedCount = Atomic<Int>(0)
+
+    static func register(_ stage: UsdStageData) {
+        observed.withLock { stages in
+            guard stages[ObjectIdentifier(stage)]?.stage == nil else { return }
+            let entry = Entry()
+            entry.stage = stage
+            stages[ObjectIdentifier(stage)] = entry
+            observedCount.store(stages.count, ordering: .relaxed)
+        }
+    }
+
+    static func unregister(_ stage: UsdStageData) {
+        observed.withLock { stages in
+            stages[ObjectIdentifier(stage)] = nil
+            stages = stages.filter { $0.value.stage != nil }
+            observedCount.store(stages.count, ordering: .relaxed)
+        }
+    }
+
+    /// Runs `body` as a change block: when the outermost one ends, each stage with observers posts a notice for the
+    /// edits made to the layers it uses. `stage` is the stage making them, if a stage is.
+    static func run<R>(on stage: UsdStageData? = nil, _ body: () throws -> R) rethrows -> R {
+        guard observedCount.load(ordering: .relaxed) > 0, SdfLayerData.isRecordingIdle else { return try body() }
+        let start = stage.flatMap { $0.hasObservers ? $0.beginChangeBlock() : nil }
+        SdfLayerData.beginRecording()
+        defer {
+            if let changes = SdfLayerData.endRecording(), !changes.isEmpty {
+                if let start { start.stage.endChangeBlock(changes, start) }
+                for other in observed.withLock({ $0.values.compactMap(\.stage) }) where other !== stage { other.postEdits(changes) }
+            }
+        }
+        return try withExtendedLifetime(start) { try body() }
+    }
 }
