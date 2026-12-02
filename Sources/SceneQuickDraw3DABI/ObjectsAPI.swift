@@ -220,3 +220,18 @@ public func Q3Object_IsWritable(_ object: TQ3Object, _ theFile: TQ3FileObject) -
     Q3ErrorManager.bottleneck()
     return TQ3Boolean(Q3Metafile.isWritable(SceneQuickDraw3DABI.object(object)))
 }
+
+// MARK: - Edit tracking
+
+@c @implementation
+public func Q3Shared_ClearEditTracking(_ sharedObject: TQ3SharedObject) -> TQ3Status {
+    attempt { () throws(Q3Error) in try object(sharedObject, as: Q3SharedObject.self).clearEditTracking() }
+}
+
+/// Whether the object has changed since its tracking was last cleared.
+@c @implementation
+public func Q3Shared_GetEditTrackingState(_ sharedObject: TQ3SharedObject) -> TQ3Boolean {
+    attempt(failing: kQ3False) { () throws(Q3Error) -> TQ3Boolean in
+        TQ3Boolean(try object(sharedObject, as: Q3SharedObject.self).isEditTracked)
+    }
+}
