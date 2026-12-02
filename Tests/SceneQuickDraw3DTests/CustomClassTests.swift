@@ -58,6 +58,40 @@ private final class Widget: Q3Shape, Q3MetafileCodable {
     }
 }
 
+/// A custom attribute that passes down, counting how many times it has.
+private struct Shade: Q3CustomAttribute, Equatable {
+    static let elementName = "SceneTests:Shade"
+    var level: UInt32
+    var depth: UInt32 = 0
+
+    init(level: UInt32) {
+        self.level = level
+    }
+
+    func inheritedCopy() -> Shade {
+        var copy = self
+        copy.depth += 1
+        return copy
+    }
+
+    func write(to writer: inout Q3MetafileWriter) throws(Q3Error) {
+        writer.uint32(level)
+    }
+
+    init(from reader: inout Q3MetafileReader) throws(Q3Error) {
+        level = try reader.uint32()
+    }
+}
+
+/// A custom attribute that stays with its own set.
+private struct Pin: Q3CustomAttribute {
+    static let elementName = "SceneTests:Pin"
+    static var inherits: Bool { false }
+    func write(to writer: inout Q3MetafileWriter) throws(Q3Error) {}
+    init(from reader: inout Q3MetafileReader) throws(Q3Error) {}
+    init() {}
+}
+
 /// A class below one that isn't registered.
 private final class Orphan: Q3Shape {
     override class var typeHierarchy: [Q3ObjectType] { [.shared, .shape, Q3ObjectType("Tnon"), Q3ObjectType("Torp")] }
@@ -67,6 +101,8 @@ private final class Orphan: Q3Shape {
 private let registered: Void = {
     try! Q3ObjectHierarchy.register(Widget.self, name: "SceneTests:Widget") { Widget(size: 1) }
     try! Q3ObjectHierarchy.register(element: Tag.self)
+    try! Q3ObjectHierarchy.register(element: Shade.self)
+    try! Q3ObjectHierarchy.register(element: Pin.self)
 }()
 
 /// The class tree with QuickDraw 3D's classes and custom ones, custom elements in sets, and both in 3DMF.
@@ -176,6 +212,58 @@ private let registered: Void = {
         #expect(copy.element(Tag.self)?.label == "shape" && copy.set !== shape.set)
         shape.clear(element: Tag.self)
         #expect(!shape.contains(element: Tag.self))
+    }
+
+    // MARK: Custom attributes
+
+    @Test func customAttributesAreBelowAttribute() throws {
+        #expect(Q3ObjectHierarchy.name(of: .attribute) == "Attribute")
+        let shade = try #require(Q3ObjectHierarchy.type(named: Shade.elementName))
+        #expect(shade.rawValue < 0)
+        #expect(Q3ObjectHierarchy.hierarchy(of: shade) == [.element, .attribute, shade])
+        let tag = try #require(Q3ObjectHierarchy.type(named: Tag.elementName))
+        #expect(Q3ObjectHierarchy.hierarchy(of: tag) == [.element, tag])
+        #expect(Q3ObjectHierarchy.subclasses(of: .attribute).contains(shade))
+    }
+
+    @Test func customAttributesPassDownWhenTheyInherit() throws {
+        let parent = Q3AttributeSet([.diffuseColor(Q3ColorRGB(1, 0, 0))])
+        try parent.add(Shade(level: 1))
+        try parent.add(Pin())
+        try parent.add(Tag(label: "parent", count: 1))
+        let child = Q3AttributeSet()
+        try child.add(Tag(label: "child", count: 2))
+
+        // The parent's Shade passes as its inherited copy; Pin doesn't inherit and Tag isn't an attribute.
+        let result = child.inheriting(from: parent)
+        #expect(result.element(Shade.self) == Shade(level: 1).inheritedCopy())
+        #expect(result.element(Pin.self) == nil)
+        #expect(result.element(Tag.self)?.label == "child")
+        #expect(Q3AttributeSet().inheriting(from: parent).element(Tag.self) == nil)
+
+        // The child's own attributes win, and one that doesn't inherit stays behind even from the child.
+        try child.add(Shade(level: 7))
+        try child.add(Pin())
+        let again = child.inheriting(from: parent)
+        #expect(again.element(Shade.self)?.level == 7 && again.element(Shade.self)?.depth == 1)
+        #expect(again.element(Pin.self) == nil)
+        #expect(again.diffuseColor == Q3ColorRGB(1, 0, 0))
+    }
+
+    @Test func viewsCarryCustomAttributes() throws {
+        let view = Q3View()
+        let set = Q3AttributeSet()
+        try set.add(Shade(level: 3))
+        try set.add(Pin())
+        try view.startBoundingBox()
+        #expect(view.state.attributes.custom(Shade.self) == nil)
+        try view.push()
+        try view.submit(set)
+        #expect(view.state.attributes.custom(Shade.self)?.level == 3)
+        #expect(view.state.attributes.custom(Pin.self) == nil)
+        try view.pop()
+        #expect(view.state.attributes.custom(Shade.self) == nil)
+        _ = try view.endBoundingBox()
     }
 
     // MARK: 3DMF

@@ -22,6 +22,25 @@ public protocol Q3CustomElement: Sendable {
     init(from reader: inout Q3MetafileReader) throws(Q3Error)
 }
 
+/// A custom attribute: a custom element that attribute sets pass down, as `Q3XAttributeClass_Register` registers
+/// one. Register it with `Q3ObjectHierarchy.register(element:)`, which puts it below `Attribute`.
+///
+/// Inheriting a set, and submitting one to a view, passes on a copy of each attribute that inherits, as Quesa's
+/// `Q3AttributeSet_Inherit` does; an attribute that doesn't inherit stays with its own set.
+public protocol Q3CustomAttribute: Q3CustomElement {
+
+    /// `kQ3XMethodTypeAttributeInherit`: whether it passes down. True unless a type says otherwise.
+    static var inherits: Bool { get }
+
+    /// `kQ3XMethodTypeAttributeCopyInherit`: the copy that passes down. Itself unless a type says otherwise.
+    func inheritedCopy() -> Self
+}
+
+public extension Q3CustomAttribute {
+    static var inherits: Bool { true }
+    func inheritedCopy() -> Self { self }
+}
+
 /// A custom class read from and written to 3DMF by the name it's registered with.
 ///
 /// Reading makes the object from its data; a shape's name and custom elements are read after it, and written

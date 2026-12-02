@@ -1,6 +1,6 @@
 # Plan: a Swift-first QuickDraw 3D for swift-scene
 
-Status: Phases 1 to 7 done, the renderer gaps closed, and the wireframe renderer and view hints added (2026-12-02); what remains is below.
+Status: Phases 1 to 7 done, the renderer gaps closed, and the wireframe renderer, view hints and custom attributes added (2026-12-02); what remains is below.
 
 QuickDraw 3D's object model and rendering semantics, written in Swift, the way `SceneModel` is Model I/O's. The new
 `SceneQuickDraw3D` module keeps the API's shape: objects, shared objects with reference counts and edit indices,
@@ -212,14 +212,23 @@ interactive renderer.
   registers one, which gives it a type of its own below `Element`. `Q3Set`, the base of `Q3AttributeSet`, holds one
   element of each type (`Q3Set_Add`, `_Get`, `_Contains`, `_Clear`, `_Empty` and the types in order), and a shape
   holds them in its set (`Q3Shape_AddElement` and its kin), which it makes when it has none. Copies of sets and
-  shapes copy their elements; inheriting attributes keeps the child's elements, as they aren't attributes.
+  shapes copy their elements; inheriting attributes keeps the child's elements that aren't attributes.
 - **3DMF.** A custom element is carried by its name, as a child of its attribute set, or of its shape for a shape's
   set, with the data it writes through `Q3MetafileWriter` and reads through `Q3MetafileReader` (`Q3Uns32_Write`,
   `Q3String_Read` and their kin). A custom class conforming to `Q3MetafileCodable` is read and written the same
   way, with its shape's name and elements. Objects and elements of names not registered are still left out, or
   read as unknown objects by a file object.
-- **Not carried.** Custom attributes (`Q3XAttributeClass_Register`) with their inherit methods, and the method
-  tables, instance data and element sizes of the C API, which belong to the C provider.
+- **Custom attributes.** A custom element conforming to `Q3CustomAttribute`, which registering puts below
+  `Attribute` ('eatt'), as `Q3XAttributeClass_Register` does. Its inherit method says whether it passes down
+  (true unless the type says otherwise), and its copy-inherit method makes the copy that does (itself unless the
+  type says otherwise). Inheriting a set (`Q3AttributeSet_Inherit`) passes each attribute that inherits, from the
+  parent or the child, as its inherited copy, the child's winning; one that doesn't inherit stays behind, even the
+  child's, as in Quesa. Submitting a set to a view does the same into the view's attribute state, which the push
+  and pop stack keeps; `Q3AttributeState.custom(_:)` reads one back, as `Q3View_GetAttributeState` does. 3DMF
+  carries them as it carries any custom element.
+- **Not carried.** The default and is-default methods of custom attributes, which serve only the C provider's
+  attribute set copies, and the method tables, instance data and element sizes of the C API, which belong to the C
+  provider.
 
 ## The wireframe renderer
 
@@ -231,4 +240,4 @@ points. Quesa has no wireframe renderer, so Apple's documentation is the only re
 
 ## Not in this milestone
 
-Custom attributes, shadows, the cartoon renderer, and the C ABI.
+Shadows, the cartoon renderer, and the C ABI.

@@ -30,6 +30,8 @@ public struct Q3ObjectType: RawRepresentable, Hashable, Sendable, CustomStringCo
     public static let object = Q3ObjectType(rawValue: 0)
     public static let view = Q3ObjectType("view")
     public static let element = Q3ObjectType("elmn")
+    /// `kQ3ElementTypeAttribute`: the class custom attributes derive from.
+    public static let attribute = Q3ObjectType("eatt")
     public static let shared = Q3ObjectType("shrd")
 
     // Shared
