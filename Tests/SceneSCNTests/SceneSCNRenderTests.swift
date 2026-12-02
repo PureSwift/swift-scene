@@ -92,4 +92,33 @@ struct SceneSCNRenderTests {
         red.renderingOrder = 0
         #expect(pixel(try render(scene, pointOfView: camera), x: 32, y: 32) == SIMD4(0, 255, 0, 255))
     }
+
+    @Test func particlesDrawAsCameraFacingQuads() throws {
+        let (scene, camera) = makeScene()
+        let system = SCNParticleSystem()
+        system.birthRate = 50
+        system.particleLifeSpan = 100
+        system.particleSize = 1
+        system.particleColor = SIMD4<Float>(1, 1, 1, 1)
+        let node = SCNNode()
+        node.addParticleSystem(system)
+        scene.rootNode.addChildNode(node)
+        scene.sceneGraphScene.update(by: .milliseconds(100))
+        // Added: a white square 1 across, a quarter of the 2-unit view, in the middle.
+        var image = try render(scene, pointOfView: camera)
+        #expect(pixel(image, x: 32, y: 32) == SIMD4(255, 255, 255, 255))
+        #expect(pixel(image, x: 4, y: 32) == SIMD4(0, 0, 0, 255))
+        // Blended over black at half opacity.
+        system.blendMode = .alpha
+        system.propertyControllers = [.opacity: SCNParticlePropertyController(animation: {
+            let fade = CABasicAnimation()
+            fade.fromValue = 0.5
+            fade.toValue = 0.5
+            return fade
+        }())]
+        system.reset()
+        scene.sceneGraphScene.update(by: .milliseconds(30))
+        image = try render(scene, pointOfView: camera)
+        #expect((120...136).contains(pixel(image, x: 32, y: 32).x))
+    }
 }
