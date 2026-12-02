@@ -91,6 +91,19 @@ package struct MetafileDataReader {
         }
     }
 
+    /// A 64-bit float: eight bytes in the file's order, or a number in text.
+    package mutating func float64() throws(SceneFormatError) -> Double {
+        switch data {
+        case .binary:
+            return Double(bitPattern: try uint64())
+        case .text(let tokens):
+            let token = Self.number(try nextToken(tokens))
+            if let value = Double(token) { return value }
+            if let value = Self.parseInteger(token) { return Double(value) }
+            throw .malformed("\"\(token)\" is not a number", offset: nil)
+        }
+    }
+
     /// Told of each number read that isn't finite, which is read as 1, as Quesa's `e3float32_validate` reads it.
     @TaskLocal package static var onInfiniteNumber: (@Sendable () -> Void)?
 
@@ -232,7 +245,7 @@ package struct MetafileDataReader {
         let token = Self.number(try nextToken(tokens))
         if let value = Self.parseInteger(token) { return value }
         // A float where an integer belongs, as some writers put them.
-        if let value = Float(token), value.isFinite { return Int64(value) }
+        if let value = Float(token), let integer = Int64(exactly: value.rounded(.towardZero)) { return integer }
         throw .malformed("\"\(token)\" is not an integer", offset: nil)
     }
 
@@ -250,7 +263,8 @@ package struct MetafileDataReader {
         if token.hasPrefix("-0x") || token.hasPrefix("-0X") {
             return Int64(token.dropFirst(3), radix: 16).map { -$0 }
         }
-        return Int64(token)
+        // An unsigned 64-bit number past Int64's range keeps its bits.
+        return Int64(token) ?? UInt64(token).map { Int64(bitPattern: $0) }
     }
 
     static func padded(_ offset: Int) -> Int {
