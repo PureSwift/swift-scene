@@ -193,7 +193,7 @@ public struct ThreeDMFEncoder: SceneAssetEncoder {
     }
 
     private func materialObjects(_ material: MaterialDescriptor) throws(SceneFormatError) -> (MetafileObjectType, [MetafileObject]) {
-        guard material.lightingModel != .physicallyBased,
+        guard material.lightingModel != .physicallyBased, material.shaderModifiers.isEmpty, material.shaderUniforms.isEmpty,
               material.normal.contents == .none, material.ambientOcclusion.contents == .none,
               material.transparent.contents == .none,
               material.blendMode == .alpha, material.writesToDepthBuffer, material.readsFromDepthBuffer,
