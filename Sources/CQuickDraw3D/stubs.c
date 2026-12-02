@@ -295,7 +295,7 @@ TQ3Boolean Q3Camera_IsBoundingBoxVisible(TQ3CameraObject _Nonnull camera, const 
     return 0;
 }
 
-TQ3CameraObject  _Nonnull Q3OrthographicCamera_New(const TQ3OrthographicCameraData * _Nonnull orthographicData)
+TQ3CameraObject  _Nullable Q3OrthographicCamera_New(const TQ3OrthographicCameraData * _Nonnull orthographicData)
 {
     (void) orthographicData;
     cquickdraw3d_unimplemented("Q3OrthographicCamera_New");
@@ -382,7 +382,7 @@ TQ3Status Q3OrthographicCamera_GetBottom(TQ3CameraObject _Nonnull camera, float 
     return 0;
 }
 
-TQ3CameraObject  _Nonnull Q3ViewPlaneCamera_New(const TQ3ViewPlaneCameraData * _Nonnull cameraData)
+TQ3CameraObject  _Nullable Q3ViewPlaneCamera_New(const TQ3ViewPlaneCameraData * _Nonnull cameraData)
 {
     (void) cameraData;
     cquickdraw3d_unimplemented("Q3ViewPlaneCamera_New");
@@ -485,14 +485,14 @@ TQ3Status Q3ViewPlaneCamera_GetCenterY(TQ3CameraObject _Nonnull camera, float * 
     return 0;
 }
 
-TQ3CameraObject  _Nonnull Q3AllSeeingCamera_New(const TQ3CameraData * _Nonnull cameraData)
+TQ3CameraObject  _Nullable Q3AllSeeingCamera_New(const TQ3CameraData * _Nonnull cameraData)
 {
     (void) cameraData;
     cquickdraw3d_unimplemented("Q3AllSeeingCamera_New");
     return 0;
 }
 
-TQ3CameraObject  _Nonnull Q3FisheyeCamera_New(const TQ3FisheyeCameraData * _Nonnull cameraData)
+TQ3CameraObject  _Nullable Q3FisheyeCamera_New(const TQ3FisheyeCameraData * _Nonnull cameraData)
 {
     (void) cameraData;
     cquickdraw3d_unimplemented("Q3FisheyeCamera_New");
@@ -535,7 +535,7 @@ float Q3FisheyeCamera_CalcFocalLength(const TQ3Vector2D * _Nonnull inSensorSize,
     return 0;
 }
 
-TQ3CameraObject  _Nonnull Q3ViewAngleAspectCamera_New(const TQ3ViewAngleAspectCameraData * _Nonnull cameraData)
+TQ3CameraObject  _Nullable Q3ViewAngleAspectCamera_New(const TQ3ViewAngleAspectCameraData * _Nonnull cameraData)
 {
     (void) cameraData;
     cquickdraw3d_unimplemented("Q3ViewAngleAspectCamera_New");
@@ -725,14 +725,14 @@ TQ3Status Q3DrawContext_GetDoubleBufferState(TQ3DrawContextObject _Nonnull conte
     return 0;
 }
 
-TQ3DrawContextObject  _Nonnull Q3GenericDrawContext_New(const TQ3Area * _Nonnull contextPane)
+TQ3DrawContextObject  _Nullable Q3GenericDrawContext_New(const TQ3Area * _Nonnull contextPane)
 {
     (void) contextPane;
     cquickdraw3d_unimplemented("Q3GenericDrawContext_New");
     return 0;
 }
 
-TQ3DrawContextObject  _Nonnull Q3PixmapDrawContext_New(const TQ3PixmapDrawContextData * _Nonnull contextData)
+TQ3DrawContextObject  _Nullable Q3PixmapDrawContext_New(const TQ3PixmapDrawContextData * _Nonnull contextData)
 {
     (void) contextData;
     cquickdraw3d_unimplemented("Q3PixmapDrawContext_New");
@@ -826,7 +826,7 @@ TQ3Status Q3MacDrawContext_Get2DLibrary(TQ3DrawContextObject _Nonnull drawContex
     return 0;
 }
 
-TQ3XObjectClass  _Nonnull Q3XObjectHierarchy_RegisterClass(TQ3ObjectType parentType, TQ3ObjectType * _Nonnull objectType, const char * _Nonnull objectName, TQ3XMetaHandler _Nonnull metaHandler, TQ3XMetaHandler _Nullable virtualMetaHandler, TQ3Uns32 methodsSize, TQ3Uns32 instanceSize)
+TQ3XObjectClass  _Nullable Q3XObjectHierarchy_RegisterClass(TQ3ObjectType parentType, TQ3ObjectType * _Nonnull objectType, const char * _Nonnull objectName, TQ3XMetaHandler _Nonnull metaHandler, TQ3XMetaHandler _Nullable virtualMetaHandler, TQ3Uns32 methodsSize, TQ3Uns32 instanceSize)
 {
     (void) parentType;
     (void) objectType;
@@ -854,7 +854,7 @@ TQ3XFunctionPointer  _Nullable Q3XObjectClass_GetMethod(TQ3XObjectClass _Nonnull
     return 0;
 }
 
-TQ3Object  _Nonnull Q3XObjectHierarchy_NewObject(TQ3XObjectClass _Nonnull objectClass, void * _Null_unspecified parameters)
+TQ3Object  _Nullable Q3XObjectHierarchy_NewObject(TQ3XObjectClass _Nonnull objectClass, void * _Null_unspecified parameters)
 {
     (void) objectClass;
     (void) parameters;
@@ -900,7 +900,7 @@ void * _Nullable Q3XObjectClass_GetPrivate(TQ3XObjectClass _Nonnull objectClass,
     return 0;
 }
 
-TQ3XObjectClass  _Nonnull Q3XObject_GetClass(TQ3Object _Nonnull object)
+TQ3XObjectClass  _Nullable Q3XObject_GetClass(TQ3Object _Nonnull object)
 {
     (void) object;
     cquickdraw3d_unimplemented("Q3XObject_GetClass");
@@ -918,19 +918,6 @@ TQ3Status Q3XSharedLibrary_Unregister(TQ3Uns32 sharedLibrary)
 {
     (void) sharedLibrary;
     cquickdraw3d_unimplemented("Q3XSharedLibrary_Unregister");
-    return 0;
-}
-
-TQ3SetObject  _Nonnull Q3Set_New(void)
-{
-    cquickdraw3d_unimplemented("Q3Set_New");
-    return 0;
-}
-
-TQ3ObjectType Q3Set_GetType(TQ3SetObject _Nonnull theSet)
-{
-    (void) theSet;
-    cquickdraw3d_unimplemented("Q3Set_GetType");
     return 0;
 }
 
@@ -952,119 +939,7 @@ TQ3Status Q3Set_Get(TQ3SetObject _Nonnull theSet, TQ3ElementType theType, void *
     return 0;
 }
 
-TQ3Boolean Q3Set_Contains(TQ3SetObject _Nonnull theSet, TQ3ElementType theType)
-{
-    (void) theSet;
-    (void) theType;
-    cquickdraw3d_unimplemented("Q3Set_Contains");
-    return 0;
-}
-
-TQ3Status Q3Set_Clear(TQ3SetObject _Nonnull theSet, TQ3ElementType theType)
-{
-    (void) theSet;
-    (void) theType;
-    cquickdraw3d_unimplemented("Q3Set_Clear");
-    return 0;
-}
-
-TQ3Status Q3Set_Empty(TQ3SetObject _Nonnull target)
-{
-    (void) target;
-    cquickdraw3d_unimplemented("Q3Set_Empty");
-    return 0;
-}
-
-TQ3Status Q3Set_GetNextElementType(TQ3SetObject _Nonnull theSet, TQ3ElementType * _Nonnull theType)
-{
-    (void) theSet;
-    (void) theType;
-    cquickdraw3d_unimplemented("Q3Set_GetNextElementType");
-    return 0;
-}
-
-TQ3Status Q3Attribute_Submit(TQ3AttributeType attributeType, const void * _Nonnull data, TQ3ViewObject _Nonnull view)
-{
-    (void) attributeType;
-    (void) data;
-    (void) view;
-    cquickdraw3d_unimplemented("Q3Attribute_Submit");
-    return 0;
-}
-
-TQ3AttributeSet  _Nullable Q3AttributeSet_New(void)
-{
-    cquickdraw3d_unimplemented("Q3AttributeSet_New");
-    return 0;
-}
-
-TQ3Status Q3AttributeSet_Add(TQ3AttributeSet _Nonnull attributeSet, TQ3AttributeType theType, const void * _Nonnull data)
-{
-    (void) attributeSet;
-    (void) theType;
-    (void) data;
-    cquickdraw3d_unimplemented("Q3AttributeSet_Add");
-    return 0;
-}
-
-TQ3Boolean Q3AttributeSet_Contains(TQ3AttributeSet _Nonnull attributeSet, TQ3AttributeType attributeType)
-{
-    (void) attributeSet;
-    (void) attributeType;
-    cquickdraw3d_unimplemented("Q3AttributeSet_Contains");
-    return 0;
-}
-
-TQ3Status Q3AttributeSet_Get(TQ3AttributeSet _Nonnull attributeSet, TQ3AttributeType theType, void * _Nonnull data)
-{
-    (void) attributeSet;
-    (void) theType;
-    (void) data;
-    cquickdraw3d_unimplemented("Q3AttributeSet_Get");
-    return 0;
-}
-
-TQ3Status Q3AttributeSet_Clear(TQ3AttributeSet _Nonnull attributeSet, TQ3AttributeType theType)
-{
-    (void) attributeSet;
-    (void) theType;
-    cquickdraw3d_unimplemented("Q3AttributeSet_Clear");
-    return 0;
-}
-
-TQ3Status Q3AttributeSet_Empty(TQ3AttributeSet _Nonnull target)
-{
-    (void) target;
-    cquickdraw3d_unimplemented("Q3AttributeSet_Empty");
-    return 0;
-}
-
-TQ3Status Q3AttributeSet_GetNextAttributeType(TQ3AttributeSet _Nonnull source, TQ3AttributeType * _Nonnull theType)
-{
-    (void) source;
-    (void) theType;
-    cquickdraw3d_unimplemented("Q3AttributeSet_GetNextAttributeType");
-    return 0;
-}
-
-TQ3Status Q3AttributeSet_Submit(TQ3AttributeSet _Nonnull attributeSet, TQ3ViewObject _Nonnull view)
-{
-    (void) attributeSet;
-    (void) view;
-    cquickdraw3d_unimplemented("Q3AttributeSet_Submit");
-    return 0;
-}
-
-TQ3Status Q3AttributeSet_Inherit(TQ3AttributeSet _Nonnull parent, TQ3AttributeSet _Nonnull child, TQ3AttributeSet _Nonnull result)
-{
-    (void) parent;
-    (void) child;
-    (void) result;
-    cquickdraw3d_unimplemented("Q3AttributeSet_Inherit");
-    return 0;
-}
-
-TQ3XObjectClass  _Nonnull Q3XElementClass_Register(TQ3ElementType * _Nonnull elementType, const char * _Nonnull name, TQ3Uns32 sizeOfElement, TQ3XMetaHandler _Nonnull metaHandler)
+TQ3XObjectClass  _Nullable Q3XElementClass_Register(TQ3ElementType * _Nonnull elementType, const char * _Nonnull name, TQ3Uns32 sizeOfElement, TQ3XMetaHandler _Nonnull metaHandler)
 {
     (void) elementType;
     (void) name;
@@ -1082,7 +957,7 @@ TQ3Status Q3XElementType_GetElementSize(TQ3ElementType elementType, TQ3Uns32 * _
     return 0;
 }
 
-TQ3XObjectClass  _Nonnull Q3XAttributeClass_Register(TQ3AttributeType * _Nonnull attributeType, const char * _Nonnull className, TQ3Uns32 sizeOfElement, TQ3XMetaHandler _Nonnull metaHandler)
+TQ3XObjectClass  _Nullable Q3XAttributeClass_Register(TQ3AttributeType * _Nonnull attributeType, const char * _Nonnull className, TQ3Uns32 sizeOfElement, TQ3XMetaHandler _Nonnull metaHandler)
 {
     (void) attributeType;
     (void) className;
@@ -1104,37 +979,6 @@ TQ3XAttributeMask Q3XAttributeSet_GetMask(TQ3AttributeSet _Nonnull attributeSet)
 {
     (void) attributeSet;
     cquickdraw3d_unimplemented("Q3XAttributeSet_GetMask");
-    return 0;
-}
-
-TQ3ObjectType Q3Geometry_GetType(TQ3GeometryObject _Nonnull geometry)
-{
-    (void) geometry;
-    cquickdraw3d_unimplemented("Q3Geometry_GetType");
-    return 0;
-}
-
-TQ3Status Q3Geometry_GetAttributeSet(TQ3GeometryObject _Nonnull geometry, TQ3AttributeSet  _Nullable * _Nonnull attributeSet)
-{
-    (void) geometry;
-    (void) attributeSet;
-    cquickdraw3d_unimplemented("Q3Geometry_GetAttributeSet");
-    return 0;
-}
-
-TQ3Status Q3Geometry_SetAttributeSet(TQ3GeometryObject _Nonnull geometry, TQ3AttributeSet _Nullable attributeSet)
-{
-    (void) geometry;
-    (void) attributeSet;
-    cquickdraw3d_unimplemented("Q3Geometry_SetAttributeSet");
-    return 0;
-}
-
-TQ3Status Q3Geometry_Submit(TQ3GeometryObject _Nonnull geometry, TQ3ViewObject _Nonnull view)
-{
-    (void) geometry;
-    (void) view;
-    cquickdraw3d_unimplemented("Q3Geometry_Submit");
     return 0;
 }
 
@@ -1660,92 +1504,6 @@ TQ3Status Q3Disk_EmptyData(TQ3DiskData * _Nonnull diskData)
     return 0;
 }
 
-TQ3GeometryObject  _Nullable Q3Ellipse_New(const TQ3EllipseData * _Nullable ellipseData)
-{
-    (void) ellipseData;
-    cquickdraw3d_unimplemented("Q3Ellipse_New");
-    return 0;
-}
-
-TQ3Status Q3Ellipse_Submit(const TQ3EllipseData * _Nonnull ellipseData, TQ3ViewObject _Nonnull view)
-{
-    (void) ellipseData;
-    (void) view;
-    cquickdraw3d_unimplemented("Q3Ellipse_Submit");
-    return 0;
-}
-
-TQ3Status Q3Ellipse_SetData(TQ3GeometryObject _Nonnull ellipse, const TQ3EllipseData * _Nonnull ellipseData)
-{
-    (void) ellipse;
-    (void) ellipseData;
-    cquickdraw3d_unimplemented("Q3Ellipse_SetData");
-    return 0;
-}
-
-TQ3Status Q3Ellipse_GetData(TQ3GeometryObject _Nonnull ellipse, TQ3EllipseData * _Nonnull ellipseData)
-{
-    (void) ellipse;
-    (void) ellipseData;
-    cquickdraw3d_unimplemented("Q3Ellipse_GetData");
-    return 0;
-}
-
-TQ3Status Q3Ellipse_SetOrigin(TQ3GeometryObject _Nonnull ellipse, const TQ3Point3D * _Nonnull origin)
-{
-    (void) ellipse;
-    (void) origin;
-    cquickdraw3d_unimplemented("Q3Ellipse_SetOrigin");
-    return 0;
-}
-
-TQ3Status Q3Ellipse_SetMajorRadius(TQ3GeometryObject _Nonnull ellipse, const TQ3Vector3D * _Nonnull majorRadius)
-{
-    (void) ellipse;
-    (void) majorRadius;
-    cquickdraw3d_unimplemented("Q3Ellipse_SetMajorRadius");
-    return 0;
-}
-
-TQ3Status Q3Ellipse_SetMinorRadius(TQ3GeometryObject _Nonnull ellipse, const TQ3Vector3D * _Nonnull minorRadius)
-{
-    (void) ellipse;
-    (void) minorRadius;
-    cquickdraw3d_unimplemented("Q3Ellipse_SetMinorRadius");
-    return 0;
-}
-
-TQ3Status Q3Ellipse_GetOrigin(TQ3GeometryObject _Nonnull ellipse, TQ3Point3D * _Nonnull origin)
-{
-    (void) ellipse;
-    (void) origin;
-    cquickdraw3d_unimplemented("Q3Ellipse_GetOrigin");
-    return 0;
-}
-
-TQ3Status Q3Ellipse_GetMajorRadius(TQ3GeometryObject _Nonnull ellipse, TQ3Vector3D * _Nonnull majorRadius)
-{
-    (void) ellipse;
-    (void) majorRadius;
-    cquickdraw3d_unimplemented("Q3Ellipse_GetMajorRadius");
-    return 0;
-}
-
-TQ3Status Q3Ellipse_GetMinorRadius(TQ3GeometryObject _Nonnull ellipse, TQ3Vector3D * _Nonnull minorRadius)
-{
-    (void) ellipse;
-    (void) minorRadius;
-    cquickdraw3d_unimplemented("Q3Ellipse_GetMinorRadius");
-    return 0;
-}
-
-TQ3Status Q3Ellipse_EmptyData(TQ3EllipseData * _Nonnull ellipseData)
-{
-    (void) ellipseData;
-    cquickdraw3d_unimplemented("Q3Ellipse_EmptyData");
-    return 0;
-}
-
 TQ3GeometryObject  _Nullable Q3Ellipsoid_New(const TQ3EllipsoidData * _Nullable ellipsoidData)
 {
     (void) ellipsoidData;
@@ -1957,80 +1715,6 @@ TQ3Status Q3GeneralPolygon_GetShapeHint(TQ3GeometryObject _Nonnull generalPolygo
     return 0;
 }
 
-TQ3GeometryObject  _Nullable Q3Line_New(const TQ3LineData * _Nonnull lineData)
-{
-    (void) lineData;
-    cquickdraw3d_unimplemented("Q3Line_New");
-    return 0;
-}
-
-TQ3Status Q3Line_Submit(const TQ3LineData * _Nonnull lineData, TQ3ViewObject _Nonnull view)
-{
-    (void) lineData;
-    (void) view;
-    cquickdraw3d_unimplemented("Q3Line_Submit");
-    return 0;
-}
-
-TQ3Status Q3Line_GetData(TQ3GeometryObject _Nonnull line, TQ3LineData * _Nonnull lineData)
-{
-    (void) line;
-    (void) lineData;
-    cquickdraw3d_unimplemented("Q3Line_GetData");
-    return 0;
-}
-
-TQ3Status Q3Line_SetData(TQ3GeometryObject _Nonnull line, const TQ3LineData * _Nonnull lineData)
-{
-    (void) line;
-    (void) lineData;
-    cquickdraw3d_unimplemented("Q3Line_SetData");
-    return 0;
-}
-
-TQ3Status Q3Line_GetVertexPosition(TQ3GeometryObject _Nonnull line, TQ3Uns32 index, TQ3Point3D * _Nonnull position)
-{
-    (void) line;
-    (void) index;
-    (void) position;
-    cquickdraw3d_unimplemented("Q3Line_GetVertexPosition");
-    return 0;
-}
-
-TQ3Status Q3Line_SetVertexPosition(TQ3GeometryObject _Nonnull line, TQ3Uns32 index, const TQ3Point3D * _Nonnull position)
-{
-    (void) line;
-    (void) index;
-    (void) position;
-    cquickdraw3d_unimplemented("Q3Line_SetVertexPosition");
-    return 0;
-}
-
-TQ3Status Q3Line_GetVertexAttributeSet(TQ3GeometryObject _Nonnull line, TQ3Uns32 index, TQ3AttributeSet  _Nullable * _Nonnull attributeSet)
-{
-    (void) line;
-    (void) index;
-    (void) attributeSet;
-    cquickdraw3d_unimplemented("Q3Line_GetVertexAttributeSet");
-    return 0;
-}
-
-TQ3Status Q3Line_SetVertexAttributeSet(TQ3GeometryObject _Nonnull line, TQ3Uns32 index, TQ3AttributeSet _Nullable attributeSet)
-{
-    (void) line;
-    (void) index;
-    (void) attributeSet;
-    cquickdraw3d_unimplemented("Q3Line_SetVertexAttributeSet");
-    return 0;
-}
-
-TQ3Status Q3Line_EmptyData(TQ3LineData * _Nonnull lineData)
-{
-    (void) lineData;
-    cquickdraw3d_unimplemented("Q3Line_EmptyData");
-    return 0;
-}
-
 TQ3GeometryObject  _Nullable Q3Marker_New(const TQ3MarkerData * _Nonnull markerData)
 {
     (void) markerData;
@@ -2139,7 +1823,7 @@ TQ3GeometryObject  _Nullable Q3Mesh_New(void)
     return 0;
 }
 
-TQ3MeshVertex  _Nonnull Q3Mesh_VertexNew(TQ3GeometryObject _Nonnull mesh, const TQ3Vertex3D * _Nonnull vertex)
+TQ3MeshVertex  _Nullable Q3Mesh_VertexNew(TQ3GeometryObject _Nonnull mesh, const TQ3Vertex3D * _Nonnull vertex)
 {
     (void) mesh;
     (void) vertex;
@@ -2147,7 +1831,7 @@ TQ3MeshVertex  _Nonnull Q3Mesh_VertexNew(TQ3GeometryObject _Nonnull mesh, const 
     return 0;
 }
 
-TQ3MeshFace  _Nonnull Q3Mesh_FaceNew(TQ3GeometryObject _Nonnull mesh, TQ3Uns32 numVertices, TQ3MeshVertex  _Nonnull const * _Nonnull vertices, TQ3AttributeSet _Nullable attributeSet)
+TQ3MeshFace  _Nullable Q3Mesh_FaceNew(TQ3GeometryObject _Nonnull mesh, TQ3Uns32 numVertices, TQ3MeshVertex  _Nonnull const * _Nonnull vertices, TQ3AttributeSet _Nullable attributeSet)
 {
     (void) mesh;
     (void) numVertices;
@@ -2187,7 +1871,7 @@ TQ3Status Q3Mesh_ResumeUpdates(TQ3GeometryObject _Nonnull mesh)
     return 0;
 }
 
-TQ3MeshContour  _Nonnull Q3Mesh_FaceToContour(TQ3GeometryObject _Nonnull mesh, TQ3MeshFace _Nonnull containerFace, TQ3MeshFace _Nonnull face)
+TQ3MeshContour  _Nullable Q3Mesh_FaceToContour(TQ3GeometryObject _Nonnull mesh, TQ3MeshFace _Nonnull containerFace, TQ3MeshFace _Nonnull face)
 {
     (void) mesh;
     (void) containerFace;
@@ -2508,7 +2192,7 @@ TQ3Status Q3Mesh_SetCornerAttributeSet(TQ3GeometryObject _Nonnull mesh, TQ3MeshV
     return 0;
 }
 
-TQ3MeshComponent  _Nonnull Q3Mesh_FirstMeshComponent(TQ3GeometryObject _Nonnull mesh, TQ3MeshIterator * _Nonnull iterator)
+TQ3MeshComponent  _Nullable Q3Mesh_FirstMeshComponent(TQ3GeometryObject _Nonnull mesh, TQ3MeshIterator * _Nonnull iterator)
 {
     (void) mesh;
     (void) iterator;
@@ -2516,14 +2200,14 @@ TQ3MeshComponent  _Nonnull Q3Mesh_FirstMeshComponent(TQ3GeometryObject _Nonnull 
     return 0;
 }
 
-TQ3MeshComponent  _Nonnull Q3Mesh_NextMeshComponent(TQ3MeshIterator * _Nonnull iterator)
+TQ3MeshComponent  _Nullable Q3Mesh_NextMeshComponent(TQ3MeshIterator * _Nonnull iterator)
 {
     (void) iterator;
     cquickdraw3d_unimplemented("Q3Mesh_NextMeshComponent");
     return 0;
 }
 
-TQ3MeshVertex  _Nonnull Q3Mesh_FirstComponentVertex(TQ3MeshComponent _Nonnull component, TQ3MeshIterator * _Nonnull iterator)
+TQ3MeshVertex  _Nullable Q3Mesh_FirstComponentVertex(TQ3MeshComponent _Nonnull component, TQ3MeshIterator * _Nonnull iterator)
 {
     (void) component;
     (void) iterator;
@@ -2531,14 +2215,14 @@ TQ3MeshVertex  _Nonnull Q3Mesh_FirstComponentVertex(TQ3MeshComponent _Nonnull co
     return 0;
 }
 
-TQ3MeshVertex  _Nonnull Q3Mesh_NextComponentVertex(TQ3MeshIterator * _Nonnull iterator)
+TQ3MeshVertex  _Nullable Q3Mesh_NextComponentVertex(TQ3MeshIterator * _Nonnull iterator)
 {
     (void) iterator;
     cquickdraw3d_unimplemented("Q3Mesh_NextComponentVertex");
     return 0;
 }
 
-TQ3MeshEdge  _Nonnull Q3Mesh_FirstComponentEdge(TQ3MeshComponent _Nonnull component, TQ3MeshIterator * _Nonnull iterator)
+TQ3MeshEdge  _Nullable Q3Mesh_FirstComponentEdge(TQ3MeshComponent _Nonnull component, TQ3MeshIterator * _Nonnull iterator)
 {
     (void) component;
     (void) iterator;
@@ -2546,14 +2230,14 @@ TQ3MeshEdge  _Nonnull Q3Mesh_FirstComponentEdge(TQ3MeshComponent _Nonnull compon
     return 0;
 }
 
-TQ3MeshEdge  _Nonnull Q3Mesh_NextComponentEdge(TQ3MeshIterator * _Nonnull iterator)
+TQ3MeshEdge  _Nullable Q3Mesh_NextComponentEdge(TQ3MeshIterator * _Nonnull iterator)
 {
     (void) iterator;
     cquickdraw3d_unimplemented("Q3Mesh_NextComponentEdge");
     return 0;
 }
 
-TQ3MeshVertex  _Nonnull Q3Mesh_FirstMeshVertex(TQ3GeometryObject _Nonnull mesh, TQ3MeshIterator * _Nonnull iterator)
+TQ3MeshVertex  _Nullable Q3Mesh_FirstMeshVertex(TQ3GeometryObject _Nonnull mesh, TQ3MeshIterator * _Nonnull iterator)
 {
     (void) mesh;
     (void) iterator;
@@ -2561,14 +2245,14 @@ TQ3MeshVertex  _Nonnull Q3Mesh_FirstMeshVertex(TQ3GeometryObject _Nonnull mesh, 
     return 0;
 }
 
-TQ3MeshVertex  _Nonnull Q3Mesh_NextMeshVertex(TQ3MeshIterator * _Nonnull iterator)
+TQ3MeshVertex  _Nullable Q3Mesh_NextMeshVertex(TQ3MeshIterator * _Nonnull iterator)
 {
     (void) iterator;
     cquickdraw3d_unimplemented("Q3Mesh_NextMeshVertex");
     return 0;
 }
 
-TQ3MeshFace  _Nonnull Q3Mesh_FirstMeshFace(TQ3GeometryObject _Nonnull mesh, TQ3MeshIterator * _Nonnull iterator)
+TQ3MeshFace  _Nullable Q3Mesh_FirstMeshFace(TQ3GeometryObject _Nonnull mesh, TQ3MeshIterator * _Nonnull iterator)
 {
     (void) mesh;
     (void) iterator;
@@ -2576,14 +2260,14 @@ TQ3MeshFace  _Nonnull Q3Mesh_FirstMeshFace(TQ3GeometryObject _Nonnull mesh, TQ3M
     return 0;
 }
 
-TQ3MeshFace  _Nonnull Q3Mesh_NextMeshFace(TQ3MeshIterator * _Nonnull iterator)
+TQ3MeshFace  _Nullable Q3Mesh_NextMeshFace(TQ3MeshIterator * _Nonnull iterator)
 {
     (void) iterator;
     cquickdraw3d_unimplemented("Q3Mesh_NextMeshFace");
     return 0;
 }
 
-TQ3MeshEdge  _Nonnull Q3Mesh_FirstMeshEdge(TQ3GeometryObject _Nonnull mesh, TQ3MeshIterator * _Nonnull iterator)
+TQ3MeshEdge  _Nullable Q3Mesh_FirstMeshEdge(TQ3GeometryObject _Nonnull mesh, TQ3MeshIterator * _Nonnull iterator)
 {
     (void) mesh;
     (void) iterator;
@@ -2591,14 +2275,14 @@ TQ3MeshEdge  _Nonnull Q3Mesh_FirstMeshEdge(TQ3GeometryObject _Nonnull mesh, TQ3M
     return 0;
 }
 
-TQ3MeshEdge  _Nonnull Q3Mesh_NextMeshEdge(TQ3MeshIterator * _Nonnull iterator)
+TQ3MeshEdge  _Nullable Q3Mesh_NextMeshEdge(TQ3MeshIterator * _Nonnull iterator)
 {
     (void) iterator;
     cquickdraw3d_unimplemented("Q3Mesh_NextMeshEdge");
     return 0;
 }
 
-TQ3MeshEdge  _Nonnull Q3Mesh_FirstVertexEdge(TQ3MeshVertex _Nonnull vertex, TQ3MeshIterator * _Nonnull iterator)
+TQ3MeshEdge  _Nullable Q3Mesh_FirstVertexEdge(TQ3MeshVertex _Nonnull vertex, TQ3MeshIterator * _Nonnull iterator)
 {
     (void) vertex;
     (void) iterator;
@@ -2606,14 +2290,14 @@ TQ3MeshEdge  _Nonnull Q3Mesh_FirstVertexEdge(TQ3MeshVertex _Nonnull vertex, TQ3M
     return 0;
 }
 
-TQ3MeshEdge  _Nonnull Q3Mesh_NextVertexEdge(TQ3MeshIterator * _Nonnull iterator)
+TQ3MeshEdge  _Nullable Q3Mesh_NextVertexEdge(TQ3MeshIterator * _Nonnull iterator)
 {
     (void) iterator;
     cquickdraw3d_unimplemented("Q3Mesh_NextVertexEdge");
     return 0;
 }
 
-TQ3MeshVertex  _Nonnull Q3Mesh_FirstVertexVertex(TQ3MeshVertex _Nonnull vertex, TQ3MeshIterator * _Nonnull iterator)
+TQ3MeshVertex  _Nullable Q3Mesh_FirstVertexVertex(TQ3MeshVertex _Nonnull vertex, TQ3MeshIterator * _Nonnull iterator)
 {
     (void) vertex;
     (void) iterator;
@@ -2621,14 +2305,14 @@ TQ3MeshVertex  _Nonnull Q3Mesh_FirstVertexVertex(TQ3MeshVertex _Nonnull vertex, 
     return 0;
 }
 
-TQ3MeshVertex  _Nonnull Q3Mesh_NextVertexVertex(TQ3MeshIterator * _Nonnull iterator)
+TQ3MeshVertex  _Nullable Q3Mesh_NextVertexVertex(TQ3MeshIterator * _Nonnull iterator)
 {
     (void) iterator;
     cquickdraw3d_unimplemented("Q3Mesh_NextVertexVertex");
     return 0;
 }
 
-TQ3MeshFace  _Nonnull Q3Mesh_FirstVertexFace(TQ3MeshVertex _Nonnull vertex, TQ3MeshIterator * _Nonnull iterator)
+TQ3MeshFace  _Nullable Q3Mesh_FirstVertexFace(TQ3MeshVertex _Nonnull vertex, TQ3MeshIterator * _Nonnull iterator)
 {
     (void) vertex;
     (void) iterator;
@@ -2636,14 +2320,14 @@ TQ3MeshFace  _Nonnull Q3Mesh_FirstVertexFace(TQ3MeshVertex _Nonnull vertex, TQ3M
     return 0;
 }
 
-TQ3MeshFace  _Nonnull Q3Mesh_NextVertexFace(TQ3MeshIterator * _Nonnull iterator)
+TQ3MeshFace  _Nullable Q3Mesh_NextVertexFace(TQ3MeshIterator * _Nonnull iterator)
 {
     (void) iterator;
     cquickdraw3d_unimplemented("Q3Mesh_NextVertexFace");
     return 0;
 }
 
-TQ3MeshEdge  _Nonnull Q3Mesh_FirstFaceEdge(TQ3MeshFace _Nonnull face, TQ3MeshIterator * _Nonnull iterator)
+TQ3MeshEdge  _Nullable Q3Mesh_FirstFaceEdge(TQ3MeshFace _Nonnull face, TQ3MeshIterator * _Nonnull iterator)
 {
     (void) face;
     (void) iterator;
@@ -2651,14 +2335,14 @@ TQ3MeshEdge  _Nonnull Q3Mesh_FirstFaceEdge(TQ3MeshFace _Nonnull face, TQ3MeshIte
     return 0;
 }
 
-TQ3MeshEdge  _Nonnull Q3Mesh_NextFaceEdge(TQ3MeshIterator * _Nonnull iterator)
+TQ3MeshEdge  _Nullable Q3Mesh_NextFaceEdge(TQ3MeshIterator * _Nonnull iterator)
 {
     (void) iterator;
     cquickdraw3d_unimplemented("Q3Mesh_NextFaceEdge");
     return 0;
 }
 
-TQ3MeshVertex  _Nonnull Q3Mesh_FirstFaceVertex(TQ3MeshFace _Nonnull face, TQ3MeshIterator * _Nonnull iterator)
+TQ3MeshVertex  _Nullable Q3Mesh_FirstFaceVertex(TQ3MeshFace _Nonnull face, TQ3MeshIterator * _Nonnull iterator)
 {
     (void) face;
     (void) iterator;
@@ -2666,14 +2350,14 @@ TQ3MeshVertex  _Nonnull Q3Mesh_FirstFaceVertex(TQ3MeshFace _Nonnull face, TQ3Mes
     return 0;
 }
 
-TQ3MeshVertex  _Nonnull Q3Mesh_NextFaceVertex(TQ3MeshIterator * _Nonnull iterator)
+TQ3MeshVertex  _Nullable Q3Mesh_NextFaceVertex(TQ3MeshIterator * _Nonnull iterator)
 {
     (void) iterator;
     cquickdraw3d_unimplemented("Q3Mesh_NextFaceVertex");
     return 0;
 }
 
-TQ3MeshFace  _Nonnull Q3Mesh_FirstFaceFace(TQ3MeshFace _Nonnull face, TQ3MeshIterator * _Nonnull iterator)
+TQ3MeshFace  _Nullable Q3Mesh_FirstFaceFace(TQ3MeshFace _Nonnull face, TQ3MeshIterator * _Nonnull iterator)
 {
     (void) face;
     (void) iterator;
@@ -2681,14 +2365,14 @@ TQ3MeshFace  _Nonnull Q3Mesh_FirstFaceFace(TQ3MeshFace _Nonnull face, TQ3MeshIte
     return 0;
 }
 
-TQ3MeshFace  _Nonnull Q3Mesh_NextFaceFace(TQ3MeshIterator * _Nonnull iterator)
+TQ3MeshFace  _Nullable Q3Mesh_NextFaceFace(TQ3MeshIterator * _Nonnull iterator)
 {
     (void) iterator;
     cquickdraw3d_unimplemented("Q3Mesh_NextFaceFace");
     return 0;
 }
 
-TQ3MeshContour  _Nonnull Q3Mesh_FirstFaceContour(TQ3MeshFace _Nonnull face, TQ3MeshIterator * _Nonnull iterator)
+TQ3MeshContour  _Nullable Q3Mesh_FirstFaceContour(TQ3MeshFace _Nonnull face, TQ3MeshIterator * _Nonnull iterator)
 {
     (void) face;
     (void) iterator;
@@ -2696,14 +2380,14 @@ TQ3MeshContour  _Nonnull Q3Mesh_FirstFaceContour(TQ3MeshFace _Nonnull face, TQ3M
     return 0;
 }
 
-TQ3MeshContour  _Nonnull Q3Mesh_NextFaceContour(TQ3MeshIterator * _Nonnull iterator)
+TQ3MeshContour  _Nullable Q3Mesh_NextFaceContour(TQ3MeshIterator * _Nonnull iterator)
 {
     (void) iterator;
     cquickdraw3d_unimplemented("Q3Mesh_NextFaceContour");
     return 0;
 }
 
-TQ3MeshEdge  _Nonnull Q3Mesh_FirstContourEdge(TQ3MeshContour _Nonnull contour, TQ3MeshIterator * _Nonnull iterator)
+TQ3MeshEdge  _Nullable Q3Mesh_FirstContourEdge(TQ3MeshContour _Nonnull contour, TQ3MeshIterator * _Nonnull iterator)
 {
     (void) contour;
     (void) iterator;
@@ -2711,14 +2395,14 @@ TQ3MeshEdge  _Nonnull Q3Mesh_FirstContourEdge(TQ3MeshContour _Nonnull contour, T
     return 0;
 }
 
-TQ3MeshEdge  _Nonnull Q3Mesh_NextContourEdge(TQ3MeshIterator * _Nonnull iterator)
+TQ3MeshEdge  _Nullable Q3Mesh_NextContourEdge(TQ3MeshIterator * _Nonnull iterator)
 {
     (void) iterator;
     cquickdraw3d_unimplemented("Q3Mesh_NextContourEdge");
     return 0;
 }
 
-TQ3MeshVertex  _Nonnull Q3Mesh_FirstContourVertex(TQ3MeshContour _Nonnull contour, TQ3MeshIterator * _Nonnull iterator)
+TQ3MeshVertex  _Nullable Q3Mesh_FirstContourVertex(TQ3MeshContour _Nonnull contour, TQ3MeshIterator * _Nonnull iterator)
 {
     (void) contour;
     (void) iterator;
@@ -2726,14 +2410,14 @@ TQ3MeshVertex  _Nonnull Q3Mesh_FirstContourVertex(TQ3MeshContour _Nonnull contou
     return 0;
 }
 
-TQ3MeshVertex  _Nonnull Q3Mesh_NextContourVertex(TQ3MeshIterator * _Nonnull iterator)
+TQ3MeshVertex  _Nullable Q3Mesh_NextContourVertex(TQ3MeshIterator * _Nonnull iterator)
 {
     (void) iterator;
     cquickdraw3d_unimplemented("Q3Mesh_NextContourVertex");
     return 0;
 }
 
-TQ3MeshFace  _Nonnull Q3Mesh_FirstContourFace(TQ3MeshContour _Nonnull contour, TQ3MeshIterator * _Nonnull iterator)
+TQ3MeshFace  _Nullable Q3Mesh_FirstContourFace(TQ3MeshContour _Nonnull contour, TQ3MeshIterator * _Nonnull iterator)
 {
     (void) contour;
     (void) iterator;
@@ -2741,7 +2425,7 @@ TQ3MeshFace  _Nonnull Q3Mesh_FirstContourFace(TQ3MeshContour _Nonnull contour, T
     return 0;
 }
 
-TQ3MeshFace  _Nonnull Q3Mesh_NextContourFace(TQ3MeshIterator * _Nonnull iterator)
+TQ3MeshFace  _Nullable Q3Mesh_NextContourFace(TQ3MeshIterator * _Nonnull iterator)
 {
     (void) iterator;
     cquickdraw3d_unimplemented("Q3Mesh_NextContourFace");
@@ -3018,134 +2702,6 @@ TQ3Status Q3PixmapMarker_SetPixmap(TQ3GeometryObject _Nonnull pixmapMarker, cons
     return 0;
 }
 
-TQ3GeometryObject  _Nullable Q3Point_New(const TQ3PointData * _Nullable pointData)
-{
-    (void) pointData;
-    cquickdraw3d_unimplemented("Q3Point_New");
-    return 0;
-}
-
-TQ3Status Q3Point_Submit(const TQ3PointData * _Nonnull pointData, TQ3ViewObject _Nonnull view)
-{
-    (void) pointData;
-    (void) view;
-    cquickdraw3d_unimplemented("Q3Point_Submit");
-    return 0;
-}
-
-TQ3Status Q3Point_GetData(TQ3GeometryObject _Nonnull point, TQ3PointData * _Nonnull pointData)
-{
-    (void) point;
-    (void) pointData;
-    cquickdraw3d_unimplemented("Q3Point_GetData");
-    return 0;
-}
-
-TQ3Status Q3Point_SetData(TQ3GeometryObject _Nonnull point, const TQ3PointData * _Nonnull pointData)
-{
-    (void) point;
-    (void) pointData;
-    cquickdraw3d_unimplemented("Q3Point_SetData");
-    return 0;
-}
-
-TQ3Status Q3Point_EmptyData(TQ3PointData * _Nonnull pointData)
-{
-    (void) pointData;
-    cquickdraw3d_unimplemented("Q3Point_EmptyData");
-    return 0;
-}
-
-TQ3Status Q3Point_SetPosition(TQ3GeometryObject _Nonnull point, const TQ3Point3D * _Nonnull position)
-{
-    (void) point;
-    (void) position;
-    cquickdraw3d_unimplemented("Q3Point_SetPosition");
-    return 0;
-}
-
-TQ3Status Q3Point_GetPosition(TQ3GeometryObject _Nonnull point, TQ3Point3D * _Nonnull position)
-{
-    (void) point;
-    (void) position;
-    cquickdraw3d_unimplemented("Q3Point_GetPosition");
-    return 0;
-}
-
-TQ3GeometryObject  _Nullable Q3Polygon_New(const TQ3PolygonData * _Nonnull polygonData)
-{
-    (void) polygonData;
-    cquickdraw3d_unimplemented("Q3Polygon_New");
-    return 0;
-}
-
-TQ3Status Q3Polygon_Submit(const TQ3PolygonData * _Nonnull polygonData, TQ3ViewObject _Nonnull view)
-{
-    (void) polygonData;
-    (void) view;
-    cquickdraw3d_unimplemented("Q3Polygon_Submit");
-    return 0;
-}
-
-TQ3Status Q3Polygon_SetData(TQ3GeometryObject _Nonnull polygon, const TQ3PolygonData * _Nonnull polygonData)
-{
-    (void) polygon;
-    (void) polygonData;
-    cquickdraw3d_unimplemented("Q3Polygon_SetData");
-    return 0;
-}
-
-TQ3Status Q3Polygon_GetData(TQ3GeometryObject _Nonnull polygon, TQ3PolygonData * _Nonnull polygonData)
-{
-    (void) polygon;
-    (void) polygonData;
-    cquickdraw3d_unimplemented("Q3Polygon_GetData");
-    return 0;
-}
-
-TQ3Status Q3Polygon_EmptyData(TQ3PolygonData * _Nonnull polygonData)
-{
-    (void) polygonData;
-    cquickdraw3d_unimplemented("Q3Polygon_EmptyData");
-    return 0;
-}
-
-TQ3Status Q3Polygon_GetVertexPosition(TQ3GeometryObject _Nonnull polygon, TQ3Uns32 index, TQ3Point3D * _Nonnull point)
-{
-    (void) polygon;
-    (void) index;
-    (void) point;
-    cquickdraw3d_unimplemented("Q3Polygon_GetVertexPosition");
-    return 0;
-}
-
-TQ3Status Q3Polygon_SetVertexPosition(TQ3GeometryObject _Nonnull polygon, TQ3Uns32 index, const TQ3Point3D * _Nonnull point)
-{
-    (void) polygon;
-    (void) index;
-    (void) point;
-    cquickdraw3d_unimplemented("Q3Polygon_SetVertexPosition");
-    return 0;
-}
-
-TQ3Status Q3Polygon_GetVertexAttributeSet(TQ3GeometryObject _Nonnull polygon, TQ3Uns32 index, TQ3AttributeSet  _Nullable * _Nonnull attributeSet)
-{
-    (void) polygon;
-    (void) index;
-    (void) attributeSet;
-    cquickdraw3d_unimplemented("Q3Polygon_GetVertexAttributeSet");
-    return 0;
-}
-
-TQ3Status Q3Polygon_SetVertexAttributeSet(TQ3GeometryObject _Nonnull polygon, TQ3Uns32 index, TQ3AttributeSet _Nullable attributeSet)
-{
-    (void) polygon;
-    (void) index;
-    (void) attributeSet;
-    cquickdraw3d_unimplemented("Q3Polygon_SetVertexAttributeSet");
-    return 0;
-}
-
 TQ3GeometryObject  _Nullable Q3Polyhedron_New(const TQ3PolyhedronData * _Nonnull polyhedronData)
 {
     (void) polyhedronData;
@@ -3253,98 +2809,6 @@ TQ3Status Q3Polyhedron_SetEdgeData(TQ3GeometryObject _Nonnull polyhedron, TQ3Uns
     (void) edgeIndex;
     (void) edgeData;
     cquickdraw3d_unimplemented("Q3Polyhedron_SetEdgeData");
-    return 0;
-}
-
-TQ3GeometryObject  _Nullable Q3PolyLine_New(const TQ3PolyLineData * _Nonnull polylineData)
-{
-    (void) polylineData;
-    cquickdraw3d_unimplemented("Q3PolyLine_New");
-    return 0;
-}
-
-TQ3Status Q3PolyLine_Submit(const TQ3PolyLineData * _Nonnull polyLineData, TQ3ViewObject _Nonnull view)
-{
-    (void) polyLineData;
-    (void) view;
-    cquickdraw3d_unimplemented("Q3PolyLine_Submit");
-    return 0;
-}
-
-TQ3Status Q3PolyLine_SetData(TQ3GeometryObject _Nonnull polyLine, const TQ3PolyLineData * _Nonnull polyLineData)
-{
-    (void) polyLine;
-    (void) polyLineData;
-    cquickdraw3d_unimplemented("Q3PolyLine_SetData");
-    return 0;
-}
-
-TQ3Status Q3PolyLine_GetData(TQ3GeometryObject _Nonnull polyLine, TQ3PolyLineData * _Nonnull polyLineData)
-{
-    (void) polyLine;
-    (void) polyLineData;
-    cquickdraw3d_unimplemented("Q3PolyLine_GetData");
-    return 0;
-}
-
-TQ3Status Q3PolyLine_EmptyData(TQ3PolyLineData * _Nonnull polyLineData)
-{
-    (void) polyLineData;
-    cquickdraw3d_unimplemented("Q3PolyLine_EmptyData");
-    return 0;
-}
-
-TQ3Status Q3PolyLine_GetVertexPosition(TQ3GeometryObject _Nonnull polyLine, TQ3Uns32 index, TQ3Point3D * _Nonnull position)
-{
-    (void) polyLine;
-    (void) index;
-    (void) position;
-    cquickdraw3d_unimplemented("Q3PolyLine_GetVertexPosition");
-    return 0;
-}
-
-TQ3Status Q3PolyLine_SetVertexPosition(TQ3GeometryObject _Nonnull polyLine, TQ3Uns32 index, const TQ3Point3D * _Nonnull position)
-{
-    (void) polyLine;
-    (void) index;
-    (void) position;
-    cquickdraw3d_unimplemented("Q3PolyLine_SetVertexPosition");
-    return 0;
-}
-
-TQ3Status Q3PolyLine_GetVertexAttributeSet(TQ3GeometryObject _Nonnull polyLine, TQ3Uns32 index, TQ3AttributeSet  _Nullable * _Nonnull attributeSet)
-{
-    (void) polyLine;
-    (void) index;
-    (void) attributeSet;
-    cquickdraw3d_unimplemented("Q3PolyLine_GetVertexAttributeSet");
-    return 0;
-}
-
-TQ3Status Q3PolyLine_SetVertexAttributeSet(TQ3GeometryObject _Nonnull polyLine, TQ3Uns32 index, TQ3AttributeSet _Nullable attributeSet)
-{
-    (void) polyLine;
-    (void) index;
-    (void) attributeSet;
-    cquickdraw3d_unimplemented("Q3PolyLine_SetVertexAttributeSet");
-    return 0;
-}
-
-TQ3Status Q3PolyLine_GetSegmentAttributeSet(TQ3GeometryObject _Nonnull polyLine, TQ3Uns32 index, TQ3AttributeSet  _Nullable * _Nonnull attributeSet)
-{
-    (void) polyLine;
-    (void) index;
-    (void) attributeSet;
-    cquickdraw3d_unimplemented("Q3PolyLine_GetSegmentAttributeSet");
-    return 0;
-}
-
-TQ3Status Q3PolyLine_SetSegmentAttributeSet(TQ3GeometryObject _Nonnull polyLine, TQ3Uns32 index, TQ3AttributeSet _Nullable attributeSet)
-{
-    (void) polyLine;
-    (void) index;
-    (void) attributeSet;
-    cquickdraw3d_unimplemented("Q3PolyLine_SetSegmentAttributeSet");
     return 0;
 }
 
@@ -3466,80 +2930,6 @@ TQ3Status Q3Torus_EmptyData(TQ3TorusData * _Nonnull torusData)
     return 0;
 }
 
-TQ3GeometryObject  _Nullable Q3Triangle_New(const TQ3TriangleData * _Nonnull triangleData)
-{
-    (void) triangleData;
-    cquickdraw3d_unimplemented("Q3Triangle_New");
-    return 0;
-}
-
-TQ3Status Q3Triangle_Submit(const TQ3TriangleData * _Nonnull triangleData, TQ3ViewObject _Nonnull view)
-{
-    (void) triangleData;
-    (void) view;
-    cquickdraw3d_unimplemented("Q3Triangle_Submit");
-    return 0;
-}
-
-TQ3Status Q3Triangle_SetData(TQ3GeometryObject _Nonnull triangle, const TQ3TriangleData * _Nonnull triangleData)
-{
-    (void) triangle;
-    (void) triangleData;
-    cquickdraw3d_unimplemented("Q3Triangle_SetData");
-    return 0;
-}
-
-TQ3Status Q3Triangle_GetData(TQ3GeometryObject _Nonnull triangle, TQ3TriangleData * _Nonnull triangleData)
-{
-    (void) triangle;
-    (void) triangleData;
-    cquickdraw3d_unimplemented("Q3Triangle_GetData");
-    return 0;
-}
-
-TQ3Status Q3Triangle_EmptyData(TQ3TriangleData * _Nonnull triangleData)
-{
-    (void) triangleData;
-    cquickdraw3d_unimplemented("Q3Triangle_EmptyData");
-    return 0;
-}
-
-TQ3Status Q3Triangle_GetVertexPosition(TQ3GeometryObject _Nonnull triangle, TQ3Uns32 index, TQ3Point3D * _Nonnull point)
-{
-    (void) triangle;
-    (void) index;
-    (void) point;
-    cquickdraw3d_unimplemented("Q3Triangle_GetVertexPosition");
-    return 0;
-}
-
-TQ3Status Q3Triangle_SetVertexPosition(TQ3GeometryObject _Nonnull triangle, TQ3Uns32 index, const TQ3Point3D * _Nonnull point)
-{
-    (void) triangle;
-    (void) index;
-    (void) point;
-    cquickdraw3d_unimplemented("Q3Triangle_SetVertexPosition");
-    return 0;
-}
-
-TQ3Status Q3Triangle_GetVertexAttributeSet(TQ3GeometryObject _Nonnull triangle, TQ3Uns32 index, TQ3AttributeSet  _Nullable * _Nonnull attributeSet)
-{
-    (void) triangle;
-    (void) index;
-    (void) attributeSet;
-    cquickdraw3d_unimplemented("Q3Triangle_GetVertexAttributeSet");
-    return 0;
-}
-
-TQ3Status Q3Triangle_SetVertexAttributeSet(TQ3GeometryObject _Nonnull triangle, TQ3Uns32 index, TQ3AttributeSet _Nullable attributeSet)
-{
-    (void) triangle;
-    (void) index;
-    (void) attributeSet;
-    cquickdraw3d_unimplemented("Q3Triangle_SetVertexAttributeSet");
-    return 0;
-}
-
 TQ3GeometryObject  _Nullable Q3TriGrid_New(const TQ3TriGridData * _Nonnull triGridData)
 {
     (void) triGridData;
@@ -3636,13 +3026,6 @@ TQ3Status Q3TriGrid_SetFacetAttributeSet(TQ3GeometryObject _Nonnull triGrid, TQ3
     return 0;
 }
 
-TQ3GeometryObject  _Nullable Q3TriMesh_New(const TQ3TriMeshData * _Nonnull triMeshData)
-{
-    (void) triMeshData;
-    cquickdraw3d_unimplemented("Q3TriMesh_New");
-    return 0;
-}
-
 TQ3GeometryObject  _Nullable Q3TriMesh_New_NoCopy(const TQ3TriMeshData * _Nonnull triMeshData)
 {
     (void) triMeshData;
@@ -3650,38 +3033,7 @@ TQ3GeometryObject  _Nullable Q3TriMesh_New_NoCopy(const TQ3TriMeshData * _Nonnul
     return 0;
 }
 
-TQ3Status Q3TriMesh_Submit(const TQ3TriMeshData * _Nonnull triMeshData, TQ3ViewObject _Nonnull view)
-{
-    (void) triMeshData;
-    (void) view;
-    cquickdraw3d_unimplemented("Q3TriMesh_Submit");
-    return 0;
-}
-
-TQ3Status Q3TriMesh_SetData(TQ3GeometryObject _Nonnull triMesh, const TQ3TriMeshData * _Nonnull triMeshData)
-{
-    (void) triMesh;
-    (void) triMeshData;
-    cquickdraw3d_unimplemented("Q3TriMesh_SetData");
-    return 0;
-}
-
-TQ3Status Q3TriMesh_GetData(TQ3GeometryObject _Nonnull triMesh, TQ3TriMeshData * _Nonnull triMeshData)
-{
-    (void) triMesh;
-    (void) triMeshData;
-    cquickdraw3d_unimplemented("Q3TriMesh_GetData");
-    return 0;
-}
-
-TQ3Status Q3TriMesh_EmptyData(TQ3TriMeshData * _Nonnull triMeshData)
-{
-    (void) triMeshData;
-    cquickdraw3d_unimplemented("Q3TriMesh_EmptyData");
-    return 0;
-}
-
-TQ3GeometryObject  _Nonnull Q3TriMesh_GetNakedGeometry(TQ3GeometryObject _Nonnull inGeom)
+TQ3GeometryObject  _Nullable Q3TriMesh_GetNakedGeometry(TQ3GeometryObject _Nonnull inGeom)
 {
     (void) inGeom;
     cquickdraw3d_unimplemented("Q3TriMesh_GetNakedGeometry");
@@ -3718,363 +3070,7 @@ void * _Nullable Q3XGroup_GetPositionPrivate(TQ3GroupObject _Nonnull group, TQ3G
     return 0;
 }
 
-TQ3ObjectType Q3Style_GetType(TQ3StyleObject _Nonnull style)
-{
-    (void) style;
-    cquickdraw3d_unimplemented("Q3Style_GetType");
-    return 0;
-}
-
-TQ3Status Q3Style_Submit(TQ3StyleObject _Nonnull style, TQ3ViewObject _Nonnull view)
-{
-    (void) style;
-    (void) view;
-    cquickdraw3d_unimplemented("Q3Style_Submit");
-    return 0;
-}
-
-TQ3StyleObject  _Nonnull Q3SubdivisionStyle_New(const TQ3SubdivisionStyleData * _Nonnull data)
-{
-    (void) data;
-    cquickdraw3d_unimplemented("Q3SubdivisionStyle_New");
-    return 0;
-}
-
-TQ3Status Q3SubdivisionStyle_Submit(const TQ3SubdivisionStyleData * _Nonnull data, TQ3ViewObject _Nonnull view)
-{
-    (void) data;
-    (void) view;
-    cquickdraw3d_unimplemented("Q3SubdivisionStyle_Submit");
-    return 0;
-}
-
-TQ3Status Q3SubdivisionStyle_SetData(TQ3StyleObject _Nonnull subdiv, const TQ3SubdivisionStyleData * _Nonnull data)
-{
-    (void) subdiv;
-    (void) data;
-    cquickdraw3d_unimplemented("Q3SubdivisionStyle_SetData");
-    return 0;
-}
-
-TQ3Status Q3SubdivisionStyle_GetData(TQ3StyleObject _Nonnull subdiv, TQ3SubdivisionStyleData * _Nonnull data)
-{
-    (void) subdiv;
-    (void) data;
-    cquickdraw3d_unimplemented("Q3SubdivisionStyle_GetData");
-    return 0;
-}
-
-TQ3StyleObject  _Nonnull Q3PickIDStyle_New(TQ3Uns32 id)
-{
-    (void) id;
-    cquickdraw3d_unimplemented("Q3PickIDStyle_New");
-    return 0;
-}
-
-TQ3Status Q3PickIDStyle_Submit(TQ3Uns32 id, TQ3ViewObject _Nonnull view)
-{
-    (void) id;
-    (void) view;
-    cquickdraw3d_unimplemented("Q3PickIDStyle_Submit");
-    return 0;
-}
-
-TQ3Status Q3PickIDStyle_Get(TQ3StyleObject _Nonnull pickIDObject, TQ3Uns32 * _Nonnull id)
-{
-    (void) pickIDObject;
-    (void) id;
-    cquickdraw3d_unimplemented("Q3PickIDStyle_Get");
-    return 0;
-}
-
-TQ3Status Q3PickIDStyle_Set(TQ3StyleObject _Nonnull pickIDObject, TQ3Uns32 id)
-{
-    (void) pickIDObject;
-    (void) id;
-    cquickdraw3d_unimplemented("Q3PickIDStyle_Set");
-    return 0;
-}
-
-TQ3StyleObject  _Nonnull Q3PickPartsStyle_New(TQ3PickParts parts)
-{
-    (void) parts;
-    cquickdraw3d_unimplemented("Q3PickPartsStyle_New");
-    return 0;
-}
-
-TQ3Status Q3PickPartsStyle_Submit(TQ3PickParts parts, TQ3ViewObject _Nonnull view)
-{
-    (void) parts;
-    (void) view;
-    cquickdraw3d_unimplemented("Q3PickPartsStyle_Submit");
-    return 0;
-}
-
-TQ3Status Q3PickPartsStyle_Get(TQ3StyleObject _Nonnull pickPartsObject, TQ3PickParts * _Nonnull parts)
-{
-    (void) pickPartsObject;
-    (void) parts;
-    cquickdraw3d_unimplemented("Q3PickPartsStyle_Get");
-    return 0;
-}
-
-TQ3Status Q3PickPartsStyle_Set(TQ3StyleObject _Nonnull pickPartsObject, TQ3PickParts parts)
-{
-    (void) pickPartsObject;
-    (void) parts;
-    cquickdraw3d_unimplemented("Q3PickPartsStyle_Set");
-    return 0;
-}
-
-TQ3StyleObject  _Nonnull Q3ReceiveShadowsStyle_New(TQ3Boolean receiveShadows)
-{
-    (void) receiveShadows;
-    cquickdraw3d_unimplemented("Q3ReceiveShadowsStyle_New");
-    return 0;
-}
-
-TQ3Status Q3ReceiveShadowsStyle_Submit(TQ3Boolean receiveShadows, TQ3ViewObject _Nonnull view)
-{
-    (void) receiveShadows;
-    (void) view;
-    cquickdraw3d_unimplemented("Q3ReceiveShadowsStyle_Submit");
-    return 0;
-}
-
-TQ3Status Q3ReceiveShadowsStyle_Get(TQ3StyleObject _Nonnull styleObject, TQ3Boolean * _Nonnull receiveShadows)
-{
-    (void) styleObject;
-    (void) receiveShadows;
-    cquickdraw3d_unimplemented("Q3ReceiveShadowsStyle_Get");
-    return 0;
-}
-
-TQ3Status Q3ReceiveShadowsStyle_Set(TQ3StyleObject _Nonnull styleObject, TQ3Boolean receiveShadows)
-{
-    (void) styleObject;
-    (void) receiveShadows;
-    cquickdraw3d_unimplemented("Q3ReceiveShadowsStyle_Set");
-    return 0;
-}
-
-TQ3StyleObject  _Nonnull Q3FillStyle_New(TQ3FillStyle fillStyle)
-{
-    (void) fillStyle;
-    cquickdraw3d_unimplemented("Q3FillStyle_New");
-    return 0;
-}
-
-TQ3Status Q3FillStyle_Submit(TQ3FillStyle fillStyle, TQ3ViewObject _Nonnull view)
-{
-    (void) fillStyle;
-    (void) view;
-    cquickdraw3d_unimplemented("Q3FillStyle_Submit");
-    return 0;
-}
-
-TQ3Status Q3FillStyle_Get(TQ3StyleObject _Nonnull styleObject, TQ3FillStyle * _Nonnull fillStyle)
-{
-    (void) styleObject;
-    (void) fillStyle;
-    cquickdraw3d_unimplemented("Q3FillStyle_Get");
-    return 0;
-}
-
-TQ3Status Q3FillStyle_Set(TQ3StyleObject _Nonnull styleObject, TQ3FillStyle fillStyle)
-{
-    (void) styleObject;
-    (void) fillStyle;
-    cquickdraw3d_unimplemented("Q3FillStyle_Set");
-    return 0;
-}
-
-TQ3StyleObject  _Nonnull Q3BackfacingStyle_New(TQ3BackfacingStyle backfacingStyle)
-{
-    (void) backfacingStyle;
-    cquickdraw3d_unimplemented("Q3BackfacingStyle_New");
-    return 0;
-}
-
-TQ3Status Q3BackfacingStyle_Submit(TQ3BackfacingStyle backfacingStyle, TQ3ViewObject _Nonnull view)
-{
-    (void) backfacingStyle;
-    (void) view;
-    cquickdraw3d_unimplemented("Q3BackfacingStyle_Submit");
-    return 0;
-}
-
-TQ3Status Q3BackfacingStyle_Get(TQ3StyleObject _Nonnull backfacingObject, TQ3BackfacingStyle * _Nonnull backfacingStyle)
-{
-    (void) backfacingObject;
-    (void) backfacingStyle;
-    cquickdraw3d_unimplemented("Q3BackfacingStyle_Get");
-    return 0;
-}
-
-TQ3Status Q3BackfacingStyle_Set(TQ3StyleObject _Nonnull backfacingObject, TQ3BackfacingStyle backfacingStyle)
-{
-    (void) backfacingObject;
-    (void) backfacingStyle;
-    cquickdraw3d_unimplemented("Q3BackfacingStyle_Set");
-    return 0;
-}
-
-TQ3StyleObject  _Nonnull Q3InterpolationStyle_New(TQ3InterpolationStyle interpolationStyle)
-{
-    (void) interpolationStyle;
-    cquickdraw3d_unimplemented("Q3InterpolationStyle_New");
-    return 0;
-}
-
-TQ3Status Q3InterpolationStyle_Submit(TQ3InterpolationStyle interpolationStyle, TQ3ViewObject _Nonnull view)
-{
-    (void) interpolationStyle;
-    (void) view;
-    cquickdraw3d_unimplemented("Q3InterpolationStyle_Submit");
-    return 0;
-}
-
-TQ3Status Q3InterpolationStyle_Get(TQ3StyleObject _Nonnull interpolationObject, TQ3InterpolationStyle * _Nonnull interpolationStyle)
-{
-    (void) interpolationObject;
-    (void) interpolationStyle;
-    cquickdraw3d_unimplemented("Q3InterpolationStyle_Get");
-    return 0;
-}
-
-TQ3Status Q3InterpolationStyle_Set(TQ3StyleObject _Nonnull interpolationObject, TQ3InterpolationStyle interpolationStyle)
-{
-    (void) interpolationObject;
-    (void) interpolationStyle;
-    cquickdraw3d_unimplemented("Q3InterpolationStyle_Set");
-    return 0;
-}
-
-TQ3StyleObject  _Nonnull Q3HighlightStyle_New(TQ3AttributeSet _Nonnull highlightAttribute)
-{
-    (void) highlightAttribute;
-    cquickdraw3d_unimplemented("Q3HighlightStyle_New");
-    return 0;
-}
-
-TQ3Status Q3HighlightStyle_Submit(TQ3AttributeSet _Nonnull highlightAttribute, TQ3ViewObject _Nonnull view)
-{
-    (void) highlightAttribute;
-    (void) view;
-    cquickdraw3d_unimplemented("Q3HighlightStyle_Submit");
-    return 0;
-}
-
-TQ3Status Q3HighlightStyle_Get(TQ3StyleObject _Nonnull highlight, TQ3AttributeSet  _Nonnull * _Nonnull highlightAttribute)
-{
-    (void) highlight;
-    (void) highlightAttribute;
-    cquickdraw3d_unimplemented("Q3HighlightStyle_Get");
-    return 0;
-}
-
-TQ3Status Q3HighlightStyle_Set(TQ3StyleObject _Nonnull highlight, TQ3AttributeSet _Nonnull highlightAttribute)
-{
-    (void) highlight;
-    (void) highlightAttribute;
-    cquickdraw3d_unimplemented("Q3HighlightStyle_Set");
-    return 0;
-}
-
-TQ3StyleObject  _Nonnull Q3OrientationStyle_New(TQ3OrientationStyle frontFacingDirection)
-{
-    (void) frontFacingDirection;
-    cquickdraw3d_unimplemented("Q3OrientationStyle_New");
-    return 0;
-}
-
-TQ3Status Q3OrientationStyle_Submit(TQ3OrientationStyle frontFacingDirection, TQ3ViewObject _Nonnull view)
-{
-    (void) frontFacingDirection;
-    (void) view;
-    cquickdraw3d_unimplemented("Q3OrientationStyle_Submit");
-    return 0;
-}
-
-TQ3Status Q3OrientationStyle_Get(TQ3StyleObject _Nonnull frontFacingDirectionObject, TQ3OrientationStyle * _Nonnull frontFacingDirection)
-{
-    (void) frontFacingDirectionObject;
-    (void) frontFacingDirection;
-    cquickdraw3d_unimplemented("Q3OrientationStyle_Get");
-    return 0;
-}
-
-TQ3Status Q3OrientationStyle_Set(TQ3StyleObject _Nonnull frontFacingDirectionObject, TQ3OrientationStyle frontFacingDirection)
-{
-    (void) frontFacingDirectionObject;
-    (void) frontFacingDirection;
-    cquickdraw3d_unimplemented("Q3OrientationStyle_Set");
-    return 0;
-}
-
-TQ3StyleObject  _Nonnull Q3AntiAliasStyle_New(const TQ3AntiAliasStyleData * _Nonnull data)
-{
-    (void) data;
-    cquickdraw3d_unimplemented("Q3AntiAliasStyle_New");
-    return 0;
-}
-
-TQ3Status Q3AntiAliasStyle_Submit(const TQ3AntiAliasStyleData * _Nonnull data, TQ3ViewObject _Nonnull view)
-{
-    (void) data;
-    (void) view;
-    cquickdraw3d_unimplemented("Q3AntiAliasStyle_Submit");
-    return 0;
-}
-
-TQ3Status Q3AntiAliasStyle_GetData(TQ3StyleObject _Nonnull styleObject, TQ3AntiAliasStyleData * _Nonnull data)
-{
-    (void) styleObject;
-    (void) data;
-    cquickdraw3d_unimplemented("Q3AntiAliasStyle_GetData");
-    return 0;
-}
-
-TQ3Status Q3AntiAliasStyle_SetData(TQ3StyleObject _Nonnull styleObject, const TQ3AntiAliasStyleData * _Nonnull data)
-{
-    (void) styleObject;
-    (void) data;
-    cquickdraw3d_unimplemented("Q3AntiAliasStyle_SetData");
-    return 0;
-}
-
-TQ3StyleObject  _Nonnull Q3FogStyle_New(const TQ3FogStyleData * _Nonnull data)
-{
-    (void) data;
-    cquickdraw3d_unimplemented("Q3FogStyle_New");
-    return 0;
-}
-
-TQ3Status Q3FogStyle_Submit(const TQ3FogStyleData * _Nonnull data, TQ3ViewObject _Nonnull view)
-{
-    (void) data;
-    (void) view;
-    cquickdraw3d_unimplemented("Q3FogStyle_Submit");
-    return 0;
-}
-
-TQ3Status Q3FogStyle_GetData(TQ3StyleObject _Nonnull styleObject, TQ3FogStyleData * _Nonnull data)
-{
-    (void) styleObject;
-    (void) data;
-    cquickdraw3d_unimplemented("Q3FogStyle_GetData");
-    return 0;
-}
-
-TQ3Status Q3FogStyle_SetData(TQ3StyleObject _Nonnull styleObject, const TQ3FogStyleData * _Nonnull data)
-{
-    (void) styleObject;
-    (void) data;
-    cquickdraw3d_unimplemented("Q3FogStyle_SetData");
-    return 0;
-}
-
-TQ3ViewObject  _Nonnull Q3View_New(void)
+TQ3ViewObject  _Nullable Q3View_New(void)
 {
     cquickdraw3d_unimplemented("Q3View_New");
     return 0;
@@ -4422,7 +3418,7 @@ TQ3Status Q3View_GetAttributeState(TQ3ViewObject _Nonnull view, TQ3AttributeType
     return 0;
 }
 
-TQ3RendererObject  _Nonnull Q3Renderer_NewFromType(TQ3ObjectType rendererObjectType)
+TQ3RendererObject  _Nullable Q3Renderer_NewFromType(TQ3ObjectType rendererObjectType)
 {
     (void) rendererObjectType;
     cquickdraw3d_unimplemented("Q3Renderer_NewFromType");
@@ -5136,7 +4132,7 @@ TQ3Status Q3UnknownBinary_EmptyTypeString(char * _Nonnull * _Nonnull typeString)
     return 0;
 }
 
-TQ3ViewHintsObject  _Nonnull Q3ViewHints_New(TQ3ViewObject _Nonnull view)
+TQ3ViewHintsObject  _Nullable Q3ViewHints_New(TQ3ViewObject _Nonnull view)
 {
     (void) view;
     cquickdraw3d_unimplemented("Q3ViewHints_New");
@@ -5376,7 +4372,7 @@ TQ3Status Q3Light_SetData(TQ3LightObject _Nonnull light, const TQ3LightData * _N
     return 0;
 }
 
-TQ3LightObject  _Nonnull Q3AmbientLight_New(const TQ3LightData * _Nonnull lightData)
+TQ3LightObject  _Nullable Q3AmbientLight_New(const TQ3LightData * _Nonnull lightData)
 {
     (void) lightData;
     cquickdraw3d_unimplemented("Q3AmbientLight_New");
@@ -5399,7 +4395,7 @@ TQ3Status Q3AmbientLight_SetData(TQ3LightObject _Nonnull light, const TQ3LightDa
     return 0;
 }
 
-TQ3LightObject  _Nonnull Q3DirectionalLight_New(const TQ3DirectionalLightData * _Nonnull directionalLightData)
+TQ3LightObject  _Nullable Q3DirectionalLight_New(const TQ3DirectionalLightData * _Nonnull directionalLightData)
 {
     (void) directionalLightData;
     cquickdraw3d_unimplemented("Q3DirectionalLight_New");
@@ -5454,7 +4450,7 @@ TQ3Status Q3DirectionalLight_SetData(TQ3LightObject _Nonnull light, const TQ3Dir
     return 0;
 }
 
-TQ3LightObject  _Nonnull Q3PointLight_New(const TQ3PointLightData * _Nonnull pointLightData)
+TQ3LightObject  _Nullable Q3PointLight_New(const TQ3PointLightData * _Nonnull pointLightData)
 {
     (void) pointLightData;
     cquickdraw3d_unimplemented("Q3PointLight_New");
@@ -5541,7 +4537,7 @@ TQ3Status Q3PointLight_SetData(TQ3LightObject _Nonnull light, const TQ3PointLigh
     return 0;
 }
 
-TQ3LightObject  _Nonnull Q3SpotLight_New(const TQ3SpotLightData * _Nonnull spotLightData)
+TQ3LightObject  _Nullable Q3SpotLight_New(const TQ3SpotLightData * _Nonnull spotLightData)
 {
     (void) spotLightData;
     cquickdraw3d_unimplemented("Q3SpotLight_New");
@@ -5788,7 +4784,7 @@ TQ3Status Q3HitPath_EmptyData(TQ3HitPath * _Nonnull hitPath)
     return 0;
 }
 
-TQ3PickObject  _Nonnull Q3WindowPointPick_New(const TQ3WindowPointPickData * _Nonnull data)
+TQ3PickObject  _Nullable Q3WindowPointPick_New(const TQ3WindowPointPickData * _Nonnull data)
 {
     (void) data;
     cquickdraw3d_unimplemented("Q3WindowPointPick_New");
@@ -5827,7 +4823,7 @@ TQ3Status Q3WindowPointPick_SetData(TQ3PickObject _Nonnull pick, const TQ3Window
     return 0;
 }
 
-TQ3PickObject  _Nonnull Q3WindowRectPick_New(const TQ3WindowRectPickData * _Nonnull data)
+TQ3PickObject  _Nullable Q3WindowRectPick_New(const TQ3WindowRectPickData * _Nonnull data)
 {
     (void) data;
     cquickdraw3d_unimplemented("Q3WindowRectPick_New");
@@ -5866,7 +4862,7 @@ TQ3Status Q3WindowRectPick_SetData(TQ3PickObject _Nonnull pick, const TQ3WindowR
     return 0;
 }
 
-TQ3PickObject  _Nonnull Q3WorldRayPick_New(const TQ3WorldRayPickData * _Nonnull data)
+TQ3PickObject  _Nullable Q3WorldRayPick_New(const TQ3WorldRayPickData * _Nonnull data)
 {
     (void) data;
     cquickdraw3d_unimplemented("Q3WorldRayPick_New");
@@ -6041,154 +5037,7 @@ float * _Nonnull Q3ColorRGB_Luminance(const TQ3ColorRGB * _Nonnull color, float 
     return 0;
 }
 
-TQ3ObjectType Q3Shader_GetType(TQ3ShaderObject _Nonnull shader)
-{
-    (void) shader;
-    cquickdraw3d_unimplemented("Q3Shader_GetType");
-    return 0;
-}
-
-TQ3Status Q3Shader_Submit(TQ3ShaderObject _Nonnull shader, TQ3ViewObject _Nonnull view)
-{
-    (void) shader;
-    (void) view;
-    cquickdraw3d_unimplemented("Q3Shader_Submit");
-    return 0;
-}
-
-TQ3Status Q3Shader_SetUVTransform(TQ3ShaderObject _Nonnull shader, const TQ3Matrix3x3 * _Nonnull uvTransform)
-{
-    (void) shader;
-    (void) uvTransform;
-    cquickdraw3d_unimplemented("Q3Shader_SetUVTransform");
-    return 0;
-}
-
-TQ3Status Q3Shader_GetUVTransform(TQ3ShaderObject _Nonnull shader, TQ3Matrix3x3 * _Nonnull uvTransform)
-{
-    (void) shader;
-    (void) uvTransform;
-    cquickdraw3d_unimplemented("Q3Shader_GetUVTransform");
-    return 0;
-}
-
-TQ3Status Q3Shader_SetUBoundary(TQ3ShaderObject _Nonnull shader, TQ3ShaderUVBoundary uBoundary)
-{
-    (void) shader;
-    (void) uBoundary;
-    cquickdraw3d_unimplemented("Q3Shader_SetUBoundary");
-    return 0;
-}
-
-TQ3Status Q3Shader_SetVBoundary(TQ3ShaderObject _Nonnull shader, TQ3ShaderUVBoundary vBoundary)
-{
-    (void) shader;
-    (void) vBoundary;
-    cquickdraw3d_unimplemented("Q3Shader_SetVBoundary");
-    return 0;
-}
-
-TQ3Status Q3Shader_GetUBoundary(TQ3ShaderObject _Nonnull shader, TQ3ShaderUVBoundary * _Nonnull uBoundary)
-{
-    (void) shader;
-    (void) uBoundary;
-    cquickdraw3d_unimplemented("Q3Shader_GetUBoundary");
-    return 0;
-}
-
-TQ3Status Q3Shader_GetVBoundary(TQ3ShaderObject _Nonnull shader, TQ3ShaderUVBoundary * _Nonnull vBoundary)
-{
-    (void) shader;
-    (void) vBoundary;
-    cquickdraw3d_unimplemented("Q3Shader_GetVBoundary");
-    return 0;
-}
-
-TQ3ObjectType Q3IlluminationShader_GetType(TQ3ShaderObject _Nonnull shader)
-{
-    (void) shader;
-    cquickdraw3d_unimplemented("Q3IlluminationShader_GetType");
-    return 0;
-}
-
-TQ3ShaderObject  _Nonnull Q3PhongIllumination_New(void)
-{
-    cquickdraw3d_unimplemented("Q3PhongIllumination_New");
-    return 0;
-}
-
-TQ3ShaderObject  _Nonnull Q3LambertIllumination_New(void)
-{
-    cquickdraw3d_unimplemented("Q3LambertIllumination_New");
-    return 0;
-}
-
-TQ3ShaderObject  _Nonnull Q3NondirectionalIllumination_New(void)
-{
-    cquickdraw3d_unimplemented("Q3NondirectionalIllumination_New");
-    return 0;
-}
-
-TQ3ShaderObject  _Nonnull Q3NULLIllumination_New(void)
-{
-    cquickdraw3d_unimplemented("Q3NULLIllumination_New");
-    return 0;
-}
-
-TQ3ObjectType Q3SurfaceShader_GetType(TQ3SurfaceShaderObject _Nonnull shader)
-{
-    (void) shader;
-    cquickdraw3d_unimplemented("Q3SurfaceShader_GetType");
-    return 0;
-}
-
-TQ3ShaderObject  _Nullable Q3TextureShader_New(TQ3TextureObject _Nullable texture)
-{
-    (void) texture;
-    cquickdraw3d_unimplemented("Q3TextureShader_New");
-    return 0;
-}
-
-TQ3Status Q3TextureShader_GetTexture(TQ3ShaderObject _Nonnull shader, TQ3TextureObject  _Nullable * _Nonnull texture)
-{
-    (void) shader;
-    (void) texture;
-    cquickdraw3d_unimplemented("Q3TextureShader_GetTexture");
-    return 0;
-}
-
-TQ3Status Q3TextureShader_SetTexture(TQ3ShaderObject _Nonnull shader, TQ3TextureObject _Nullable texture)
-{
-    (void) shader;
-    (void) texture;
-    cquickdraw3d_unimplemented("Q3TextureShader_SetTexture");
-    return 0;
-}
-
-TQ3ObjectType Q3Texture_GetType(TQ3TextureObject _Nonnull texture)
-{
-    (void) texture;
-    cquickdraw3d_unimplemented("Q3Texture_GetType");
-    return 0;
-}
-
-TQ3Status Q3Texture_GetWidth(TQ3TextureObject _Nonnull texture, TQ3Uns32 * _Nonnull width)
-{
-    (void) texture;
-    (void) width;
-    cquickdraw3d_unimplemented("Q3Texture_GetWidth");
-    return 0;
-}
-
-TQ3Status Q3Texture_GetHeight(TQ3TextureObject _Nonnull texture, TQ3Uns32 * _Nonnull height)
-{
-    (void) texture;
-    (void) height;
-    cquickdraw3d_unimplemented("Q3Texture_GetHeight");
-    return 0;
-}
-
-TQ3TextureObject  _Nonnull Q3PixmapTexture_New(const TQ3StoragePixmap * _Nonnull pixmap)
+TQ3TextureObject  _Nullable Q3PixmapTexture_New(const TQ3StoragePixmap * _Nonnull pixmap)
 {
     (void) pixmap;
     cquickdraw3d_unimplemented("Q3PixmapTexture_New");
@@ -6208,29 +5057,6 @@ TQ3Status Q3PixmapTexture_SetPixmap(TQ3TextureObject _Nonnull texture, const TQ3
     (void) texture;
     (void) pixmap;
     cquickdraw3d_unimplemented("Q3PixmapTexture_SetPixmap");
-    return 0;
-}
-
-TQ3TextureObject  _Nonnull Q3MipmapTexture_New(const TQ3Mipmap * _Nonnull mipmap)
-{
-    (void) mipmap;
-    cquickdraw3d_unimplemented("Q3MipmapTexture_New");
-    return 0;
-}
-
-TQ3Status Q3MipmapTexture_GetMipmap(TQ3TextureObject _Nonnull texture, TQ3Mipmap * _Nonnull mipmap)
-{
-    (void) texture;
-    (void) mipmap;
-    cquickdraw3d_unimplemented("Q3MipmapTexture_GetMipmap");
-    return 0;
-}
-
-TQ3Status Q3MipmapTexture_SetMipmap(TQ3TextureObject _Nonnull texture, const TQ3Mipmap * _Nonnull mipmap)
-{
-    (void) texture;
-    (void) mipmap;
-    cquickdraw3d_unimplemented("Q3MipmapTexture_SetMipmap");
     return 0;
 }
 
@@ -6257,7 +5083,7 @@ TQ3Status Q3Storage_GetOpenness(TQ3StorageObject _Nonnull inStorage, TQ3StorageO
     return 0;
 }
 
-TQ3StorageObject  _Nonnull Q3MemoryStorage_NewNoCopy(unsigned char * _Nonnull buffer, TQ3Uns32 validSize, TQ3Uns32 bufferSize)
+TQ3StorageObject  _Nullable Q3MemoryStorage_NewNoCopy(unsigned char * _Nonnull buffer, TQ3Uns32 validSize, TQ3Uns32 bufferSize)
 {
     (void) buffer;
     (void) validSize;
@@ -6266,7 +5092,7 @@ TQ3StorageObject  _Nonnull Q3MemoryStorage_NewNoCopy(unsigned char * _Nonnull bu
     return 0;
 }
 
-TQ3StorageObject  _Nonnull Q3FileStreamStorage_New(FILE * _Nonnull theStream)
+TQ3StorageObject  _Nullable Q3FileStreamStorage_New(FILE * _Nonnull theStream)
 {
     (void) theStream;
     cquickdraw3d_unimplemented("Q3FileStreamStorage_New");
@@ -6375,7 +5201,7 @@ TQ3ObjectType Q3String_GetType(TQ3StringObject _Nonnull stringObj)
     return 0;
 }
 
-TQ3StringObject  _Nonnull Q3CString_New(const char * _Nonnull str)
+TQ3StringObject  _Nullable Q3CString_New(const char * _Nonnull str)
 {
     (void) str;
     cquickdraw3d_unimplemented("Q3CString_New");
@@ -6410,386 +5236,5 @@ TQ3Status Q3CString_EmptyData(char * _Nullable * _Nonnull str)
 {
     (void) str;
     cquickdraw3d_unimplemented("Q3CString_EmptyData");
-    return 0;
-}
-
-TQ3ObjectType Q3Transform_GetType(TQ3TransformObject _Nonnull transform)
-{
-    (void) transform;
-    cquickdraw3d_unimplemented("Q3Transform_GetType");
-    return 0;
-}
-
-TQ3Matrix4x4 * _Nonnull Q3Transform_GetMatrix(TQ3TransformObject _Nonnull transform, TQ3Matrix4x4 * _Nonnull matrix)
-{
-    (void) transform;
-    (void) matrix;
-    cquickdraw3d_unimplemented("Q3Transform_GetMatrix");
-    return 0;
-}
-
-TQ3Status Q3Transform_Submit(TQ3TransformObject _Nonnull transform, TQ3ViewObject _Nonnull view)
-{
-    (void) transform;
-    (void) view;
-    cquickdraw3d_unimplemented("Q3Transform_Submit");
-    return 0;
-}
-
-TQ3TransformObject  _Nullable Q3MatrixTransform_New(const TQ3Matrix4x4 * _Nonnull matrix)
-{
-    (void) matrix;
-    cquickdraw3d_unimplemented("Q3MatrixTransform_New");
-    return 0;
-}
-
-TQ3Status Q3MatrixTransform_Submit(const TQ3Matrix4x4 * _Nonnull matrix, TQ3ViewObject _Nonnull view)
-{
-    (void) matrix;
-    (void) view;
-    cquickdraw3d_unimplemented("Q3MatrixTransform_Submit");
-    return 0;
-}
-
-TQ3Status Q3MatrixTransform_Set(TQ3TransformObject _Nonnull transform, const TQ3Matrix4x4 * _Nonnull matrix)
-{
-    (void) transform;
-    (void) matrix;
-    cquickdraw3d_unimplemented("Q3MatrixTransform_Set");
-    return 0;
-}
-
-TQ3Status Q3MatrixTransform_Get(TQ3TransformObject _Nonnull transform, TQ3Matrix4x4 * _Nonnull matrix)
-{
-    (void) transform;
-    (void) matrix;
-    cquickdraw3d_unimplemented("Q3MatrixTransform_Get");
-    return 0;
-}
-
-TQ3TransformObject  _Nullable Q3RotateTransform_New(const TQ3RotateTransformData * _Nonnull data)
-{
-    (void) data;
-    cquickdraw3d_unimplemented("Q3RotateTransform_New");
-    return 0;
-}
-
-TQ3Status Q3RotateTransform_Submit(const TQ3RotateTransformData * _Nonnull data, TQ3ViewObject _Nonnull view)
-{
-    (void) data;
-    (void) view;
-    cquickdraw3d_unimplemented("Q3RotateTransform_Submit");
-    return 0;
-}
-
-TQ3Status Q3RotateTransform_SetData(TQ3TransformObject _Nonnull transform, const TQ3RotateTransformData * _Nonnull data)
-{
-    (void) transform;
-    (void) data;
-    cquickdraw3d_unimplemented("Q3RotateTransform_SetData");
-    return 0;
-}
-
-TQ3Status Q3RotateTransform_GetData(TQ3TransformObject _Nonnull transform, TQ3RotateTransformData * _Nonnull data)
-{
-    (void) transform;
-    (void) data;
-    cquickdraw3d_unimplemented("Q3RotateTransform_GetData");
-    return 0;
-}
-
-TQ3Status Q3RotateTransform_SetAxis(TQ3TransformObject _Nonnull transform, TQ3Axis axis)
-{
-    (void) transform;
-    (void) axis;
-    cquickdraw3d_unimplemented("Q3RotateTransform_SetAxis");
-    return 0;
-}
-
-TQ3Status Q3RotateTransform_SetAngle(TQ3TransformObject _Nonnull transform, float radians)
-{
-    (void) transform;
-    (void) radians;
-    cquickdraw3d_unimplemented("Q3RotateTransform_SetAngle");
-    return 0;
-}
-
-TQ3Status Q3RotateTransform_GetAxis(TQ3TransformObject _Nonnull renderable, TQ3Axis * _Nonnull axis)
-{
-    (void) renderable;
-    (void) axis;
-    cquickdraw3d_unimplemented("Q3RotateTransform_GetAxis");
-    return 0;
-}
-
-TQ3Status Q3RotateTransform_GetAngle(TQ3TransformObject _Nonnull transform, float * _Nonnull radians)
-{
-    (void) transform;
-    (void) radians;
-    cquickdraw3d_unimplemented("Q3RotateTransform_GetAngle");
-    return 0;
-}
-
-TQ3TransformObject  _Nullable Q3RotateAboutPointTransform_New(const TQ3RotateAboutPointTransformData * _Nonnull data)
-{
-    (void) data;
-    cquickdraw3d_unimplemented("Q3RotateAboutPointTransform_New");
-    return 0;
-}
-
-TQ3Status Q3RotateAboutPointTransform_Submit(const TQ3RotateAboutPointTransformData * _Nonnull data, TQ3ViewObject _Nonnull view)
-{
-    (void) data;
-    (void) view;
-    cquickdraw3d_unimplemented("Q3RotateAboutPointTransform_Submit");
-    return 0;
-}
-
-TQ3Status Q3RotateAboutPointTransform_SetData(TQ3TransformObject _Nonnull transform, const TQ3RotateAboutPointTransformData * _Nonnull data)
-{
-    (void) transform;
-    (void) data;
-    cquickdraw3d_unimplemented("Q3RotateAboutPointTransform_SetData");
-    return 0;
-}
-
-TQ3Status Q3RotateAboutPointTransform_GetData(TQ3TransformObject _Nonnull transform, TQ3RotateAboutPointTransformData * _Nonnull data)
-{
-    (void) transform;
-    (void) data;
-    cquickdraw3d_unimplemented("Q3RotateAboutPointTransform_GetData");
-    return 0;
-}
-
-TQ3Status Q3RotateAboutPointTransform_SetAxis(TQ3TransformObject _Nonnull transform, TQ3Axis axis)
-{
-    (void) transform;
-    (void) axis;
-    cquickdraw3d_unimplemented("Q3RotateAboutPointTransform_SetAxis");
-    return 0;
-}
-
-TQ3Status Q3RotateAboutPointTransform_GetAxis(TQ3TransformObject _Nonnull transform, TQ3Axis * _Nonnull axis)
-{
-    (void) transform;
-    (void) axis;
-    cquickdraw3d_unimplemented("Q3RotateAboutPointTransform_GetAxis");
-    return 0;
-}
-
-TQ3Status Q3RotateAboutPointTransform_SetAngle(TQ3TransformObject _Nonnull transform, float radians)
-{
-    (void) transform;
-    (void) radians;
-    cquickdraw3d_unimplemented("Q3RotateAboutPointTransform_SetAngle");
-    return 0;
-}
-
-TQ3Status Q3RotateAboutPointTransform_GetAngle(TQ3TransformObject _Nonnull transform, float * _Nonnull radians)
-{
-    (void) transform;
-    (void) radians;
-    cquickdraw3d_unimplemented("Q3RotateAboutPointTransform_GetAngle");
-    return 0;
-}
-
-TQ3Status Q3RotateAboutPointTransform_SetAboutPoint(TQ3TransformObject _Nonnull transform, const TQ3Point3D * _Nonnull about)
-{
-    (void) transform;
-    (void) about;
-    cquickdraw3d_unimplemented("Q3RotateAboutPointTransform_SetAboutPoint");
-    return 0;
-}
-
-TQ3Status Q3RotateAboutPointTransform_GetAboutPoint(TQ3TransformObject _Nonnull transform, TQ3Point3D * _Nonnull about)
-{
-    (void) transform;
-    (void) about;
-    cquickdraw3d_unimplemented("Q3RotateAboutPointTransform_GetAboutPoint");
-    return 0;
-}
-
-TQ3TransformObject  _Nullable Q3RotateAboutAxisTransform_New(const TQ3RotateAboutAxisTransformData * _Nonnull data)
-{
-    (void) data;
-    cquickdraw3d_unimplemented("Q3RotateAboutAxisTransform_New");
-    return 0;
-}
-
-TQ3Status Q3RotateAboutAxisTransform_Submit(const TQ3RotateAboutAxisTransformData * _Nonnull data, TQ3ViewObject _Nonnull view)
-{
-    (void) data;
-    (void) view;
-    cquickdraw3d_unimplemented("Q3RotateAboutAxisTransform_Submit");
-    return 0;
-}
-
-TQ3Status Q3RotateAboutAxisTransform_SetData(TQ3TransformObject _Nonnull transform, const TQ3RotateAboutAxisTransformData * _Nonnull data)
-{
-    (void) transform;
-    (void) data;
-    cquickdraw3d_unimplemented("Q3RotateAboutAxisTransform_SetData");
-    return 0;
-}
-
-TQ3Status Q3RotateAboutAxisTransform_GetData(TQ3TransformObject _Nonnull transform, TQ3RotateAboutAxisTransformData * _Nonnull data)
-{
-    (void) transform;
-    (void) data;
-    cquickdraw3d_unimplemented("Q3RotateAboutAxisTransform_GetData");
-    return 0;
-}
-
-TQ3Status Q3RotateAboutAxisTransform_SetOrientation(TQ3TransformObject _Nonnull transform, const TQ3Vector3D * _Nonnull axis)
-{
-    (void) transform;
-    (void) axis;
-    cquickdraw3d_unimplemented("Q3RotateAboutAxisTransform_SetOrientation");
-    return 0;
-}
-
-TQ3Status Q3RotateAboutAxisTransform_GetOrientation(TQ3TransformObject _Nonnull transform, TQ3Vector3D * _Nonnull axis)
-{
-    (void) transform;
-    (void) axis;
-    cquickdraw3d_unimplemented("Q3RotateAboutAxisTransform_GetOrientation");
-    return 0;
-}
-
-TQ3Status Q3RotateAboutAxisTransform_SetAngle(TQ3TransformObject _Nonnull transform, float radians)
-{
-    (void) transform;
-    (void) radians;
-    cquickdraw3d_unimplemented("Q3RotateAboutAxisTransform_SetAngle");
-    return 0;
-}
-
-TQ3Status Q3RotateAboutAxisTransform_GetAngle(TQ3TransformObject _Nonnull transform, float * _Nonnull radians)
-{
-    (void) transform;
-    (void) radians;
-    cquickdraw3d_unimplemented("Q3RotateAboutAxisTransform_GetAngle");
-    return 0;
-}
-
-TQ3Status Q3RotateAboutAxisTransform_SetOrigin(TQ3TransformObject _Nonnull transform, const TQ3Point3D * _Nonnull origin)
-{
-    (void) transform;
-    (void) origin;
-    cquickdraw3d_unimplemented("Q3RotateAboutAxisTransform_SetOrigin");
-    return 0;
-}
-
-TQ3Status Q3RotateAboutAxisTransform_GetOrigin(TQ3TransformObject _Nonnull transform, TQ3Point3D * _Nonnull origin)
-{
-    (void) transform;
-    (void) origin;
-    cquickdraw3d_unimplemented("Q3RotateAboutAxisTransform_GetOrigin");
-    return 0;
-}
-
-TQ3TransformObject  _Nullable Q3ScaleTransform_New(const TQ3Vector3D * _Nonnull scale)
-{
-    (void) scale;
-    cquickdraw3d_unimplemented("Q3ScaleTransform_New");
-    return 0;
-}
-
-TQ3Status Q3ScaleTransform_Submit(const TQ3Vector3D * _Nonnull scale, TQ3ViewObject _Nonnull view)
-{
-    (void) scale;
-    (void) view;
-    cquickdraw3d_unimplemented("Q3ScaleTransform_Submit");
-    return 0;
-}
-
-TQ3Status Q3ScaleTransform_Set(TQ3TransformObject _Nonnull transform, const TQ3Vector3D * _Nonnull scale)
-{
-    (void) transform;
-    (void) scale;
-    cquickdraw3d_unimplemented("Q3ScaleTransform_Set");
-    return 0;
-}
-
-TQ3Status Q3ScaleTransform_Get(TQ3TransformObject _Nonnull transform, TQ3Vector3D * _Nonnull scale)
-{
-    (void) transform;
-    (void) scale;
-    cquickdraw3d_unimplemented("Q3ScaleTransform_Get");
-    return 0;
-}
-
-TQ3TransformObject  _Nullable Q3TranslateTransform_New(const TQ3Vector3D * _Nonnull translate)
-{
-    (void) translate;
-    cquickdraw3d_unimplemented("Q3TranslateTransform_New");
-    return 0;
-}
-
-TQ3Status Q3TranslateTransform_Submit(const TQ3Vector3D * _Nonnull translate, TQ3ViewObject _Nonnull view)
-{
-    (void) translate;
-    (void) view;
-    cquickdraw3d_unimplemented("Q3TranslateTransform_Submit");
-    return 0;
-}
-
-TQ3Status Q3TranslateTransform_Set(TQ3TransformObject _Nonnull transform, const TQ3Vector3D * _Nonnull translate)
-{
-    (void) transform;
-    (void) translate;
-    cquickdraw3d_unimplemented("Q3TranslateTransform_Set");
-    return 0;
-}
-
-TQ3Status Q3TranslateTransform_Get(TQ3TransformObject _Nonnull transform, TQ3Vector3D * _Nonnull translate)
-{
-    (void) transform;
-    (void) translate;
-    cquickdraw3d_unimplemented("Q3TranslateTransform_Get");
-    return 0;
-}
-
-TQ3TransformObject  _Nullable Q3QuaternionTransform_New(const TQ3Quaternion * _Nonnull quaternion)
-{
-    (void) quaternion;
-    cquickdraw3d_unimplemented("Q3QuaternionTransform_New");
-    return 0;
-}
-
-TQ3Status Q3QuaternionTransform_Submit(const TQ3Quaternion * _Nonnull quaternion, TQ3ViewObject _Nonnull view)
-{
-    (void) quaternion;
-    (void) view;
-    cquickdraw3d_unimplemented("Q3QuaternionTransform_Submit");
-    return 0;
-}
-
-TQ3Status Q3QuaternionTransform_Set(TQ3TransformObject _Nonnull transform, const TQ3Quaternion * _Nonnull quaternion)
-{
-    (void) transform;
-    (void) quaternion;
-    cquickdraw3d_unimplemented("Q3QuaternionTransform_Set");
-    return 0;
-}
-
-TQ3Status Q3QuaternionTransform_Get(TQ3TransformObject _Nonnull transform, TQ3Quaternion * _Nonnull quaternion)
-{
-    (void) transform;
-    (void) quaternion;
-    cquickdraw3d_unimplemented("Q3QuaternionTransform_Get");
-    return 0;
-}
-
-TQ3TransformObject  _Nullable Q3ResetTransform_New(void)
-{
-    cquickdraw3d_unimplemented("Q3ResetTransform_New");
-    return 0;
-}
-
-TQ3Status Q3ResetTransform_Submit(TQ3ViewObject _Nonnull view)
-{
-    (void) view;
-    cquickdraw3d_unimplemented("Q3ResetTransform_Submit");
     return 0;
 }
