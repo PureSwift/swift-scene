@@ -135,7 +135,8 @@ import Testing
             #expect(stage.upAxis.string == expected.upAxis && stage.metersPerUnit == expected.metersPerUnit
                     && stage.hasAuthoredMetersPerUnit == expected.hasAuthoredMetersPerUnit
                     && stage.timeCodesPerSecond == expected.timeCodesPerSecond, "\(label): settings")
-            #expect(stage.timeCodeRange.map { [$0.lowerBound.value!, $0.upperBound.value!] } == expected.timeCodeRange, "\(label): time range")
+            // USDKit gives 0...0 when no range is authored, where the reference has none.
+            #expect([stage.timeCodeRange.lowerBound.value!, stage.timeCodeRange.upperBound.value!] == expected.timeCodeRange ?? [0, 0], "\(label): time range")
         }
     }
 
