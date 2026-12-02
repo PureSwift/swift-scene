@@ -2,8 +2,9 @@ import SceneCore
 
 // The program every draw uses: Blinn, Phong, Lambert, unlit, and an approximation of metallic-roughness shading,
 // with up to `maxLights` ambient, directional, omni and spot lights. Colours are linear; textures are read as sRGB,
-// and the result is written as sRGB. Shader modifiers, as SceneKit's, splice GLSL in at four entry points; a
-// material without them uses the program generated with none.
+// and the result is written as sRGB, through `u_gamma`, 2.2; a frame in the display color space sets it to 1, and
+// colours and textures are drawn as they are. Shader modifiers, as SceneKit's, splice GLSL in at four entry points;
+// a material without them uses the program generated with none.
 
 enum GLShaders {
 
@@ -208,6 +209,7 @@ enum GLShaders {
         uniform float u_opacity;
         uniform int u_isDoubleSided;
         uniform vec3 u_cameraPosition;
+        uniform float u_gamma;
         uniform int u_alphaMode;
         uniform float u_alphaCutoff;
         uniform int u_diffuseChannel;
@@ -295,10 +297,10 @@ enum GLShaders {
             vec2 diffuseUV = transformedUV(u_diffuseChannel, u_diffuseTransform);
             if (u_hasDiffuseTexture != 0) {
                 vec4 texel = texture(u_diffuseTexture, diffuseUV);
-                base *= vec4(pow(texel.rgb, vec3(2.2)), texel.a);
+                base *= vec4(pow(texel.rgb, vec3(u_gamma)), texel.a);
             }
             vec3 emission = u_emission;
-            if (u_hasEmissionTexture != 0) emission *= pow(texture(u_emissionTexture, transformedUV(u_emissionChannel, u_emissionTransform)).rgb, vec3(2.2));
+            if (u_hasEmissionTexture != 0) emission *= pow(texture(u_emissionTexture, transformedUV(u_emissionChannel, u_emissionTransform)).rgb, vec3(u_gamma));
             float metalness = u_metalness;
             float roughness = u_roughness;
             if (u_hasMetallicRoughnessTexture != 0) {
@@ -438,7 +440,7 @@ enum GLShaders {
             SCNShaderOutput _output;
             _output.color = vec4(color, alpha);
             \(block(modifiers.fragment))
-            o_color = vec4(pow(max(_output.color.rgb, vec3(0.0)), vec3(1.0 / 2.2)), _output.color.a);
+            o_color = vec4(pow(max(_output.color.rgb, vec3(0.0)), vec3(1.0 / u_gamma)), _output.color.a);
         }
         """
     }
