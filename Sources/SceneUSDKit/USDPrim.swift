@@ -227,6 +227,14 @@ public struct USDPrim: Sendable, CustomStringConvertible {
 
     // MARK: Metadata
 
+    /// An `Int` metadata value, as USDKit's deprecated overload reads it.
+    @available(*, deprecated, message: "Use Int32 for int or Int64 for int64.")
+    public func metadata(_ key: USDToken) -> Int? { USDStage.Object(self).metadata(key) }
+
+    /// Sets an `Int` metadata value, as USDKit's deprecated overload does.
+    @available(*, deprecated, message: "Use Int32 for int or Int64 for int64.")
+    public func setMetadata(_ key: USDToken, value: Int) throws { try USDStage.Object(self).setMetadata(key, value: value) }
+
     /// Sets a metadata value of any type on the edit target's spec for the prim, as `setMetadata` does for the
     /// types USDKit's API takes.
     internal func setMetadata(_ key: USDToken, value: USDValue) {
