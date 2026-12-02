@@ -72,6 +72,22 @@ public struct Q3PixmapBuffer {
     }
 }
 
+extension Q3PixmapBuffer: Equatable {
+
+    /// No pixels: a pixmap draw context that has none yet draws nothing.
+    public static var empty: Q3PixmapBuffer {
+        Q3PixmapBuffer(bytes: UnsafeMutableRawBufferPointer(start: nil, count: 0), width: 0, height: 0, rowBytes: 0,
+                       pixelType: .argb32)
+    }
+
+    /// The same pixels: the same memory, laid out the same way.
+    public static func == (a: Q3PixmapBuffer, b: Q3PixmapBuffer) -> Bool {
+        a.bytes.baseAddress == b.bytes.baseAddress && a.bytes.count == b.bytes.count && a.width == b.width
+            && a.height == b.height && a.rowBytes == b.rowBytes && a.pixelType == b.pixelType
+            && a.byteOrder == b.byteOrder
+    }
+}
+
 extension Q3PixelType {
 
     /// A pixel's value from 8-bit RGBA. A type without alpha writes its spare bits clear, but for RGB32's top

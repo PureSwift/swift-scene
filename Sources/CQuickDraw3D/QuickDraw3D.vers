@@ -293,6 +293,7 @@ QUICKDRAW3D_1.6 {
     Q3HighlightStyle_Set;
     Q3HighlightStyle_Submit;
     Q3HitPath_EmptyData;
+    Q3Host_SetPortMethods;
     Q3IOProxyDisplayGroup_New;
     Q3IlluminationShader_GetType;
     Q3InfoGroup_New;

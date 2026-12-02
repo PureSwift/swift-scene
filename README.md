@@ -440,7 +440,9 @@ storage and file functions are implemented, enough to read a 3DMF model's object
 geometry, transform, style, shader and texture functions, enough to build and change the shapes a game draws,
 and the camera, light, draw context, renderer, view and pick functions, enough to set up a view, render, measure
 and pick; the rest post `kQ3ErrorUnimplemented`. A view draws into a pixmap draw context's pixmap through SDL's
-OpenGL, offscreen, for the program to put on screen as it likes. CMake builds and installs it with its headers,
+OpenGL, offscreen, for the program to put on screen as it likes, and into a Mac draw context's window through
+`QD3DHost.h`'s `Q3Host_SetPortMethods`, with which the program's own Toolbox gives its windows' pixels and is told
+when each frame is drawn. CMake builds and installs it with its headers,
 which a program includes as it included Apple's:
 
 ```c
