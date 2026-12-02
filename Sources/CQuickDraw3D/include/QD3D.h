@@ -97,7 +97,7 @@
 
 // Macro to go after an enum type to specify its base type
 #ifndef QUESA_ENUM_BASE
-	#if QUESA_CPP11 || __has_feature(objc_fixed_enum)
+	#if QUESA_CPP11 || __has_feature(objc_fixed_enum) || __has_extension(c_fixed_enum)
 		#define		QUESA_ENUM_BASE( base )	: base
 	#else
 		#define		QUESA_ENUM_BASE( base )
