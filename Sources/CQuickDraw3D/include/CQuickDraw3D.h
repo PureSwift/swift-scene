@@ -7,6 +7,7 @@
 #include "QD3DExtension.h"
 #include "QD3DGeometry.h"
 #include "QD3DGroup.h"
+#include "QD3DHost.h"
 #include "QD3DIO.h"
 #include "QD3DLight.h"
 #include "QD3DMath.h"
