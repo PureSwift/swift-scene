@@ -212,6 +212,10 @@ import Testing
         #expect(as8.bytes.prefix(6).map(Double.init) == Array(expected8.dropFirst()))
         #expect(Double(flatSubmesh.indexBuffer(as: .uInt32).length) == (try reference.value("indexBufferAs32.length")))
         #expect(flatSubmesh.indexBuffer(as: .uInt32) === flatSubmesh.indexBuffer)
+        #expect(Double(flatSubmesh.indexBuffer(as: .uInt16).length) == (try reference.value("indexBufferAs16.length")))
+        let narrow = ModelSubmesh(indices: [0, 1, 2, 0, 2, 3], indexType: .uInt16, geometryType: .triangles)
+        #expect([IndexBitDepth.uInt8, .uInt32].map { Double(narrow.indexBuffer(as: $0).length) }
+            == (try reference.values("indexBufferAs.fromUInt16.lengths")))
     }
 
     // MARK: Meshes
