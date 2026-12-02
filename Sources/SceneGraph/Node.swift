@@ -42,6 +42,17 @@ public final class Node {
     /// opaque geometry draws before translucent.
     public var renderingOrder = 0
 
+    /// The particle systems emitting from the node. A system may emit from several nodes, each with its own particles.
+    public var particleSystems: [ParticleSystem] = [] {
+        didSet {
+            let kept = Set(particleSystems.map(ObjectIdentifier.init))
+            particleStates = particleStates.filter { kept.contains($0.key) }
+        }
+    }
+
+    /// Each system's live particles here.
+    var particleStates: [ObjectIdentifier: ParticleEmitterState] = [:]
+
     public init(name: String? = nil, geometry: Geometry? = nil) {
         let store = EntityStore()
         self.store = store
@@ -282,6 +293,7 @@ public final class Node {
         copy.visibility = visibility
         copy.eulerAnglesAsSet = eulerAnglesAsSet
         copy.renderingOrder = renderingOrder
+        copy.particleSystems = particleSystems
         for child in children {
             copy.addChild(child.clone())
         }
