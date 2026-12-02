@@ -19,15 +19,15 @@ public struct USDStage: Sendable {
 
     /// Creates a new memory-backed stage, on an anonymous root layer, with an anonymous session layer.
     public init(displayName: String? = nil, loadingPayloads: InitialLoadRule = .all) {
-        data = UsdStageData(rootLayer: SdfLayerData.anonymous(displayName: displayName ?? ""),
-                            sessionLayer: SdfLayerData.anonymous(displayName: "session.usda"), loadRule: loadingPayloads)
+        let root = SdfLayerData.anonymous(displayName: displayName ?? "")
+        data = UsdStageData(rootLayer: root, sessionLayer: .session(for: root), loadRule: loadingPayloads)
     }
 
     /// Creates a stage from the text of a `.usda` document.
     public init(string: String, loadingPayloads: InitialLoadRule = .all) throws {
         let layer = SdfLayerData.anonymous(displayName: "")
         try USDLayer.parse(Array(string.utf8), into: layer, source: layer.identifier)
-        data = UsdStageData(rootLayer: layer, sessionLayer: SdfLayerData.anonymous(displayName: "session.usda"), loadRule: loadingPayloads)
+        data = UsdStageData(rootLayer: layer, sessionLayer: .session(for: layer), loadRule: loadingPayloads)
     }
 
     /// Creates a stage from a USD document in memory: USDA, Crate or a USDZ package, as `type` names it (the bytes
@@ -59,7 +59,7 @@ public struct USDStage: Sendable {
     /// Opens a stage rooted at a given layer, with a new anonymous session layer if none is given.
     public static func open(rootLayer: USDLayer, sessionLayer: USDLayer? = nil, options: OpenOptions = []) throws -> USDStage {
         USDStage(data: UsdStageData(rootLayer: rootLayer.data,
-                                    sessionLayer: sessionLayer?.data ?? SdfLayerData.anonymous(displayName: "session.usda"),
+                                    sessionLayer: sessionLayer?.data ?? .session(for: rootLayer.data),
                                     loadRule: options.loadRule ?? .all))
     }
 
@@ -131,10 +131,24 @@ public struct USDStage: Sendable {
     public var pseudoRoot: USDPrim { USDPrim(stage: self, path: .absoluteRoot) }
 
     /// The root prim the root layer names as its default, if it exists.
+    /// The prim the root layer names as its default; setting writes the root layer's `defaultPrim` (a root prim by
+    /// name, another by its path), and nil clears it.
     public var defaultPrim: USDPrim? {
-        guard let name = data.rootLayer.specs["/"]?.field("defaultPrim")?.value(as: USDToken.self), !name.isEmpty else { return nil }
-        let prim = USDPrim(stage: self, path: USDLayer.Path(unchecked: name.string.hasPrefix("/") ? name.string : "/" + name.string))
-        return prim.isValid ? prim : nil
+        get {
+            guard let name = data.rootLayer.specs["/"]?.field("defaultPrim")?.value(as: USDToken.self), !name.isEmpty else { return nil }
+            let prim = USDPrim(stage: self, path: USDLayer.Path(unchecked: name.string.hasPrefix("/") ? name.string : "/" + name.string))
+            return prim.isValid ? prim : nil
+        }
+        nonmutating set {
+            data.changing {
+                guard let newValue, newValue.path.kind == .prim else {
+                    data.rootLayer.clearField(.absoluteRoot, "defaultPrim")
+                    return
+                }
+                let name = newValue.path.parent == .absoluteRoot ? newValue.path.name.string : newValue.path.text
+                data.rootLayer.setField(.absoluteRoot, "defaultPrim", USDValue(USDToken(name)))
+            }
+        }
     }
 
     public var hasDefaultPrim: Bool { defaultPrim != nil }
@@ -308,7 +322,7 @@ public struct USDStage: Sendable {
     }
 
     /// Options for packaging a stage into a USDZ file.
-    public struct ExportOptions: ExpressibleByArrayLiteral, Sendable {
+    public struct ExportOptions: ExpressibleByArrayLiteral, Hashable, Sendable {
         public var prefersSmallMeshFiles = false
         public var textureQuality: TextureQuality?
 
@@ -332,19 +346,36 @@ public struct USDStage: Sendable {
         }
 
         /// How much detail texture compression may lose.
-        public enum TextureQuality: Sendable { case standard, medium, low }
+        public struct TextureQuality: Hashable, Sendable {
+            private let level: Int
+            public static var standard: TextureQuality { TextureQuality(level: 0) }
+            public static var medium: TextureQuality { TextureQuality(level: 1) }
+            public static var low: TextureQuality { TextureQuality(level: 2) }
+        }
     }
 
     // MARK: Time
 
-    /// The time range of authored animation, or nil if there is none.
-    public var timeCodeRange: ClosedRange<TimeCode>? {
-        guard let start = stageMetadata("startTimeCode")?.value(as: Double.self),
-              let end = stageMetadata("endTimeCode")?.value(as: Double.self), start <= end else { return nil }
-        return TimeCode(start)...TimeCode(end)
+    /// The stage's `startTimeCode` through its `endTimeCode`, each 0 unless authored; setting authors both.
+    public var timeCodeRange: ClosedRange<TimeCode> {
+        get {
+            let start = stageMetadata("startTimeCode")?.value(as: Double.self) ?? 0
+            let end = stageMetadata("endTimeCode")?.value(as: Double.self) ?? 0
+            return TimeCode(start)...TimeCode(max(start, end))
+        }
+        nonmutating set {
+            data.changing {
+                setStageMetadata("startTimeCode", USDValue(newValue.lowerBound.value ?? 0))
+                setStageMetadata("endTimeCode", USDValue(newValue.upperBound.value ?? 0))
+            }
+        }
     }
 
-    public var timeCodesPerSecond: Double { stageMetadata("timeCodesPerSecond")?.value(as: Double.self) ?? 24 }
+    /// Time codes per second of real time: the stage's `timeCodesPerSecond`, else 24.
+    public var timeCodesPerSecond: Double {
+        get { stageMetadata("timeCodesPerSecond")?.value(as: Double.self) ?? 24 }
+        nonmutating set { setStageMetadata("timeCodesPerSecond", USDValue(newValue)) }
+    }
 
     /// A unitless point in time, used with time-varying values.
     public struct TimeCode: Hashable, Comparable, Sendable, ExpressibleByFloatLiteral, ExpressibleByIntegerLiteral {
@@ -368,7 +399,7 @@ public struct USDStage: Sendable {
         /// Requests the default (non-time-sampled) value.
         public static let `default` = TimeCode(value: nil, isPreTime: false)
         /// Requests the value at the earliest authored time sample.
-        public static let earliest = TimeCode(value: -.infinity, isPreTime: false)
+        public static let earliest = TimeCode(value: -.greatestFiniteMagnitude, isPreTime: false)
 
         public static func < (lhs: TimeCode, rhs: TimeCode) -> Bool {
             switch (lhs.value, rhs.value) {
@@ -380,3 +411,13 @@ public struct USDStage: Sendable {
     }
 }
 
+
+extension SdfLayerData {
+    /// A new anonymous session layer for a stage, named for its root layer as OpenUSD names it:
+    /// `<root layer's display name without its extension>-session.usda`.
+    static func session(for root: SdfLayerData) -> SdfLayerData {
+        let name = root.displayName
+        let stem = name.lastIndex(of: ".").map { String(name[..<$0]) } ?? name
+        return anonymous(displayName: stem + "-session.usda")
+    }
+}
