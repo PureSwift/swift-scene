@@ -33,6 +33,9 @@ traverse `descendants`, `definePrim`, `references.add`, `addTransformOperation` 
 - **Notices.** `addObserver(for: USDStage.ObjectsDidChange.self)` reports resynced and changed paths after edits.
 - **Out of scope here.** `USDPlayer` and `USDStageComponent` (RealityKit), Spatial Preview, and the mesh and
   texture compression of `exportPackage`'s options, which are preferences: the package is written uncompressed.
+  Apple's USDKit compresses meshes into its own codec (each mesh references a `<layer>.aaplmeshcodec/N.pmc` file in
+  a private `GCL24` format that only Apple's runtime reads), and on macOS 27.0.1 its packages leave textures out, so
+  there's no open format to match.
 
 ## Architecture
 
@@ -69,8 +72,8 @@ traverse `descendants`, `definePrim`, `references.add`, `addTransformOperation` 
 
 1. **Values (done).** `USDValue` with OpenUSD's C++ type names, `USDArray`, the vector, quaternion and matrix types,
    asset paths, time codes and offsets, path expressions, and `Attribute.ValueType`, matching 939 observations of
-   Apple's. Left for Phase 2: `USDValue`s holding arrays (from layer fields), and the `Permission`, `Specifier`,
-   `Variability` and `ListOperation` values. The `simd` and `Spatial` matrix conversions came later (below).
+   Apple's. `USDValue`s holding arrays (from layer fields) and the `Permission`, `Specifier`, `Variability` and
+   `ListOperation` values followed with layers, and the `simd` and `Spatial` matrix conversions with handles (below).
 2. **Layers (done).** In memory, matching Apple's observations: anonymous layers and the registry,
    `SdfData`-style specs with their fields (children lists, specifiers, variability and list operations with the
    C++ type names Apple reports), every spec handle (`USDLayer.Spec`, prim, pseudo-root, property, attribute,
@@ -197,12 +200,15 @@ their `customData`, which their equality includes. A stage's `defaultPrim`, `tim
 `timeCodeRange` (`0...0` when none is authored) are settable. `ExportOptions` are `Hashable`. Prim specs' children
 and properties are settable (dropping those left out and moving in those from elsewhere), as are their default
 values, substitutions and `relocates`, which OpenUSD 26.11 no longer has on prims but Apple's USDKit keeps: they're
-read and written in USDA (relative to the prim, as Apple writes them) and Crate (value type 58), not composed.
+read and written in USDA (relative to the prim, as Apple writes them) and Crate (value type 58), and, as in Apple's,
+they don't move what the prim composes.
 Half-precision values are metadata values, `Vec2h`…`Vec4h` give their `simd` vectors, and `Matrix3d`/`3f` and
 `Matrix4d`/`4f` convert to and from `simd` and `Spatial`, a row becoming a column as in Apple's. The objects scenario
 (`ObjectScenarios.swift`) observes what Apple's USDKit observes; Apple's USDKit can't reopen the USDA it exports and
-drops relocates from Crate on macOS 27.0.1, so those observations aren't compared. Left out: `USDLayer.ChangeList`,
-which Apple declares but nothing public hands out.
+drops relocates from Crate on macOS 27.0.1, so those observations aren't compared. The scenario also observes that
+a package leaves out the stage's session layer, as both Apple's and OpenUSD's do. `USDLayer.ChangeList` and its
+entries and flags are declared as Apple declares them, but Apple's API hands one out nowhere, so nothing makes one
+and their descriptions are ours.
 
 Each phase ends with its differential tests passing on macOS, its recorded tests on Linux, and the Foundation check.
 
