@@ -261,10 +261,14 @@ public protocol Q3GeometryData {
     /// The geometry's leaf type.
     static var geometryType: Q3ObjectType { get }
 
-    /// The attribute sets the data holds, for reference counting.
+    /// The attribute sets the data holds.
     var attributeSets: [Q3AttributeSet?] { get }
 
-    /// A copy with copies of its attribute sets.
+    /// The shared objects the data holds, which the geometry holds a reference to: its attribute sets, and a pixmap
+    /// marker's storage.
+    var heldObjects: [Q3SharedObject] { get }
+
+    /// A copy with copies of its attribute sets, holding a reference to nothing the original holds.
     func duplicated() -> Self
 
     func decompose(_ context: Q3DecompositionContext) -> Q3Decomposition
@@ -272,6 +276,7 @@ public protocol Q3GeometryData {
 
 extension Q3GeometryData {
     public var attributeSets: [Q3AttributeSet?] { [] }
+    public var heldObjects: [Q3SharedObject] { attributeSets.compactMap { $0 } }
 }
 
 /// A geometry of one of QuickDraw 3D's types, holding its data.
@@ -280,8 +285,8 @@ public final class Q3GeometryObject<Data: Q3GeometryData>: Q3Geometry {
     /// `Q3…_GetData` and `Q3…_SetData`.
     public var data: Data {
         didSet {
-            for set in data.attributeSets { set?.addReference() }
-            for set in oldValue.attributeSets { set?.dispose() }
+            for object in data.heldObjects { object.addReference() }
+            for object in oldValue.heldObjects { object.dispose() }
             decompositionCache = nil
             edited()
         }
@@ -299,7 +304,7 @@ public final class Q3GeometryObject<Data: Q3GeometryData>: Q3Geometry {
     public init(_ data: Data, attributeSet: Q3AttributeSet? = nil) {
         self.data = data
         super.init()
-        for set in data.attributeSets { set?.addReference() }
+        for object in data.heldObjects { object.addReference() }
         self.attributeSet = attributeSet
     }
 
@@ -319,14 +324,14 @@ public final class Q3GeometryObject<Data: Q3GeometryData>: Q3Geometry {
     override public func duplicate() throws(Q3Error) -> Q3Object {
         let copied = data.duplicated()
         let copy = Q3GeometryObject(copied)
-        for set in copied.attributeSets { set?.dispose() }
+        for object in copied.heldObjects { object.dispose() }
         try copyGeometry(to: copy)
         return copy
     }
 
     override public func disposeContents() {
         super.disposeContents()
-        for set in data.attributeSets { set?.dispose() }
+        for object in data.heldObjects { object.dispose() }
     }
 }
 
