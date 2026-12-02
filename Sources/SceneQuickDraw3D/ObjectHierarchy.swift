@@ -30,6 +30,8 @@ public enum Q3ObjectHierarchy {
         let element: (any Q3CustomElement.Type)?
         /// Whether it's an element type, of a Swift type or registered by name.
         var isElement = false
+        /// Makes an object of a class registered by name alone from its data in a metafile.
+        var readObject: (@Sendable (inout Q3MetafileReader) throws(Q3Error) -> Q3SharedObject)? = nil
         /// Makes an element of the type from its data in a metafile; nil for one that can't be read.
         var readElement: (@Sendable (inout Q3MetafileReader) throws(Q3Error) -> any Q3CustomElement)? = nil
     }
@@ -146,6 +148,25 @@ public enum Q3ObjectHierarchy {
             tree.nextCustomType -= 1
             tree.insert(ClassInfo(type: type, name: name, parent: isAttribute ? .attribute : .element, isCustom: true,
                                   make: nil, codable: nil, element: nil, isElement: true, readElement: read))
+            return type
+        }
+    }
+
+    /// Registers a class by its name alone, for classes known only when the program runs, as
+    /// `Q3XObjectHierarchy_RegisterClass` registers a C program's: below `parent`, which must be in the tree, and
+    /// given a type of its own, which it returns. Its objects are Swift objects of a class that answers the type as
+    /// its leaf type. `read` makes one from its data in a metafile; without it, the metafile's object is passed
+    /// over.
+    public static func register(className name: String, parent: Q3ObjectType,
+                                read: (@Sendable (inout Q3MetafileReader) throws(Q3Error) -> Q3SharedObject)?)
+        throws(Q3Error) -> Q3ObjectType {
+        try tree.withLock { (tree: inout Tree) throws(Q3Error) -> Q3ObjectType in
+            guard !name.isEmpty, tree.typesByName[name] == nil else { throw .invalidObjectName }
+            guard tree.classes[parent] != nil else { throw .invalidObjectClass }
+            let type = Q3ObjectType(rawValue: tree.nextCustomType)
+            tree.nextCustomType -= 1
+            tree.insert(ClassInfo(type: type, name: name, parent: parent, isCustom: true, make: nil, codable: nil,
+                                  element: nil, readObject: read))
             return type
         }
     }
