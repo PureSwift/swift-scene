@@ -7,9 +7,9 @@ public struct Q3DisplayGroupState: OptionSet, Hashable, Sendable {
     public let rawValue: UInt32
     public init(rawValue: UInt32) { self.rawValue = rawValue }
 
+    public static let isDrawn = Q3DisplayGroupState(rawValue: 1 << 0)
     /// Drawn without a push and pop of its own: its state changes last after it.
-    public static let isInline = Q3DisplayGroupState(rawValue: 1 << 0)
-    public static let isDrawn = Q3DisplayGroupState(rawValue: 1 << 1)
+    public static let isInline = Q3DisplayGroupState(rawValue: 1 << 1)
     /// Culled by its bounding box, when it has one.
     public static let useBoundingBox = Q3DisplayGroupState(rawValue: 1 << 2)
     public static let useBoundingSphere = Q3DisplayGroupState(rawValue: 1 << 3)
@@ -152,6 +152,27 @@ open class Q3DisplayGroup: Q3Group {
 
     public override init() {}
 
+    /// `Q3DisplayGroup_CalcAndUseBoundingBox`: measures the group with a bounding loop on the view, and culls it
+    /// by that box. Geometry is measured subdivided 20 by 20, as Quesa measures it, since not every geometry
+    /// subdivides in screen space. False, and nothing changed, when the loop is cancelled.
+    @discardableResult
+    public func calculateAndUseBoundingBox(with view: Q3View) throws(Q3Error) -> Bool {
+        try view.startBoundingBox()
+        var box: Q3BoundingBox?
+        do {
+            view.state.subdivision = Q3SubdivisionStyle(method: .constant, c1: 20, c2: 20)
+            try view.submit(self)
+            box = try view.endBoundingBox()
+        } catch {
+            _ = try? view.endBoundingBox()
+            throw error
+        }
+        guard let box else { return false }
+        boundingBox = box
+        state.insert(.useBoundingBox)
+        return true
+    }
+
     override open class var typeHierarchy: [Q3ObjectType] { [.shared, .shape, .group, .displayGroup] }
 
     override open var isDrawable: Bool { true }
@@ -178,7 +199,7 @@ open class Q3DisplayGroup: Q3Group {
         guard state.contains(.isDrawn) else { return }
         // A group that isn't picked is left out of picking, but still drawn.
         if view.mode == .picking, !state.contains(.isPicked) { return }
-        if state.contains(.useBoundingBox), let boundingBox, view.isCulled(boundingBox) { return }
+        if state.contains(.useBoundingBox), view.allowsGroupCulling, let boundingBox, view.isCulled(boundingBox) { return }
         let isInline = state.contains(.isInline)
         if !isInline { try view.push() }
         for (position, object) in objects.enumerated() { try view.submit(object, in: self, at: position) }
