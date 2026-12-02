@@ -30,6 +30,8 @@ let package = Package(
         .library(name: "SceneModelGraph", targets: ["SceneModelGraph"]),
         .library(name: "ScenePhysics", targets: ["ScenePhysics"]),
         .library(name: "SceneSDL", targets: ["SceneSDL"]),
+        .library(name: "SceneSCN", targets: ["SceneSCN"]),
+        .library(name: "SceneKit", targets: ["SceneKit"]),
         .executable(name: "scene-convert", targets: ["scene-convert"]),
         .executable(name: "scene-viewer", targets: ["scene-viewer"]),
     ],
@@ -106,6 +108,20 @@ let package = Package(
         .target(
             name: "SceneModelGraph",
             dependencies: ["SceneModel", "SceneGraph"],
+            swiftSettings: swiftSettings
+        ),
+        // SceneKit's API (SCNScene, SCNNode, SCNGeometry, SCNMaterial, SCNLight, SCNCamera) on SceneGraph, under its own
+        // module name so it builds on every platform, beside Apple's framework too.
+        .target(
+            name: "SceneSCN",
+            dependencies: ["SceneCore", "SceneGraph", "SceneFormats", "SceneUSD"],
+            swiftSettings: swiftSettings
+        ),
+        // SceneKit on platforms without Apple's framework: SceneSCN, re-exported. Empty on Apple platforms, where
+        // `import SceneKit` is Apple's framework.
+        .target(
+            name: "SceneKit",
+            dependencies: [.target(name: "SceneSCN", condition: .when(platforms: [.linux, .windows, .android, .wasi, .openbsd]))],
             swiftSettings: swiftSettings
         ),
         // Rigid body physics over Box3D, on Linux and macOS.
@@ -206,6 +222,16 @@ let package = Package(
         .testTarget(
             name: "SceneViewerTests",
             dependencies: ["scene-viewer", "SceneCore", "SceneGraph", "SceneFormats"],
+            swiftSettings: swiftSettings
+        ),
+        .testTarget(
+            name: "SceneSCNTests",
+            dependencies: [
+                "SceneSCN", "SceneCore", "SceneGraph",
+                // Draws SceneKit scenes through the OpenGL backend, shader modifiers included.
+                "SceneSDL",
+                .product(name: "SDL3Swift", package: "SDL"),
+            ],
             swiftSettings: swiftSettings
         ),
         .testTarget(
