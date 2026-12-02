@@ -1,0 +1,267 @@
+import Testing
+import SceneCore
+@testable import SceneGraph
+
+@Suite struct ParticleTests {
+
+    /// A scene with one node emitting a system with repeatable random choices.
+    private func emitting(_ configure: (ParticleSystem) -> Void) -> (Scene, Node, ParticleSystem) {
+        let scene = Scene()
+        let node = Node(name: "emitter")
+        let system = ParticleSystem()
+        system.randomSeed = 42
+        configure(system)
+        node.particleSystems = [system]
+        scene.rootNode.addChild(node)
+        return (scene, node, system)
+    }
+
+    private func run(_ scene: Scene, seconds: Double, frame: Double = 1.0 / 60) {
+        var elapsed = 0.0
+        while elapsed < seconds - 1e-9 {
+            scene.update(by: .nanoseconds(Int64(frame * 1e9)))
+            elapsed += frame
+        }
+    }
+
+    @Test func birthRateBearsThatManyEachSecond() {
+        let (scene, node, system) = emitting {
+            $0.birthRate = 30
+            $0.lifeSpan = 100
+        }
+        run(scene, seconds: 2)
+        #expect((59...60).contains(node.particles(of: system).count))
+    }
+
+    @Test func particlesDieAtTheEndOfTheirLives() {
+        let (scene, node, system) = emitting {
+            $0.birthRate = 20
+            $0.lifeSpan = 0.5
+        }
+        run(scene, seconds: 3)
+        let particles = node.particles(of: system)
+        #expect((9...11).contains(particles.count))
+        #expect(particles.allSatisfy { $0.age < 0.5 })
+    }
+
+    @Test func velocityAndAccelerationMoveParticles() {
+        let (scene, node, system) = emitting {
+            $0.birthRate = 10
+            $0.lifeSpan = 10
+            $0.emittingDirection = SIMD3(0, 1, 0)
+            $0.velocity = 2
+            $0.acceleration = SIMD3(0, -1, 0)
+        }
+        run(scene, seconds: 1)
+        for particle in node.particles(of: system) {
+            let t = particle.age
+            // y = v t + a t² / 2, give or take the steps' Euler error.
+            #expect(abs(particle.position.y - (2 * t - 0.5 * t * t)) < 0.03)
+            #expect(abs(particle.position.x) < 1e-5 && abs(particle.position.z) < 1e-5)
+            #expect(abs(particle.velocity.y - (2 - t)) < 1e-3)
+        }
+    }
+
+    @Test func worldSpaceParticlesStayBehindAMovingEmitter() {
+        let (scene, node, system) = emitting {
+            $0.birthRate = 10
+            $0.lifeSpan = 10
+        }
+        node.position = SIMD3(5, 0, 0)
+        run(scene, seconds: 0.5)
+        let born = node.particles(of: system).count
+        #expect(born > 0)
+        #expect(node.particles(of: system).allSatisfy { $0.position == SIMD3(5, 0, 0) })
+        node.position = SIMD3(-5, 0, 0)
+        run(scene, seconds: 0.5)
+        let particles = node.particles(of: system)
+        #expect(particles.filter { $0.position.x == 5 }.count == born)
+        #expect(particles.contains { $0.position.x == -5 })
+    }
+
+    @Test func emittingDirectionTurnsWithTheEmitterAndSpreadsWithinItsAngle() {
+        let (scene, node, system) = emitting {
+            $0.birthRate = 200
+            $0.lifeSpan = 10
+            $0.velocity = 1
+            $0.emittingDirection = SIMD3(0, 0, 1)
+            $0.spreadingAngle = 20
+        }
+        // Turned a quarter about y: the emitter's +z is the world's +x.
+        node.orientation = Quaternion(angle: .pi / 2, axis: SIMD3(0, 1, 0))
+        run(scene, seconds: 1)
+        let directions = node.particles(of: system).map { $0.velocity.normalized }
+        let cosine = Elementary.cos(radians(degrees: 20.01))
+        #expect(directions.count > 100)
+        #expect(directions.allSatisfy { $0.dot(SIMD3(1, 0, 0)) >= cosine })
+        #expect(directions.contains { $0.dot(SIMD3(1, 0, 0)) < Elementary.cos(radians(degrees: 10)) })
+    }
+
+    @Test func surfaceBirthsLieOnTheShapeAndVolumeOnesInside() {
+        let shape = Primitive.box(width: 2, height: 1, length: 4).makeMesh()
+        let (scene, node, system) = emitting {
+            $0.birthRate = 200
+            $0.lifeSpan = 10
+            $0.emitterShape = shape
+        }
+        run(scene, seconds: 0.5)
+        let onSurface = node.particles(of: system).map(\.position)
+        #expect(onSurface.count > 50)
+        for p in onSurface {
+            let face = abs(abs(p.x) - 1) < 1e-4 || abs(abs(p.y) - 0.5) < 1e-4 || abs(abs(p.z) - 2) < 1e-4
+            #expect(face && abs(p.x) <= 1.0001 && abs(p.y) <= 0.5001 && abs(p.z) <= 2.0001)
+        }
+        system.birthLocation = .volume
+        system.reset()
+        run(scene, seconds: 0.5)
+        let inside = node.particles(of: system).map(\.position)
+        #expect(inside.allSatisfy { abs($0.x) <= 1 && abs($0.y) <= 0.5 && abs($0.z) <= 2 })
+        #expect(inside.contains { abs($0.x) < 0.9 && abs($0.y) < 0.4 && abs($0.z) < 1.9 })
+    }
+
+    @Test func warmupStartsFull() {
+        let (scene, node, system) = emitting {
+            $0.birthRate = 10
+            $0.lifeSpan = 100
+            $0.warmupDuration = 2
+        }
+        run(scene, seconds: 1.0 / 60)
+        #expect((19...21).contains(node.particles(of: system).count))
+    }
+
+    @Test func emissionStopsWhenItDoesNotLoop() {
+        let (scene, node, system) = emitting {
+            $0.birthRate = 20
+            $0.lifeSpan = 100
+            $0.loops = false
+            $0.emissionDuration = 0.5
+        }
+        run(scene, seconds: 2)
+        #expect((9...10).contains(node.particles(of: system).count))
+    }
+
+    @Test func idleDurationPausesEachCycle() {
+        let (scene, node, system) = emitting {
+            $0.birthRate = 20
+            $0.lifeSpan = 100
+            $0.emissionDuration = 0.5
+            $0.idleDuration = 0.5
+        }
+        run(scene, seconds: 2)
+        // Two cycles, each emitting for half a second.
+        #expect((19...20).contains(node.particles(of: system).count))
+    }
+
+    @Test func curvesEaseBetweenKeys() {
+        let curve = ParticleSystem.Curve(keyTimes: [0, 0.25, 1], scalars: [0, 1, 0.5])
+        #expect(curve.value(at: 0).x == 0)
+        #expect(abs(curve.value(at: 0.125).x - 0.5) < 1e-6)
+        #expect(curve.value(at: 0.25).x == 1)
+        #expect(abs(curve.value(at: 0.625).x - 0.75) < 1e-6)
+        #expect(curve.value(at: 2).x == 0.5)
+        // Without key times the values spread evenly.
+        #expect(abs(ParticleSystem.Curve(scalars: [0, 1, 0]).value(at: 0.75).x - 0.5) < 1e-6)
+    }
+
+    @Test func resetStartsAgain() {
+        let (scene, node, system) = emitting {
+            $0.birthRate = 10
+            $0.lifeSpan = 100
+        }
+        run(scene, seconds: 1)
+        #expect(!node.particles(of: system).isEmpty)
+        system.reset()
+        #expect(node.particles(of: system).isEmpty)
+        run(scene, seconds: 0.5)
+        #expect((4...5).contains(node.particles(of: system).count))
+    }
+
+    @Test func clonesShareTheSystemButNotTheParticles() {
+        let (scene, node, system) = emitting {
+            $0.birthRate = 10
+            $0.lifeSpan = 100
+        }
+        run(scene, seconds: 1)
+        let copy = node.clone()
+        #expect(copy.particleSystems.first === system)
+        #expect(copy.particles(of: system).isEmpty)
+        scene.rootNode.addChild(copy)
+        run(scene, seconds: 0.5)
+        #expect(copy.particles(of: system).count < node.particles(of: system).count)
+    }
+
+    @Test func pausedNodesHoldTheirParticles() {
+        let (scene, node, system) = emitting {
+            $0.birthRate = 10
+            $0.lifeSpan = 100
+            $0.velocity = 1
+        }
+        run(scene, seconds: 0.5)
+        node.isPaused = true
+        let before = node.particles(of: system)
+        run(scene, seconds: 0.5)
+        #expect(node.particles(of: system) == before)
+    }
+
+    @Test func meshFacesTheCameraWithAQuadEach() throws {
+        let (scene, node, system) = emitting {
+            $0.birthRate = 10
+            $0.lifeSpan = 100
+            $0.size = 2
+            $0.curves[.opacity] = ParticleSystem.Curve(scalars: [0.5, 0.5])
+        }
+        run(scene, seconds: 0.5)
+        let count = node.particles(of: system).count
+        // A camera at +z looking down -z: the quads lie in the xy plane, 2 wide.
+        let view = Matrix4x4.lookAt(eye: SIMD3(0, 0, 10), target: .zero, up: SIMD3(0, 1, 0))
+        let (_, mesh) = try #require(node.particleMeshes(world: node.worldTransform, view: view).first)
+        #expect(mesh.vertexCount == count * 4)
+        #expect(mesh.submeshes.first?.range.count == count * 6)
+        #expect(mesh.positions.allSatisfy { abs($0.z) < 1e-5 && abs(abs($0.x) - 1) < 1e-5 && abs(abs($0.y) - 1) < 1e-5 })
+        let alphas = try #require(mesh.stream(.color)).data.enumerated().filter { $0.offset % 4 == 3 }.map(\.element)
+        #expect(alphas.allSatisfy { $0 == 0.5 })
+        // Fully faded particles aren't drawn.
+        system.curves[.opacity] = ParticleSystem.Curve(scalars: [0, 0])
+        #expect(node.particleMeshes(world: node.worldTransform, view: view).isEmpty)
+    }
+
+    @Test func stretchedParticlesLengthenAlongTheirPath() throws {
+        let (scene, node, system) = emitting {
+            $0.birthRate = 10
+            $0.lifeSpan = 100
+            $0.size = 1
+            $0.velocity = 2
+            $0.emittingDirection = SIMD3(1, 0, 0)
+            $0.stretchFactor = 0.5
+        }
+        run(scene, seconds: 0.2)
+        let view = Matrix4x4.lookAt(eye: SIMD3(0, 0, 10), target: .zero, up: SIMD3(0, 1, 0))
+        let (_, mesh) = try #require(node.particleMeshes(world: node.worldTransform, view: view).first)
+        let quad = Array(mesh.positions.prefix(4))
+        let center = quad.reduce(SIMD3<Float>.zero, +) / 4
+        // 1 across, and 1 + 0.5 × 2 along x, the way it flies.
+        #expect(quad.allSatisfy { abs(abs($0.x - center.x) - 1) < 1e-4 && abs(abs($0.y - center.y) - 0.5) < 1e-4 })
+    }
+
+    @Test func rendererDrawsParticlesAsOneTranslucentCallPerEmitter() {
+        let (scene, _, _) = emitting {
+            $0.birthRate = 10
+            $0.lifeSpan = 100
+        }
+        let camera = Node(name: "camera")
+        camera.camera = Camera()
+        camera.position = SIMD3(0, 0, 5)
+        scene.rootNode.addChild(camera)
+        run(scene, seconds: 0.5)
+        let renderer = SceneRenderer(backend: HeadlessRenderBackend(), scene: scene)
+        let target = RenderTargetDescriptor(width: 32, height: 32)
+        var commands = RecordedCommandBuffer(target: target)
+        renderer.encode(scene, target: target, into: &commands)
+        let draws = commands.commands.compactMap { if case .draw(let call) = $0 { call } else { nil } }
+        #expect(draws.count == 1)
+        #expect(draws.first?.meshKey == nil)
+        #expect(draws.first?.material.lightingModel == .unlit)
+        #expect(draws.first?.material.writesToDepthBuffer == false)
+        #expect(draws.first?.material.blendMode == .add)
+    }
+}
