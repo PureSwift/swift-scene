@@ -21,7 +21,7 @@ public final class OpenGLRenderer {
     /// Whether the context is OpenGL ES.
     public let isES: Bool
 
-    private let gl: GLFunctions
+    let gl: GLFunctions
 
     /// A linked program and its uniform locations: the one without shader modifiers, or one per distinct set.
     private final class Program {
