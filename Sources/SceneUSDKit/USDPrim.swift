@@ -354,8 +354,13 @@ public struct USDPrim: Sendable, CustomStringConvertible {
     public var inherits: InheritCollection { InheritCollection(prim: self) }
     public var specializes: SpecializeCollection { SpecializeCollection(prim: self) }
     public var variantSets: VariantSetCollection { VariantSetCollection(prim: self) }
-    public var isPrototype: Bool { false }
-    public var prototype: USDPrim { USDPrim(stage: stage, path: .empty) }
+    /// Whether the prim is a prototype instances share, `/__Prototype_N`.
+    public var isPrototype: Bool { entry?.isPrototype ?? false }
+    /// An instance's prototype; an invalid prim for a prim that isn't an instance.
+    public var prototype: USDPrim {
+        guard let entry, let path = stage.data.prototypePath(of: entry) else { return USDPrim(stage: stage, path: .empty) }
+        return USDPrim(stage: stage, path: USDLayer.Path(unchecked: path))
+    }
 
     /// Where an item goes in a composition list.
     /// Unverified: the cases follow USD's list positions, not Apple's documentation.
