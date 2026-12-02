@@ -1,6 +1,6 @@
 # Plan: a Swift-first QuickDraw 3D for swift-scene
 
-Status: Phases 1 to 4 done, and the renderer gaps closed (2026-12-02); what remains is below.
+Status: Phases 1 to 5 done, and the renderer gaps closed (2026-12-02); what remains is below.
 
 QuickDraw 3D's object model and rendering semantics, written in Swift, the way `SceneModel` is Model I/O's. The new
 `SceneQuickDraw3D` module keeps the API's shape: objects, shared objects with reference counts and edit indices,
@@ -27,8 +27,8 @@ References:
   `Normalize` divides by `length + kQ3MinFloat`. `Invert` is Gauss–Jordan with full pivoting, with a fast path for affine matrices.
 - **Engine bridge.** A row-vector matrix's elements read column-major are the column-vector `Matrix4x4`
   (`Matrix4x4(quickDraw3D:)`), so the renderer hands SceneCore the transposes without reordering.
-- **Errors.** API failures throw `Q3Error`, whose cases carry QuickDraw 3D's error codes. Error and warning
-  callbacks are out of this milestone.
+- **Errors.** API failures throw `Q3Error`, whose cases carry QuickDraw 3D's error codes; warnings and notices,
+  which don't fail a call, are posted to the Error Manager (Phase 5).
 - **Foundation.** The module imports nothing beyond the package's engine modules, so it runs where they do.
 
 ## Phase 1: objects, geometry, attributes, transforms, styles, groups
@@ -141,7 +141,25 @@ modes.
 - **The hither plane.** Window picks test only what lies beyond the hither plane, as only that is drawn: lines and
   polygons reaching behind it are cut where they cross it, and points behind it are missed.
 
+## Phase 5: the Error Manager
+
+- **Codes.** `Q3Error`, `Q3Warning` and `Q3Notice` carry every code and description of Quesa's QuesaErrors.h, but
+  for the seven QuickDraw 3D never used.
+- **The manager.** `Q3ErrorManager`, as Apple's "Error Manager" chapter has it: for errors, warnings and notices,
+  the first code posted since the last clearing and the latest, handlers told both at each post (closures, which
+  capture what the C API's reference carried), `error()`, `warning()` and `notice()` to report them, and
+  `isFatal`, true for an internal error or no recovery, or after an error posted as fatal. What was reported is
+  cleared at the start of the next call, which the C provider marks with `bottleneck()`, as Quesa's
+  `E3System_Bottleneck` does. The state is the process's, behind a mutex.
+- **What posts.** Calls in Swift throw their errors; the C provider will post what they throw. Warnings are posted
+  where Quesa posts them: a number that isn't finite read from a 3DMF file, read as 1 (by SceneFormats' reader, for
+  its own 3DMF decoder too); a TriMesh edge naming a triangle the mesh hasn't, let go by `Q3TriMeshData.validated()`,
+  which, as `Q3TriMesh_New` does, fails on a triangle or edge naming a point it hasn't; and, in debug builds, the
+  inverse of a quaternion that isn't of unit length.
+- **Not carried.** Platform errors (`Q3MacintoshError_Get` and its kin): the module makes no operating system calls
+  of its own. Quesa's other warnings are for what this module doesn't have: plug-in registration, file storage,
+  the OpenGL renderer's shaders, unsupported subdivision (screen space subdivision is supported here).
+
 ## Not in this milestone
 
-Custom classes, error and warning callbacks, shadows, storage objects beyond memory, the
-wireframe and cartoon renderers, and the C ABI.
+Custom classes, shadows, storage objects beyond memory, the wireframe and cartoon renderers, and the C ABI.
