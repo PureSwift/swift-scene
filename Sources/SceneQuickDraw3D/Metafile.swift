@@ -72,6 +72,13 @@ public enum Q3Metafile {
     public static func write(_ objects: [Q3SharedObject], encoding: Metafile3D.Encoding = .binary(.bigEndian)) throws(SceneFormatError) -> [UInt8] {
         try metafile(objects, encoding: encoding).encoded()
     }
+
+    /// `Q3Object_IsWritable`: whether a metafile can hold the object, as one of QuickDraw 3D's own classes or a
+    /// custom class that writes itself.
+    public static func isWritable(_ object: Q3Object) -> Bool {
+        guard let object = object as? Q3SharedObject else { return false }
+        return ((try? Writer(encoding: .binary(.bigEndian)).object(object)) ?? nil) != nil
+    }
 }
 
 // MARK: - Types
