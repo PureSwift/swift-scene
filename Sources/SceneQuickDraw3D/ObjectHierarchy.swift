@@ -175,9 +175,10 @@ public enum Q3ObjectHierarchy {
         // Shared
         for (type, name) in [(Q3ObjectType.renderer, "Renderer"), (.shape, "Shape"), (.set, "Set"), (.drawContext, "DrawContext"),
                              (.texture, "Texture"), (.storage, "Storage"), (.file, "File"), (.endGroup, "EndGroup"),
-                             (.viewHints, "ViewHints"), (.shapePart, "ShapePart")] {
+                             (.viewHints, "ViewHints"), (.shapePart, "ShapePart"), (.string, "String")] {
             add(type, name, .shared)
         }
+        add(.cString, "CString", .string)
         add(.genericRenderer, "GenericRenderer", .renderer)
         add(.interactiveRenderer, "InteractiveRenderer", .renderer)
         add(.wireFrameRenderer, "WireFrame", .renderer)
