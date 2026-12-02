@@ -277,8 +277,8 @@ rebuilt for Linux; then Perry, which calls it directly. Tools/quickdraw3d-abi ho
   stubbed both fails to link.
 - **Implemented.** `SceneQuickDraw3DABI`, one `@c @implementation` per function, which the compiler checks against
   its declaration in the header: the system functions (`Q3Initialize` counted, as Quesa counts it; version 1.6,
-  release `0x01608000`), the Error Manager's, and all 133 math functions; objects, shared objects, shapes' sets and
-  state operators; groups, display, ordered display, light and info groups, and every way of walking their
+  release `0x01608000`), the Error Manager's, and all 133 math functions; objects, the class tree and whether a
+  metafile can hold an object, shared objects, shapes' sets and state operators; groups, display, ordered display, light and info groups, and every way of walking their
   positions; storage and memory storage; file objects, opened, read object by object and closed, the unknown
   objects and view hints they read, and C string objects; sets and
   attribute sets, with every built-in attribute; geometries' attribute sets, and points, lines, polylines,
@@ -286,13 +286,13 @@ rebuilt for Linux; then Perry, which calls it directly. Tools/quickdraw3d-abi ho
   polyhedra, trigrids, NURB curves and patches, bitmap markers with the bitmap functions, and pixmap markers,
   retained and immediate; meshes, edited a part at a time and walked with every iterator;
   every transform and every style 1.6 has;
-  shaders' UV transforms and boundaries, illumination and texture shaders; mipmap and pixmap textures; orthographic, view
+  the color utilities; shaders' UV transforms and boundaries, illumination and texture shaders; mipmap and pixmap textures; orthographic, view
   plane and view angle cameras; ambient, directional, point and spot lights; draw contexts and pixmap draw
   contexts; renderers by type, with the interactive renderer's settings; views, their rendering, bounding and
   picking loops, and the matrices and styles of their state; and window point, window rectangle and world ray
   picks, their hit lists and every detail 1.6 has, and shape and mesh parts. Each but the Error Manager's `_Get` and `_Post`
   starts by clearing what was last reported, and a function given an object of the wrong class posts
-  `kQ3ErrorInvalidObjectType` and fails. 927 functions in all; 158 are stubs.
+  `kQ3ErrorInvalidObjectType` and fails. 943 functions in all; 142 are stubs.
 - **Objects.** A handle is the engine object's address. It holds a Swift reference for each QuickDraw 3D reference
   the program holds: a function that hands out an object with a reference retains it, and `Q3Object_Dispose` gives
   up the engine's reference and the Swift one. A group position names its object's place, not its index, so it
