@@ -154,6 +154,20 @@ import SceneFormats
     }
 
     /// A text file as another writer would make it, with names and a nested container.
+    @Test(arguments: encodings) func trimmedPatches(_ encoding: Metafile3D.Encoding) throws {
+        let loop = [
+            Q3NURBPatchTrimCurve(order: 2, controlPoints: [Q3RationalPoint3D(0.25, 0.25, 1), Q3RationalPoint3D(0.75, 0.25, 1)], knots: [0, 0, 1, 1]),
+            Q3NURBPatchTrimCurve(order: 3, controlPoints: [Q3RationalPoint3D(0.75, 0.25, 1), Q3RationalPoint3D(0.5, 0.5, 0.5),
+                                                           Q3RationalPoint3D(0.25, 0.25, 1)], knots: [0, 0, 0, 1, 1, 1]),
+        ]
+        let data = Q3NURBPatchData(uOrder: 2, vOrder: 2, numRows: 2, numColumns: 2,
+                                   controlPoints: [SIMD4(0, 0, 0, 1), SIMD4(1, 0, 0, 1), SIMD4(0, 1, 0, 1), SIMD4(1, 1, 0, 1)],
+                                   uKnots: [0, 0, 1, 1], vKnots: [0, 0, 1, 1], trimLoops: [loop, loop])
+        let read = try roundTrip([Q3NURBPatch(data)], encoding)
+        let patch = try #require(read.first as? Q3NURBPatch)
+        #expect(patch.data.trimLoops == data.trimLoops && patch.data.controlPoints == data.controlPoints)
+    }
+
     @Test func readsTextAsWritten() throws {
         let text = """
         3DMetafile ( 1 6 Normal 0 )
