@@ -20,6 +20,18 @@ public protocol Q3CustomElement: Sendable {
 
     /// Reads its data: `kQ3XMethodTypeObjectRead`.
     init(from reader: inout Q3MetafileReader) throws(Q3Error)
+
+    /// Whether a metafile holds it: true unless an element says otherwise, as one with no way to write itself does.
+    var isWritten: Bool { get }
+
+    /// The copy a duplicated set holds: `kQ3XMethodTypeElementCopyDuplicate`. Itself unless an element says
+    /// otherwise.
+    func duplicate() -> Self
+}
+
+public extension Q3CustomElement {
+    var isWritten: Bool { true }
+    func duplicate() -> Self { self }
 }
 
 /// A custom attribute: a custom element that attribute sets pass down, as `Q3XAttributeClass_Register` registers
@@ -34,11 +46,15 @@ public protocol Q3CustomAttribute: Q3CustomElement {
 
     /// `kQ3XMethodTypeAttributeCopyInherit`: the copy that passes down. Itself unless a type says otherwise.
     func inheritedCopy() -> Self
+
+    /// Whether this attribute passes down: its type's `inherits`, unless it says otherwise.
+    var passesDown: Bool { get }
 }
 
 public extension Q3CustomAttribute {
     static var inherits: Bool { true }
     func inheritedCopy() -> Self { self }
+    var passesDown: Bool { Self.inherits }
 }
 
 /// A custom class read from and written to 3DMF by the name it's registered with.
