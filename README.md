@@ -423,8 +423,9 @@ headers. It exports every function they declare. So far the system, Error Manage
 storage and file functions are implemented, enough to read a 3DMF model's objects, and the attribute set,
 geometry, transform, style, shader and texture functions, enough to build and change the shapes a game draws,
 and the camera, light, draw context, renderer, view and pick functions, enough to set up a view, render, measure
-and pick; the rest post `kQ3ErrorUnimplemented`. CMake builds and installs it with its headers, which a program
-includes as it included Apple's:
+and pick; the rest post `kQ3ErrorUnimplemented`. A view draws into a pixmap draw context's pixmap through SDL's
+OpenGL, offscreen, for the program to put on screen as it likes. CMake builds and installs it with its headers,
+which a program includes as it included Apple's:
 
 ```c
 #include <QD3D.h>
