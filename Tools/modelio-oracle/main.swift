@@ -432,6 +432,7 @@ try write("operation-attributes", operation: "Flipping, adding, removing, replac
     ("flip", { () -> MDLMesh in let m = box(); m.flipTextureCoordinates(inAttributeNamed: MDLVertexAttributeTextureCoordinate); return m }),
     ("add-color", { () -> MDLMesh in let m = box(); m.addAttribute(withName: MDLVertexAttributeColor, format: .uChar4Normalized); return m }),
     ("add-float", { () -> MDLMesh in let m = box(); m.addAttribute(withName: "weight", format: .float); return m }),
+    ("add-color-float4", { () -> MDLMesh in let m = box(); m.addAttribute(withName: MDLVertexAttributeColor, format: .float4); return m }),
     ("add-data", { () -> MDLMesh in let m = box()
         var values: [Float] = (0..<m.vertexCount).map { Float($0) }
         m.addAttribute(withName: "index", format: .float, type: MDLVertexAttributeColor, data: Data(bytes: &values, count: values.count * 4), stride: 4)

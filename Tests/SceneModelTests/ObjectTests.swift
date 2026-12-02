@@ -185,6 +185,9 @@ private func place(_ object: ModelObject, translation: SIMD3<Float>?, scale: SIM
         #expect(Self.box(asset.boundingBox) == (try reference.floats("asset.boundingBox")))
         #expect(asset.object(atPath: "/group")?.name == (try reference.string("asset.objectAtPath./group")))
         #expect(asset.object(atPath: "/root/o1/m2")?.name == (try reference.string("asset.objectAtPath./root/o1/m2")))
+        for path in ["root/o1/m2", "group", "//group", "/group/", "/root//o1", "o1", ""] {
+            #expect((asset.object(atPath: path)?.name ?? "nil") == (try reference.string("asset.objectAtPath.\(path)")), "\(path)")
+        }
     }
 
     // MARK: Cameras

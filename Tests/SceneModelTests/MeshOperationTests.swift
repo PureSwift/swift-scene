@@ -69,6 +69,7 @@ import Testing
         case ("operation-attributes", "flip"): return box().with { $0.flipTextureCoordinates(named: VertexAttributeName.textureCoordinate) }
         case ("operation-attributes", "add-color"): return box().with { $0.addAttribute(named: VertexAttributeName.color, format: .uChar4Normalized) }
         case ("operation-attributes", "add-float"): return box().with { $0.addAttribute(named: "weight", format: .float) }
+        case ("operation-attributes", "add-color-float4"): return box().with { $0.addAttribute(named: VertexAttributeName.color, format: .float4) }
         case ("operation-attributes", "add-data"):
             return box().with { mesh in
                 let values = (0..<mesh.vertexCount).map { Float($0) }
@@ -198,6 +199,7 @@ extension MeshOperationTests {
         #expect(submesh.indices == recordedSubmesh.indices, "\(label) indices")
         #expect(submesh.name == recordedSubmesh.name && submesh.indexType.rawValue == recordedSubmesh.indexType)
         #expect(submesh.geometryType.rawValue == recordedSubmesh.geometryType)
+        #expect(submesh.material?.name == recordedSubmesh.material?.name, "\(label) material")
     }
 
     /// Model I/O's unwrapped layout isn't reproduced; this checks what any valid one must be, against the same
