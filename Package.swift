@@ -8,6 +8,15 @@ let swiftSettings: [SwiftSetting] = [
     .enableUpcomingFeature("MemberImportVisibility"),
 ]
 
+/// Whether to build the `SceneKit` module. Every module a package builds shares one search path ahead of the SDK's, so
+/// on a Mac even an empty `SceneKit` module would hide Apple's framework from `import SceneKit`, including in the tests
+/// that render with it. There the `SceneKit` product is SceneSCN under its own name.
+#if canImport(Darwin)
+let buildsSceneKitModule = false
+#else
+let buildsSceneKitModule = true
+#endif
+
 let package = Package(
     name: "swift-scene",
     platforms: [
@@ -32,7 +41,7 @@ let package = Package(
         .library(name: "ScenePhysics", targets: ["ScenePhysics"]),
         .library(name: "SceneSDL", targets: ["SceneSDL"]),
         .library(name: "SceneSCN", targets: ["SceneSCN"]),
-        .library(name: "SceneKit", targets: ["SceneKit"]),
+        .library(name: "SceneKit", targets: [buildsSceneKitModule ? "SceneKit" : "SceneSCN"]),
         .executable(name: "scene-convert", targets: ["scene-convert"]),
         .executable(name: "scene-viewer", targets: ["scene-viewer"]),
     ],
@@ -118,13 +127,6 @@ let package = Package(
         .target(
             name: "SceneSCN",
             dependencies: ["SceneCore", "SceneGraph", "SceneFormats", "SceneUSD"],
-            swiftSettings: swiftSettings
-        ),
-        // SceneKit on platforms without Apple's framework: SceneSCN, re-exported. Empty on Apple platforms, where
-        // `import SceneKit` is Apple's framework.
-        .target(
-            name: "SceneKit",
-            dependencies: [.target(name: "SceneSCN", condition: .when(platforms: [.linux, .windows, .android, .wasi, .openbsd]))],
             swiftSettings: swiftSettings
         ),
         // QuickDraw 3D, Swift-first: its object model, geometry, attributes, styles, views and interactive renderer,
@@ -267,3 +269,12 @@ let package = Package(
     ],
     swiftLanguageModes: [.v6]
 )
+
+if buildsSceneKitModule {
+    // SceneKit on platforms without Apple's framework: SceneSCN, re-exported.
+    package.targets.append(.target(
+        name: "SceneKit",
+        dependencies: [.target(name: "SceneSCN", condition: .when(platforms: [.linux, .windows, .android, .wasi, .openbsd]))],
+        swiftSettings: swiftSettings
+    ))
+}
