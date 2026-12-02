@@ -38,7 +38,7 @@ side by side. Codecs read files into scenes, physics moves `EntityStore` transfo
 | `SceneUSDKit` | Apple's USDKit API (`USDLayer`, `USDStage`, `USDPrim`, `USDToken`, `USDValue`) on SceneUSD, checked against Apple's framework; values and layers work (layers read USDA, Crate and USDZ, and write USDA and Crate), stages read, compose, author (with change notices), save, flatten and package as USDZ |
 | `USDKit` | `SceneUSDKit`, re-exported, on platforms without Apple's USDKit; empty on Apple platforms, where `import USDKit` is Apple's framework |
 | `ScenePhysics` | `PhysicsWorld`, `PhysicsBody`, `PhysicsShape` (spheres, capsules, boxes, convex hulls, triangle meshes) and joints (hinge, slider, ball and socket, distance, weld) over [Box3D](https://github.com/erincatto/box3d); `PhysicsBodyComponent` keeps `EntityStore` transforms in step, and `Scene.physicsWorld` and `Node.makePhysicsBody` give SceneGraph SceneKit's physics; on Linux and macOS |
-| `SceneQuickDraw3D` | A Swift-first QuickDraw 3D: Apple's object model (shared objects with reference counts and edit indices, shapes, every geometry type, attribute sets, transforms, styles, shaders, textures and groups), its row-vector math checked against QuickDraw 3D 1.6's own output, and views with Quesa's cameras, lights, state stack and submit loop, drawn by an interactive renderer through any `RenderBackend`, and picked by window points, rectangles and world rays; `Q3Metafile` reads and writes its objects as binary or text 3DMF. Mesh part picking, custom classes, callbacks and the C ABI are later work; see [the plan](Docs/QuickDraw3DPlan.md) |
+| `SceneQuickDraw3D` | A Swift-first QuickDraw 3D: Apple's object model (shared objects with reference counts and edit indices, shapes, every geometry type, attribute sets, transforms, styles, shaders, textures and groups), its row-vector math checked against QuickDraw 3D 1.6's own output, and views with Quesa's cameras, lights, state stack and submit loop, drawn by an interactive renderer through any `RenderBackend`, and picked by window points, rectangles and world rays, down to a mesh's faces, edges and vertices; `Q3Metafile` reads and writes its objects as binary or text 3DMF. Custom classes, callbacks and the C ABI are later work; see [the plan](Docs/QuickDraw3DPlan.md) |
 | `SceneSDL` | `SDLRenderBackend`: an SDL3 window with an OpenGL 3.3 Core / ES 3.0 context, and `OpenGLRenderer`, which draws `SceneCore` frames in any current GL context |
 
 ## Building
@@ -347,6 +347,15 @@ repeat {
     for object in objects where object.isDrawable { try view.submit(object) }
 } while try view.endPicking() == .retraverse
 let nearest = pick.hits.first?.object
+
+// A mesh's vertices, edges or faces instead, by the pick parts style.
+let parts = Q3WindowPointPick(point: Q3Point2D(x, y), data: Q3PickData(mask: [.shapePart, .pickPart]))
+try view.startPicking(parts)
+repeat {
+    try view.submit(Q3Style(.pickParts(Q3PickParts([.face, .edge, .vertex]).rawValue)))
+    try view.submit(mesh)
+} while try view.endPicking() == .retraverse
+let vertex = (parts.hits.first?.shapePart as? Q3MeshVertexPart)?.vertex
 ```
 
 The interactive renderer draws as Quesa's OpenGL renderer does: lights attenuate and spot lights fall off by its
