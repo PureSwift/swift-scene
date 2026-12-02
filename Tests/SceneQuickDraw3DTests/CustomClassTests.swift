@@ -226,6 +226,55 @@ private let registered: Void = {
         #expect((read.first as? Q3Shape)?.set?.elementTypes.isEmpty ?? true)
     }
 
+    /// Every width of number a C program's read and write methods use, and the objects written inside an element.
+    @Test(arguments: MetafileTests.encodings)
+    func numbersOfEveryWidthTravel(_ encoding: Metafile3D.Encoding) throws {
+        struct Wide: Q3CustomElement, Equatable {
+            static let elementName = "SceneTests:Wide"
+            var small: Int8 = -3, short: Int16 = -300, big: UInt64 = 0x1_0000_0002, precise: Double = 1.0 / 3
+            var inner: String?
+            init() {}
+            func write(to writer: inout Q3MetafileWriter) throws(Q3Error) {
+                writer.int8(small)
+                writer.int16(short)
+                writer.uint64(big)
+                writer.int64(-5)
+                writer.float64(precise)
+                try writer.subObject(.cString) { (inner: inout Q3MetafileWriter) throws(Q3Error) in inner.string("inside") }
+            }
+            init(from reader: inout Q3MetafileReader) throws(Q3Error) {
+                small = try reader.int8()
+                short = try reader.int16()
+                big = try reader.uint64()
+                guard try reader.int64() == -5 else { throw .invalidMetafilePrimitive }
+                precise = try reader.float64()
+                #expect(reader.nextSubObjectType == .cString && !reader.isAtEndOfSubObjects)
+                inner = (try reader.readSubObject() as? Q3CString)?.string
+                #expect(reader.isAtEndOfSubObjects)
+            }
+        }
+        try Q3ObjectHierarchy.register(element: Wide.self)
+        let box = Q3Box(Q3BoxData())
+        try box.add(element: Wide())
+        let read = try #require(try Q3Metafile.read(Q3Metafile.write([box], encoding: encoding)).first as? Q3Box)
+        let wide = try #require(read.element(Wide.self))
+        #expect(wide.small == -3 && wide.short == -300 && wide.big == 0x1_0000_0002 && wide.precise == 1.0 / 3)
+        #expect(wide.inner == "inside")
+    }
+
+    /// A class known only by its name, as a C program registers one.
+    @Test func classesAreRegisteredByName() throws {
+        let type = try Q3ObjectHierarchy.register(className: "SceneTests:Named", parent: .shape, read: nil)
+        #expect(Q3ObjectHierarchy.hierarchy(of: type) == [.shared, .shape, type])
+        #expect(throws: Q3Error.invalidObjectName) {
+            try Q3ObjectHierarchy.register(className: "SceneTests:Named", parent: .shape, read: nil)
+        }
+        #expect(throws: Q3Error.invalidObjectClass) {
+            try Q3ObjectHierarchy.register(className: "SceneTests:Orphan", parent: Q3ObjectType("none"), read: nil)
+        }
+        try Q3ObjectHierarchy.unregister(type)
+    }
+
     @Test func attributeSetsAndShapesHoldThemToo() throws {
         let attributes = Q3AttributeSet([.diffuseColor(Q3ColorRGB(1, 0, 0))])
         try attributes.add(Tag(label: "set", count: 4))
