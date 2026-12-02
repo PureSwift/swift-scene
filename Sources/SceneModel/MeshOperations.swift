@@ -8,12 +8,12 @@ extension ModelMesh {
 
     // MARK: Attributes
 
-    /// Adds an attribute in a buffer of its own, each vertex set to the attribute's initialization value
-    /// (`addAttributeWithName:format:`). As in Model I/O, the buffer's stride is the format's packed size, so the
-    /// normalized 8-bit formats get an empty buffer.
+    /// Adds an attribute in a buffer of its own, every value zero (`addAttributeWithName:format:`): Model I/O doesn't
+    /// use the attribute's initialization value, so a color's alpha is 0 too. As in Model I/O, the buffer's stride is
+    /// the format's packed size, so the normalized 8-bit formats get an empty buffer.
     public func addAttribute(named name: String, format: VertexFormat) {
         let attribute = VertexAttribute(name: name, format: format, offset: 0, bufferIndex: vertexBuffers.count)
-        let values = Array(repeating: attribute.initializationValue, count: vertexCount)
+        let values = Array(repeating: SIMD4<Float>.zero, count: vertexCount)
         appendBuffer(for: attribute, values: values)
     }
 
