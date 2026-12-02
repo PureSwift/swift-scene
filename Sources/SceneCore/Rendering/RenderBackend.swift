@@ -26,10 +26,15 @@ public struct RenderTargetDescriptor: Hashable, Sendable {
     /// Linear RGBA; nil leaves what is there.
     public var clearColor: SIMD4<Float>?
 
-    public init(width: Int, height: Int, clearColor: SIMD4<Float>? = SIMD4(0, 0, 0, 1)) {
+    /// Samples per pixel, for multisample antialiasing: 1 for none. A backend that draws into one it makes itself
+    /// follows it; one that draws into a window keeps the window's.
+    public var sampleCount: Int
+
+    public init(width: Int, height: Int, clearColor: SIMD4<Float>? = SIMD4(0, 0, 0, 1), sampleCount: Int = 1) {
         self.width = width
         self.height = height
         self.clearColor = clearColor
+        self.sampleCount = sampleCount
     }
 
     public var aspectRatio: Float { height > 0 ? Float(width) / Float(height) : 1 }
@@ -186,6 +191,13 @@ public protocol RenderBackend: AnyObject {
 
     /// Draws the frame's commands.
     func endFrame(_ commands: consuming CommandBuffer) throws(RenderError)
+}
+
+/// A backend that can also draw a frame into memory: for screenshots, tests, and views composited by a UI toolkit.
+public protocol SnapshotRenderBackend: RenderBackend {
+
+    /// Draws a frame's commands and reads the pixels back, rows from the top, without showing them.
+    func snapshot(_ commands: CommandBuffer) throws(RenderError) -> ImageBuffer
 }
 
 /// A backend that draws nothing and keeps the last frame: for tests, tools and servers.

@@ -180,10 +180,18 @@ controllers follow a `CAKeyframeAnimation`'s or `CABasicAnimation`'s values over
 size, colour and angle; where there is no QuartzCore, SceneSCN has those classes. Particles are drawn unlit, colour
 variation strays per channel rather than in hue, and physics, image sequences, events and modifiers aren't supported.
 
+`SCNRenderer` and `SCNView` draw offscreen with OpenGL through SceneSDL's `SDLOffscreenRenderBackend`. That backend
+draws into a framebuffer the size of the frame, multisampled as `antialiasingMode` asks, and reads it back. Without
+UIKit or AppKit, `SCNView` isn't a view class: it holds the view's frame, scale and SceneKit's settings, and the UI
+toolkit hosting it calls `renderFrame(atTime:)` once per display refresh while `needsFrame` is true. That call runs
+SceneKit's frame loop and returns the frame's pixels: the `SCNSceneRendererDelegate` updates, the scene moves on
+while `isPlaying`, then it draws. The host also handles gestures. `SCNRenderer(backend:)` draws with any other
+backend.
+
 What draws differently from SceneKit, for now: `lightingEnvironment` lights as an ambient light of its mean colour;
 `multiply` tints the diffuse colour before lighting; animations start and stop without blending; box chamfers, fog,
-shadows and reflections are kept but not drawn. Actions (`SCNAction`), hit testing, `SCNView` and `SCNRenderer` are
-not there yet.
+shadows and reflections are kept but not drawn; scene time doesn't loop or go back. Actions (`SCNAction`) and hit
+testing are not there yet.
 
 ## Standard asset readers
 

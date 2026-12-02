@@ -88,6 +88,16 @@ enum GLConstant {
     static let linkStatus: GLenum = 0x8B82
     static let infoLogLength: GLenum = 0x8B84
 
+    static let framebuffer: GLenum = 0x8D40
+    static let readFramebuffer: GLenum = 0x8CA8
+    static let drawFramebuffer: GLenum = 0x8CA9
+    static let renderbuffer: GLenum = 0x8D41
+    static let colorAttachment0: GLenum = 0x8CE0
+    static let depthAttachment: GLenum = 0x8D00
+    static let depthComponent24: GLenum = 0x81A6
+    static let framebufferComplete: GLenum = 0x8CD5
+    static let maxSamples: GLenum = 0x8D57
+
     static let vendor: GLenum = 0x1F00
     static let renderer: GLenum = 0x1F01
     static let version: GLenum = 0x1F02
@@ -162,6 +172,18 @@ struct GLFunctions {
     let texParameteri: @convention(c) (GLenum, GLenum, GLint) -> Void
     let generateMipmap: @convention(c) (GLenum) -> Void
 
+    let getIntegerv: @convention(c) (GLenum, UnsafeMutablePointer<GLint>?) -> Void
+    let genFramebuffers: @convention(c) (GLsizei, UnsafeMutablePointer<GLuint>?) -> Void
+    let bindFramebuffer: @convention(c) (GLenum, GLuint) -> Void
+    let deleteFramebuffers: @convention(c) (GLsizei, UnsafePointer<GLuint>?) -> Void
+    let checkFramebufferStatus: @convention(c) (GLenum) -> GLenum
+    let framebufferRenderbuffer: @convention(c) (GLenum, GLenum, GLenum, GLuint) -> Void
+    let blitFramebuffer: @convention(c) (GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLbitfield, GLenum) -> Void
+    let genRenderbuffers: @convention(c) (GLsizei, UnsafeMutablePointer<GLuint>?) -> Void
+    let bindRenderbuffer: @convention(c) (GLenum, GLuint) -> Void
+    let deleteRenderbuffers: @convention(c) (GLsizei, UnsafePointer<GLuint>?) -> Void
+    let renderbufferStorageMultisample: @convention(c) (GLenum, GLsizei, GLenum, GLsizei, GLsizei) -> Void
+
     init(loader: GLProcedureLoader) throws(GLError) {
         func load<T>(_ name: String) throws(GLError) -> T {
             guard let pointer = loader(name) else { throw .missingFunction(name) }
@@ -224,6 +246,17 @@ struct GLFunctions {
         texImage2D = try load("glTexImage2D")
         texParameteri = try load("glTexParameteri")
         generateMipmap = try load("glGenerateMipmap")
+        getIntegerv = try load("glGetIntegerv")
+        genFramebuffers = try load("glGenFramebuffers")
+        bindFramebuffer = try load("glBindFramebuffer")
+        deleteFramebuffers = try load("glDeleteFramebuffers")
+        checkFramebufferStatus = try load("glCheckFramebufferStatus")
+        framebufferRenderbuffer = try load("glFramebufferRenderbuffer")
+        blitFramebuffer = try load("glBlitFramebuffer")
+        genRenderbuffers = try load("glGenRenderbuffers")
+        bindRenderbuffer = try load("glBindRenderbuffer")
+        deleteRenderbuffers = try load("glDeleteRenderbuffers")
+        renderbufferStorageMultisample = try load("glRenderbufferStorageMultisample")
     }
 
     func string(_ name: GLenum) -> String? {
@@ -239,4 +272,6 @@ public enum GLError: Error, Hashable, Sendable {
     case shaderCompilation(String)
     /// The program didn't link, with the linker's log.
     case programLink(String)
+    /// A framebuffer couldn't be drawn into, with `glCheckFramebufferStatus`'s answer.
+    case incompleteFramebuffer(UInt32)
 }

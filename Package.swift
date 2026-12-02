@@ -128,7 +128,8 @@ let package = Package(
         // module name so it builds on every platform, beside Apple's framework too.
         .target(
             name: "SceneSCN",
-            dependencies: ["SceneCore", "SceneGraph", "SceneFormats", "SceneUSD"],
+            // SceneSDL draws SCNView and SCNRenderer offscreen.
+            dependencies: ["SceneCore", "SceneGraph", "SceneFormats", "SceneUSD", "SceneSDL"],
             swiftSettings: swiftSettings
         ),
         // QuickDraw 3D, Swift-first: its object model, geometry, attributes, styles, views and interactive renderer,

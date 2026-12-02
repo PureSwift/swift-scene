@@ -60,4 +60,6 @@ endif()
 if(SCENE_BUILD_SDL)
   scene_add_library(SceneSDL)
   target_link_libraries(SceneSDL PUBLIC SceneCore SDL3Swift)
+  # SCNView and SCNRenderer draw offscreen through it; without it they draw nothing.
+  target_link_libraries(SceneSCN PUBLIC SceneSDL)
 endif()

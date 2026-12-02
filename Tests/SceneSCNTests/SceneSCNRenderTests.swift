@@ -121,4 +121,53 @@ struct SceneSCNRenderTests {
         image = try render(scene, pointOfView: camera)
         #expect((120...136).contains(pixel(image, x: 32, y: 32).x))
     }
+
+    @Test func viewsDrawOffscreenAtTheirPixelSizeWithMultisampling() throws {
+        let (scene, camera) = makeScene()
+        // A triangle's slanted edge, to show multisampling's in-between colours.
+        let triangle = SCNGeometry(
+            sources: [SCNGeometrySource(vertices: [SCNVector3(-1, -1, 0), SCNVector3(1, -1, 0), SCNVector3(1, 1, 0)])],
+            elements: [SCNGeometryElement(indices: [UInt16(0), 1, 2], primitiveType: .triangles)]
+        )
+        let material = SCNMaterial()
+        material.lightingModel = .constant
+        material.diffuse.contents = SIMD4<Float>(1, 1, 1, 1)
+        triangle.materials = [material]
+        scene.rootNode.addChildNode(SCNNode(geometry: triangle))
+        let view = SCNView(frame: CGRect(x: 0, y: 0, width: 24, height: 24))
+        view.contentScaleFactor = 2
+        view.scene = scene
+        view.pointOfView = camera
+        view.backgroundColor = SIMD4<Float>(0, 0, 0, 1)
+        let sharp = try #require(view.renderFrame())
+        #expect(sharp.width == 48 && sharp.height == 48)
+        // Rows from the top: white below the diagonal on the right, black above it on the left.
+        #expect(pixel(sharp, x: 44, y: 44) == SIMD4(255, 255, 255, 255))
+        #expect(pixel(sharp, x: 4, y: 4) == SIMD4(0, 0, 0, 255))
+        let edgeColors = { (image: ImageBuffer) in
+            Set((0..<image.width).map { self.pixel(image, x: $0, y: image.height - 1 - $0).x })
+        }
+        #expect(edgeColors(sharp).isSubset(of: [0, 255]))
+        view.antialiasingMode = .multisampling4X
+        let smooth = try #require(view.renderFrame())
+        #expect(edgeColors(smooth).contains { $0 > 0 && $0 < 255 })
+        // A new size makes a new framebuffer.
+        view.frame.size = CGSize(width: 10, height: 20)
+        let resized = try #require(view.renderFrame())
+        #expect(resized.width == 20 && resized.height == 40)
+    }
+
+    @Test func renderersSnapshotTheSceneAtAnySize() throws {
+        let (scene, camera) = makeScene()
+        scene.rootNode.addChildNode(plane(SIMD4(0, 1, 0, 1)))
+        scene.background.contents = SIMD4<Float>(0, 0, 1, 1)
+        let renderer = SCNRenderer(device: nil, options: nil)
+        renderer.scene = scene
+        renderer.pointOfView = camera
+        let image = try #require(renderer.snapshot(atTime: 0, with: CGSize(width: 40, height: 20), antialiasingMode: .none))
+        #expect(image.width == 40 && image.height == 20)
+        // The plane fills the middle; the scene's background is either side, as the view is wider than tall.
+        #expect(pixel(image, x: 20, y: 10) == SIMD4(0, 255, 0, 255))
+        #expect(pixel(image, x: 1, y: 10) == SIMD4(0, 0, 255, 255))
+    }
 }
