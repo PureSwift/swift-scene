@@ -170,3 +170,83 @@ extension Q3MeshData {
         return true
     }
 }
+
+/// A mesh's adjacency, worked out once for as long as the mesh doesn't change: what Apple's mesh iterators walk.
+public struct Q3MeshTopology: Sendable {
+    /// The mesh's edges, as `Q3MeshData.edges` gives them.
+    public let edges: [SIMD2<Int>]
+    /// The faces whose contours run along each edge, each once and in order, by the edge's vertices, lower first.
+    public let edgeFaces: [SIMD2<Int>: [Int]]
+    /// The faces each vertex is in, in order.
+    public let vertexFaces: [[Int]]
+    /// The edges at each vertex, in the order of `edges`.
+    public let vertexEdges: [[SIMD2<Int>]]
+    /// The mesh's components, as `Q3MeshData.components` gives them.
+    public let components: [Q3MeshComponent]
+    /// The index in `components` of each vertex's component.
+    public let vertexComponents: [Int]
+
+    /// The faces along an edge given either way round.
+    public func faces(along edge: SIMD2<Int>) -> [Int] {
+        edgeFaces[Q3MeshData.edgeKey(edge)] ?? []
+    }
+
+    /// `Q3Mesh_GetEdgeOnBoundary`: an edge on fewer than two faces.
+    public func isOnBoundary(_ edge: SIMD2<Int>) -> Bool {
+        faces(along: edge).count < 2
+    }
+
+    /// `Q3Mesh_GetVertexOnBoundary`: a vertex at the end of an edge on the boundary.
+    public func isOnBoundary(vertex: Int) -> Bool {
+        vertexEdges[vertex].contains { isOnBoundary($0) }
+    }
+
+    /// The vertices joined to a vertex by an edge, in the order of its edges.
+    public func neighbors(of vertex: Int) -> [Int] {
+        vertexEdges[vertex].map { $0.x == vertex ? $0.y : $0.x }
+    }
+}
+
+extension Q3MeshData {
+
+    /// An edge given either way round, as `edgeAttributeSets` and `Q3MeshTopology.edgeFaces` key it.
+    public static func edgeKey(_ edge: SIMD2<Int>) -> SIMD2<Int> {
+        SIMD2(Swift.min(edge.x, edge.y), Swift.max(edge.x, edge.y))
+    }
+
+    /// The mesh's adjacency as it is now.
+    public var topology: Q3MeshTopology {
+        let edges = edges
+        var edgeFaces: [SIMD2<Int>: [Int]] = [:]
+        var vertexFaces = Array(repeating: [Int](), count: vertices.count)
+        for (f, face) in faces.enumerated() {
+            for v in Set(face.contours.joined()) where vertices.indices.contains(v) { vertexFaces[v].append(f) }
+            for edge in self.edges(ofFace: f) { edgeFaces[Self.edgeKey(edge), default: []].append(f) }
+        }
+        var vertexEdges = Array(repeating: [SIMD2<Int>](), count: vertices.count)
+        for edge in edges {
+            vertexEdges[edge.x].append(edge)
+            vertexEdges[edge.y].append(edge)
+        }
+        let (of, _) = componentOfVertices()
+        return Q3MeshTopology(edges: edges, edgeFaces: edgeFaces, vertexFaces: vertexFaces, vertexEdges: vertexEdges,
+                              components: components, vertexComponents: of)
+    }
+
+    /// The edges a face's contours run along, each once, in the order the contours run.
+    public func edges(ofFace face: Int) -> [SIMD2<Int>] {
+        var seen = Set<SIMD2<Int>>()
+        return faces[face].contours.indices.flatMap { edges(ofContour: $0, face: face) }
+            .filter { seen.insert(Self.edgeKey($0)).inserted }
+    }
+
+    /// The edges a contour runs along, from each vertex to the next and from the last back to the first.
+    public func edges(ofContour contour: Int, face: Int) -> [SIMD2<Int>] {
+        let valid = validVertices(faces[face].contours[contour])
+        guard valid.count > 1 else { return [] }
+        return valid.indices.compactMap { i in
+            let a = valid[i], b = valid[(i + 1) % valid.count]
+            return a == b ? nil : SIMD2(a, b)
+        }
+    }
+}
