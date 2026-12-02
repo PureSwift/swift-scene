@@ -41,7 +41,7 @@ extension USDMaterialReader {
             throw .unsupported("USD color source must be UsdUVTexture")
         }
         let allowed: Set<String> = ["info:id", "inputs:file", "inputs:st.connect", "inputs:sourceColorSpace", "inputs:fallback",
-            "inputs:wrapS", "inputs:wrapT", "inputs:scale", "inputs:bias", "outputs:rgb", "outputs:a", "outputs:g", "outputs:b", "outputs:r"]
+            "inputs:wrapS", "inputs:wrapT", "inputs:scale", "inputs:bias", "outputs:rgb", "outputs:a", "outputs:g", "outputs:b", "outputs:r", "colorSpace:name"]
         // Unauthored filters are UsdUVTexture's default, linear without mipmapping.
         var sampler = TextureSampler()
         switch try USDRead.attribute(texture, "inputs:magFilter", types: ["token"]).map(USDRead.string) ?? "linear" {
@@ -62,8 +62,9 @@ extension USDMaterialReader {
             throw .unsupported("USD texture graph has unsupported inputs")
         }
         let isDataSlot = [.metallicRoughness, .metallic, .roughness, .normal, .occlusion].contains(slot)
+        let colorSpaceAPI = try Self.colorSpaceAPI(texture)
         let authoredColorSpace = try USDRead.attribute(texture, "inputs:sourceColorSpace", types: ["token"])
-            .map(USDRead.string) ?? "auto"
+            .map(USDRead.string) ?? colorSpaceAPI ?? "auto"
         // Color spaces beyond these (OpenColorIO names) read as `auto` unless strict.
         guard ["auto", "raw", "sRGB"].contains(authoredColorSpace) || !strict else { throw USDRead.invalid("Invalid USD source color space") }
         let colorSpace = ["auto", "raw", "sRGB"].contains(authoredColorSpace) ? authoredColorSpace : "auto"
@@ -181,6 +182,17 @@ extension USDMaterialReader {
         property.sampler.wrapS = try wrap(texture, name: "inputs:wrapS")
         property.sampler.wrapT = try wrap(texture, name: "inputs:wrapT")
         return (property, SIMD4(scaleValues[0], scaleValues[1], scaleValues[2], alphaConnection == nil ? opacity : scaleValues[3]), alphaConnection != nil)
+    }
+
+    /// The source colour space a texture's own `ColorSpaceAPI` names, as `inputs:sourceColorSpace` would, for when
+    /// that isn't authored: Blender 4.2 and later write the API (`srgb_rec709_display` for colour, `data` for data)
+    /// in place of the input. Nil when unnamed or the name is neither sRGB nor linear data.
+    static func colorSpaceAPI(_ texture: USDPrim) throws(SceneFormatError) -> String? {
+        guard let value = try USDRead.attribute(texture, "colorSpace:name", types: ["token"]) else { return nil }
+        let name = try USDRead.string(value).lowercased()
+        if name.hasPrefix("srgb_") || name == "srgb" { return "sRGB" }
+        if ["raw", "data", "identity"].contains(name) { return "raw" }
+        return nil
     }
 
     /// Whether an image is 8 bits per channel with three or four channels. PNG headers say; JPEG files are
