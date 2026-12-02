@@ -38,6 +38,9 @@ public final class SCNScene: NSObject {
     /// The ambient light standing in for `lightingEnvironment`, in the SceneGraph tree but not the SceneKit one.
     private let environmentLight = Node(name: "lightingEnvironment")
 
+    /// Nodes of their own for systems added to the scene, in the SceneGraph tree but not the SceneKit one.
+    var particleEmitters: [SCNNode] = []
+
     public override convenience init() {
         self.init(wrapping: Scene())
     }
