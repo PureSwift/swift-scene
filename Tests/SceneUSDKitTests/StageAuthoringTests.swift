@@ -30,6 +30,7 @@ import Testing
         var instance: String?
         var number: Double?
         var kind: String?
+        var specifier: String?
 
         struct Item: Decodable {
             var asset: String?
@@ -269,6 +270,39 @@ import Testing
             stage.prim(at: path).setCustomDataByKey(USDToken(operation.key!), value: try literal(operation.type!, operation.value!.text))
             return true
         default:
+            return try editLayer(operation, of: stage)
+        }
+    }
+
+    /// Edits made through the root layer rather than the stage.
+    static func editLayer(_ operation: Operation, of stage: USDStage) throws -> Bool {
+        let layer = stage.rootLayer
+        let path = USDLayer.Path(unchecked: operation.path)
+        switch operation.op {
+        case "layerDefinePrim":
+            let specifier: USDPrim.Specifier = switch operation.specifier { case "over": .over; case "class": .class; default: .def }
+            let name = path.specName
+            if path.owner == .absoluteRoot {
+                return USDPrim.Spec(parentLayer: layer, name: name, specifier: specifier, typeName: operation.type ?? "") != nil
+            }
+            let parent = try #require(layer.prim(at: path.owner))
+            return USDPrim.Spec(parentPrimSpec: parent, name: name, specifier: specifier, typeName: operation.type ?? "") != nil
+        case "layerRemovePrim":
+            let parent = path.owner == .absoluteRoot ? layer.prim(at: path)?.pseudoRoot : layer.prim(at: path.owner)
+            guard let parent, let child = layer.prim(at: path) else { return false }
+            parent.removeChild(child)
+            return true
+        case "layerCreateAttribute":
+            return USDPrim.Attribute.Spec(layer: layer, attributePath: path, typeName: .type(named: USDToken(operation.type!))) != nil
+        case "layerSetField":
+            layer.setField(at: path, name: USDToken(operation.key!), value: try literal(operation.type!, operation.value!.text))
+            return true
+        case "layerClearField":
+            return try #require(layer.spec(at: path)).clearField(USDToken(operation.key!))
+        case "layerSetTimeSample":
+            layer.setTimeSample(at: path, time: USDLayer.TimeCode(operation.time!), value: try literal(operation.type!, operation.value!.text))
+            return true
+        default:
             Issue.record("Unknown operation \(operation.op)")
             return false
         }
@@ -308,5 +342,26 @@ import Testing
             #expect(ours.type == spec.type, "\(name) \(spec.path): type")
             #expect(ours.fields == spec.fields, "\(name) \(spec.path): \(ours.fields) vs \(spec.fields)")
         }
+    }
+
+    /// A stage is told of edits made through another stage that uses its layers, and of a layer's contents being
+    /// replaced, as the prims that come and go, as OpenUSD tells it.
+    @Test func stagesSharingALayerAreToldOfEachOthersEdits() throws {
+        let layer = try USDLayer(displayName: "shared.usda")
+        let editor = try USDStage.open(rootLayer: layer)
+        let observed = try USDStage.open(rootLayer: layer)
+        nonisolated(unsafe) var received: [Notice] = []
+        let token = observed.addObserver(for: USDStage.ObjectsDidChange.self) { notice in
+            received.append(Notice(resynced: notice.resyncedPaths.map(\.description), changed: notice.changedPaths.map(\.description)))
+        }
+        _ = editor.definePrim(at: "/A", type: "Xform")
+        #expect(received == [Notice(resynced: ["/A"], changed: [])])
+        received = []
+        editor.prim(at: "/A").documentation = "d"
+        #expect(received == [Notice(resynced: [], changed: ["/A"])])
+        received = []
+        try layer.importContents(from: "#usda 1.0\ndef \"B\" {}\n")
+        #expect(received == [Notice(resynced: ["/A", "/B"], changed: [])])
+        withExtendedLifetime(token) {}
     }
 }
