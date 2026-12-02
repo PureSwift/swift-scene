@@ -345,6 +345,33 @@ public struct Q3TriMeshData: Q3GeometryData {
         }
         return d
     }
+
+    /// What Quesa's `Q3TriMesh_New` and `Q3TriMesh_SetData` check: a triangle or edge naming a point the mesh
+    /// hasn't fails, and an edge naming a triangle it hasn't loses that triangle, posting
+    /// `Q3Warning.triMeshTriangleIndexOutOfBounds` once.
+    public func validated() throws(Q3Error) -> Q3TriMeshData {
+        let points = 0..<self.points.count
+        for triangle in triangles where !(0..<3).allSatisfy({ points.contains(triangle[$0]) }) {
+            throw .triMeshPointIndexOutOfRange
+        }
+        var copy = self
+        var warned = false
+        for e in copy.edges.indices {
+            guard points.contains(edges[e].pointIndices.x), points.contains(edges[e].pointIndices.y) else {
+                throw .triMeshPointIndexOutOfRange
+            }
+            for side in 0..<2 {
+                let t = edges[e].triangleIndices[side]
+                guard t != -1, !triangles.indices.contains(t) else { continue }
+                if !warned {
+                    Q3ErrorManager.post(.triMeshTriangleIndexOutOfBounds)
+                    warned = true
+                }
+                copy.edges[e].triangleIndices[side] = -1
+            }
+        }
+        return copy
+    }
 }
 
 // MARK: - Mesh and polyhedron
