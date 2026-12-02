@@ -180,10 +180,18 @@ controllers follow a `CAKeyframeAnimation`'s or `CABasicAnimation`'s values over
 size, colour and angle; where there is no QuartzCore, SceneSCN has those classes. Particles are drawn unlit, colour
 variation strays per channel rather than in hue, and physics, image sequences, events and modifiers aren't supported.
 
+`SCNAction`s run on nodes through SceneGraph's actions, and constraints (`SCNLookAtConstraint`,
+`SCNBillboardConstraint`, `SCNDistanceConstraint`, `SCNAccelerationConstraint`, `SCNTransformConstraint`) through its
+constraints, so the scene's updates run a node's actions, then its constraints. Blocks get the `SCNNode`. Inside an
+`SCNTransaction` with a duration, setting a node's position, orientation, rotation, Euler angles, scale or opacity
+animates it there linearly; the node reads back the value set, and the transaction's completion runs once its
+animations end. An action's `timingFunction` and a transaction's `animationTimingFunction` are kept but not used, and
+transforms set as a matrix, materials, lights and cameras change at once.
+
 What draws differently from SceneKit, for now: `lightingEnvironment` lights as an ambient light of its mean colour;
 `multiply` tints the diffuse colour before lighting; animations start and stop without blending; box chamfers, fog,
-shadows and reflections are kept but not drawn. Actions (`SCNAction`), hit testing, `SCNView` and `SCNRenderer` are
-not there yet.
+shadows and reflections are kept but not drawn. Hit testing, `SCNView`, `SCNRenderer`, physics, and the replicator,
+slider, IK and avoid-occluder constraints are not there yet.
 
 ## Standard asset readers
 
