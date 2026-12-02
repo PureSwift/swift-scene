@@ -87,6 +87,15 @@ import SceneQuickDraw3DABI
                                    bitOrder: kQ3EndianLittle, byteOrder: kQ3EndianLittle)
             #expect(Q3PixmapDrawContext_GetPixmap(context, &pixmap) == kQ3Success)
             #expect(pixmap.width == width && pixmap.image == bytes.baseAddress)
+
+            // A pixel type QuickDraw 3D doesn't have is refused, and the pixmap kept.
+            try Q3ErrorManager.withOwnState {
+                var unknown = pixmap
+                unknown.pixelType = TQ3PixelType(rawValue: 9)
+                #expect(Q3PixmapDrawContext_SetPixmap(context, &unknown) == kQ3Failure)
+                #expect(Q3Error_Get(nil) == kQ3ErrorParameterOutOfRange)
+                #expect(Q3PixmapDrawContext_GetPixmap(context, &pixmap) == kQ3Success && pixmap.pixelType == kQ3PixelTypeARGB32)
+            }
         }
     }
 
@@ -136,7 +145,8 @@ import SceneQuickDraw3DABI
 
     // MARK: Views
 
-    @Test func aViewRendersMeasuresAndPicks() throws {
+    /// Drawing, which needs a display, is `PixmapDrawingTests`'.
+    @Test func aViewMeasuresAndPicks() throws {
         var pixels = [UInt8](repeating: 0, count: Int(width * height * 4))
         try pixels.withUnsafeMutableBytes { bytes in
             let view = try #require(try makeView(over: bytes.baseAddress!))
@@ -150,19 +160,12 @@ import SceneQuickDraw3DABI
             defer { _ = Q3Object_Dispose(group) }
             #expect(Q3Group_AddObject(group, triangle) != nil)
 
-            // Rendering, with the matrices a game reads in the loop.
-            #expect(Q3View_StartRendering(view) == kQ3Success)
-            var matrix = TQ3Matrix4x4()
-            repeat {
-                #expect(Q3Object_Submit(group, view) == kQ3Success)
-                #expect(Q3View_GetWorldToFrustumMatrixState(view, &matrix) == kQ3Success)
-                #expect(Q3View_GetFrustumToWindowMatrixState(view, &matrix) == kQ3Success)
-            } while Q3View_EndRendering(view) == kQ3ViewStatusRetraverse
-            #expect(Q3View_Sync(view) == kQ3Success)
-
-            // Measuring.
+            // Measuring, with the matrices a game reads in a loop.
             var sphere = TQ3BoundingSphere()
+            var matrix = TQ3Matrix4x4()
             #expect(Q3View_StartBoundingSphere(view, kQ3ComputeBoundsApproximate) == kQ3Success)
+            #expect(Q3View_GetWorldToFrustumMatrixState(view, &matrix) == kQ3Success)
+            #expect(Q3View_GetFrustumToWindowMatrixState(view, &matrix) == kQ3Success)
             #expect(Q3Object_Submit(group, view) == kQ3Success)
             #expect(Q3View_EndBoundingSphere(view, &sphere) == kQ3ViewStatusDone)
             #expect(sphere.isEmpty == kQ3False && sphere.origin.x == 0 && sphere.radius > 1)
