@@ -734,7 +734,7 @@ private enum Reader {
         let set = try childSet(object)
         let geometry = Q3GeometryObject(data, attributeSet: set)
         set?.dispose()
-        for set in data.attributeSets { set?.dispose() }
+        for object in data.heldObjects { object.dispose() }
         return geometry
     }
 
