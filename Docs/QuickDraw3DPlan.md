@@ -144,6 +144,13 @@ modes.
   `component`, a component's bounding box, and whether a component or the whole mesh is orientable, its faces
   turnable so that every shared edge runs opposite ways in the two. They are worked out from the mesh as it is, so
   `Q3Mesh_DelayUpdates` has nothing to delay.
+- **Mesh editing.** A vertex or face added, a vertex deleted with the faces it's in, a face deleted leaving its
+  vertices, a face made a hole in another and a hole made a face, as Apple's "Creating and Editing Meshes" gives
+  them; each renumbers the parts after it, and corners and edges' attribute sets follow their vertices and faces.
+  A corner's set is shared by the faces given the same set at a vertex. A face's plane is fitted to its outline by
+  Newell's method, as ax + by + cz + d = 0 with a unit normal. `topology` works out once what meets what: the faces
+  along each edge (an edge on fewer than two is on the boundary), the faces and edges at each vertex, and the
+  components. Iterators that Apple orders counterclockwise around a vertex or face run in the mesh's order.
 - **The hither plane.** Window picks test only what lies beyond the hither plane, as only that is drawn: lines and
   polygons reaching behind it are cut where they cross it, and points behind it are missed.
 
@@ -273,14 +280,15 @@ rebuilt for Linux; then Perry, which calls it directly. Tools/quickdraw3d-abi ho
   attribute sets, with every built-in attribute; geometries' attribute sets, and points, lines, polylines,
   triangles, polygons, ellipses, TriMeshes, boxes, disks, ellipsoids, cones, cylinders, tori, general polygons,
   polyhedra, trigrids, NURB curves and patches, bitmap markers with the bitmap functions, and pixmap markers,
-  retained and immediate; every transform and every style 1.6 has;
+  retained and immediate; meshes, edited a part at a time and walked with every iterator;
+  every transform and every style 1.6 has;
   shaders' UV transforms and boundaries, illumination and texture shaders; mipmap and pixmap textures; orthographic, view
   plane and view angle cameras; ambient, directional, point and spot lights; draw contexts and pixmap draw
   contexts; renderers by type, with the interactive renderer's settings; views, their rendering, bounding and
   picking loops, and the matrices and styles of their state; and window point, window rectangle and world ray
-  picks, their hit lists and every detail 1.6 has, and shape parts. Each but the Error Manager's `_Get` and `_Post`
+  picks, their hit lists and every detail 1.6 has, and shape and mesh parts. Each but the Error Manager's `_Get` and `_Post`
   starts by clearing what was last reported, and a function given an object of the wrong class posts
-  `kQ3ErrorInvalidObjectType` and fails. 812 functions in all; 273 are stubs.
+  `kQ3ErrorInvalidObjectType` and fails. 891 functions in all; 194 are stubs.
 - **Objects.** A handle is the engine object's address. It holds a Swift reference for each QuickDraw 3D reference
   the program holds: a function that hands out an object with a reference retains it, and `Q3Object_Dispose` gives
   up the engine's reference and the Swift one. A group position names its object's place, not its index, so it
@@ -291,6 +299,15 @@ rebuilt for Linux; then Perry, which calls it directly. Tools/quickdraw3d-abi ho
   that writes into it changes the texture, as Bugdom's terrain does. Pixmap textures and pixmap markers hold their
   storage the same way; one read from a file, with bytes of its own, gives out a memory storage over them the
   first time it's asked, and reads from that after. A copy holds a copy of the image, not the storage.
+- **Mesh parts.** A mesh's vertices, faces, contours, edges and components have handles that last while the mesh
+  changes around them, as 1.6's do, where the engine names parts by index. Each mesh a program edits or walks keeps
+  a table of the handles it has given out, an object for each part holding its index, renumbered with each edit; a
+  handle is the object's address, so a part found two ways is the same handle. An edge is named by its two
+  vertices and a component by its first vertex. A deleted part's handle stays valid memory for the mesh's life:
+  functions given one fail with `kQ3ErrorInvalidParameter`, as for another mesh's part, and deleting it again
+  does nothing, as in Quesa. An iterator holds the handle it walks and how far it has got, and works the parts out
+  again at each step from a snapshot of the mesh's topology kept until the mesh changes. A picked mesh part gives
+  the same handles.
 - **Data.** `New` and `SetData` keep nothing of the program's structs but references to the attribute sets and
   shaders in them. `GetData` allocates the arrays it gives out, with a reference to each attribute set and surface
   shader in them, and `EmptyData` frees them, gives up the references and zeroes the struct, as Quesa's do. A
@@ -347,8 +364,8 @@ rebuilt for Linux; then Perry, which calls it directly. Tools/quickdraw3d-abi ho
   1.6.0, compatibility version 1.0.0), exporting the API and nothing else, Swift's symbols included, with its headers
   installed in `include/QuickDraw3D`. It links SceneSDL and SDL3 to draw pixmaps, so it needs `SCENE_BUILD_SDL`.
   `check-exports.sh` checks a built library's exports against `symbols.txt`.
-- **Not yet.** Mac draw contexts over the program's window; draw context masks, renderer configuration, and mesh
-  parts' components, faces, edges and vertices with the mesh functions; then custom elements in sets and shapes
+- **Not yet.** Mac draw contexts over the program's window; draw context masks, renderer configuration, and a
+  mesh's edge attribute sets in 3DMF; then custom elements in sets and shapes
   (`Q3Set_Add`, `Q3Shape_AddElement`), path and `FSSpec` storage, file idle
   methods and external references, and the rest of shared objects' edit tracking. Every 1.6 function Bugdom 1.3.0
   calls is implemented; what it calls beside them (`Q3SDLDrawContext_New`, the blending and z-write transparency

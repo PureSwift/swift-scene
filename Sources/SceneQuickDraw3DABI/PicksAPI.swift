@@ -320,6 +320,51 @@ public func Q3MeshPart_GetType(_ meshPartObject: TQ3MeshPartObject) -> TQ3Object
     subtype(of: meshPartObject, below: .meshPart)
 }
 
+/// The mesh a picked part belongs to, with its handles: `kQ3ErrorInvalidObject` once the mesh is gone.
+private func meshTable<Part: Q3MeshPart>(of handle: TQ3MeshPartObject, as type: Part.Type) throws(Q3Error) -> (Part, Q3MeshData, MeshTable) {
+    let part = try object(handle, as: type)
+    guard let mesh = part.mesh else { throw .invalidObject }
+    return (part, mesh.data, meshTable(mesh))
+}
+
+/// The component of the mesh, as it is now, that holds the part.
+@c @implementation
+public func Q3MeshPart_GetComponent(_ meshPartObject: TQ3MeshPartObject, _ component: UnsafeMutablePointer<TQ3MeshComponent>) -> TQ3Status {
+    attempt { () throws(Q3Error) in
+        let (part, _, table) = try meshTable(of: meshPartObject, as: Q3MeshPart.self)
+        guard let first = part.component?.vertices.first else { throw .invalidParameter }
+        let topology = table.topology
+        component.pointee = table.component(topology.vertexComponents[first], topology).handle
+    }
+}
+
+@c @implementation
+public func Q3MeshFacePart_GetFace(_ meshFacePartObject: TQ3MeshFacePartObject, _ face: UnsafeMutablePointer<TQ3MeshFace>) -> TQ3Status {
+    attempt { () throws(Q3Error) in
+        let (part, data, table) = try meshTable(of: meshFacePartObject, as: Q3MeshFacePart.self)
+        face.pointee = table.face(try checked(TQ3Uns32(truncatingIfNeeded: part.face), below: data.faces.count)).handle
+    }
+}
+
+@c @implementation
+public func Q3MeshEdgePart_GetEdge(_ meshEdgePartObject: TQ3MeshEdgePartObject, _ edge: UnsafeMutablePointer<TQ3MeshEdge>) -> TQ3Status {
+    attempt { () throws(Q3Error) in
+        let (part, data, table) = try meshTable(of: meshEdgePartObject, as: Q3MeshEdgePart.self)
+        guard data.vertices.indices.contains(part.vertices.x), data.vertices.indices.contains(part.vertices.y) else {
+            throw .parameterOutOfRange
+        }
+        edge.pointee = table.edge(part.vertices).handle
+    }
+}
+
+@c @implementation
+public func Q3MeshVertexPart_GetVertex(_ meshVertexPartObject: TQ3MeshVertexPartObject, _ vertex: UnsafeMutablePointer<TQ3MeshVertex>) -> TQ3Status {
+    attempt { () throws(Q3Error) in
+        let (part, data, table) = try meshTable(of: meshVertexPartObject, as: Q3MeshVertexPart.self)
+        vertex.pointee = table.vertex(try checked(TQ3Uns32(truncatingIfNeeded: part.vertex), below: data.vertices.count)).handle
+    }
+}
+
 /// Writes the part's shape with a reference the caller disposes of.
 @c @implementation
 public func Q3ShapePart_GetShape(_ shapePartObject: TQ3ShapePartObject, _ shapeObject: UnsafeMutablePointer<TQ3ShapeObject>) -> TQ3Status {
