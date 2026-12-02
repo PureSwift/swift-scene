@@ -1,6 +1,6 @@
 # Plan: a Swift-first Model I/O for swift-scene, under Perry's provider
 
-Status: Phases 0 to 6 done (2026-12-02); Phase 7 not started.
+Status: Phases 0 to 6 done (2026-12-02); Phase 7 under way: families 1 to 7 and the transform stack moved.
 
 Phase 0 delivered:
 - **FoundationEssentials port.** SceneFormats, SceneUSD and USDKit import FoundationEssentials on Linux and Foundation
@@ -451,6 +451,21 @@ implementation is deleted in the same change that moves it:
 | 7 | New peers: textures | 4 |
 | 8 | New peers: skeleton, joint animation, transform stack and ops | 5 |
 | 9 | New peers: voxels, light probes, photometric light; baking methods stop returning `false` | 6 |
+
+Progress (2026-12-02), each change gated by Perry's Sculptor fixture matching Apple's output on Linux:
+- Families 1 to 6 moved in Perry #523, which deleted Perry's own implementations.
+- The transform stack and its eight ops (family 8) moved in Perry #529.
+- Textures (family 7) and the three asset resolvers (the rest of family 6) moved in Perry #530.
+  - Apple's resolvers check no file, unlike the engine's. Perry's peers answer as Apple's do, and the engine reaches
+    them through their messages.
+  - The engine's `write(to:)` now divides colors by alpha, as Model I/O does.
+- Still to move: the skeleton, packed joint animation and the animation bind component (family 8), and family 9.
+- Gaps found so far:
+  - double-precision values are kept as floats;
+  - there is no stereoscopic camera;
+  - `apply` drops an app's own submesh objects;
+  - the engine has no irradiance cube or cube from images;
+  - Perry's CoreGraphics makes no float images, so a float texture has no CGImage.
 
 Optional, later: `SceneModelGraph` lets PerrySceneKit implement `SCNScene(mdlAsset:)` and `SCNGeometry(mdlMesh:)`.
 

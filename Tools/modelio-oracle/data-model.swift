@@ -1028,6 +1028,16 @@ try write("textures", "MDLTexture, MDLURLTexture and the procedural textures; te
     }
     r.text("named", MDLTexture(named: "missing-texture") == nil ? "nil" : "texture")
 
+    // A texture written as a PNG file and read back. Model I/O takes eight-bit texels as premultiplied, so the file
+    // holds colors divided by alpha.
+    var translucent: [UInt8] = []
+    for index in 0..<16 { translucent += [UInt8(index * 16), UInt8(255 - index * 8), UInt8(index * 5), [255, 128, 64, 0][index % 4]] }
+    let written = MDLTexture(data: Data(translucent), topLeftOrigin: true, name: "written", dimensions: SIMD2(4, 4), rowStride: 16,
+                             channelCount: 4, channelEncoding: .uInt8, isCube: false)
+    let file = FileManager.default.temporaryDirectory.appendingPathComponent("modelio-oracle-written.png")
+    r.flag("written.ok", written.write(to: file))
+    record(MDLURLTexture(url: file, name: "written"), as: "written", in: r)
+
     // Procedural textures. Colors are sRGB; the checkerboard makes only four-channel, eight-bit texels.
     let red = CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1), blue = CGColor(srgbRed: 0, green: 0, blue: 1, alpha: 0.5)
     let dark = CGColor(srgbRed: 0.25, green: 0.25, blue: 0.25, alpha: 1), sky = CGColor(srgbRed: 0.2, green: 0.6, blue: 0.9, alpha: 1)
