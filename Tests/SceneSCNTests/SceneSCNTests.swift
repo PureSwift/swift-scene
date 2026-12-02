@@ -217,6 +217,21 @@ private struct TestColor: SCNColorContents {
         #expect(material.normal.contents as? ImageBuffer == image)
     }
 
+    /// As SceneKit does, a material blends when its diffuse image has pixels that aren't fully opaque.
+    @Test func aDiffuseImageWithAlphaMakesTheMaterialTranslucent() {
+        let material = SCNMaterial()
+        #expect(!material.sceneGraphMaterial.descriptor.isTranslucent)
+        material.diffuse.contents = ImageBuffer(width: 2, height: 1, format: .rgba8, pixels: [255, 255, 255, 255, 255, 255, 255, 255])
+        #expect(!material.sceneGraphMaterial.descriptor.isTranslucent)
+        material.diffuse.contents = ImageBuffer(width: 2, height: 1, format: .rgba8, pixels: [255, 255, 255, 255, 255, 255, 255, 40])
+        #expect(material.sceneGraphMaterial.descriptor.isTranslucent)
+        material.diffuse.contents = ImageBuffer(width: 1, height: 1, format: .rgb8, pixels: [255, 255, 255])
+        #expect(!material.sceneGraphMaterial.descriptor.isTranslucent)
+        // ARGB keeps its alpha first.
+        let property = SCNMaterialProperty(contents: ImageBuffer(width: 1, height: 1, format: .argb8, pixels: [0, 255, 255, 255]))
+        #expect(property.materialProperty.hasTranslucentImage)
+    }
+
     @Test func samplingSettingsReachTheDescriptor() {
         let material = SCNMaterial()
         material.diffuse.wrapS = .repeat
