@@ -66,10 +66,79 @@ public enum Q3Attribute {
     }
 }
 
-/// `TQ3AttributeSet`: at most one attribute of each type.
+/// `TQ3SetObject`: at most one element of each custom type, registered with the class tree.
+open class Q3Set: Q3SharedObject {
+
+    private var elements: [Q3ObjectType: any Q3CustomElement] = [:]
+
+    /// `Q3Set_New`.
+    public override init() {}
+
+    override open class var typeHierarchy: [Q3ObjectType] { [.shared, .set] }
+
+    /// `Q3Set_Add`: replaces any element of the same type. The element's type must be registered.
+    public func add<E: Q3CustomElement>(_ element: E) throws(Q3Error) {
+        guard let type = Q3ObjectHierarchy.elementType(E.self) else { throw .unknownElementType }
+        set(element, ofType: type)
+    }
+
+    func set(_ element: any Q3CustomElement, ofType type: Q3ObjectType) {
+        elements[type] = element
+        edited()
+    }
+
+    /// `Q3Set_Get`.
+    public func element<E: Q3CustomElement>(_ type: E.Type) -> E? {
+        Q3ObjectHierarchy.elementType(E.self).flatMap { elements[$0] as? E }
+    }
+
+    /// `Q3Set_Get`, by type.
+    public func element(ofType type: Q3ObjectType) -> (any Q3CustomElement)? { elements[type] }
+
+    /// `Q3Set_Contains`.
+    public func contains(elementOfType type: Q3ObjectType) -> Bool { elements[type] != nil }
+
+    /// `Q3Set_Clear`.
+    public func clear(elementOfType type: Q3ObjectType) {
+        guard elements.removeValue(forKey: type) != nil else { return }
+        edited()
+    }
+
+    /// `Q3Set_Clear`, by the element's type.
+    public func clear<E: Q3CustomElement>(_ type: E.Type) {
+        if let type = Q3ObjectHierarchy.elementType(E.self) { clear(elementOfType: type) }
+    }
+
+    /// `Q3Set_GetNextElementType`'s order: by type number.
+    public var elementTypes: [Q3ObjectType] { elements.keys.sorted { $0.rawValue < $1.rawValue } }
+
+    /// `Q3Set_Empty`.
+    open func empty() {
+        guard !elements.isEmpty else { return }
+        elements = [:]
+        edited()
+    }
+
+    /// The elements, by type number.
+    var customElements: [(type: Q3ObjectType, element: any Q3CustomElement)] {
+        elementTypes.compactMap { type in elements[type].map { (type, $0) } }
+    }
+
+    func copyElements(to set: Q3Set) {
+        set.elements = elements
+    }
+
+    override open func duplicate() throws(Q3Error) -> Q3Object {
+        let copy = Q3Set()
+        copyElements(to: copy)
+        return copy
+    }
+}
+
+/// `TQ3AttributeSet`: at most one attribute of each type, and custom elements as any set has.
 ///
 /// A surface shader attribute holds a reference to its shader, as QuickDraw 3D's does.
-public final class Q3AttributeSet: Q3SharedObject {
+public final class Q3AttributeSet: Q3Set {
 
     private var values: [Q3AttributeType: Q3Attribute] = [:]
 
@@ -104,9 +173,10 @@ public final class Q3AttributeSet: Q3SharedObject {
         edited()
     }
 
-    /// `Q3AttributeSet_Empty`.
-    public func empty() {
+    /// `Q3AttributeSet_Empty`: its attributes and elements.
+    override public func empty() {
         for type in Array(values.keys) { clear(type) }
+        super.empty()
     }
 
     /// `Q3AttributeSet_GetNextAttributeType`'s order: by type number.
@@ -114,20 +184,25 @@ public final class Q3AttributeSet: Q3SharedObject {
 
     public var attributes: [Q3Attribute] { types.compactMap { values[$0] } }
 
-    public var isEmpty: Bool { values.isEmpty }
+    /// Whether it has no attributes and no elements.
+    public var isEmpty: Bool { values.isEmpty && elementTypes.isEmpty }
 
-    /// `Q3AttributeSet_Inherit`: this set's attributes, with the parent's filling the types it lacks.
+    /// `Q3AttributeSet_Inherit`: this set's attributes, with the parent's filling the types it lacks. Custom
+    /// elements aren't attributes, so only this set's are kept.
     public func inheriting(from parent: Q3AttributeSet?) -> Q3AttributeSet {
         let result = Q3AttributeSet()
         for attribute in parent?.attributes ?? [] { result.add(attribute) }
         for attribute in attributes { result.add(attribute) }
+        copyElements(to: result)
         return result
     }
 
     override public func duplicate() throws(Q3Error) -> Q3Object { duplicateSet() }
 
     func duplicateSet() -> Q3AttributeSet {
-        Q3AttributeSet(attributes)
+        let copy = Q3AttributeSet(attributes)
+        copyElements(to: copy)
+        return copy
     }
 
     override public func disposeContents() {
