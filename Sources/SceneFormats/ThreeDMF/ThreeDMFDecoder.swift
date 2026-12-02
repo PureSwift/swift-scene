@@ -685,9 +685,33 @@ public struct ThreeDMFDecoder: SceneAssetDecoder {
         var points: [SIMD4<Float>] = []
         for _ in 0 ..< rows * columns { points.append(SIMD4(try r.float32(), try r.float32(), try r.float32(), try r.float32())) }
         let uKnots = try r.floats(columns + uOrder), vKnots = try r.floats(rows + vOrder)
-        let patch = NURBSPatch(uOrder: uOrder, vOrder: vOrder, rows: rows, columns: columns, controlPoints: points, uKnots: uKnots, vKnots: vKnots)
+        let patch = NURBSPatch(uOrder: uOrder, vOrder: vOrder, rows: rows, columns: columns, controlPoints: points, uKnots: uKnots, vKnots: vKnots,
+                               trimLoops: try trimLoops(object))
         guard patch.isValid else { throw .malformed("An inconsistent NURB patch", offset: nil) }
         return patch.makeMesh(segmentsPerSpan: nurbsSegments(state))
+    }
+
+    /// A NURB patch's TrimLoop children, each of NURBCurve2D curves: order, count, the points (u, v, w), then the knots.
+    private func trimLoops(_ object: MetafileObject) throws(SceneFormatError) -> [[NURBSCurve]] {
+        var loops: [[NURBSCurve]] = []
+        for loop in object.children where loop.type == .trimLoop {
+            var curves: [NURBSCurve] = []
+            for child in loop.children where child.type == .nurbCurve2D {
+                var r = child.reader()
+                let order = Int(try r.uint32()), count = Int(try r.uint32())
+                guard count < 1 << 20, order < 64 else { throw .malformed("A trim curve of \(count) points", offset: nil) }
+                var points: [SIMD4<Float>] = []
+                for _ in 0..<count {
+                    let u = try r.float32(), v = try r.float32(), w = try r.float32()
+                    points.append(SIMD4(u, v, 0, w))
+                }
+                let curve = NURBSCurve(order: order, controlPoints: points, knots: try r.floats(count + order))
+                guard curve.isValid else { throw .malformed("An inconsistent trim curve", offset: nil) }
+                curves.append(curve)
+            }
+            if !curves.isEmpty { loops.append(curves) }
+        }
+        return loops
     }
 
     /// A NURBCurve: its order, the number of points, the control points (x, y, z, w), then the knots.

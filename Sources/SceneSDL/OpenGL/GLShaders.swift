@@ -242,11 +242,15 @@ enum GLShaders {
         // 0 ambient, 1 directional, 2 omni, 3 spot.
         uniform int u_lightCount;
         uniform int u_lightType[MAX_LIGHTS];
-        uniform int u_lightInverseSquare[MAX_LIGHTS];
+        // 0 legacy, 1 inverse square, 2 reciprocal (OpenGL's constant, linear and quadratic terms).
+        uniform int u_lightFalloff[MAX_LIGHTS];
+        // A reciprocal spot's curve from its inner cone to its outer: 0 none, 1 linear, 2 exponential, 3 cosine,
+        // 4 smooth cubic.
+        uniform int u_lightSpotCurve[MAX_LIGHTS];
         uniform vec3 u_lightColor[MAX_LIGHTS];
         uniform vec3 u_lightPosition[MAX_LIGHTS];
         uniform vec3 u_lightDirection[MAX_LIGHTS];
-        // Attenuation start, end and falloff exponent.
+        // Attenuation start, end and falloff exponent; for reciprocal falloff, its constant, linear and quadratic terms.
         uniform vec3 u_lightAttenuation[MAX_LIGHTS];
         // The cosines of a spot's inner and outer half angles.
         uniform vec2 u_lightSpot[MAX_LIGHTS];
@@ -386,20 +390,36 @@ enum GLShaders {
                         float d = length(toLight);
                         l = toLight / max(d, 1e-5);
                         vec3 a = u_lightAttenuation[i];
-                        if (u_lightInverseSquare[i] != 0) {
+                        int falloff = u_lightFalloff[i];
+                        if (falloff == 1) {
                             attenuation = 1.0 / max(d * d, 1e-10);
                             if (a.y > 0.0) {
                                 float fraction = d / a.y;
                                 attenuation *= clamp(1.0 - fraction * fraction * fraction * fraction, 0.0, 1.0);
                             }
+                        } else if (falloff == 2) {
+                            attenuation = 1.0 / max(a.x + a.y * d + a.z * d * d, 1e-10);
                         } else if (a.y > a.x) {
                             attenuation = pow(clamp((a.y - d) / (a.y - a.x), 0.0, 1.0), a.z);
                         }
                         if (type == 3) {
                             float c = dot(-l, u_lightDirection[i]);
-                            if (u_lightInverseSquare[i] != 0) {
+                            if (falloff == 1) {
                                 float cone = clamp((c - u_lightSpot[i].y) / max(u_lightSpot[i].x - u_lightSpot[i].y, 0.001), 0.0, 1.0);
                                 attenuation *= cone * cone;
+                            } else if (falloff == 2) {
+                                // By angle, as Quesa's spot lights fall off.
+                                float angle = acos(clamp(c, -1.0, 1.0));
+                                float hot = acos(clamp(u_lightSpot[i].x, -1.0, 1.0));
+                                float cutoff = acos(clamp(u_lightSpot[i].y, -1.0, 1.0));
+                                float x = (angle - hot) / max(cutoff - hot, 1e-6);
+                                float curve = 1.0;
+                                int shape = u_lightSpotCurve[i];
+                                if (shape == 1) curve = 1.0 - x;
+                                else if (shape == 2) curve = (pow(10.0, 1.0 - x) - 1.0) / 9.0;
+                                else if (shape == 3) curve = cos(radians(90.0 * x));
+                                else if (shape == 4) curve = 1.0 - smoothstep(0.0, 1.0, x);
+                                attenuation *= angle < hot ? 1.0 : (angle > cutoff ? 0.0 : curve);
                             } else {
                                 attenuation *= smoothstep(u_lightSpot[i].y, u_lightSpot[i].x, c);
                             }

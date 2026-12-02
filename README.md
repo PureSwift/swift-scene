@@ -33,13 +33,14 @@ side by side. Codecs read files into scenes, physics moves `EntityStore` transfo
 | `SceneReality` | The ECS surface: `World`, `Entity`, `Component`, `System` *(planned)* |
 | `SceneFormats` | `ThreeDMFDecoder`: QuickDraw 3D metafiles, binary (either byte order, parsed with [apple/swift-binary-parsing](https://github.com/apple/swift-binary-parsing)) and text, ported from Quesa — geometry, attributes, textures, lights, cameras, view hints and styles; `WavefrontOBJDecoder` and `MTLDecoder`: Wavefront OBJ and material libraries; `PNGDecoder` (over [PureSwift/swift-png](https://github.com/PureSwift/swift-png)) and `TextureImageLoader` for PNG/JPEG textures via [PureSwift/swift-jpeg](https://github.com/PureSwift/swift-jpeg); `GLTFDecoder` for glTF/GLB with animation and CPU skinning, `ColladaDecoder`, `SCNArchiveDecoder`, and `SceneAssetFile` for local resources and dependency tracking |
 | `SceneUSD` | Pure-Swift USDA and USDC (Crate) reading and writing, USDZ I/O, and composition of sublayers, inherits, variants, references, payloads and specializes, with instancing, layer offsets and value clips; scene import with time-sampled animation, UsdSkel skinning, every UsdLux light type and display colors; static triangle export |
-| `SceneModel` | *(in progress)* A Swift-first Model I/O: assets, meshes, materials, textures and animation with Model I/O's conventions, the engine under Perry's Model I/O provider. So far: its error type and the Model I/O reference data it will be tested against. Like everything it links, it imports FoundationEssentials at most; see [the plan](Docs/ModelIOPlan.md) |
+| `SceneModel` | *(in progress)* A Swift-first Model I/O: assets, meshes, materials, textures and animation with Model I/O's conventions, the engine under Perry's Model I/O provider. So far: the data model, mesh generators and operations, OBJ, PLY, STL and USD import and export, textures, skeletons and animation, baking, voxels, light probes and photometric lights, each checked against recorded Model I/O output. Like everything it links, it imports FoundationEssentials at most; see [the plan](Docs/ModelIOPlan.md) |
 | `SceneModelGraph` | *(in progress)* Conversions between SceneModel assets and SceneGraph scenes |
 | `SceneUSDKit` | Apple's USDKit API (`USDLayer`, `USDStage`, `USDPrim`, `USDToken`, `USDValue`) on SceneUSD, checked against Apple's framework; values and layers work (layers read USDA, Crate and USDZ, and write USDA and Crate), stages read, compose, author (with change notices), save, flatten and package as USDZ |
 | `USDKit` | `SceneUSDKit`, re-exported, on platforms without Apple's USDKit; empty on Apple platforms, where `import USDKit` is Apple's framework |
 | `ScenePhysics` | `PhysicsWorld`, `PhysicsBody`, `PhysicsShape` (spheres, capsules, boxes, convex hulls, triangle meshes) and joints (hinge, slider, ball and socket, distance, weld) over [Box3D](https://github.com/erincatto/box3d); `PhysicsBodyComponent` keeps `EntityStore` transforms in step, and `Scene.physicsWorld` and `Node.makePhysicsBody` give SceneGraph SceneKit's physics; on Linux and macOS |
 | `SceneSCN` | SceneKit's API on SceneGraph: `SCNScene` (including reading every format above), `SCNNode`, `SCNGeometry` with sources, elements and the built-in shapes, `SCNMaterial`, `SCNLight`, `SCNCamera`, `SCNAnimationPlayer`, SceneKit's vector and matrix types and functions, and simd's names where there is no simd module |
 | `SceneKit` | `SceneSCN`, re-exported, on platforms without Apple's SceneKit; empty on Apple platforms, where `import SceneKit` is Apple's framework |
+| `SceneQuickDraw3D` | A Swift-first QuickDraw 3D: Apple's object model (shared objects with reference counts and edit indices, shapes, every geometry type, attribute sets, transforms, styles, shaders, textures and groups), its row-vector math checked against QuickDraw 3D 1.6's own output, and views with Quesa's cameras, lights, state stack and submit loop, drawn by an interactive or wireframe renderer through any `RenderBackend`, and picked by window points, rectangles and world rays, down to a mesh's faces, edges and vertices; `Q3Metafile` reads and writes its objects as binary or text 3DMF, and `Q3File` reads them object by object from memory or path storage and writes a view's writing loop, view hints included. Its Error Manager keeps the errors, warnings and notices posted and tells registered handlers, and its class tree takes custom classes, elements and attributes, which 3DMF carries by name and attribute sets and views pass down. The C ABI is later work; see [the plan](Docs/QuickDraw3DPlan.md) |
 | `SceneSDL` | `SDLRenderBackend`: an SDL3 window with an OpenGL 3.3 Core / ES 3.0 context, and `OpenGLRenderer`, which draws `SceneCore` frames in any current GL context |
 
 ## Building
@@ -107,7 +108,7 @@ The inspector shows node hierarchy, geometry/light/camera type, visibility, vert
 Normals follow animated and skinned geometry. Wireframe uses polygon mode on desktop GL and indexed lines on GLES;
 the inspector remains filled and readable in either mode.
 
-`--snapshot <path.bmp>` writes one frame, `--frames <n>` quits after n frames, `--view <yaw> <pitch>` sets angles in
+`--snapshot <path.bmp>` writes one frame, `--frames <n>` quits after n frames, `--view <yaw>,<pitch>` sets angles in
 degrees, and `--es` requests OpenGL ES 3.0. `--inspector`, `--normals`, and `--wireframe` enable overlays at launch,
 including in snapshots. SDL3 is required: `brew install sdl3` on macOS or `apt install libsdl3-dev` on Debian/Ubuntu.
 
@@ -354,10 +355,64 @@ Round-trip tests cover text and both binary byte orders, geometry, materials, te
 and resolved references. With a Quesa checkout beside the package, tests also rewrite its sample models
 and decode the results.
 
+## QuickDraw 3D
+
+`SceneQuickDraw3D` keeps QuickDraw 3D's API shape in Swift: objects are created, submitted to a view between
+`startRendering` and `endRendering`, and released by `dispose`, whose reference counts follow Apple's rules.
+
+```swift
+import SceneQuickDraw3D
+import SceneSDL
+
+let backend = try SDLRenderBackend(title: "QuickDraw 3D", width: 640, height: 480)  // After SDL's video starts
+let context = Q3BackendDrawContext(backend: backend, width: 640, height: 480)
+let view = Q3View(defaultsFor: context)       // A view angle camera, ambient and directional lights
+context.dispose()
+
+let objects = try Q3Metafile.read(fileBytes)  // Or make geometry: Q3Box(Q3BoxData()), Q3TriMesh(…)
+let phong = Q3IlluminationShader(.phong)      // Unlit until an illumination shader is submitted
+try view.startRendering()
+repeat {
+    try view.submit(phong)
+    for object in objects where object.isDrawable { try view.submit(object) }
+} while try view.endRendering() == .retraverse
+
+let written = try Q3Metafile.write(objects, encoding: .text)
+
+// What's under a click, nearest first.
+let pick = Q3WindowPointPick(point: Q3Point2D(x, y), data: Q3PickData(sort: .nearToFar, mask: [.object, .xyz, .distance]))
+try view.startPicking(pick)
+repeat {
+    for object in objects where object.isDrawable { try view.submit(object) }
+} while try view.endPicking() == .retraverse
+let nearest = pick.hits.first?.object
+
+// A mesh's vertices, edges or faces instead, by the pick parts style.
+let parts = Q3WindowPointPick(point: Q3Point2D(x, y), data: Q3PickData(mask: [.shapePart, .pickPart]))
+try view.startPicking(parts)
+repeat {
+    try view.submit(Q3Style(.pickParts(Q3PickParts([.face, .edge, .vertex]).rawValue)))
+    try view.submit(mesh)
+} while try view.endPicking() == .retraverse
+let vertex = (parts.hits.first?.shapePart as? Q3MeshVertexPart)?.vertex
+```
+
+The interactive renderer draws as Quesa's OpenGL renderer does: lights attenuate and spot lights fall off by its
+terms, markers draw their bitmaps and pixmaps on top of the scene pixel for pixel, NURB patches are cut by their
+trim loops, and fog fades surfaces by distance through a fragment shader modifier. `Q3WireFrameRenderer` draws the
+same through the same backend, but unlit and with lines only, surfaces as the edges of their triangles.
+
+Matrices act on row vectors, as QuickDraw 3D's do; `Q3Matrix4x4.engineMatrix` gives SceneCore's column-vector
+matrix. Tests check the math against QuickDraw 3D 1.6's output from Quesa's math test, cameras against Quesa's
+matrices, the submit and picking loops through the headless backend, 3DMF round trips in every encoding and, with
+a Quesa checkout or the July 2009 ADC Reference Library beside the package, Quesa's sample models and Apple's sample
+code models; with a display, they draw through SDL and OpenGL.
+
 ## Acknowledgments
 
-The 3DMF reader is ported from [Quesa](https://github.com/jwwalker/quesa), © 1999–2021 Quesa Developers, under the
-BSD 3-Clause License in `LICENSE-Quesa`.
+The 3DMF reader, and `SceneQuickDraw3D`'s math, cameras and view state, are ported from
+[Quesa](https://github.com/jwwalker/quesa), © 1999–2021 Quesa Developers, under the BSD 3-Clause License in
+`LICENSE-Quesa`.
 
 ## USD foundation
 

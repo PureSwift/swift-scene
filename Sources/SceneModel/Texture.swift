@@ -208,10 +208,28 @@ open class ModelTexture {
     }
 
     /// Writes the first level as a PNG file (`writeToURL:`); false if it has no eight-bit image or can't be written.
+    ///
+    /// Model I/O takes eight-bit RGBA texels to be premultiplied, so the file holds their colors divided by alpha, and
+    /// reading it back (premultiplying again) gives each color at most its alpha.
     public func write(to url: URL) -> Bool {
-        guard let image = imageFromTexture(), let bytes = try? PNGEncoder.encode(image) else { return false }
+        guard var image = imageFromTexture() else { return false }
+        if image.format == .rgba8 { image.pixels = Self.unpremultiplied(image.pixels) }
+        guard let bytes = try? PNGEncoder.encode(image) else { return false }
         do { try Data(bytes).write(to: url) } catch { return false }
         return true
+    }
+
+    /// RGBA texels with each color divided by its alpha, to the nearest, at most 255; a clear texel's colors are 0.
+    static func unpremultiplied(_ texels: [UInt8]) -> [UInt8] {
+        var texels = texels
+        for at in stride(from: 0, to: texels.count - 3, by: 4) {
+            let alpha = Int(texels[at + 3])
+            guard alpha < 255 else { continue }
+            for channel in at..<at + 3 {
+                texels[channel] = alpha == 0 ? 0 : UInt8(min(255, (Int(texels[channel]) * 255 + alpha / 2) / alpha))
+            }
+        }
+        return texels
     }
 
     /// An image file's texture as `loadTextures` makes it: four eight-bit channels from the top-left, its colors

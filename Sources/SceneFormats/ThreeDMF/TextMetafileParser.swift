@@ -8,7 +8,7 @@
 /// `Container ( … )` and `BeginGroup ( … ) … EndGroup ( )` as a binary file's do. `#` starts a comment to the end of
 /// the line. `label:` names the object after it; `label>` refers to one, as the table of contents does to map
 /// `Reference ( n )` to the object it means.
-struct TextMetafileParser {
+package struct TextMetafileParser {
 
     private var tokens: [String] = []
     private var position = 0
@@ -209,7 +209,7 @@ struct TextMetafileParser {
 
     /// Splits the text into parentheses, quoted strings, `|` and words, without comments. Classic Mac files end
     /// lines with carriage returns.
-    static func tokenize(_ bytes: [UInt8]) -> [String] {
+    package static func tokenize(_ bytes: [UInt8]) -> [String] {
         var tokens: [String] = []
         var index = 0
         let count = bytes.count

@@ -250,6 +250,10 @@ try write("mesh", "MDLMesh, MDLSubmesh and MDLSubmeshTopology") { r in
     r.values("indexBufferAs8", [Double(as8.length)] + bytes(as8).prefix(6))
     let as32 = flatSubmesh.indexBuffer(asIndexType: .uInt32)
     r.value("indexBufferAs32.length", as32.length)
+    r.value("indexBufferAs16.length", flatSubmesh.indexBuffer(asIndexType: .uInt16).length)
+    let narrow = MDLSubmesh(indexBuffer: MDLMeshBufferDataAllocator().newBuffer(with: Data(count: 12), type: .index), indexCount: 6,
+                            indexType: .uInt16, geometryType: .triangles, material: nil)
+    r.values("indexBufferAs.fromUInt16.lengths", [MDLIndexBitDepth.uInt8, .uInt32].map { Double(narrow.indexBuffer(asIndexType: $0).length) })
     r.value("triangles.indexType", flatSubmesh.indexType.rawValue)
 
     // A mesh made from buffers: its bounding box, vertex count and allocator.
@@ -706,6 +710,9 @@ try write("objects", "MDLObject, MDLObjectContainer and MDLAsset as containers")
                                    assetBox.maxBounds.x, assetBox.maxBounds.y, assetBox.maxBounds.z].map(Double.init))
     r.text("asset.objectAtPath./group", (asset.object(atPath: "/group") as MDLObject?)?.name ?? "nil")
     r.text("asset.objectAtPath./root/o1/m2", (asset.object(atPath: "/root/o1/m2") as MDLObject?)?.name ?? "nil")
+    for path in ["root/o1/m2", "group", "//group", "/group/", "/root//o1", "o1", ""] {
+        r.text("asset.objectAtPath.\(path)", (asset.object(atPath: path) as MDLObject?)?.name ?? "nil")
+    }
 }
 
 // MARK: Cameras and lights
@@ -1021,6 +1028,16 @@ try write("textures", "MDLTexture, MDLURLTexture and the procedural textures; te
     }
     r.text("named", MDLTexture(named: "missing-texture") == nil ? "nil" : "texture")
 
+    // A texture written as a PNG file and read back. Model I/O takes eight-bit texels as premultiplied, so the file
+    // holds colors divided by alpha.
+    var translucent: [UInt8] = []
+    for index in 0..<16 { translucent += [UInt8(index * 16), UInt8(255 - index * 8), UInt8(index * 5), [255, 128, 64, 0][index % 4]] }
+    let written = MDLTexture(data: Data(translucent), topLeftOrigin: true, name: "written", dimensions: SIMD2(4, 4), rowStride: 16,
+                             channelCount: 4, channelEncoding: .uInt8, isCube: false)
+    let file = FileManager.default.temporaryDirectory.appendingPathComponent("modelio-oracle-written.png")
+    r.flag("written.ok", written.write(to: file))
+    record(MDLURLTexture(url: file, name: "written"), as: "written", in: r)
+
     // Procedural textures. Colors are sRGB; the checkerboard makes only four-channel, eight-bit texels.
     let red = CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1), blue = CGColor(srgbRed: 0, green: 0, blue: 1, alpha: 0.5)
     let dark = CGColor(srgbRed: 0.25, green: 0.25, blue: 0.25, alpha: 1), sky = CGColor(srgbRed: 0.2, green: 0.6, blue: 0.9, alpha: 1)
@@ -1314,4 +1331,265 @@ try write("skeletons", "MDLMatrix4x4Array, MDLSkeleton, MDLPackedJointAnimation,
     } catch {
         r.text("export.skinned.usda.error", "\(error)")
     }
+}
+
+// MARK: Voxels
+
+func voxelBox(_ extent: SIMD3<Float> = [1, 1, 1], at position: SIMD3<Float> = .zero) -> MDLAsset {
+    let mesh = MDLMesh(boxWithExtent: extent, segments: [1, 1, 1], inwardNormals: false, geometryType: .triangles, allocator: nil)
+    var matrix = matrix_identity_float4x4
+    matrix.columns.3 = SIMD4(position, 1)
+    mesh.transform = MDLTransform(matrix: matrix)
+    let asset = MDLAsset()
+    asset.add(mesh)
+    return asset
+}
+
+func indices(_ voxels: MDLVoxelArray) -> [SIMD4<Int32>] {
+    (voxels.voxelIndices() ?? Data()).withUnsafeBytes { Array($0.bindMemory(to: SIMD4<Int32>.self)) }
+        .sorted { ($0.z, $0.y, $0.x, $0.w) < ($1.z, $1.y, $1.x, $1.w) }
+}
+
+func record(_ voxels: MDLVoxelArray, as label: String, in r: Recorder, listing: Bool = true) {
+    r.value(label + ".count", voxels.count)
+    let extent = voxels.voxelIndexExtent
+    r.values(label + ".extent", [extent.minimumExtent, extent.maximumExtent].flatMap { [$0.x, $0.y, $0.z, $0.w] }.map(Double.init))
+    r.values(label + ".boundingBox", [voxels.boundingBox.minBounds, voxels.boundingBox.maxBounds].flatMap { [$0.x, $0.y, $0.z] }.map(Double.init))
+    let first = voxels.voxelBoundingBox(atIndex: [0, 0, 0, 0])
+    r.values(label + ".grid", [Double(first.minBounds.x), Double(first.maxBounds.x - first.minBounds.x)])
+    r.flag(label + ".isValidSignedShellField", voxels.isValidSignedShellField)
+    var shells: [Int32: Int] = [:]
+    for index in indices(voxels) { shells[index.w, default: 0] += 1 }
+    r.values(label + ".shells", shells.sorted { $0.key < $1.key }.flatMap { [Double($0.key), Double($0.value)] })
+    if listing { r.values(label + ".indices", indices(voxels).flatMap { [$0.x, $0.y, $0.z, $0.w] }.map(Double.init)) }
+}
+
+func record(_ mesh: MDLMesh?, as label: String, in r: Recorder, vertices: Bool) {
+    guard let mesh else { return r.flag(label + ".exists", false) }
+    r.flag(label + ".exists", true)
+    r.value(label + ".vertexCount", mesh.vertexCount)
+    r.text(label + ".attributes", mesh.vertexDescriptor.attributes.compactMap { $0 as? MDLVertexAttribute }.filter { !$0.name.isEmpty }
+        .map { "\($0.name) \($0.format.rawValue) \($0.offset) \($0.bufferIndex)" })
+    r.values(label + ".strides", mesh.vertexDescriptor.layouts.compactMap { ($0 as? MDLVertexBufferLayout)?.stride }.filter { $0 > 0 }.map(Double.init))
+    r.values(label + ".boundingBox", [mesh.boundingBox.minBounds, mesh.boundingBox.maxBounds].flatMap { [$0.x, $0.y, $0.z] }.map(Double.init))
+    let submeshes = mesh.submeshes?.compactMap { $0 as? MDLSubmesh } ?? []
+    r.values(label + ".submeshes", submeshes.flatMap { [Double($0.indexCount), Double($0.indexType.rawValue), Double($0.geometryType.rawValue)] })
+    r.text(label + ".submeshNames", submeshes.map(\.name))
+    r.text(label + ".materials", submeshes.map { $0.material?.name ?? "-" })
+    guard vertices else { return }
+    for name in [MDLVertexAttributePosition, MDLVertexAttributeNormal] {
+        guard let data = mesh.vertexAttributeData(forAttributeNamed: name, as: .float3) else { continue }
+        r.values("\(label).\(name)", (0..<mesh.vertexCount).flatMap { i -> [Double] in
+            let v = data.dataStart.advanced(by: i * data.stride).assumingMemoryBound(to: SIMD3<Float>.self).pointee
+            return [Double(v.x), Double(v.y), Double(v.z)]
+        })
+    }
+    if let submesh = submeshes.first { r.values(label + ".indices", indices(submesh)) }
+}
+
+try write("voxels", "MDLVoxelArray") { r in
+    for (label, extent, position, divisions) in [("box4", SIMD3<Float>(1, 1, 1), SIMD3<Float>(0, 0, 0), Int32(4)),
+                                                 ("box8", [1, 1, 1], [0, 0, 0], 8), ("box5", [1, 1, 1], [0, 0, 0], 5),
+                                                 ("box3", [1, 1, 1], [0, 0, 0], 3), ("tall", [1, 4, 2], [0, 0, 0], 4),
+                                                 ("wide", [4, 1, 2], [0, 0, 0], 4), ("moved", [1, 1, 1], [0.5, 0, 0], 4),
+                                                 ("far", [1, 1, 1], [10, 0, 0], 5), ("offset", [1, 2, 4], [1, 2, 3], 6)] {
+        record(MDLVoxelArray(asset: voxelBox(extent, at: position), divisions: divisions, patchRadius: 0), as: label, in: r)
+    }
+    record(MDLVoxelArray(asset: voxelBox(), divisions: 4, patchRadius: 0.1), as: "box4.patch", in: r, listing: false)
+    record(MDLVoxelArray(asset: voxelBox(), divisions: 4, interiorShells: 1, exteriorShells: 1, patchRadius: 0), as: "shells4", in: r)
+    record(MDLVoxelArray(asset: voxelBox(), divisions: 8, interiorShells: 2, exteriorShells: 3, patchRadius: 0), as: "shells8", in: r)
+    for (inner, outer) in [(Float(0.1), Float(0.1)), (0.25, 0.25), (0.3, 0.3), (0.4, 0.2)] {
+        record(MDLVoxelArray(asset: voxelBox(), divisions: 8, interiorNBWidth: inner, exteriorNBWidth: outer, patchRadius: 0),
+               as: "width.\(inner).\(outer)", in: r, listing: false)
+    }
+
+    // Positions and indices.
+    let box = MDLVoxelArray(asset: voxelBox(), divisions: 4, patchRadius: 0)
+    for index: SIMD4<Int32> in [[0, 0, 0, 0], [1, 2, 3, 0], [1, 1, 1, -1], [-1, 20, 3, 2]] {
+        let label = "box4.index.\(index.x).\(index.y).\(index.z).\(index.w)"
+        r.vector(label + ".spatialLocation", box.spatialLocation(ofIndex: index))
+        let bounds = box.voxelBoundingBox(atIndex: index)
+        r.values(label + ".voxelBoundingBox", [bounds.minBounds, bounds.maxBounds].flatMap { [$0.x, $0.y, $0.z] }.map(Double.init))
+        r.values(label + ".exists", [(false, false, false, false), (false, false, false, true), (true, false, false, false),
+                                      (false, true, true, false), (true, true, true, true)].map {
+            box.voxelExists(atIndex: index, allowAnyX: $0.0, allowAnyY: $0.1, allowAnyZ: $0.2, allowAnyShell: $0.3) ? 1.0 : 0.0 as Double
+        })
+    }
+    for location: SIMD3<Float> in [[0, 0, 0], [-0.5, -0.5, -0.5], [0.49, 0.49, 0.49], [2, 2, 2], [-0.9, -0.85, -0.75], [-5, 5, 0]] {
+        let index = box.index(ofSpatialLocation: location)
+        r.values("box4.location.\(location.x).\(location.y).\(location.z)", [index.x, index.y, index.z, index.w].map(Double.init))
+    }
+    let within = (box.voxels(within: MDLVoxelIndexExtent(minimumExtent: [0, 0, 0, 0], maximumExtent: [2, 2, 5, 0])) ?? Data())
+        .withUnsafeBytes { Array($0.bindMemory(to: SIMD4<Int32>.self)) }.sorted { ($0.z, $0.y, $0.x) < ($1.z, $1.y, $1.x) }
+    r.values("box4.within", within.flatMap { [$0.x, $0.y, $0.z, $0.w] }.map(Double.init))
+
+    // Arrays from index data.
+    let shells = MDLVoxelArray(asset: voxelBox(), divisions: 4, interiorShells: 1, exteriorShells: 1, patchRadius: 0)
+    for (minimum, side) in [(SIMD3<Float>(-3, -3, -3), Float(0.5)), ([2, 2, 2], 0.25), ([-1, 5, 0], 1)] {
+        let label = "data.\(minimum.x).\(minimum.y).\(minimum.z).\(side)"
+        let data = MDLVoxelArray(data: shells.voxelIndices()!, boundingBox: MDLAxisAlignedBoundingBox(maxBounds: minimum + 10, minBounds: minimum),
+                                 voxelExtent: side)
+        record(data, as: label, in: r, listing: false)
+        r.vector(label + ".spatialLocation.0", data.spatialLocation(ofIndex: [0, 0, 0, 0]))
+        for location in [minimum, SIMD3<Float>(0, 0, 0), [0.6, 0.6, 0.6], [-0.5, -1, -1.25]] {
+            let index = data.index(ofSpatialLocation: location)
+            r.values("\(label).location.\(location.x).\(location.y).\(location.z)", [index.x, index.y, index.z, index.w].map(Double.init))
+        }
+    }
+
+    // Set operations: by position, leaving shell 0.
+    func fresh() -> MDLVoxelArray { MDLVoxelArray(asset: voxelBox(), divisions: 4, patchRadius: 0) }
+    func shelled() -> MDLVoxelArray { MDLVoxelArray(asset: voxelBox(), divisions: 4, interiorShells: 1, exteriorShells: 1, patchRadius: 0) }
+    let nudged = MDLVoxelArray(asset: voxelBox(at: [0.25, 0, 0]), divisions: 4, patchRadius: 0)
+    let fine = MDLVoxelArray(asset: voxelBox(), divisions: 8, patchRadius: 0)
+    for (label, make, other, operation) in [("union.nudged", fresh, nudged, 0), ("intersect.nudged", fresh, nudged, 1),
+                                            ("difference.nudged", fresh, nudged, 2), ("union.shells", shelled, fresh(), 0),
+                                            ("intersect.shells", shelled, fresh(), 1), ("difference.shells", shelled, fresh(), 2),
+                                            ("difference.plain", fresh, shelled(), 2), ("intersect.fine", fresh, fine, 1)] {
+        let voxels = make()
+        switch operation {
+        case 0: voxels.union(with: other)
+        case 1: voxels.intersect(with: other)
+        default: voxels.difference(with: other)
+        }
+        record(voxels, as: label, in: r)
+    }
+    let added = fresh()
+    added.setVoxelAtIndex([10, 10, 10, 2])
+    added.setVoxelAtIndex([1, 1, 1, 0])
+    record(added, as: "setVoxel", in: r)
+    // Setting a voxel where one is keeps the shell it has.
+    let first: [SIMD4<Int32>] = [[0, 0, 0, 2]]
+    let unit = MDLAxisAlignedBoundingBox(maxBounds: [1, 1, 1], minBounds: [0, 0, 0])
+    let kept = MDLVoxelArray(data: first.withUnsafeBytes { Data($0) }, boundingBox: unit, voxelExtent: 1)
+    for index: SIMD4<Int32> in [[0, 0, 0, 0], [0, 0, 0, -1], [4, 0, 0, 3], [4, 0, 0, 1]] { kept.setVoxelAtIndex(index) }
+    record(kept, as: "setVoxel.kept", in: r)
+    // Arrays with no voxels: never given any, from index data or an asset of no meshes, and emptied.
+    record(MDLVoxelArray(data: Data(), boundingBox: MDLAxisAlignedBoundingBox(maxBounds: [5, 6, 7], minBounds: [2, 3, 4]), voxelExtent: 0.5),
+           as: "empty.data", in: r)
+    record(MDLVoxelArray(asset: MDLAsset(), divisions: 4, patchRadius: 0), as: "empty.asset", in: r)
+    let emptied = fresh()
+    emptied.difference(with: fresh())
+    record(emptied, as: "empty.emptied", in: r)
+    let forMesh = fresh()
+    let moved = MDLMesh(boxWithExtent: [1, 1, 1], segments: [1, 1, 1], inwardNormals: false, geometryType: .triangles, allocator: nil)
+    var matrix = matrix_identity_float4x4
+    matrix.columns.3 = [0.5, 0, 0, 1]
+    moved.transform = MDLTransform(matrix: matrix)
+    forMesh.setVoxelsFor(moved, divisions: 4, patchRadius: 0)
+    record(forMesh, as: "setVoxelsForMesh", in: r)
+
+    // Signed shell fields.
+    let field = MDLVoxelArray(asset: voxelBox(), divisions: 8, interiorShells: 2, exteriorShells: 3, patchRadius: 0)
+    field.convertToSignedShellField()
+    record(field, as: "converted", in: r, listing: false)
+    r.values("converted.thickness", [field.shellFieldInteriorThickness, field.shellFieldExteriorThickness].map(Double.init))
+
+    // Meshes.
+    record(fresh().mesh(using: nil), as: "box4.mesh", in: r, vertices: true)
+    record(MDLVoxelArray(asset: voxelBox(at: [0.5, 0, 0]), divisions: 4, patchRadius: 0).mesh(using: nil), as: "moved.mesh", in: r, vertices: false)
+    record(fresh().coarseMesh(), as: "box4.coarseMesh", in: r, vertices: false)
+    let surface = fresh()
+    surface.convertToSignedShellField()
+    record(surface.mesh(using: nil), as: "box4.converted.mesh", in: r, vertices: false)
+    record(shelled().mesh(using: nil), as: "shells4.mesh", in: r, vertices: false)
+    record(MDLVoxelArray(data: Data(), boundingBox: MDLAxisAlignedBoundingBox(maxBounds: [1, 1, 1], minBounds: [0, 0, 0]), voxelExtent: 1).mesh(using: nil),
+           as: "empty.mesh", in: r, vertices: false)
+}
+
+// MARK: Light probes and photometric lights
+
+func cubeTexture(_ side: Int, _ texel: (Int, Int, Int) -> [UInt8]) -> MDLTexture {
+    var data = [UInt8]()
+    for face in 0..<6 { for y in 0..<side { for x in 0..<side { data += texel(face, x, y) } } }
+    return MDLTexture(data: Data(data), topLeftOrigin: true, name: "cube", dimensions: [Int32(side), Int32(side * 6)],
+                      rowStride: side * 4, channelCount: 4, channelEncoding: .uInt8, isCube: true)
+}
+
+func coefficients(_ data: Data?) -> [Double] {
+    (data ?? Data()).withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }.map(Double.init)
+}
+
+final class ProbeSource: NSObject, MDLLightProbeIrradianceDataSource {
+    var boundingBox = MDLAxisAlignedBoundingBox(maxBounds: [1, 1, 1], minBounds: [-1, -1, -1])
+    var sphericalHarmonicsLevel: Int = 2
+    func sphericalHarmonicsCoefficients(atPosition position: SIMD3<Float>) -> Data {
+        [Float](repeating: position.x, count: 27).withUnsafeBytes { Data($0) }
+    }
+}
+
+try write("probes", "MDLLightProbe, MDLLightProbeIrradianceDataSource placement and MDLPhotometricLight") { r in
+    // Spherical harmonics of irradiance cube maps: the face order and directions, and the coefficients' layout.
+    let constant = cubeTexture(8) { _, _, _ in [255, 128, 64, 255] }
+    for level in 0...3 {
+        let probe = MDLLightProbe(reflectiveTexture: nil, irradianceTexture: constant)
+        probe.generateSphericalHarmonics(fromIrradiance: level)
+        r.value("constant.\(level).level", probe.sphericalHarmonicsLevel)
+        r.values("constant.\(level).coefficients", coefficients(probe.sphericalHarmonicsCoefficients))
+    }
+    for face in 0..<6 {
+        let probe = MDLLightProbe(reflectiveTexture: nil, irradianceTexture: cubeTexture(8) { f, _, _ in f == face ? [255, 255, 255, 255] : [0, 0, 0, 255] })
+        probe.generateSphericalHarmonics(fromIrradiance: 3)
+        r.values("face.\(face).coefficients", coefficients(probe.sphericalHarmonicsCoefficients))
+    }
+    let gradient = MDLLightProbe(reflectiveTexture: nil, irradianceTexture: cubeTexture(8) { face, x, y in
+        face == 2 ? [UInt8(x * 32), UInt8(y * 32), 0, 255] : face == 4 ? [UInt8(y * 32), 0, UInt8(x * 32), 255] : [0, 0, 0, 255]
+    })
+    gradient.generateSphericalHarmonics(fromIrradiance: 3)
+    r.values("gradient.coefficients", coefficients(gradient.sphericalHarmonicsCoefficients))
+    let bare = MDLLightProbe(reflectiveTexture: nil, irradianceTexture: nil)
+    r.values("bare", [Double(bare.lightType.rawValue), Double(bare.sphericalHarmonicsLevel), Double(bare.sphericalHarmonicsCoefficients?.count ?? -1)])
+    bare.generateSphericalHarmonics(fromIrradiance: 2)
+    r.value("bare.generated.level", bare.sphericalHarmonicsLevel)
+    r.values("bare.generated.coefficients", coefficients(bare.sphericalHarmonicsCoefficients))
+
+    // A probe made from a reflective cube map.
+    let reflective = cubeTexture(8) { _, _, _ in [255, 128, 64, 255] }
+    if let made = MDLLightProbe(textureSize: 8, forLocation: MDLTransform(), lightsToConsider: [], objectsToConsider: [],
+                                reflectiveCubemap: reflective, irradianceCubemap: cubeTexture(4) { _, _, _ in [9, 9, 9, 9] }) {
+        r.value("made.lightType", made.lightType.rawValue)
+        r.value("made.level", made.sphericalHarmonicsLevel)
+        r.values("made.coefficients", coefficients(made.sphericalHarmonicsCoefficients))
+        if let irradiance = made.irradianceTexture {
+            record(irradiance, as: "made.irradiance", in: r, texels: false)
+        }
+    }
+
+    // Placement.
+    for density: Float in [0.25, 0.5, 1, 2, 3] {
+        for heuristic in [MDLProbePlacement.uniformGrid, .irradianceDistribution] {
+            let probes = MDLAsset.placeLightProbes(withDensity: density, heuristic: heuristic, using: ProbeSource())
+            let label = "place.\(density).\(heuristic.rawValue)"
+            r.value(label + ".count", probes.count)
+            r.values(label + ".levels", probes.map { Double($0.sphericalHarmonicsLevel) })
+            if heuristic == .uniformGrid {
+                r.values(label + ".positions", probes.flatMap { probe -> [Double] in
+                    let t = probe.transform?.matrix.columns.3 ?? .zero
+                    return [Double(t.x), Double(t.y), Double(t.z)]
+                })
+            }
+        }
+    }
+
+    // Photometric lights.
+    for file in ["spot", "narrow", "doubled", "uniform", "dark"] {
+        guard let light = MDLPhotometricLight(iesProfile: fixtures.appendingPathComponent("assets/\(file).ies")) else {
+            r.flag("\(file).exists", false)
+            continue
+        }
+        r.flag("\(file).exists", true)
+        r.value("\(file).lightType", light.lightType.rawValue)
+        r.color("\(file).color", light.color)
+        r.values("\(file).properties", [light.lumens, light.innerConeAngle, light.outerConeAngle,
+                                        light.attenuationStartDistance, light.attenuationEndDistance].map(Double.init))
+        for point: SIMD3<Float> in [[0, 0, -3], [0, -3, 0], [0, 0, 3], [1, 0, -3], [0, 1, -3], [1, 1, -2]] {
+            r.color("\(file).irradiance.\(point.x).\(point.y).\(point.z)", light.irradiance(atPoint: point).takeUnretainedValue())
+        }
+        light.generateCubemap(fromLight: 8)
+        if let cube = light.lightCubeMap { record(cube, as: "\(file).cube", in: r) }
+        light.generateSphericalHarmonics(fromLight: 2)
+        r.values("\(file).harmonics", [Double(light.sphericalHarmonicsLevel)] + coefficients(light.sphericalHarmonicsCoefficients))
+        record(light.generateTexture(16), as: "\(file).texture", in: r)
+    }
+    // A file that isn't a profile never returns: Model I/O spins reading it.
 }

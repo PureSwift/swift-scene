@@ -28,6 +28,7 @@ let package = Package(
         .library(name: "SceneUSDKit", targets: ["SceneUSDKit"]),
         .library(name: "SceneModel", targets: ["SceneModel"]),
         .library(name: "SceneModelGraph", targets: ["SceneModelGraph"]),
+        .library(name: "SceneQuickDraw3D", targets: ["SceneQuickDraw3D"]),
         .library(name: "ScenePhysics", targets: ["ScenePhysics"]),
         .library(name: "SceneSDL", targets: ["SceneSDL"]),
         .library(name: "SceneSCN", targets: ["SceneSCN"]),
@@ -41,8 +42,10 @@ let package = Package(
         .package(url: "https://github.com/PureSwift/swift-png.git", branch: "master"),
         // Pin before the Span API so the package retains its macOS 15 deployment target.
         .package(url: "https://github.com/PureSwift/swift-jpeg.git", revision: "902863baa351bc20907c70d6fc076d6954d51edc"),
-        // Pre-1.0: source-stable only within a minor version.
-        .package(url: "https://github.com/apple/swift-binary-parsing.git", .upToNextMinor(from: "0.0.4")),
+        // PureSwift's fork, which builds with swift-syntax 604, as swift-pef uses; it has
+        // no tags of its own.
+        .package(url: "https://github.com/PureSwift/swift-binary-parsing.git", branch: "main"),
+        .package(url: "https://github.com/apple/swift-argument-parser.git", from: "1.8.0"),
     ],
     targets: [
         // Math, spatial primitives, ECS storage, mesh and material descriptors, and the renderer protocols.
@@ -124,6 +127,13 @@ let package = Package(
             dependencies: [.target(name: "SceneSCN", condition: .when(platforms: [.linux, .windows, .android, .wasi, .openbsd]))],
             swiftSettings: swiftSettings
         ),
+        // QuickDraw 3D, Swift-first: its object model, geometry, attributes, styles, views and interactive renderer,
+        // drawing through any render backend. A C ABI provider is built on it, so it uses FoundationEssentials at most.
+        .target(
+            name: "SceneQuickDraw3D",
+            dependencies: ["SceneCore", "SceneGraph", "SceneFormats"],
+            swiftSettings: swiftSettings
+        ),
         // Rigid body physics over Box3D, on Linux and macOS.
         .target(
             name: "ScenePhysics",
@@ -150,7 +160,8 @@ let package = Package(
         ),
         .executableTarget(
             name: "scene-convert",
-            dependencies: ["SceneCore", "SceneGraph", "SceneFormats", "SceneUSD"],
+            dependencies: ["SceneCore", "SceneGraph", "SceneFormats", "SceneUSD",
+                           .product(name: "ArgumentParser", package: "swift-argument-parser")],
             path: "Tools/scene-convert",
             swiftSettings: swiftSettings
         ),
@@ -163,6 +174,7 @@ let package = Package(
                 "SceneUSD",
                 "SceneSDL",
                 .product(name: "SDL3Swift", package: "SDL"),
+                .product(name: "ArgumentParser", package: "swift-argument-parser"),
             ],
             path: "Tools/scene-viewer",
             swiftSettings: swiftSettings
@@ -197,6 +209,16 @@ let package = Package(
             swiftSettings: swiftSettings
         ),
         .testTarget(
+            name: "SceneQuickDraw3DTests",
+            dependencies: [
+                "SceneQuickDraw3D",
+                // Draws submitted models through the OpenGL backend.
+                "SceneSDL",
+                .product(name: "SDL3Swift", package: "SDL"),
+            ],
+            swiftSettings: swiftSettings
+        ),
+        .testTarget(
             name: "SceneUSDKitTests",
             dependencies: ["SceneUSDKit"],
             resources: [.copy("Fixtures")],
@@ -221,7 +243,10 @@ let package = Package(
         ),
         .testTarget(
             name: "SceneViewerTests",
-            dependencies: ["scene-viewer", "SceneCore", "SceneGraph", "SceneFormats"],
+            dependencies: [
+                "scene-viewer", "SceneCore", "SceneGraph", "SceneFormats",
+                .product(name: "ArgumentParser", package: "swift-argument-parser"),
+            ],
             swiftSettings: swiftSettings
         ),
         .testTarget(

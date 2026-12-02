@@ -1,0 +1,243 @@
+# Plan: a Swift-first QuickDraw 3D for swift-scene
+
+Status: Phases 1 to 7 done, the renderer gaps closed, and the wireframe renderer, view hints and custom attributes added (2026-12-02); what remains is below.
+
+QuickDraw 3D's object model and rendering semantics, written in Swift, the way `SceneModel` is Model I/O's. The new
+`SceneQuickDraw3D` module keeps the API's shape: objects, shared objects with reference counts and edit indices,
+shapes, geometries, attribute sets, transforms, styles, shaders, groups, cameras, lights, draw contexts, renderers
+and views with their submit loop. It draws through SceneCore's `RenderBackend`, so a model submitted to a view
+reaches the screen through the SDL/OpenGL backend, or a recorded frame in tests. A later C ABI provider (Perry's)
+exports `Q3…` functions over these types; the Swift API is the engine, not a wrapper around one.
+
+References:
+- **Apple's QuickDraw 3D documentation** (ADC reference library, July 2009: `documentation/QuickTime/QD3D` and
+  `qa/qd3d`): the API's contract, its defaults and error codes.
+- **Quesa** (BSD): the reference implementation. Its math, camera matrices, view state stack, attribute
+  precedence and OpenGL renderer are followed where the documentation leaves things open, and its existing port in
+  `SceneFormats/ThreeDMF` reads and writes 3DMF.
+- **Pomme**: a game-port subset (TriMesh-only 3DMF, Quesa-exact row-vector math, no object system or views).
+  It confirms what games depend on: TriMesh groups with per-mesh diffuse colour, transparency and texture, vertex
+  normals, UVs and colours, and math that matches bit for bit.
+
+## Conventions
+
+- **Row vectors.** `p' = p · M`, as QuickDraw 3D and Quesa compute it. `Q3Matrix4x4` stores `value[row][column]`;
+  `Multiply(a, b)` is `a · b`, applying `a` first. Points divide by `w` unless it is 0 or 1. Rotations follow
+  `Q3Matrix4x4_SetRotate_X` (m11 = c, m12 = s, m21 = −s, m22 = c), and `SetRotate_XYZ` is `Rx · Ry · Rz`.
+  `Normalize` divides by `length + kQ3MinFloat`. `Invert` is Gauss–Jordan with full pivoting, with a fast path for affine matrices.
+- **Engine bridge.** A row-vector matrix's elements read column-major are the column-vector `Matrix4x4`
+  (`Matrix4x4(quickDraw3D:)`), so the renderer hands SceneCore the transposes without reordering.
+- **Errors.** API failures throw `Q3Error`, whose cases carry QuickDraw 3D's error codes; warnings and notices,
+  which don't fail a call, are posted to the Error Manager (Phase 5).
+- **Foundation.** The module imports nothing beyond the package's engine modules, so it runs where they do.
+
+## Phase 1: objects, geometry, attributes, transforms, styles, groups
+
+- **Object system.** `Q3Object` (type, elements), `Q3SharedObject` (reference count, edit index), `Q3Shape` (its
+  set), and the class tree's leaf types each with QuickDraw 3D's four-character type. Swift's ARC owns memory; the
+  QuickDraw 3D reference count is the API's own, as `Q3Shared_GetReferenceCount` reports it, and the C provider
+  keeps an object alive while it is above zero.
+- **Math.** Points, vectors, colours, parameters, bounding boxes and spheres, `Q3Matrix3x3` and `Q3Matrix4x4` and
+  quaternions, with the `Q3…` functions' semantics.
+- **Attributes.** `Q3AttributeSet` with the built-in attributes (surface and shading UV, normal, ambient
+  coefficient, diffuse, specular, specular control, transparency, surface tangent, highlight state, surface shader,
+  and Quesa's emissive colour and metallic) and `inherit`: the child's values win, the parent's fill the gaps.
+- **Geometry.** Box, Cone, Cylinder, Disk, Ellipse, Ellipsoid, General Polygon, Line, Marker, Mesh, NURB Curve,
+  NURB Patch, Pixmap Marker, Point, Polygon, Polyhedron, PolyLine, Torus, Triangle, TriGrid and TriMesh, each with its data
+  struct as `TQ3…Data` lays it out, an attribute set, and per-part attribute sets. Each decomposes to triangles,
+  lines or points the way Quesa's `cacheNew` does, under the subdivision style; quadrics and NURBS reuse
+  SceneGraph's tessellators.
+- **Transforms.** Matrix, Scale, Translate, Rotate, Rotate About Point, Rotate About Axis, Quaternion and Reset.
+- **Styles.** Backfacing, Interpolation, Fill, Highlight, Subdivision, Orientation, Cast and Receive Shadows,
+  Pick ID and Parts, Antialias and Fog.
+- **Shaders.** Phong, Lambert, NULL and Nondirectional illumination; texture shaders over pixmap textures, with UV
+  boundaries and UV transform.
+- **Groups.** Group, Display Group (state flags, bounding box), Ordered Display Group (kept in QuickDraw 3D's type
+  order), Light Group and Info Group, with positions; and the Push and Pop state operators.
+
+## Phase 2: 3DMF
+
+`Q3Metafile` reads `Q3Object`s from and writes them to `Metafile3D` through the existing codec: every Phase 1 type,
+in binary (either byte order) or text. `Metafile3D`'s payload reader is `package` so this module parses with it, and
+`BinaryMetafileData` has a `package` initializer for the bytes a payload writer makes; the payload writer produces
+either encoding. Reading and writing a file gives back the same objects, and every Quesa sample model reads, writes
+back as the same object types and draws.
+
+Not carried: surface tangents in attribute sets, custom elements of types not registered (Phase 7), and mipmap
+levels past the first (Quesa reads only that one). Quesa neither reads nor writes polyhedra, so a polyhedron is
+`TQ3PolyhedronData`'s fields in order, with its vertex, triangle and edge sets as vertex, face and geometry attribute
+set lists. TriMesh attribute arrays are written without use arrays, their unused values written all the same.
+
+## Phase 3: views and the interactive renderer
+
+- **View.** Camera, light group, renderer, draw context and default attribute set. `startRendering`,
+  `endRendering` (with retraversal), `submit`, push and pop, and `Q3View_NewWithDefaults`'s camera and lights.
+  View state is a stack of value-type snapshots, as Quesa's stack items are; geometry attribute sets apply per
+  geometry, and face and vertex attributes over those.
+- **Cameras.** Orthographic, View Plane and View Angle Aspect, with placement, range and viewport, giving Quesa's
+  world-to-view and view-to-frustum matrices (frustum z from 0 at hither to −1 at yon), converted to OpenGL's clip
+  space as Quesa's OpenGL renderer converts them.
+- **Lights.** Ambient, Directional, Point and Spot with their data (on, brightness, colour), attenuation and
+  fall-off, in world space and unaffected by local transforms.
+- **Draw contexts.** A draw context wraps any `RenderBackend` and its target: the SDL window, or the headless
+  backend for tests. Clear method and colour, pane and double buffering are kept.
+- **Renderers.** The interactive renderer encodes each decomposed geometry as `DrawCall`s with the material its
+  attributes, illumination shader and styles make; the generic renderer draws nothing. Unlit until an illumination
+  shader is submitted, as QuickDraw 3D is.
+
+## Oracle
+
+QuickDraw 3D itself no longer runs, so Quesa stands in for it:
+- **Math.** `SDK/Extras/Math Test/QD3D_1.6.txt` is real QuickDraw 3D 1.6 output for the vector, matrix, quaternion
+  and bounding-box functions; tests check the same inputs.
+- **Models.** Quesa's `SDK/Models/Test` 3DMF files read, write back and render, and so do the models in Apple's
+  QuickDraw 3D sample code from the July 2009 ADC Reference Library, but for the DistanceProxyGroup plug-in's,
+  which hold everything in a group of the plug-in's own class.
+- **Documentation.** The ADC Reference Library's QuickDraw 3D and 3D Metafile references, and its sample code:
+  MarkerPick's marker, for one, is picked in the tests.
+- **Camera and state.** Matrices and state values are checked against values worked from Quesa's sources.
+
+## Gaps in the renderer
+
+Closed since: light attenuation and spot fall-off follow Quesa's OpenGL renderer (1 ÷ (c + l·d + q·d²), and
+none, linear, exponential, cosine or smooth cubic between the hot angle and the cut-off); markers and pixmap
+markers draw their images on top of the scene, pixel for pixel, their top-left corners offset from where their
+locations fall; NURB patch trim loops cut the patch, read and written as 3DMF's `TrimLoop` and `NURBCurve2D`; and
+fog fades surfaces by distance through a fragment shader modifier, in linear, exponential and exponential-squared
+modes.
+
+- Quesa never applies trim loops, and Apple's documentation doesn't say which side is kept: the patch keeps what
+  lies left of each loop (counter-clockwise loops keep their inside, clockwise ones cut holes), and all of it but
+  the holes when no loop runs counter-clockwise.
+- Alpha fog draws none, as in Quesa. Anti-aliasing and cast and receive shadows are kept in the view state but
+  don't change drawing.
+
+## Phase 4: picking
+
+- **Picks.** Window point, window rectangle and world ray picks, with Apple's pick data: sorting near to far or far
+  to near, the details to report and how many hits to keep. `startPicking` and `endPicking` run a picking loop as
+  rendering's runs; hits add to a pick's list until `emptyHitList`, holding references to their objects.
+- **Hits.** As the "Pick Objects" chapter's tables have them: a window point is in a triangle's projection, within
+  the edge tolerance of a line's or the vertex tolerance of a point's, in pixels, and on a set pixel of a marker's
+  image; a rectangle crosses or holds a projection, or covers a set pixel; a world ray meets a triangle, or passes
+  within the tolerances, in world units, of a line or a point. Each geometry is hit at most once, nearest first.
+- **Details.** The pick ID style, the path of group positions, the object, its local-to-world matrix and, for
+  window points and world rays, the world point, the distance from the camera (or from the hither plane for an
+  orthographic camera, or the ray's origin), the normal and UV of a surface, and Quesa's TriMesh face and
+  barycentric coordinates. Window point picks are sorted by the distance along the ray, so a point or a line sorts
+  where the ray passes it, as Apple's figures show. Display groups without `isPicked` are left out.
+- **Mesh parts.** With the pick parts style asking for faces, edges or vertices, a mesh is hit only by those
+  parts: `Q3MeshFacePart`, `Q3MeshEdgePart` and `Q3MeshVertexPart`, shape parts that hold their mesh, reported as
+  the `shapePart` detail, and their kind as `pickPart`. Faces are hit as the mesh triangulates them, edges within
+  the edge tolerance and vertices within the vertex tolerance. A window point or a ray hits the nearest part; where
+  parts are about as near, or one lies on the nearest, vertices win over edges and edges over faces, the order
+  Apple's chapter gives. A rectangle hits each part in or across it. Quesa never made mesh parts, so Apple's
+  documentation is the only reference.
+- **Mesh components.** A mesh's `edges`, each once, and its `components`, as Apple defines them: vertices joined by
+  unbroken paths of edges, with their edges and faces, a vertex on no edge being one of its own. A part's
+  `component`, a component's bounding box, and whether a component or the whole mesh is orientable, its faces
+  turnable so that every shared edge runs opposite ways in the two. They are worked out from the mesh as it is, so
+  `Q3Mesh_DelayUpdates` has nothing to delay.
+- **The hither plane.** Window picks test only what lies beyond the hither plane, as only that is drawn: lines and
+  polygons reaching behind it are cut where they cross it, and points behind it are missed.
+
+## Phase 5: the Error Manager
+
+- **Codes.** `Q3Error`, `Q3Warning` and `Q3Notice` carry every code and description of Quesa's QuesaErrors.h, but
+  for the seven QuickDraw 3D never used.
+- **The manager.** `Q3ErrorManager`, as Apple's "Error Manager" chapter has it: for errors, warnings and notices,
+  the first code posted since the last clearing and the latest, handlers told both at each post (closures, which
+  capture what the C API's reference carried), `error()`, `warning()` and `notice()` to report them, and
+  `isFatal`, true for an internal error or no recovery, or after an error posted as fatal. What was reported is
+  cleared at the start of the next call, which the C provider marks with `bottleneck()`, as Quesa's
+  `E3System_Bottleneck` does. The state is the process's, behind a mutex.
+- **What posts.** Calls in Swift throw their errors; the C provider will post what they throw. Warnings are posted
+  where Quesa posts them: a number that isn't finite read from a 3DMF file, read as 1 (by SceneFormats' reader, for
+  its own 3DMF decoder too); a TriMesh edge naming a triangle the mesh hasn't, let go by `Q3TriMeshData.validated()`,
+  which, as `Q3TriMesh_New` does, fails on a triangle or edge naming a point it hasn't; and, in debug builds, the
+  inverse of a quaternion that isn't of unit length.
+- **Not carried.** Platform errors (`Q3MacintoshError_Get` and its kin): the module makes no operating system calls
+  of its own. Quesa's other warnings are for what this module doesn't have: plug-in registration, platform file storage,
+  the OpenGL renderer's shaders, unsupported subdivision (screen space subdivision is supported here).
+
+## Phase 6: storage and file objects
+
+- **Storage.** `Q3Storage`, read and written by offset, opened and closed by the file using it. `Q3MemoryStorage`
+  holds bytes, growing as it's written, or as far as a fixed buffer's capacity, as Quesa's storage over a caller's
+  buffer does; reading at its end fails, as in Quesa, and opening it for writing starts it empty. `Q3PathStorage`
+  is Quesa's storage of a file named by its path, opened for reading or made afresh for writing through the C
+  library; its path changes, and it's copied, only while it's closed.
+- **Files.** `Q3File`, as Apple's "File Objects" chapter and Quesa's E3IO have it: a storage, set while closed;
+  `openRead`, which reports the file's mode (normal, stream or database, and text); `nextObjectType`,
+  `isNextObject(ofType:)`, `readObject`, `skipObject` and `isEndOfFile`; the version; `close` and `cancel`.
+  Objects are read as `Q3Metafile` reads them. Reading objects in groups, a group comes empty, with its state, and
+  its contents follow one by one, up to a `Q3EndGroup`, while the read group state reports being inside it. The
+  file is parsed whole when it opens rather than as it's read.
+- **Unknown objects.** An object the reader doesn't make is read as `Q3UnknownBinary` (its type code or custom
+  class name, its data and byte order) or `Q3UnknownText` (its class name and values), with the dirty flag, and is
+  written back as it was read: a binary one to a binary file of its byte order, a text one to a text file. Inside
+  groups, and through `Q3Metafile.read`, they're still left out.
+- **Writing.** `openWrite` and a view's writing loop, `startWriting` and `endWriting`: a shared object submitted is
+  written whole, a group with its contents, and the loop's end writes every object written so far to the storage.
+  Binary files are written in the machine's byte order, or the other with the swap mode, as Quesa writes them, or
+  in text; stream and database files aren't written, as Quesa doesn't write them.
+- **Not carried.** Macintosh, Windows, Unix `FILE` and handle storage, which belong to the C provider; Quesa's
+  external references, idle methods and end-of-container and end-of-data tests, which serve custom readers.
+
+## View hints
+
+`Q3ViewHints`, as Apple's "File Objects" chapter and Quesa's E3IOData have them: a renderer, camera, light group and
+attribute set, each held by reference; the image's dimensions and a mask, each with a state saying whether it's
+given; and the clear image method and colour. Made with no view, it holds the interactive renderer and nothing
+else; made from a view, it takes the view's renderer, camera, lights and default attributes, and its draw context's
+clearing (draw contexts here have no mask). Nothing applies them to a view: an application reads them from a file
+and uses what it likes.
+
+3DMF carries them as Quesa does: the camera, the lights (written loose, read loose or in a light group), the
+attribute set, an `ImageClearColor` when clearing with a colour, and `ImageDimensions` when they're given. Quesa
+neither writes nor reads the renderer or the mask, so neither travels: a view hints object read holds the
+interactive renderer.
+
+## Phase 7: custom classes
+
+- **The class tree.** `Q3ObjectHierarchy`, as Apple's "QuickDraw 3D Objects" chapter and Quesa's E3ClassTree have it:
+  every class's type, name and parent, QuickDraw 3D's own named as Quesa names them; a type's name and a name's
+  type, whether either is registered, a type's hierarchy and the classes derived directly from it. The tree is the
+  process's, behind a mutex.
+- **Custom classes.** A Swift subclass declares its own type at the end of its `typeHierarchy` and is registered
+  with a name and a way to make one (`Q3XObjectHierarchy_RegisterClass`), below a parent that's in the tree; a type
+  or name is registered once. `newObject(ofType:)` makes one, and a custom class nothing derives from can be taken
+  out again. QuickDraw 3D's classes can be neither made through the tree nor taken out.
+- **Custom elements.** A value type conforming to `Q3CustomElement`, registered as `Q3XElementClass_Register`
+  registers one, which gives it a type of its own below `Element`. `Q3Set`, the base of `Q3AttributeSet`, holds one
+  element of each type (`Q3Set_Add`, `_Get`, `_Contains`, `_Clear`, `_Empty` and the types in order), and a shape
+  holds them in its set (`Q3Shape_AddElement` and its kin), which it makes when it has none. Copies of sets and
+  shapes copy their elements; inheriting attributes keeps the child's elements that aren't attributes.
+- **3DMF.** A custom element is carried by its name, as a child of its attribute set, or of its shape for a shape's
+  set, with the data it writes through `Q3MetafileWriter` and reads through `Q3MetafileReader` (`Q3Uns32_Write`,
+  `Q3String_Read` and their kin). A custom class conforming to `Q3MetafileCodable` is read and written the same
+  way, with its shape's name and elements. Objects and elements of names not registered are still left out, or
+  read as unknown objects by a file object.
+- **Custom attributes.** A custom element conforming to `Q3CustomAttribute`, which registering puts below
+  `Attribute` ('eatt'), as `Q3XAttributeClass_Register` does. Its inherit method says whether it passes down
+  (true unless the type says otherwise), and its copy-inherit method makes the copy that does (itself unless the
+  type says otherwise). Inheriting a set (`Q3AttributeSet_Inherit`) passes each attribute that inherits, from the
+  parent or the child, as its inherited copy, the child's winning; one that doesn't inherit stays behind, even the
+  child's, as in Quesa. Submitting a set to a view does the same into the view's attribute state, which the push
+  and pop stack keeps; `Q3AttributeState.custom(_:)` reads one back, as `Q3View_GetAttributeState` does. 3DMF
+  carries them as it carries any custom element.
+- **Not carried.** The default and is-default methods of custom attributes, which serve only the C provider's
+  attribute set copies, and the method tables, instance data and element sizes of the C API, which belong to the C
+  provider.
+
+## The wireframe renderer
+
+`Q3WireFrameRenderer`, made by `Q3Renderer.new(ofType: .wireFrameRenderer)`, as Apple's "Renderer Objects" chapter
+describes it: it draws with lines, and ignores lights and the illumination shaders. It draws what the interactive
+renderer draws, through the same backend, but unlit, in the geometries' colours, and with surfaces drawn as the
+edges of the triangles they're split into, as the edges fill style draws them; the points fill style still draws
+points. Quesa has no wireframe renderer, so Apple's documentation is the only reference.
+
+## Not in this milestone
+
+Shadows, the cartoon renderer, and the C ABI.

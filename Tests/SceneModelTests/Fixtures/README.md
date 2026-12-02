@@ -45,6 +45,7 @@ Files of several cases record each with a `label`; `main.swift` shows each label
 | `operation-attributes` | Flipping texture coordinates, adding, removing and replacing attributes, setting the descriptor and the vertex count |
 | `operation-subdivide` | Catmull–Clark subdivision of quads and triangles, one and two levels |
 | `operation-unwrap` | `addUnwrappedTextureCoordinates`, into a new attribute and over an existing one |
+| `operation-bake` | Ambient occlusion baked onto a plane under a box, at several ray counts, attenuations and a quality, and to a texture; light maps from point, spot, directional, ambient and plain lights, two lights, none, and a light the box shadows, and to a texture |
 | `import-<file>` and `import-<file>-topology` | `MDLAsset(url:)` of each file in `assets`, without and with `preserveTopology` |
 | `import-cube-obj-descriptor` | Loading `cube.obj` with a vertex descriptor of separate buffers and other formats |
 | `model-usd` | Each USD file's asset times, up axis, objects, transform stacks sampled at 0, 1 and 2 seconds, global transforms and camera; the files `export(to:)` writes for `hierarchy.usda` (as `usda`, `usdc` and `usd`), the OBJ cube with and without topology, and `shapes.obj`; and `MDLUtility.convertToUSDZ` of `hierarchy.usda` |
@@ -90,6 +91,11 @@ The USD wrap-up added `textured.usdz`, `usdzip`'s package of `textured.usda` wit
 `assets/cube.obj` and `cube.mtl` were written for these tests: a unit cube with shared positions, per-face texture
 coordinates and normals, two groups (`sides`, `caps`) and two materials (`red` and a half-transparent `blue`).
 
+The IES profiles in `assets` were written for these tests too: `spot.ies`, lit to 40° and brighter toward 90° around
+the axis; `narrow.ies`, lit to 10° the same all around; `doubled.ies`, with a candela multiplier of 2; `uniform.ies`,
+the same in every direction; and `dark.ies`, with no light at all. Model I/O hangs given a file that isn't a profile,
+so none is recorded.
+
 ## Mesh schema (version 2)
 
 - `source`: `tool`, `schemaVersion` and `operatingSystem`.
@@ -129,6 +135,8 @@ measures. Numbers JSON can't hold are written as the strings `inf`, `-inf` and `
 | `objects` | Paths, lookup, enumeration, containers, object and asset bounds |
 | `camera-light` | Camera defaults and derived values, projection, look-at, rays, stereo matrices, light defaults and color temperatures |
 | `skeletons` | Matrix arrays, new skeletons, packed joint animations and bind components; transform stacks built op by op, every rotation order and `setLocalTransform`; `skinned.usda` and `hierarchy.usda`'s objects, components, operations, skeletons, joint attributes and animations; and `skinned.usda` exported |
+| `voxels` | Boxes voxelized at several sizes, divisions and positions, with shells and shell widths; voxel locations, bounds, existence and extents; arrays from index data; set operations, added voxels and signed shell fields; and the meshes, coarse meshes and signed-field surfaces Model I/O makes of them |
+| `probes` | Spherical harmonics of constant, single-face and gradient cube maps at each level; probes without textures and made from a cube map; probes placed on a uniform grid at several densities; and photometric lights from `assets/*.ies`: their properties, irradiance at several points, cube maps, harmonics and textures |
 | `textures` | Channel encodings; textures of data from both origins, their mip levels and cubes; image files; checkerboards, color and temperature swatches, noise, normal maps and sky cubes; and `textured.obj` and `textured.usda`'s materials before and after `loadTextures` |
 
 

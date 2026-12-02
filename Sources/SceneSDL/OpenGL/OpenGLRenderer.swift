@@ -386,15 +386,37 @@ public final class OpenGLRenderer {
             }
         }
         uniform("u_lightType") { location in types.withUnsafeBufferPointer { gl.uniform1iv(location, GLsizei(types.count), $0.baseAddress) } }
-        let inverseSquare: [GLint] = lights.map { $0.light.falloffModel == .inverseSquare ? 1 : 0 }
-        uniform("u_lightInverseSquare") { location in
-            inverseSquare.withUnsafeBufferPointer { gl.uniform1iv(location, GLsizei(inverseSquare.count), $0.baseAddress) }
+        let falloffs: [GLint] = lights.map {
+            switch $0.light.falloffModel {
+            case .legacy: 0
+            case .inverseSquare: 1
+            case .reciprocal: 2
+            }
+        }
+        uniform("u_lightFalloff") { location in
+            falloffs.withUnsafeBufferPointer { gl.uniform1iv(location, GLsizei(falloffs.count), $0.baseAddress) }
+        }
+        let curves: [GLint] = lights.map {
+            guard case .reciprocal(_, _, _, let spot) = $0.light.falloffModel else { return 0 }
+            switch spot {
+            case .none: return 0
+            case .linear: return 1
+            case .exponential: return 2
+            case .cosine: return 3
+            case .smoothCubic: return 4
+            }
+        }
+        uniform("u_lightSpotCurve") { location in
+            curves.withUnsafeBufferPointer { gl.uniform1iv(location, GLsizei(curves.count), $0.baseAddress) }
         }
         setVector3("u_lightColor", lights.map(\.light.radiance))
         setVector3("u_lightPosition", lights.map(\.position))
         setVector3("u_lightDirection", lights.map(\.direction))
         setVector3("u_lightAttenuation", lights.map {
-            SIMD3($0.light.attenuationStartDistance, $0.light.attenuationEndDistance, $0.light.attenuationFalloffExponent)
+            if case .reciprocal(let constant, let linear, let quadratic, _) = $0.light.falloffModel {
+                return SIMD3(constant, linear, quadratic)
+            }
+            return SIMD3($0.light.attenuationStartDistance, $0.light.attenuationEndDistance, $0.light.attenuationFalloffExponent)
         })
         let spots = lights.flatMap {
             [Elementary.cos(radians(degrees: $0.light.spotInnerAngle) / 2), Elementary.cos(radians(degrees: $0.light.spotOuterAngle) / 2)]

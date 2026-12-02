@@ -47,12 +47,12 @@ public final class ModelAsset: Sequence {
         objects.makeIterator()
     }
 
-    /// The object at an absolute path of names, `/a/b`.
+    /// The object at a path of names, `/a/b`. As in Model I/O, the leading slashes are optional (`a/b` and `//a/b`
+    /// are the same path), and so is a trailing one after the top-level name (`/a/`).
     public func object(atPath path: String) -> ModelObject? {
-        guard path.hasPrefix("/") else { return nil }
-        let names = path.dropFirst().split(separator: "/", maxSplits: 1, omittingEmptySubsequences: false)
-        guard let first = names.first, let top = objects.first(where: { $0.name == first }) else { return nil }
-        return names.count > 1 ? top.object(atPath: String(names[1])) : top
+        let names = path.drop { $0 == "/" }.split(separator: "/", maxSplits: 1, omittingEmptySubsequences: false)
+        guard let first = names.first, !first.isEmpty, let top = objects.first(where: { $0.name == first }) else { return nil }
+        return names.count > 1 && !names[1].isEmpty ? top.object(atPath: String(names[1])) : top
     }
 
     /// Every object of `type`, top-level ones included, depth first, parents before children.

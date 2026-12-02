@@ -1,0 +1,111 @@
+// Custom elements and classes, following Apple's "Custom Elements and Attributes" and Quesa's custom element and
+// class registration (E3Set.cpp, E3ClassTree.cpp) and its 3DMF primitive reading and writing (E3IOData.cpp).
+// Copyright (c) 1999-2021, Quesa Developers. All rights reserved.
+// Licensed under the BSD 3-Clause License; see LICENSE-Quesa.
+
+import SceneFormats
+
+/// A custom element: data of an application's own, attached to a set or a shape, as `Q3XElementClass_Register`
+/// registers one. Register its type with `Q3ObjectHierarchy.register(element:)` before adding one to a set.
+///
+/// A set holds one element of each type. 3DMF carries it by its name, as a child of its set or shape, with the
+/// data it writes.
+public protocol Q3CustomElement: Sendable {
+
+    /// The class name 3DMF carries it by, unique in the class tree, such as `"MyCompany:Tag"`.
+    static var elementName: String { get }
+
+    /// Writes its data: `kQ3XMethodTypeObjectWrite`.
+    func write(to writer: inout Q3MetafileWriter) throws(Q3Error)
+
+    /// Reads its data: `kQ3XMethodTypeObjectRead`.
+    init(from reader: inout Q3MetafileReader) throws(Q3Error)
+}
+
+/// A custom attribute: a custom element that attribute sets pass down, as `Q3XAttributeClass_Register` registers
+/// one. Register it with `Q3ObjectHierarchy.register(element:)`, which puts it below `Attribute`.
+///
+/// Inheriting a set, and submitting one to a view, passes on a copy of each attribute that inherits, as Quesa's
+/// `Q3AttributeSet_Inherit` does; an attribute that doesn't inherit stays with its own set.
+public protocol Q3CustomAttribute: Q3CustomElement {
+
+    /// `kQ3XMethodTypeAttributeInherit`: whether it passes down. True unless a type says otherwise.
+    static var inherits: Bool { get }
+
+    /// `kQ3XMethodTypeAttributeCopyInherit`: the copy that passes down. Itself unless a type says otherwise.
+    func inheritedCopy() -> Self
+}
+
+public extension Q3CustomAttribute {
+    static var inherits: Bool { true }
+    func inheritedCopy() -> Self { self }
+}
+
+/// A custom class read from and written to 3DMF by the name it's registered with.
+///
+/// Reading makes the object from its data; a shape's name and custom elements are read after it, and written
+/// with it.
+public protocol Q3MetafileCodable: Q3SharedObject {
+
+    /// Writes its data: `kQ3XMethodTypeObjectWrite`.
+    func write(to writer: inout Q3MetafileWriter) throws(Q3Error)
+
+    /// Reads its data: `kQ3XMethodTypeObjectRead`.
+    static func read(from reader: inout Q3MetafileReader) throws(Q3Error) -> Self
+}
+
+/// An object's data as a 3DMF file has it, read in order: `Q3Uns32_Read` and its kin.
+public struct Q3MetafileReader {
+
+    var base: MetafileDataReader
+
+    /// Whether all of the object's data has been read.
+    public var isAtEnd: Bool { base.isAtEnd }
+
+    private mutating func read<T>(_ body: (inout MetafileDataReader) throws(SceneFormatError) -> T) throws(Q3Error) -> T {
+        do {
+            return try body(&base)
+        } catch {
+            throw .invalidMetafilePrimitive
+        }
+    }
+
+    /// `Q3Uns8_Read`.
+    public mutating func uint8() throws(Q3Error) -> UInt8 { try read { r throws(SceneFormatError) in try r.uint8() } }
+    /// `Q3Uns16_Read`.
+    public mutating func uint16() throws(Q3Error) -> UInt16 { try read { r throws(SceneFormatError) in try r.uint16() } }
+    /// `Q3Uns32_Read`.
+    public mutating func uint32() throws(Q3Error) -> UInt32 { try read { r throws(SceneFormatError) in try r.uint32() } }
+    /// `Q3Int32_Read`.
+    public mutating func int32() throws(Q3Error) -> Int32 { try read { r throws(SceneFormatError) in try r.int32() } }
+    /// `Q3Float32_Read`.
+    public mutating func float32() throws(Q3Error) -> Float { try read { r throws(SceneFormatError) in try r.float32() } }
+    /// `Q3String_Read`.
+    public mutating func string() throws(Q3Error) -> String { try read { r throws(SceneFormatError) in try r.string() } }
+    /// `Q3RawData_Read`.
+    public mutating func bytes(_ count: Int) throws(Q3Error) -> [UInt8] {
+        try read { r throws(SceneFormatError) in try r.rawBytes(count) }
+    }
+}
+
+/// An object's data as it's written to a 3DMF file, in order: `Q3Uns32_Write` and its kin. Binary files encode
+/// the values in their byte order; text files write them as numbers and quoted strings.
+public struct Q3MetafileWriter {
+
+    var payload = Payload()
+
+    /// `Q3Uns8_Write`.
+    public mutating func uint8(_ value: UInt8) { payload.values.append(.uint8(value)) }
+    /// `Q3Uns16_Write`.
+    public mutating func uint16(_ value: UInt16) { payload.values.append(.uint16(value)) }
+    /// `Q3Uns32_Write`.
+    public mutating func uint32(_ value: UInt32) { payload.uint32(value) }
+    /// `Q3Int32_Write`.
+    public mutating func int32(_ value: Int32) { payload.int32(value) }
+    /// `Q3Float32_Write`.
+    public mutating func float32(_ value: Float) { payload.float(value) }
+    /// `Q3String_Write`.
+    public mutating func string(_ value: String) { payload.string(value) }
+    /// `Q3RawData_Write`.
+    public mutating func bytes(_ value: [UInt8]) { payload.raw(value) }
+}

@@ -5,10 +5,10 @@
 import SceneCore
 
 /// QuickDraw 3D's pixmaps: what `PixmapTexture` and `MipmapTexture` hold.
-enum Pixmap {
+package enum Pixmap {
 
     /// `TQ3PixelType`.
-    enum PixelType: UInt32 {
+    package enum PixelType: UInt32 {
         case rgb32 = 0
         case argb32 = 1
         case rgb16 = 2
@@ -20,7 +20,7 @@ enum Pixmap {
             "rgb32": 0, "argb32": 1, "rgb16": 2, "argb16": 3, "rgb16_565": 4, "rgb24": 5,
         ]
 
-        var bytesPerPixel: Int {
+        package var bytesPerPixel: Int {
             switch self {
             case .rgb32, .argb32: 4
             case .rgb16, .argb16, .rgb16_565: 2
@@ -52,7 +52,7 @@ enum Pixmap {
         return convert(raw, width: width, height: height, rowBytes: rowBytes, type: type, littleEndian: littleEndian)
     }
 
-    static func convert(_ raw: [UInt8], width: Int, height: Int, rowBytes: Int, type: PixelType, littleEndian: Bool) -> ImageBuffer {
+    package static func convert(_ raw: [UInt8], width: Int, height: Int, rowBytes: Int, type: PixelType, littleEndian: Bool) -> ImageBuffer {
         var rgba = [UInt8]()
         rgba.reserveCapacity(width * height * 4)
         let size = type.bytesPerPixel
