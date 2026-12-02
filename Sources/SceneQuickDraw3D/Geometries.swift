@@ -852,6 +852,16 @@ public struct Q3Bitmap: Hashable, Sendable {
         self.rowBytes = rowBytes
         self.bitOrder = bitOrder
     }
+
+    /// Whether the pixel's bit is set: a row's first pixel is its first byte's high bit in big-endian bit order,
+    /// and its low bit in little-endian. Pixels outside the bitmap are clear.
+    public func contains(x: Int, y: Int) -> Bool {
+        guard x >= 0, y >= 0, x < width, y < height else { return false }
+        let at = y * rowBytes + x / 8
+        guard at < image.count else { return false }
+        let bit = bitOrder == .big ? 7 - x % 8 : x % 8
+        return image[at] >> bit & 1 == 1
+    }
 }
 
 /// `TQ3MarkerData`: a bitmap drawn facing the viewer at a point, offset in pixels.
