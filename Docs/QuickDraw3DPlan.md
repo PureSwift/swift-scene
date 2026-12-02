@@ -1,6 +1,6 @@
 # Plan: a Swift-first QuickDraw 3D for swift-scene
 
-Status: Phases 1 to 3 done, and the renderer gaps closed (2026-12-02); what remains is below.
+Status: Phases 1 to 4 done, and the renderer gaps closed (2026-12-02); what remains is below.
 
 QuickDraw 3D's object model and rendering semantics, written in Swift, the way `SceneModel` is Model I/O's. The new
 `SceneQuickDraw3D` module keeps the API's shape: objects, shared objects with reference counts and edit indices,
@@ -90,7 +90,11 @@ set lists. TriMesh attribute arrays are written without use arrays, their unused
 QuickDraw 3D itself no longer runs, so Quesa stands in for it:
 - **Math.** `SDK/Extras/Math Test/QD3D_1.6.txt` is real QuickDraw 3D 1.6 output for the vector, matrix, quaternion
   and bounding-box functions; tests check the same inputs.
-- **Models.** Quesa's `SDK/Models/Test` 3DMF files read, write back and render.
+- **Models.** Quesa's `SDK/Models/Test` 3DMF files read, write back and render, and so do the models in Apple's
+  QuickDraw 3D sample code from the July 2009 ADC Reference Library, but for the DistanceProxyGroup plug-in's,
+  which hold everything in a group of the plug-in's own class.
+- **Documentation.** The ADC Reference Library's QuickDraw 3D and 3D Metafile references, and its sample code:
+  MarkerPick's marker, for one, is picked in the tests.
 - **Camera and state.** Matrices and state values are checked against values worked from Quesa's sources.
 
 ## Gaps in the renderer
@@ -105,10 +109,27 @@ modes.
 - Quesa never applies trim loops, and Apple's documentation doesn't say which side is kept: the patch keeps what
   lies left of each loop (counter-clockwise loops keep their inside, clockwise ones cut holes), and all of it but
   the holes when no loop runs counter-clockwise.
-- Alpha fog draws none, as in Quesa. Anti-aliasing, cast and receive shadows and pick styles are kept in the view
-  state but don't change drawing.
+- Alpha fog draws none, as in Quesa. Anti-aliasing and cast and receive shadows are kept in the view state but
+  don't change drawing.
+
+## Phase 4: picking
+
+- **Picks.** Window point, window rectangle and world ray picks, with Apple's pick data: sorting near to far or far
+  to near, the details to report and how many hits to keep. `startPicking` and `endPicking` run a picking loop as
+  rendering's runs; hits add to a pick's list until `emptyHitList`, holding references to their objects.
+- **Hits.** As the "Pick Objects" chapter's tables have them: a window point is in a triangle's projection, within
+  the edge tolerance of a line's or the vertex tolerance of a point's, in pixels, and on a set pixel of a marker's
+  image; a rectangle crosses or holds a projection, or covers a set pixel; a world ray meets a triangle, or passes
+  within the tolerances, in world units, of a line or a point. Each geometry is hit at most once, nearest first.
+- **Details.** The pick ID style, the path of group positions, the object, its local-to-world matrix and, for
+  window points and world rays, the world point, the distance from the camera (or from the hither plane for an
+  orthographic camera, or the ray's origin), the normal and UV of a surface, and Quesa's TriMesh face and
+  barycentric coordinates. Window point picks are sorted by the distance along the ray, so a point or a line sorts
+  where the ray passes it, as Apple's figures show. Display groups without `isPicked` are left out.
+- **Not yet.** Shape parts and mesh part picking (`kQ3PickDetailMaskShapePart` and `PickPart`, and the pick parts
+  style that chooses them), and primitives reaching behind the camera in window rectangle picks.
 
 ## Not in this milestone
 
-Picking, custom classes, error and warning callbacks, shadows, storage objects beyond memory, the wireframe and
-cartoon renderers, and the C ABI.
+Mesh part picking, custom classes, error and warning callbacks, shadows, storage objects beyond memory, the
+wireframe and cartoon renderers, and the C ABI.
