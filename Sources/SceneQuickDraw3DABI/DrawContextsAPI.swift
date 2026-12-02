@@ -8,20 +8,31 @@ extension TQ3Area {
     var q3: Q3Area { Q3Area(min: min.q3, max: max.q3) }
 }
 
-/// `kQ3DrawContextTypePixmap`: a draw context over a pixmap the program owns. The engine has no rasterizer yet,
-/// so a view's frames run and nothing is drawn into the pixmap.
-final class PixmapDrawContext: Q3DrawContext {
+/// `kQ3DrawContextTypePixmap`: a draw context over a pixmap the program owns, which `Rasterizer` draws each
+/// frame into. The pixmap is kept as the program gave it, for `Q3PixmapDrawContext_GetPixmap`.
+final class PixmapDrawContext: Q3PixmapDrawContext {
 
-    var pixmap: TQ3Pixmap { didSet { edited() } }
+    private(set) var source: TQ3Pixmap
 
-    init(pixmap: TQ3Pixmap, data: Q3DrawContextData) {
-        self.pixmap = pixmap
-        super.init(data: data)
+    init(pixmap: TQ3Pixmap, data: Q3DrawContextData) throws(Q3Error) {
+        source = pixmap
+        super.init(pixmap: try Q3PixmapBuffer(pixmap), data: data)
+        rasterize = Rasterizer.snapshot
     }
 
-    override class var typeHierarchy: [Q3ObjectType] { [.shared, .drawContext, .pixmapDrawContext] }
+    func setPixmap(_ pixmap: TQ3Pixmap) throws(Q3Error) {
+        self.pixmap = try Q3PixmapBuffer(pixmap)
+        source = pixmap
+    }
+}
 
-    override var size: (width: Int, height: Int) { (Int(pixmap.width), Int(pixmap.height)) }
+extension Q3PixmapBuffer {
+    /// The program's pixmap, refused when its pixel type or byte order isn't one QuickDraw 3D has.
+    init(_ pixmap: TQ3Pixmap) throws(Q3Error) {
+        self.init(bytes: UnsafeMutableRawBufferPointer(start: pixmap.image, count: Int(pixmap.rowBytes) * Int(pixmap.height)),
+                  width: Int(pixmap.width), height: Int(pixmap.height), rowBytes: Int(pixmap.rowBytes),
+                  pixelType: try enumValue(pixmap.pixelType.rawValue), byteOrder: try enumValue(pixmap.byteOrder.rawValue))
+    }
 }
 
 extension Q3DrawContextData {
@@ -145,16 +156,16 @@ public func Q3DrawContext_GetDoubleBufferState(_ context: TQ3DrawContextObject, 
 public func Q3PixmapDrawContext_New(_ contextData: UnsafePointer<TQ3PixmapDrawContextData>) -> TQ3DrawContextObject? {
     attempt(failing: nil) { () throws(Q3Error) -> TQ3DrawContextObject? in
         let data = contextData.pointee
-        return handle(PixmapDrawContext(pixmap: data.pixmap, data: try Q3DrawContextData(data.drawContextData)))
+        return handle(try PixmapDrawContext(pixmap: data.pixmap, data: try Q3DrawContextData(data.drawContextData)))
     }
 }
 
 @c @implementation
 public func Q3PixmapDrawContext_SetPixmap(_ drawContext: TQ3DrawContextObject, _ pixmap: UnsafePointer<TQ3Pixmap>) -> TQ3Status {
-    attempt { () throws(Q3Error) in try object(drawContext, as: PixmapDrawContext.self).pixmap = pixmap.pointee }
+    attempt { () throws(Q3Error) in try object(drawContext, as: PixmapDrawContext.self).setPixmap(pixmap.pointee) }
 }
 
 @c @implementation
 public func Q3PixmapDrawContext_GetPixmap(_ drawContext: TQ3DrawContextObject, _ pixmap: UnsafeMutablePointer<TQ3Pixmap>) -> TQ3Status {
-    attempt { () throws(Q3Error) in pixmap.pointee = try object(drawContext, as: PixmapDrawContext.self).pixmap }
+    attempt { () throws(Q3Error) in pixmap.pointee = try object(drawContext, as: PixmapDrawContext.self).source }
 }

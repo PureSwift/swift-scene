@@ -82,7 +82,11 @@ set lists. TriMesh attribute arrays are written without use arrays, their unused
 - **Lights.** Ambient, Directional, Point and Spot with their data (on, brightness, colour), attenuation and
   fall-off, in world space and unaffected by local transforms.
 - **Draw contexts.** A draw context wraps any `RenderBackend` and its target: the SDL window, or the headless
-  backend for tests. Clear method and colour, pane and pane state, and double buffering are kept.
+  backend for tests. Clear method and colour, pane and pane state, and double buffering are kept. A pixmap draw
+  context draws each frame with a snapshot backend into an image the pane's size, and writes it into a pixmap in its
+  owner's memory, in any of QuickDraw 3D's pixel types and byte orders. Every draw context's target is in the
+  display color space: colours, textures and the clear colour are drawn as they are, with no gamma, as QuickDraw 3D
+  draws them, where SceneKit's are linear and written as sRGB.
 - **Renderers.** The interactive renderer encodes each decomposed geometry as `DrawCall`s with the material its
   attributes, illumination shader and styles make; the generic renderer draws nothing. Unlit until an illumination
   shader is submitted, as QuickDraw 3D is.
@@ -291,8 +295,12 @@ rebuilt for Linux; then Perry, which calls it directly. Tools/quickdraw3d-abi ho
 - **Views.** A view is set up as a game sets it up, from a draw context, a camera, a light group and a renderer,
   each held with a reference and handed out with another. A draw context keeps its pane apart from its pane state,
   as QuickDraw 3D does: setting the pane draws into it only once the state is on, and until then
-  `Q3DrawContext_GetPane` gives the whole target. A pixmap draw context keeps the program's pixmap; the engine has no
-  rasterizer yet, so a view's frames run over it and draw nothing into it. The engine's draw contexts have no mask,
+  `Q3DrawContext_GetPane` gives the whole target. A pixmap draw context draws into the program's pixmap, in place:
+  each frame is drawn with SceneSDL's offscreen OpenGL, read back, and written into the pane in the pixmap's own
+  pixel type and byte order; with no clear, it's laid over what was there. Its OpenGL context, in a hidden window,
+  is made for the first frame, starting SDL's video if the program hasn't, and goes at the last `Q3Exit`; the
+  program's own OpenGL context is made current again after each frame. With no display, `Q3View_EndRendering`
+  posts `kQ3ErrorBadDrawContext`. A pixel type 1.6 doesn't have is refused. The engine's draw contexts have no mask,
   so turning one on is refused. The interactive renderer's settings (CSG equation, RAVE vendor and engine, double
   buffer bypass, context hints and texture filter) are kept on every renderer, as Quesa keeps them, and change
   nothing that's drawn; there are no RAVE draw contexts. The view's state, its matrices and styles, is read only
@@ -316,13 +324,15 @@ rebuilt for Linux; then Perry, which calls it directly. Tools/quickdraw3d-abi ho
 - **Building.** SwiftPM's `QuickDraw3D` product is for development. CMake builds the shipped library
   (`SCENE_BUILD_QUICKDRAW3D`, on by default): `libQuickDraw3D.so.1`, or `libQuickDraw3D.1.dylib` (current version
   1.6.0, compatibility version 1.0.0), exporting the API and nothing else, Swift's symbols included, with its headers
-  installed in `include/QuickDraw3D`. `check-exports.sh` checks a built library's exports against `symbols.txt`.
-- **Not yet.** A draw context Bugdom can draw into: Mac draw contexts over the program's window, and drawing
-  into a pixmap; view idle, progress and end frame methods, `Q3View_Cancel`, group culling, the view's attribute
-  state, draw context masks, renderer configuration, and mesh parts' components, faces, edges and vertices with the
-  mesh functions; then the other geometries, pixmap textures, custom elements in sets and objects
-  (`Q3Set_Add`, `Q3Object_AddElement`), path and `FSSpec` storage, file idle methods and external references, and the rest of shared objects' edit
-  tracking. Not planned:
+  installed in `include/QuickDraw3D`. It links SceneSDL and SDL3 to draw pixmaps, so it needs `SCENE_BUILD_SDL`.
+  `check-exports.sh` checks a built library's exports against `symbols.txt`.
+- **Not yet.** Mac draw contexts over the program's window; view idle, progress and end frame methods,
+  `Q3View_Cancel`, group culling, the view's attribute state, draw context masks, renderer configuration, and mesh
+  parts' components, faces, edges and vertices with the mesh functions; then the other geometries, pixmap textures,
+  custom elements in sets and shapes (`Q3Set_Add`, `Q3Shape_AddElement`), path and `FSSpec` storage, file idle
+  methods and external references, and the rest of shared objects' edit tracking. Every 1.6 function Bugdom 1.3.0
+  calls is implemented; what it calls beside them (`Q3SDLDrawContext_New`, the blending and z-write transparency
+  styles, `Q3Object_SetProperty`, `Q3Object_AddElement`) is Quesa's. Not planned:
   the Controller and Tracker (`QD3DController.h`), the Viewer, QuickTime's compressed pixmap textures, Windows draw
   contexts and storage, a renderer plug-in's `XDrawRegion`, and 1.5's `Q3ElementClass_Register` and
   `Q3AttributeClass_Register`. Quesa's nullability annotations are kept, but for the objects, positions and classes

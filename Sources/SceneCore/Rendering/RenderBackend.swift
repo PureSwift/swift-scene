@@ -19,22 +19,35 @@ public struct ResourceKey: Hashable, Sendable {
 /// What a frame is drawn into: its size in pixels, and how it starts.
 public struct RenderTargetDescriptor: Hashable, Sendable {
 
+    /// What a frame's colours mean, and so how they're written.
+    public enum ColorSpace: Hashable, Sendable {
+        /// Colours, lights and the clear colour are linear light and textures are sRGB; pixels are written as sRGB.
+        /// SceneKit's, glTF's and USD's.
+        case linear
+        /// Colours, textures and the clear colour are written as they are, with no gamma. QuickDraw 3D's.
+        case display
+    }
+
     public var width: Int
 
     public var height: Int
 
-    /// Linear RGBA; nil leaves what is there.
+    /// RGBA in the color space; nil leaves what is there.
     public var clearColor: SIMD4<Float>?
 
     /// Samples per pixel, for multisample antialiasing: 1 for none. A backend that draws into one it makes itself
     /// follows it; one that draws into a window keeps the window's.
     public var sampleCount: Int
 
-    public init(width: Int, height: Int, clearColor: SIMD4<Float>? = SIMD4(0, 0, 0, 1), sampleCount: Int = 1) {
+    public var colorSpace: ColorSpace
+
+    public init(width: Int, height: Int, clearColor: SIMD4<Float>? = SIMD4(0, 0, 0, 1), sampleCount: Int = 1,
+                colorSpace: ColorSpace = .linear) {
         self.width = width
         self.height = height
         self.clearColor = clearColor
         self.sampleCount = sampleCount
+        self.colorSpace = colorSpace
     }
 
     public var aspectRatio: Float { height > 0 ? Float(width) / Float(height) : 1 }

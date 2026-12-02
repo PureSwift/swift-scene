@@ -23,10 +23,11 @@ private func canOpenWindow() throws -> Bool {
 struct RenderTests {
 
     /// Draws what `submit` submits in a view of the defaults, 64 pixels square on black, and reads it back.
-    private func render(renderer: Q3Renderer? = nil, _ submit: (Q3View) throws -> Void) throws -> ImageBuffer {
+    private func render(renderer: Q3Renderer? = nil, clear: Q3ColorARGB = Q3ColorARGB(a: 1, r: 0, g: 0, b: 0),
+                        _ submit: (Q3View) throws -> Void) throws -> ImageBuffer {
         let backend = try SDLRenderBackend(title: "QuickDraw 3D", width: 64, height: 64, sampleCount: 0, isResizable: false, isHidden: true)
         let context = Q3BackendDrawContext(backend: backend, width: 64, height: 64,
-                                           data: Q3DrawContextData(clearImageColor: Q3ColorARGB(a: 1, r: 0, g: 0, b: 0)))
+                                           data: Q3DrawContextData(clearImageColor: clear))
         var image: ImageBuffer?
         context.finishFrame = { backend, frame in image = try backend.snapshot(frame) }
         let view = Q3View(defaultsFor: context)
@@ -61,6 +62,18 @@ struct RenderTests {
         #expect(pixel(image, x: 1, y: 1) == SIMD4(0, 0, 0, 255))
     }
 
+    /// QuickDraw 3D draws its colours as they are, with no gamma: half grey is 128, the clear colour's quarter 64.
+    @Test func drawsColoursAsGiven() throws {
+        let grey = Q3AttributeSet([.diffuseColor(Q3ColorRGB(0.5, 0.5, 0.5))])
+        let box = Q3Box(Q3BoxData(origin: Q3Point3D(-1, -1, -1), orientation: Q3Vector3D(0, 2, 0),
+                                  majorAxis: Q3Vector3D(0, 0, 2), minorAxis: Q3Vector3D(2, 0, 0)), attributeSet: grey)
+        grey.dispose()
+        let image = try render(clear: Q3ColorARGB(a: 1, r: 0.25, g: 0.25, b: 0.25)) { view in try view.submit(box) }
+        let centre = pixel(image, x: 32, y: 32), corner = pixel(image, x: 1, y: 1)
+        #expect(abs(centre.x - 128) <= 1 && centre.x == centre.y && centre.y == centre.z, "\(centre)")
+        #expect(abs(corner.x - 64) <= 1, "\(corner)")
+    }
+
     @Test func drawsABoxAsAWireFrame() throws {
         let box = redBox()
         let image = try render(renderer: Q3WireFrameRenderer()) { view in
@@ -82,9 +95,10 @@ struct RenderTests {
             try view.submit(lambert)
             try view.submit(box)
         }
-        // The directional light shines at 45° to the front face, and the ambient light adds a tenth.
+        // The directional light shines at 45° to the front face, and the ambient light adds a tenth: 0.807 of red,
+        // with no gamma.
         let centre = pixel(image, x: 32, y: 32)
-        #expect(centre.x > 64 && centre.x < 250 && centre.y < 16 && centre.z < 16, "\(centre)")
+        #expect(abs(centre.x - 206) <= 3 && centre.y < 16 && centre.z < 16, "\(centre)")
     }
 
     @Test func drawsMarkersOnTopPixelForPixel() throws {
