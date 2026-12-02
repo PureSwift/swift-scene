@@ -174,11 +174,26 @@ import Testing
         added.setVoxel(atIndex: VoxelIndex(1, 1, 1, 0))
         try Self.expect(added, "setVoxel")
 
+        let kept = VoxelArray(indices: [VoxelIndex(0, 0, 0, 2)], boundingBox: BoundingBox(min: .zero, max: SIMD3(1, 1, 1)), voxelExtent: 1)
+        for index in [VoxelIndex(0, 0, 0, 0), VoxelIndex(0, 0, 0, -1), VoxelIndex(4, 0, 0, 3), VoxelIndex(4, 0, 0, 1)] {
+            kept.setVoxel(atIndex: index)
+        }
+        try Self.expect(kept, "setVoxel.kept")
+
         let forMesh = VoxelArray(asset: Self.box(), divisions: 4, patchRadius: 0)
         let moved = ModelMesh.box(extent: SIMD3(1, 1, 1))
         moved.transform = ModelTransform(matrix: Matrix4x4(SIMD4(1, 0, 0, 0), SIMD4(0, 1, 0, 0), SIMD4(0, 0, 1, 0), SIMD4(0.5, 0, 0, 1)))
         forMesh.setVoxels(for: moved, divisions: 4, patchRadius: 0)
         try Self.expect(forMesh, "setVoxelsForMesh")
+    }
+
+    @Test func emptyArraysKeepTheirMakingsUntilFilled() throws {
+        try Self.expectExtent(VoxelArray(indices: [], boundingBox: BoundingBox(min: SIMD3(2, 3, 4), max: SIMD3(5, 6, 7)), voxelExtent: 0.5),
+                              "empty.data")
+        try Self.expectExtent(VoxelArray(asset: ModelAsset(), divisions: 4, patchRadius: 0), "empty.asset")
+        let emptied = VoxelArray(asset: Self.box(), divisions: 4, patchRadius: 0)
+        emptied.difference(with: VoxelArray(asset: Self.box(), divisions: 4, patchRadius: 0))
+        try Self.expectExtent(emptied, "empty.emptied")
     }
 
     @Test func signedShellFieldsTakeEachShellsDistance() throws {

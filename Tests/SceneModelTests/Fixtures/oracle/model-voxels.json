@@ -24522,6 +24522,236 @@
       ]
     },
     {
+      "label" : "setVoxel.kept.count",
+      "values" : [
+        2
+      ]
+    },
+    {
+      "label" : "setVoxel.kept.extent",
+      "values" : [
+        0,
+        0,
+        0,
+        2,
+        4,
+        0,
+        0,
+        3
+      ]
+    },
+    {
+      "label" : "setVoxel.kept.boundingBox",
+      "values" : [
+        1,
+        1,
+        1,
+        5,
+        1,
+        1
+      ]
+    },
+    {
+      "label" : "setVoxel.kept.grid",
+      "values" : [
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "setVoxel.kept.isValidSignedShellField",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "setVoxel.kept.shells",
+      "values" : [
+        2,
+        1,
+        3,
+        1
+      ]
+    },
+    {
+      "label" : "setVoxel.kept.indices",
+      "values" : [
+        0,
+        0,
+        0,
+        2,
+        4,
+        0,
+        0,
+        3
+      ]
+    },
+    {
+      "label" : "empty.data.count",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "empty.data.extent",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        -1,
+        -1,
+        -1,
+        0
+      ]
+    },
+    {
+      "label" : "empty.data.boundingBox",
+      "values" : [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "label" : "empty.data.grid",
+      "values" : [
+        0,
+        0.5
+      ]
+    },
+    {
+      "label" : "empty.data.isValidSignedShellField",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "empty.data.shells",
+      "values" : [
+
+      ]
+    },
+    {
+      "label" : "empty.data.indices",
+      "values" : [
+
+      ]
+    },
+    {
+      "label" : "empty.asset.count",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "empty.asset.extent",
+      "values" : [
+        0,
+        0,
+        0,
+        0,
+        -1,
+        -1,
+        -1,
+        0
+      ]
+    },
+    {
+      "label" : "empty.asset.boundingBox",
+      "values" : [
+        0,
+        0,
+        0,
+        -1,
+        -1,
+        -1
+      ]
+    },
+    {
+      "label" : "empty.asset.grid",
+      "values" : [
+        0,
+        1
+      ]
+    },
+    {
+      "label" : "empty.asset.isValidSignedShellField",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "empty.asset.shells",
+      "values" : [
+
+      ]
+    },
+    {
+      "label" : "empty.asset.indices",
+      "values" : [
+
+      ]
+    },
+    {
+      "label" : "empty.emptied.count",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "empty.emptied.extent",
+      "values" : [
+        2147483647,
+        2147483647,
+        2147483647,
+        2147483647,
+        -2147483647,
+        -2147483647,
+        -2147483647,
+        -2147483647
+      ]
+    },
+    {
+      "label" : "empty.emptied.boundingBox",
+      "values" : [
+        3.4028234663852886e+38,
+        3.4028234663852886e+38,
+        3.4028234663852886e+38,
+        -3.4028234663852886e+38,
+        -3.4028234663852886e+38,
+        -3.4028234663852886e+38
+      ]
+    },
+    {
+      "label" : "empty.emptied.grid",
+      "values" : [
+        -0.9975000023841858,
+        0.25
+      ]
+    },
+    {
+      "label" : "empty.emptied.isValidSignedShellField",
+      "values" : [
+        0
+      ]
+    },
+    {
+      "label" : "empty.emptied.shells",
+      "values" : [
+
+      ]
+    },
+    {
+      "label" : "empty.emptied.indices",
+      "values" : [
+
+      ]
+    },
+    {
       "label" : "setVoxelsForMesh.count",
       "values" : [
         196
