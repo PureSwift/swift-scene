@@ -105,6 +105,23 @@ public struct USDCValueReader: Sendable {
             var values: [USDValue] = []
             for _ in 0..<count { values.append(try number(Double(bitPattern: try reader.uint64()))) }
             return .array(values)
+        case 58:
+            // Relocates: source and target path pairs.
+            guard !inline else { throw .malformed("USDC relocates cannot be inline", offset: nil) }
+            let count = try reader.count64()
+            guard count <= maximumArrayElements, count <= reader.remaining / 8 else {
+                throw .malformed("USDC relocates exceed limits", offset: reader.offset)
+            }
+            var pairs: [USDValue] = []
+            for _ in 0..<count {
+                let source = Int(try reader.uint32()), target = Int(try reader.uint32())
+                guard paths.indices.contains(source), paths.indices.contains(target),
+                      let sourcePath = paths[source], let targetPath = paths[target] else {
+                    throw .malformed("Invalid USDC relocates path index", offset: nil)
+                }
+                pairs.append(.tuple([.path(sourcePath), .path(targetPath)]))
+            }
+            return .array(pairs)
         case 1:
             guard bits <= 1 else { throw .malformed("Invalid USDC boolean", offset: nil) }
             return .boolean(bits == 1)
