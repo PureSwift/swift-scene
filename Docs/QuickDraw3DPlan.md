@@ -126,10 +126,17 @@ modes.
   orthographic camera, or the ray's origin), the normal and UV of a surface, and Quesa's TriMesh face and
   barycentric coordinates. Window point picks are sorted by the distance along the ray, so a point or a line sorts
   where the ray passes it, as Apple's figures show. Display groups without `isPicked` are left out.
-- **Not yet.** Shape parts and mesh part picking (`kQ3PickDetailMaskShapePart` and `PickPart`, and the pick parts
-  style that chooses them), and primitives reaching behind the camera in window rectangle picks.
+- **Mesh parts.** With the pick parts style asking for faces, edges or vertices, a mesh is hit only by those
+  parts: `Q3MeshFacePart`, `Q3MeshEdgePart` and `Q3MeshVertexPart`, shape parts that hold their mesh, reported as
+  the `shapePart` detail, and their kind as `pickPart`. Faces are hit as the mesh triangulates them, edges within
+  the edge tolerance and vertices within the vertex tolerance. A window point or a ray hits the nearest part; where
+  parts are about as near, or one lies on the nearest, vertices win over edges and edges over faces, the order
+  Apple's chapter gives. A rectangle hits each part in or across it. Quesa never made mesh parts, so Apple's
+  documentation is the only reference.
+- **Not yet.** `Q3MeshPart_GetComponent`, since meshes here keep no components, and primitives reaching behind the
+  camera in window rectangle picks.
 
 ## Not in this milestone
 
-Mesh part picking, custom classes, error and warning callbacks, shadows, storage objects beyond memory, the
+Mesh components, custom classes, error and warning callbacks, shadows, storage objects beyond memory, the
 wireframe and cartoon renderers, and the C ABI.
