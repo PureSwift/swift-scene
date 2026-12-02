@@ -87,9 +87,31 @@ jobs:
             exit 1
           fi
 
+      # Quesa's sample models and math test, and the QuickDraw 3D sample code models, which the QuickDraw 3D tests read.
+      - name: Cache QuickDraw 3D assets
+        id: quickdraw3d
+        uses: actions/cache@v4
+        with:
+          path: ~/quickdraw3d-assets
+          key: quickdraw3d-assets-${{ hashFiles('Tools/fetch-quickdraw3d-assets.sh') }}
+
+      - name: Fetch QuickDraw 3D assets
+        if: steps.quickdraw3d.outputs.cache-hit != 'true'
+        run: Tools/fetch-quickdraw3d-assets.sh "$HOME/quickdraw3d-assets"
+
+      # A game's sources include the headers as C89 to C++17. The math test, built against libQuickDraw3D, must print
+      # what QuickDraw 3D 1.6 printed.
+      - name: Check QuickDraw 3D's C functions
+        run: |
+          export PKG_CONFIG_PATH="$HOME/.local/box3d/lib/pkgconfig"
+          sh Tools/quickdraw3d-abi/check-headers.sh
+          swiftly run swift build --product QuickDraw3D
+          sh Tools/quickdraw3d-abi/conformance/math-test.sh "$HOME/quickdraw3d-assets/Quesa" .build/debug/libQuickDraw3D.dylib
+
       - name: Test
         run: |
           export PKG_CONFIG_PATH="$HOME/.local/box3d/lib/pkgconfig"
           # Missing sample assets must fail the job, not skip their tests.
           export USD_WG_ASSETS="$HOME/usd-wg-assets" SCENE_REQUIRE_USD_WG_ASSETS=1
+          export QUICKDRAW3D_ASSETS="$HOME/quickdraw3d-assets" SCENE_REQUIRE_QUICKDRAW3D_ASSETS=1
           swiftly run swift test --skip-build

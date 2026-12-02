@@ -4,7 +4,11 @@
 // as a CFM program does, printing "*** Unresolved Symbol ***" for one at kUnresolvedCFragSymbolAddress. Declared
 // weak, they are NULL here as they were in 1.6.
 #define kUnresolvedCFragSymbolAddress 0
+#ifdef __APPLE__
 #define Q3_WEAK __attribute__((weak_import))
+#else
+#define Q3_WEAK __attribute__((weak))
+#endif
 
 #ifdef __cplusplus
 extern "C" {
