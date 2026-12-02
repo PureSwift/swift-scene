@@ -229,7 +229,10 @@ interactive renderer.
   registers one, which gives it a type of its own below `Element`. `Q3Set`, the base of `Q3AttributeSet`, holds one
   element of each type (`Q3Set_Add`, `_Get`, `_Contains`, `_Clear`, `_Empty` and the types in order), and a shape
   holds them in its set (`Q3Shape_AddElement` and its kin), which it makes when it has none. Copies of sets and
-  shapes copy their elements; inheriting attributes keeps the child's elements that aren't attributes.
+  shapes copy their elements, each as it says (`duplicate()`); inheriting attributes keeps the child's elements
+  that aren't attributes, and an attribute passes down when it says so (`passesDown`). An element type can also be
+  registered by its name alone, for elements whose kind is known only when the program runs; a metafile leaves out
+  an element that says it isn't written.
 - **3DMF.** A custom element is carried by its name, as a child of its attribute set, or of its shape for a shape's
   set, with the data it writes through `Q3MetafileWriter` and reads through `Q3MetafileReader` (`Q3Uns32_Write`,
   `Q3String_Read` and their kin). A custom class conforming to `Q3MetafileCodable` is read and written the same
@@ -281,7 +284,8 @@ rebuilt for Linux; then Perry, which calls it directly. Tools/quickdraw3d-abi ho
   metafile can hold an object, shared objects, shapes' sets and state operators; groups, display, ordered display, light and info groups, and every way of walking their
   positions; storage and memory storage; file objects, opened, read object by object and closed, the unknown
   objects and view hints they read, and C string objects; sets and
-  attribute sets, with every built-in attribute; geometries' attribute sets, and points, lines, polylines,
+  attribute sets, with every built-in attribute, and custom elements and attributes a C program registers, in sets
+  and shapes, with the attribute set access a renderer uses; geometries' attribute sets, and points, lines, polylines,
   triangles, polygons, ellipses, TriMeshes, boxes, disks, ellipsoids, cones, cylinders, tori, general polygons,
   polyhedra, trigrids, NURB curves and patches, bitmap markers with the bitmap functions, and pixmap markers,
   retained and immediate; meshes, edited a part at a time and walked with every iterator;
@@ -292,7 +296,7 @@ rebuilt for Linux; then Perry, which calls it directly. Tools/quickdraw3d-abi ho
   picking loops, and the matrices and styles of their state; and window point, window rectangle and world ray
   picks, their hit lists and every detail 1.6 has, and shape and mesh parts. Each but the Error Manager's `_Get` and `_Post`
   starts by clearing what was last reported, and a function given an object of the wrong class posts
-  `kQ3ErrorInvalidObjectType` and fails. 943 functions in all; 142 are stubs.
+  `kQ3ErrorInvalidObjectType` and fails. 958 functions in all; 127 are stubs.
 - **Objects.** A handle is the engine object's address. It holds a Swift reference for each QuickDraw 3D reference
   the program holds: a function that hands out an object with a reference retains it, and `Q3Object_Dispose` gives
   up the engine's reference and the Swift one. A group position names its object's place, not its index, so it
@@ -369,8 +373,8 @@ rebuilt for Linux; then Perry, which calls it directly. Tools/quickdraw3d-abi ho
   installed in `include/QuickDraw3D`. It links SceneSDL and SDL3 to draw pixmaps, so it needs `SCENE_BUILD_SDL`.
   `check-exports.sh` checks a built library's exports against `symbols.txt`.
 - **Not yet.** Mac draw contexts over the program's window; draw context masks, renderer configuration, and a
-  mesh's edge attribute sets in 3DMF; then custom elements in sets and shapes
-  (`Q3Set_Add`, `Q3Shape_AddElement`), path and `FSSpec` storage, file idle
+  mesh's edge attribute sets in 3DMF; then a C program's custom elements in 3DMF and its custom object classes,
+  path and `FSSpec` storage, file idle
   methods and external references, and the rest of shared objects' edit tracking. Every 1.6 function Bugdom 1.3.0
   calls is implemented; what it calls beside them (`Q3SDLDrawContext_New`, the blending and z-write transparency
   styles, `Q3Object_SetProperty`, `Q3Object_AddElement`) is Quesa's. Not planned:
