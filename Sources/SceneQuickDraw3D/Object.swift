@@ -52,6 +52,9 @@ public struct Q3ObjectType: RawRepresentable, Hashable, Sendable, CustomStringCo
     // Storage
     public static let memoryStorage = Q3ObjectType("mems")
     public static let pathStorage = Q3ObjectType("Qstp")
+    public static let handleStorage = Q3ObjectType("hndl")
+    public static let macintoshStorage = Q3ObjectType("macn")
+    public static let fsSpecStorage = Q3ObjectType("macp")
 
     // Renderers
     public static let genericRenderer = Q3ObjectType("gnrr")
