@@ -38,7 +38,8 @@ extension ModelMesh {
         var descriptor = VertexDescriptor()
         descriptor.attributes[0] = VertexAttribute(name: VertexAttributeName.position, format: .float3, offset: 0, bufferIndex: 0)
         descriptor.layouts[0] = VertexBufferLayout(stride: 12)
-        let result = ModelSubmesh(indices: triangles, indexType: .uInt32, geometryType: .triangles, allocator: allocator)
+        let result = ModelSubmesh(indices: triangles, indexType: .uInt32, geometryType: .triangles, material: submesh.material,
+                                  allocator: allocator)
         return ModelMesh(vertexBuffer: allocator.makeBuffer(bytes: bytes, type: .vertex), vertexCount: points.count,
                          descriptor: descriptor, submeshes: [result], name: "\(mesh.name)_subd\(levels)")
     }
