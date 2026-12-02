@@ -1,0 +1,1872 @@
+{
+ "AccessibilityAPI": {
+  "appliedSchemas": [
+   "AccessibilityAPI:x"
+  ],
+  "properties": {
+   "accessibility:x:description": "string varying",
+   "accessibility:x:label": "string varying",
+   "accessibility:x:priority": "token varying"
+  }
+ },
+ "AssetPreviewsAPI": {
+  "appliedSchemas": [
+   "AssetPreviewsAPI"
+  ],
+  "properties": {}
+ },
+ "AuthorshipAPI": {
+  "appliedSchemas": [
+   "AuthorshipAPI:x"
+  ],
+  "properties": {
+   "authorship:x:contact": "string[] uniform",
+   "authorship:x:copyrightOwner": "string[] uniform",
+   "authorship:x:created": "string uniform",
+   "authorship:x:creator": "string[] uniform",
+   "authorship:x:description": "string uniform",
+   "authorship:x:digitalSourceType": "string uniform",
+   "authorship:x:inputs": "string[] uniform",
+   "authorship:x:instanceID": "string uniform",
+   "authorship:x:softwarePackage": "string uniform",
+   "authorship:x:softwareVersion": "string uniform",
+   "authorship:x:usageTerms": "string uniform"
+  }
+ },
+ "BackPlateAPI": {
+  "appliedSchemas": [
+   "BackPlateAPI:x"
+  ],
+  "properties": {
+   "backPlate:x:alpha:image": "asset varying",
+   "backPlate:x:depth:cameraSpaceOffset": "float varying",
+   "backPlate:x:depth:image": "asset varying",
+   "backPlate:x:depth:minOffset": "float varying",
+   "backPlate:x:depth:normalizingFactor": "float varying",
+   "backPlate:x:image": "asset varying",
+   "backPlate:x:luma:offset": "float3 varying",
+   "backPlate:x:luma:power": "float3 varying",
+   "backPlate:x:luma:slope": "float3 varying",
+   "backPlate:x:plateVisibility": "token varying",
+   "backPlate:x:rotateXYZ:tweak": "float3 varying",
+   "backPlate:x:scale:tweak": "float2 varying",
+   "backPlate:x:translate:tweak": "float3 varying"
+  }
+ },
+ "Backdrop": {
+  "appliedSchemas": [],
+  "properties": {
+   "ui:description": "token uniform"
+  }
+ },
+ "BasisCurves": {
+  "appliedSchemas": [],
+  "properties": {
+   "accelerations": "vector3f[] varying",
+   "basis": "token uniform",
+   "curveVertexCounts": "int[] varying",
+   "doubleSided": "bool uniform",
+   "extent": "float3[] varying",
+   "normals": "normal3f[] varying",
+   "orientation": "token uniform",
+   "points": "point3f[] varying",
+   "primvars:displayColor": "color3f[] varying",
+   "primvars:displayOpacity": "float[] varying",
+   "proxyPrim": "relationship",
+   "purpose": "token uniform",
+   "type": "token uniform",
+   "velocities": "vector3f[] varying",
+   "visibility": "token varying",
+   "widths": "float[] varying",
+   "wrap": "token uniform",
+   "xformOpOrder": "token[] uniform"
+  }
+ },
+ "BlendShape": {
+  "appliedSchemas": [],
+  "properties": {
+   "normalOffsets": "vector3f[] uniform",
+   "offsets": "vector3f[] uniform",
+   "pointIndices": "int[] uniform"
+  }
+ },
+ "Camera": {
+  "appliedSchemas": [],
+  "properties": {
+   "clippingPlanes": "float4[] varying",
+   "clippingRange": "float2 varying",
+   "exposure": "float varying",
+   "exposure:fStop": "float varying",
+   "exposure:iso": "float varying",
+   "exposure:responsivity": "float varying",
+   "exposure:time": "float varying",
+   "fStop": "float varying",
+   "focalLength": "float varying",
+   "focusDistance": "float varying",
+   "horizontalAperture": "float varying",
+   "horizontalApertureOffset": "float varying",
+   "projection": "token varying",
+   "proxyPrim": "relationship",
+   "purpose": "token uniform",
+   "shutter:close": "double varying",
+   "shutter:open": "double varying",
+   "stereoRole": "token uniform",
+   "verticalAperture": "float varying",
+   "verticalApertureOffset": "float varying",
+   "visibility": "token varying",
+   "xformOpOrder": "token[] uniform"
+  }
+ },
+ "Capsule": {
+  "appliedSchemas": [],
+  "properties": {
+   "axis": "token uniform",
+   "doubleSided": "bool uniform",
+   "extent": "float3[] varying",
+   "height": "double varying",
+   "orientation": "token uniform",
+   "primvars:displayColor": "color3f[] varying",
+   "primvars:displayOpacity": "float[] varying",
+   "proxyPrim": "relationship",
+   "purpose": "token uniform",
+   "radius": "double varying",
+   "visibility": "token varying",
+   "xformOpOrder": "token[] uniform"
+  }
+ },
+ "Capsule_1": {
+  "appliedSchemas": [],
+  "properties": {
+   "axis": "token uniform",
+   "doubleSided": "bool uniform",
+   "extent": "float3[] varying",
+   "height": "double varying",
+   "orientation": "token uniform",
+   "primvars:displayColor": "color3f[] varying",
+   "primvars:displayOpacity": "float[] varying",
+   "proxyPrim": "relationship",
+   "purpose": "token uniform",
+   "radiusBottom": "double varying",
+   "radiusTop": "double varying",
+   "visibility": "token varying",
+   "xformOpOrder": "token[] uniform"
+  }
+ },
+ "ClaimsAPI": {
+  "appliedSchemas": [
+   "ClaimsAPI"
+  ],
+  "properties": {}
+ },
+ "CollectionAPI": {
+  "appliedSchemas": [
+   "CollectionAPI:x"
+  ],
+  "properties": {
+   "collection:x": "opaque uniform",
+   "collection:x:excludes": "relationship",
+   "collection:x:expansionRule": "token uniform",
+   "collection:x:includeRoot": "bool uniform",
+   "collection:x:includes": "relationship",
+   "collection:x:membershipExpression": "pathExpression uniform",
+   "collection:x:mode": "token uniform"
+  }
+ },
+ "ColorSpaceAPI": {
+  "appliedSchemas": [
+   "ColorSpaceAPI"
+  ],
+  "properties": {
+   "colorSpace:name": "token uniform"
+  }
+ },
+ "ColorSpaceDefinitionAPI": {
+  "appliedSchemas": [
+   "ColorSpaceDefinitionAPI:x"
+  ],
+  "properties": {
+   "colorSpaceDefinition:x:blueChroma": "float2 varying",
+   "colorSpaceDefinition:x:gamma": "float varying",
+   "colorSpaceDefinition:x:greenChroma": "float2 varying",
+   "colorSpaceDefinition:x:linearBias": "float varying",
+   "colorSpaceDefinition:x:name": "token uniform",
+   "colorSpaceDefinition:x:redChroma": "float2 varying",
+   "colorSpaceDefinition:x:whitePoint": "float2 varying"
+  }
+ },
+ "Cone": {
+  "appliedSchemas": [],
+  "properties": {
+   "axis": "token uniform",
+   "doubleSided": "bool uniform",
+   "extent": "float3[] varying",
+   "height": "double varying",
+   "orientation": "token uniform",
+   "primvars:displayColor": "color3f[] varying",
+   "primvars:displayOpacity": "float[] varying",
+   "proxyPrim": "relationship",
+   "purpose": "token uniform",
+   "radius": "double varying",
+   "visibility": "token varying",
+   "xformOpOrder": "token[] uniform"
+  }
+ },
+ "CoordSysAPI": {
+  "appliedSchemas": [
+   "CoordSysAPI:x"
+  ],
+  "properties": {
+   "coordSys:x:binding": "relationship"
+  }
+ },
+ "Cube": {
+  "appliedSchemas": [],
+  "properties": {
+   "doubleSided": "bool uniform",
+   "extent": "float3[] varying",
+   "orientation": "token uniform",
+   "primvars:displayColor": "color3f[] varying",
+   "primvars:displayOpacity": "float[] varying",
+   "proxyPrim": "relationship",
+   "purpose": "token uniform",
+   "size": "double varying",
+   "visibility": "token varying",
+   "xformOpOrder": "token[] uniform"
+  }
+ },
+ "Cylinder": {
+  "appliedSchemas": [],
+  "properties": {
+   "axis": "token uniform",
+   "doubleSided": "bool uniform",
+   "extent": "float3[] varying",
+   "height": "double varying",
+   "orientation": "token uniform",
+   "primvars:displayColor": "color3f[] varying",
+   "primvars:displayOpacity": "float[] varying",
+   "proxyPrim": "relationship",
+   "purpose": "token uniform",
+   "radius": "double varying",
+   "visibility": "token varying",
+   "xformOpOrder": "token[] uniform"
+  }
+ },
+ "CylinderLight": {
+  "appliedSchemas": [
+   "LightAPI",
+   "CollectionAPI:lightLink",
+   "CollectionAPI:shadowLink"
+  ],
+  "properties": {
+   "collection:lightLink": "opaque uniform",
+   "collection:lightLink:excludes": "relationship",
+   "collection:lightLink:expansionRule": "token uniform",
+   "collection:lightLink:includeRoot": "bool uniform",
+   "collection:lightLink:includes": "relationship",
+   "collection:lightLink:membershipExpression": "pathExpression uniform",
+   "collection:lightLink:mode": "token uniform",
+   "collection:shadowLink": "opaque uniform",
+   "collection:shadowLink:excludes": "relationship",
+   "collection:shadowLink:expansionRule": "token uniform",
+   "collection:shadowLink:includeRoot": "bool uniform",
+   "collection:shadowLink:includes": "relationship",
+   "collection:shadowLink:membershipExpression": "pathExpression uniform",
+   "collection:shadowLink:mode": "token uniform",
+   "extent": "float3[] varying",
+   "inputs:color": "color3f varying",
+   "inputs:colorTemperature": "float varying",
+   "inputs:diffuse": "float varying",
+   "inputs:enableColorTemperature": "bool varying",
+   "inputs:exposure": "float varying",
+   "inputs:intensity": "float varying",
+   "inputs:length": "float varying",
+   "inputs:normalize": "bool varying",
+   "inputs:radius": "float varying",
+   "inputs:specular": "float varying",
+   "light:filters": "relationship",
+   "light:materialSyncMode": "token uniform",
+   "light:shaderId": "token uniform",
+   "proxyPrim": "relationship",
+   "purpose": "token uniform",
+   "treatAsLine": "bool varying",
+   "visibility": "token varying",
+   "xformOpOrder": "token[] uniform"
+  }
+ },
+ "Cylinder_1": {
+  "appliedSchemas": [],
+  "properties": {
+   "axis": "token uniform",
+   "doubleSided": "bool uniform",
+   "extent": "float3[] varying",
+   "height": "double varying",
+   "orientation": "token uniform",
+   "primvars:displayColor": "color3f[] varying",
+   "primvars:displayOpacity": "float[] varying",
+   "proxyPrim": "relationship",
+   "purpose": "token uniform",
+   "radiusBottom": "double varying",
+   "radiusTop": "double varying",
+   "visibility": "token varying",
+   "xformOpOrder": "token[] uniform"
+  }
+ },
+ "DiskLight": {
+  "appliedSchemas": [
+   "LightAPI",
+   "CollectionAPI:lightLink",
+   "CollectionAPI:shadowLink"
+  ],
+  "properties": {
+   "collection:lightLink": "opaque uniform",
+   "collection:lightLink:excludes": "relationship",
+   "collection:lightLink:expansionRule": "token uniform",
+   "collection:lightLink:includeRoot": "bool uniform",
+   "collection:lightLink:includes": "relationship",
+   "collection:lightLink:membershipExpression": "pathExpression uniform",
+   "collection:lightLink:mode": "token uniform",
+   "collection:shadowLink": "opaque uniform",
+   "collection:shadowLink:excludes": "relationship",
+   "collection:shadowLink:expansionRule": "token uniform",
+   "collection:shadowLink:includeRoot": "bool uniform",
+   "collection:shadowLink:includes": "relationship",
+   "collection:shadowLink:membershipExpression": "pathExpression uniform",
+   "collection:shadowLink:mode": "token uniform",
+   "extent": "float3[] varying",
+   "inputs:color": "color3f varying",
+   "inputs:colorTemperature": "float varying",
+   "inputs:diffuse": "float varying",
+   "inputs:enableColorTemperature": "bool varying",
+   "inputs:exposure": "float varying",
+   "inputs:intensity": "float varying",
+   "inputs:normalize": "bool varying",
+   "inputs:radius": "float varying",
+   "inputs:specular": "float varying",
+   "light:filters": "relationship",
+   "light:materialSyncMode": "token uniform",
+   "light:shaderId": "token uniform",
+   "proxyPrim": "relationship",
+   "purpose": "token uniform",
+   "visibility": "token varying",
+   "xformOpOrder": "token[] uniform"
+  }
+ },
+ "DistantLight": {
+  "appliedSchemas": [
+   "LightAPI",
+   "CollectionAPI:lightLink",
+   "CollectionAPI:shadowLink"
+  ],
+  "properties": {
+   "collection:lightLink": "opaque uniform",
+   "collection:lightLink:excludes": "relationship",
+   "collection:lightLink:expansionRule": "token uniform",
+   "collection:lightLink:includeRoot": "bool uniform",
+   "collection:lightLink:includes": "relationship",
+   "collection:lightLink:membershipExpression": "pathExpression uniform",
+   "collection:lightLink:mode": "token uniform",
+   "collection:shadowLink": "opaque uniform",
+   "collection:shadowLink:excludes": "relationship",
+   "collection:shadowLink:expansionRule": "token uniform",
+   "collection:shadowLink:includeRoot": "bool uniform",
+   "collection:shadowLink:includes": "relationship",
+   "collection:shadowLink:membershipExpression": "pathExpression uniform",
+   "collection:shadowLink:mode": "token uniform",
+   "inputs:angle": "float varying",
+   "inputs:color": "color3f varying",
+   "inputs:colorTemperature": "float varying",
+   "inputs:diffuse": "float varying",
+   "inputs:enableColorTemperature": "bool varying",
+   "inputs:exposure": "float varying",
+   "inputs:intensity": "float varying",
+   "inputs:normalize": "bool varying",
+   "inputs:specular": "float varying",
+   "light:filters": "relationship",
+   "light:materialSyncMode": "token uniform",
+   "light:shaderId": "token uniform",
+   "proxyPrim": "relationship",
+   "purpose": "token uniform",
+   "visibility": "token varying",
+   "xformOpOrder": "token[] uniform"
+  }
+ },
+ "DomeLight": {
+  "appliedSchemas": [
+   "LightAPI",
+   "CollectionAPI:lightLink",
+   "CollectionAPI:shadowLink"
+  ],
+  "properties": {
+   "collection:lightLink": "opaque uniform",
+   "collection:lightLink:excludes": "relationship",
+   "collection:lightLink:expansionRule": "token uniform",
+   "collection:lightLink:includeRoot": "bool uniform",
+   "collection:lightLink:includes": "relationship",
+   "collection:lightLink:membershipExpression": "pathExpression uniform",
+   "collection:lightLink:mode": "token uniform",
+   "collection:shadowLink": "opaque uniform",
+   "collection:shadowLink:excludes": "relationship",
+   "collection:shadowLink:expansionRule": "token uniform",
+   "collection:shadowLink:includeRoot": "bool uniform",
+   "collection:shadowLink:includes": "relationship",
+   "collection:shadowLink:membershipExpression": "pathExpression uniform",
+   "collection:shadowLink:mode": "token uniform",
+   "guideRadius": "float varying",
+   "inputs:color": "color3f varying",
+   "inputs:colorTemperature": "float varying",
+   "inputs:diffuse": "float varying",
+   "inputs:enableColorTemperature": "bool varying",
+   "inputs:exposure": "float varying",
+   "inputs:intensity": "float varying",
+   "inputs:normalize": "bool varying",
+   "inputs:specular": "float varying",
+   "inputs:texture:file": "asset varying",
+   "inputs:texture:format": "token varying",
+   "light:filters": "relationship",
+   "light:materialSyncMode": "token uniform",
+   "light:shaderId": "token uniform",
+   "portals": "relationship",
+   "proxyPrim": "relationship",
+   "purpose": "token uniform",
+   "visibility": "token varying",
+   "xformOpOrder": "token[] uniform"
+  }
+ },
+ "DomeLight_1": {
+  "appliedSchemas": [
+   "LightAPI",
+   "CollectionAPI:lightLink",
+   "CollectionAPI:shadowLink"
+  ],
+  "properties": {
+   "collection:lightLink": "opaque uniform",
+   "collection:lightLink:excludes": "relationship",
+   "collection:lightLink:expansionRule": "token uniform",
+   "collection:lightLink:includeRoot": "bool uniform",
+   "collection:lightLink:includes": "relationship",
+   "collection:lightLink:membershipExpression": "pathExpression uniform",
+   "collection:lightLink:mode": "token uniform",
+   "collection:shadowLink": "opaque uniform",
+   "collection:shadowLink:excludes": "relationship",
+   "collection:shadowLink:expansionRule": "token uniform",
+   "collection:shadowLink:includeRoot": "bool uniform",
+   "collection:shadowLink:includes": "relationship",
+   "collection:shadowLink:membershipExpression": "pathExpression uniform",
+   "collection:shadowLink:mode": "token uniform",
+   "guideRadius": "float varying",
+   "inputs:color": "color3f varying",
+   "inputs:colorTemperature": "float varying",
+   "inputs:diffuse": "float varying",
+   "inputs:enableColorTemperature": "bool varying",
+   "inputs:exposure": "float varying",
+   "inputs:intensity": "float varying",
+   "inputs:normalize": "bool varying",
+   "inputs:specular": "float varying",
+   "inputs:texture:file": "asset varying",
+   "inputs:texture:format": "token varying",
+   "light:filters": "relationship",
+   "light:materialSyncMode": "token uniform",
+   "light:shaderId": "token uniform",
+   "poleAxis": "token uniform",
+   "portals": "relationship",
+   "proxyPrim": "relationship",
+   "purpose": "token uniform",
+   "visibility": "token varying",
+   "xformOpOrder": "token[] uniform"
+  }
+ },
+ "Field3DAsset": {
+  "appliedSchemas": [],
+  "properties": {
+   "fieldDataType": "token varying",
+   "fieldIndex": "int varying",
+   "fieldName": "token varying",
+   "fieldPurpose": "token varying",
+   "filePath": "asset varying",
+   "proxyPrim": "relationship",
+   "purpose": "token uniform",
+   "vectorDataRoleHint": "token varying",
+   "visibility": "token varying",
+   "xformOpOrder": "token[] uniform"
+  }
+ },
+ "GenerativeProcedural": {
+  "appliedSchemas": [],
+  "properties": {
+   "extent": "float3[] varying",
+   "proceduralSystem": "token varying",
+   "proxyPrim": "relationship",
+   "purpose": "token uniform",
+   "visibility": "token varying",
+   "xformOpOrder": "token[] uniform"
+  }
+ },
+ "GeomModelAPI": {
+  "appliedSchemas": [
+   "GeomModelAPI"
+  ],
+  "properties": {
+   "model:applyDrawMode": "bool uniform",
+   "model:cardGeometry": "token uniform",
+   "model:cardTextureXNeg": "asset varying",
+   "model:cardTextureXPos": "asset varying",
+   "model:cardTextureYNeg": "asset varying",
+   "model:cardTextureYPos": "asset varying",
+   "model:cardTextureZNeg": "asset varying",
+   "model:cardTextureZPos": "asset varying",
+   "model:cardVisibility": "token uniform",
+   "model:drawMode": "token uniform",
+   "model:drawModeColor": "float3 uniform"
+  }
+ },
+ "GeomSubset": {
+  "appliedSchemas": [],
+  "properties": {
+   "elementType": "token uniform",
+   "familyName": "token uniform",
+   "indices": "int[] varying"
+  }
+ },
+ "GeometryLight": {
+  "appliedSchemas": [
+   "LightAPI",
+   "CollectionAPI:lightLink",
+   "CollectionAPI:shadowLink"
+  ],
+  "properties": {
+   "collection:lightLink": "opaque uniform",
+   "collection:lightLink:excludes": "relationship",
+   "collection:lightLink:expansionRule": "token uniform",
+   "collection:lightLink:includeRoot": "bool uniform",
+   "collection:lightLink:includes": "relationship",
+   "collection:lightLink:membershipExpression": "pathExpression uniform",
+   "collection:lightLink:mode": "token uniform",
+   "collection:shadowLink": "opaque uniform",
+   "collection:shadowLink:excludes": "relationship",
+   "collection:shadowLink:expansionRule": "token uniform",
+   "collection:shadowLink:includeRoot": "bool uniform",
+   "collection:shadowLink:includes": "relationship",
+   "collection:shadowLink:membershipExpression": "pathExpression uniform",
+   "collection:shadowLink:mode": "token uniform",
+   "geometry": "relationship",
+   "inputs:color": "color3f varying",
+   "inputs:colorTemperature": "float varying",
+   "inputs:diffuse": "float varying",
+   "inputs:enableColorTemperature": "bool varying",
+   "inputs:exposure": "float varying",
+   "inputs:intensity": "float varying",
+   "inputs:normalize": "bool varying",
+   "inputs:specular": "float varying",
+   "light:filters": "relationship",
+   "light:materialSyncMode": "token uniform",
+   "light:shaderId": "token uniform",
+   "proxyPrim": "relationship",
+   "purpose": "token uniform",
+   "visibility": "token varying",
+   "xformOpOrder": "token[] uniform"
+  }
+ },
+ "HermiteCurves": {
+  "appliedSchemas": [],
+  "properties": {
+   "accelerations": "vector3f[] varying",
+   "curveVertexCounts": "int[] varying",
+   "doubleSided": "bool uniform",
+   "extent": "float3[] varying",
+   "normals": "normal3f[] varying",
+   "orientation": "token uniform",
+   "points": "point3f[] varying",
+   "primvars:displayColor": "color3f[] varying",
+   "primvars:displayOpacity": "float[] varying",
+   "proxyPrim": "relationship",
+   "purpose": "token uniform",
+   "tangents": "vector3f[] varying",
+   "velocities": "vector3f[] varying",
+   "visibility": "token varying",
+   "widths": "float[] varying",
+   "xformOpOrder": "token[] uniform"
+  }
+ },
+ "HydraGenerativeProceduralAPI": {
+  "appliedSchemas": [
+   "HydraGenerativeProceduralAPI"
+  ],
+  "properties": {
+   "primvars:hdGp:proceduralType": "token varying",
+   "proceduralSystem": "token varying"
+  }
+ },
+ "HydraPrimAPI": {
+  "appliedSchemas": [
+   "HydraPrimAPI"
+  ],
+  "properties": {
+   "hydra:expandInstances": "bool uniform"
+  }
+ },
+ "HydraRenderPassAPI": {
+  "appliedSchemas": [
+   "HydraRenderPassAPI"
+  ],
+  "properties": {
+   "hydra:rendererName": "token uniform"
+  }
+ },
+ "LODDistanceHeuristic": {
+  "appliedSchemas": [],
+  "properties": {
+   "blendThresholds": "float[] uniform",
+   "boundingVolume": "relationship",
+   "center": "point3f varying",
+   "lod:domain": "token uniform",
+   "thresholds": "float[] uniform"
+  }
+ },
+ "LODOverrideAPI": {
+  "appliedSchemas": [
+   "LODOverrideAPI"
+  ],
+  "properties": {
+   "lod:override:index": "float varying",
+   "lod:override:mode": "token varying"
+  }
+ },
+ "LODRootAPI": {
+  "appliedSchemas": [
+   "LODRootAPI"
+  ],
+  "properties": {
+   "lod:default:index": "int varying",
+   "lod:heuristics": "relationship"
+  }
+ },
+ "LODScreenSizeHeuristic": {
+  "appliedSchemas": [],
+  "properties": {
+   "blendThresholds": "float[] uniform",
+   "boundingVolume": "relationship",
+   "extent": "float3[] varying",
+   "lod:domain": "token uniform",
+   "projectionMethod": "token uniform",
+   "thresholds": "float[] uniform"
+  }
+ },
+ "LightAPI": {
+  "appliedSchemas": [
+   "LightAPI",
+   "CollectionAPI:lightLink",
+   "CollectionAPI:shadowLink"
+  ],
+  "properties": {
+   "collection:lightLink": "opaque uniform",
+   "collection:lightLink:excludes": "relationship",
+   "collection:lightLink:expansionRule": "token uniform",
+   "collection:lightLink:includeRoot": "bool uniform",
+   "collection:lightLink:includes": "relationship",
+   "collection:lightLink:membershipExpression": "pathExpression uniform",
+   "collection:lightLink:mode": "token uniform",
+   "collection:shadowLink": "opaque uniform",
+   "collection:shadowLink:excludes": "relationship",
+   "collection:shadowLink:expansionRule": "token uniform",
+   "collection:shadowLink:includeRoot": "bool uniform",
+   "collection:shadowLink:includes": "relationship",
+   "collection:shadowLink:membershipExpression": "pathExpression uniform",
+   "collection:shadowLink:mode": "token uniform",
+   "inputs:color": "color3f varying",
+   "inputs:colorTemperature": "float varying",
+   "inputs:diffuse": "float varying",
+   "inputs:enableColorTemperature": "bool varying",
+   "inputs:exposure": "float varying",
+   "inputs:intensity": "float varying",
+   "inputs:normalize": "bool varying",
+   "inputs:specular": "float varying",
+   "light:filters": "relationship",
+   "light:materialSyncMode": "token uniform",
+   "light:shaderId": "token uniform"
+  }
+ },
+ "LightFilter": {
+  "appliedSchemas": [
+   "CollectionAPI:filterLink"
+  ],
+  "properties": {
+   "collection:filterLink": "opaque uniform",
+   "collection:filterLink:excludes": "relationship",
+   "collection:filterLink:expansionRule": "token uniform",
+   "collection:filterLink:includeRoot": "bool uniform",
+   "collection:filterLink:includes": "relationship",
+   "collection:filterLink:membershipExpression": "pathExpression uniform",
+   "collection:filterLink:mode": "token uniform",
+   "lightFilter:shaderId": "token uniform",
+   "proxyPrim": "relationship",
+   "purpose": "token uniform",
+   "visibility": "token varying",
+   "xformOpOrder": "token[] uniform"
+  }
+ },
+ "LightListAPI": {
+  "appliedSchemas": [
+   "LightListAPI"
+  ],
+  "properties": {
+   "lightList": "relationship",
+   "lightList:cacheBehavior": "token varying"
+  }
+ },
+ "ListAPI": {
+  "appliedSchemas": [
+   "ListAPI"
+  ],
+  "properties": {
+   "lightList": "relationship",
+   "lightList:cacheBehavior": "token varying"
+  }
+ },
+ "Material": {
+  "appliedSchemas": [],
+  "properties": {
+   "outputs:displacement": "token varying",
+   "outputs:surface": "token varying",
+   "outputs:volume": "token varying"
+  }
+ },
+ "MaterialBindingAPI": {
+  "appliedSchemas": [
+   "MaterialBindingAPI"
+  ],
+  "properties": {}
+ },
+ "Mesh": {
+  "appliedSchemas": [],
+  "properties": {
+   "accelerations": "vector3f[] varying",
+   "cornerIndices": "int[] varying",
+   "cornerSharpnesses": "float[] varying",
+   "creaseIndices": "int[] varying",
+   "creaseLengths": "int[] varying",
+   "creaseSharpnesses": "float[] varying",
+   "doubleSided": "bool uniform",
+   "extent": "float3[] varying",
+   "faceVaryingLinearInterpolation": "token varying",
+   "faceVertexCounts": "int[] varying",
+   "faceVertexIndices": "int[] varying",
+   "holeIndices": "int[] varying",
+   "interpolateBoundary": "token varying",
+   "normals": "normal3f[] varying",
+   "orientation": "token uniform",
+   "points": "point3f[] varying",
+   "primvars:displayColor": "color3f[] varying",
+   "primvars:displayOpacity": "float[] varying",
+   "proxyPrim": "relationship",
+   "purpose": "token uniform",
+   "subdivisionScheme": "token uniform",
+   "triangleSubdivisionRule": "token varying",
+   "velocities": "vector3f[] varying",
+   "visibility": "token varying",
+   "xformOpOrder": "token[] uniform"
+  }
+ },
+ "MeshLightAPI": {
+  "appliedSchemas": [
+   "MeshLightAPI",
+   "LightAPI",
+   "CollectionAPI:lightLink",
+   "CollectionAPI:shadowLink"
+  ],
+  "properties": {
+   "collection:lightLink": "opaque uniform",
+   "collection:lightLink:excludes": "relationship",
+   "collection:lightLink:expansionRule": "token uniform",
+   "collection:lightLink:includeRoot": "bool uniform",
+   "collection:lightLink:includes": "relationship",
+   "collection:lightLink:membershipExpression": "pathExpression uniform",
+   "collection:lightLink:mode": "token uniform",
+   "collection:shadowLink": "opaque uniform",
+   "collection:shadowLink:excludes": "relationship",
+   "collection:shadowLink:expansionRule": "token uniform",
+   "collection:shadowLink:includeRoot": "bool uniform",
+   "collection:shadowLink:includes": "relationship",
+   "collection:shadowLink:membershipExpression": "pathExpression uniform",
+   "collection:shadowLink:mode": "token uniform",
+   "inputs:color": "color3f varying",
+   "inputs:colorTemperature": "float varying",
+   "inputs:diffuse": "float varying",
+   "inputs:enableColorTemperature": "bool varying",
+   "inputs:exposure": "float varying",
+   "inputs:intensity": "float varying",
+   "inputs:normalize": "bool varying",
+   "inputs:specular": "float varying",
+   "light:filters": "relationship",
+   "light:materialSyncMode": "token uniform",
+   "light:shaderId": "token uniform"
+  }
+ },
+ "MotionAPI": {
+  "appliedSchemas": [
+   "MotionAPI"
+  ],
+  "properties": {
+   "motion:blurScale": "float varying",
+   "motion:nonlinearSampleCount": "int varying",
+   "motion:velocityScale": "float varying"
+  }
+ },
+ "NodeDefAPI": {
+  "appliedSchemas": [
+   "NodeDefAPI"
+  ],
+  "properties": {
+   "info:id": "token uniform",
+   "info:implementationSource": "token uniform"
+  }
+ },
+ "NodeGraph": {
+  "appliedSchemas": [],
+  "properties": {}
+ },
+ "NodeGraphNodeAPI": {
+  "appliedSchemas": [
+   "NodeGraphNodeAPI"
+  ],
+  "properties": {
+   "ui:nodegraph:node:displayColor": "color3f uniform",
+   "ui:nodegraph:node:docURI": "string uniform",
+   "ui:nodegraph:node:expansionState": "token uniform",
+   "ui:nodegraph:node:icon": "asset uniform",
+   "ui:nodegraph:node:pos": "float2 uniform",
+   "ui:nodegraph:node:size": "float2 uniform",
+   "ui:nodegraph:node:stackingOrder": "int uniform"
+  }
+ },
+ "NurbsCurves": {
+  "appliedSchemas": [],
+  "properties": {
+   "accelerations": "vector3f[] varying",
+   "curveVertexCounts": "int[] varying",
+   "doubleSided": "bool uniform",
+   "extent": "float3[] varying",
+   "knots": "double[] varying",
+   "normals": "normal3f[] varying",
+   "order": "int[] varying",
+   "orientation": "token uniform",
+   "pointWeights": "double[] varying",
+   "points": "point3f[] varying",
+   "primvars:displayColor": "color3f[] varying",
+   "primvars:displayOpacity": "float[] varying",
+   "proxyPrim": "relationship",
+   "purpose": "token uniform",
+   "ranges": "double2[] varying",
+   "velocities": "vector3f[] varying",
+   "visibility": "token varying",
+   "widths": "float[] varying",
+   "xformOpOrder": "token[] uniform"
+  }
+ },
+ "NurbsPatch": {
+  "appliedSchemas": [],
+  "properties": {
+   "accelerations": "vector3f[] varying",
+   "doubleSided": "bool uniform",
+   "extent": "float3[] varying",
+   "normals": "normal3f[] varying",
+   "orientation": "token uniform",
+   "pointWeights": "double[] varying",
+   "points": "point3f[] varying",
+   "primvars:displayColor": "color3f[] varying",
+   "primvars:displayOpacity": "float[] varying",
+   "proxyPrim": "relationship",
+   "purpose": "token uniform",
+   "trimCurve:counts": "int[] varying",
+   "trimCurve:knots": "double[] varying",
+   "trimCurve:orders": "int[] varying",
+   "trimCurve:points": "double3[] varying",
+   "trimCurve:ranges": "double2[] varying",
+   "trimCurve:vertexCounts": "int[] varying",
+   "uForm": "token uniform",
+   "uKnots": "double[] varying",
+   "uOrder": "int varying",
+   "uRange": "double2 varying",
+   "uVertexCount": "int varying",
+   "vForm": "token uniform",
+   "vKnots": "double[] varying",
+   "vOrder": "int varying",
+   "vRange": "double2 varying",
+   "vVertexCount": "int varying",
+   "velocities": "vector3f[] varying",
+   "visibility": "token varying",
+   "xformOpOrder": "token[] uniform"
+  }
+ },
+ "OpenVDBAsset": {
+  "appliedSchemas": [],
+  "properties": {
+   "fieldClass": "token varying",
+   "fieldDataType": "token varying",
+   "fieldIndex": "int varying",
+   "fieldName": "token varying",
+   "filePath": "asset varying",
+   "proxyPrim": "relationship",
+   "purpose": "token uniform",
+   "vectorDataRoleHint": "token varying",
+   "visibility": "token varying",
+   "xformOpOrder": "token[] uniform"
+  }
+ },
+ "ParticleField": {
+  "appliedSchemas": [],
+  "properties": {
+   "doubleSided": "bool uniform",
+   "extent": "float3[] varying",
+   "orientation": "token uniform",
+   "primvars:displayColor": "color3f[] varying",
+   "primvars:displayOpacity": "float[] varying",
+   "proxyPrim": "relationship",
+   "purpose": "token uniform",
+   "visibility": "token varying",
+   "xformOpOrder": "token[] uniform"
+  }
+ },
+ "ParticleField3DGaussianSplat": {
+  "appliedSchemas": [
+   "ParticleFieldPositionAttributeAPI",
+   "ParticleFieldPositionBaseAPI",
+   "ParticleFieldOrientationAttributeAPI",
+   "ParticleFieldScaleAttributeAPI",
+   "ParticleFieldOpacityAttributeAPI",
+   "ParticleFieldKernelGaussianEllipsoidAPI",
+   "ParticleFieldKernelBaseAPI",
+   "ParticleFieldSphericalHarmonicsAttributeAPI",
+   "ParticleFieldRadianceBaseAPI"
+  ],
+  "properties": {
+   "doubleSided": "bool uniform",
+   "extent": "float3[] varying",
+   "opacities": "float[] varying",
+   "opacitiesh": "half[] varying",
+   "orientation": "token uniform",
+   "orientations": "quatf[] varying",
+   "orientationsh": "quath[] varying",
+   "positions": "point3f[] varying",
+   "positionsh": "point3h[] varying",
+   "primvars:displayColor": "color3f[] varying",
+   "primvars:displayOpacity": "float[] varying",
+   "projectionModeHint": "token uniform",
+   "proxyPrim": "relationship",
+   "purpose": "token uniform",
+   "radiance:sphericalHarmonicsCoefficients": "float3[] varying",
+   "radiance:sphericalHarmonicsCoefficientsh": "half3[] varying",
+   "radiance:sphericalHarmonicsDegree": "int uniform",
+   "scales": "float3[] varying",
+   "scalesh": "half3[] varying",
+   "sortingModeHint": "token uniform",
+   "visibility": "token varying",
+   "xformOpOrder": "token[] uniform"
+  }
+ },
+ "ParticleFieldKernelBaseAPI": {
+  "appliedSchemas": [
+   "ParticleFieldKernelBaseAPI"
+  ],
+  "properties": {}
+ },
+ "ParticleFieldKernelConstantSurfletAPI": {
+  "appliedSchemas": [
+   "ParticleFieldKernelConstantSurfletAPI",
+   "ParticleFieldKernelBaseAPI"
+  ],
+  "properties": {}
+ },
+ "ParticleFieldKernelGaussianEllipsoidAPI": {
+  "appliedSchemas": [
+   "ParticleFieldKernelGaussianEllipsoidAPI",
+   "ParticleFieldKernelBaseAPI"
+  ],
+  "properties": {}
+ },
+ "ParticleFieldKernelGaussianSurfletAPI": {
+  "appliedSchemas": [
+   "ParticleFieldKernelGaussianSurfletAPI",
+   "ParticleFieldKernelBaseAPI"
+  ],
+  "properties": {}
+ },
+ "ParticleFieldOpacityAttributeAPI": {
+  "appliedSchemas": [
+   "ParticleFieldOpacityAttributeAPI"
+  ],
+  "properties": {
+   "opacities": "float[] varying",
+   "opacitiesh": "half[] varying"
+  }
+ },
+ "ParticleFieldOrientationAttributeAPI": {
+  "appliedSchemas": [
+   "ParticleFieldOrientationAttributeAPI"
+  ],
+  "properties": {
+   "orientations": "quatf[] varying",
+   "orientationsh": "quath[] varying"
+  }
+ },
+ "ParticleFieldPositionAttributeAPI": {
+  "appliedSchemas": [
+   "ParticleFieldPositionAttributeAPI",
+   "ParticleFieldPositionBaseAPI"
+  ],
+  "properties": {
+   "positions": "point3f[] varying",
+   "positionsh": "point3h[] varying"
+  }
+ },
+ "ParticleFieldPositionBaseAPI": {
+  "appliedSchemas": [
+   "ParticleFieldPositionBaseAPI"
+  ],
+  "properties": {}
+ },
+ "ParticleFieldRadianceBaseAPI": {
+  "appliedSchemas": [
+   "ParticleFieldRadianceBaseAPI"
+  ],
+  "properties": {}
+ },
+ "ParticleFieldScaleAttributeAPI": {
+  "appliedSchemas": [
+   "ParticleFieldScaleAttributeAPI"
+  ],
+  "properties": {
+   "scales": "float3[] varying",
+   "scalesh": "half3[] varying"
+  }
+ },
+ "ParticleFieldSphericalHarmonicsAttributeAPI": {
+  "appliedSchemas": [
+   "ParticleFieldSphericalHarmonicsAttributeAPI",
+   "ParticleFieldRadianceBaseAPI"
+  ],
+  "properties": {
+   "radiance:sphericalHarmonicsCoefficients": "float3[] varying",
+   "radiance:sphericalHarmonicsCoefficientsh": "half3[] varying",
+   "radiance:sphericalHarmonicsDegree": "int uniform"
+  }
+ },
+ "PhysicsArticulationRootAPI": {
+  "appliedSchemas": [
+   "PhysicsArticulationRootAPI"
+  ],
+  "properties": {}
+ },
+ "PhysicsCollisionAPI": {
+  "appliedSchemas": [
+   "PhysicsCollisionAPI"
+  ],
+  "properties": {
+   "physics:collisionEnabled": "bool varying",
+   "physics:simulationOwner": "relationship"
+  }
+ },
+ "PhysicsCollisionGroup": {
+  "appliedSchemas": [
+   "CollectionAPI:colliders"
+  ],
+  "properties": {
+   "collection:colliders": "opaque uniform",
+   "collection:colliders:excludes": "relationship",
+   "collection:colliders:expansionRule": "token uniform",
+   "collection:colliders:includeRoot": "bool uniform",
+   "collection:colliders:includes": "relationship",
+   "collection:colliders:membershipExpression": "pathExpression uniform",
+   "collection:colliders:mode": "token uniform",
+   "physics:filteredGroups": "relationship",
+   "physics:invertFilteredGroups": "bool varying",
+   "physics:mergeGroup": "string varying"
+  }
+ },
+ "PhysicsDistanceJoint": {
+  "appliedSchemas": [],
+  "properties": {
+   "physics:body0": "relationship",
+   "physics:body1": "relationship",
+   "physics:breakForce": "float varying",
+   "physics:breakTorque": "float varying",
+   "physics:collisionEnabled": "bool varying",
+   "physics:excludeFromArticulation": "bool uniform",
+   "physics:jointEnabled": "bool varying",
+   "physics:localPos0": "point3f varying",
+   "physics:localPos1": "point3f varying",
+   "physics:localRot0": "quatf varying",
+   "physics:localRot1": "quatf varying",
+   "physics:maxDistance": "float varying",
+   "physics:minDistance": "float varying",
+   "proxyPrim": "relationship",
+   "purpose": "token uniform",
+   "visibility": "token varying"
+  }
+ },
+ "PhysicsDriveAPI": {
+  "appliedSchemas": [
+   "PhysicsDriveAPI:x"
+  ],
+  "properties": {
+   "drive:x:physics:damping": "float varying",
+   "drive:x:physics:maxForce": "float varying",
+   "drive:x:physics:stiffness": "float varying",
+   "drive:x:physics:targetPosition": "float varying",
+   "drive:x:physics:targetVelocity": "float varying",
+   "drive:x:physics:type": "token uniform"
+  }
+ },
+ "PhysicsFilteredPairsAPI": {
+  "appliedSchemas": [
+   "PhysicsFilteredPairsAPI"
+  ],
+  "properties": {
+   "physics:filteredPairs": "relationship"
+  }
+ },
+ "PhysicsFixedJoint": {
+  "appliedSchemas": [],
+  "properties": {
+   "physics:body0": "relationship",
+   "physics:body1": "relationship",
+   "physics:breakForce": "float varying",
+   "physics:breakTorque": "float varying",
+   "physics:collisionEnabled": "bool varying",
+   "physics:excludeFromArticulation": "bool uniform",
+   "physics:jointEnabled": "bool varying",
+   "physics:localPos0": "point3f varying",
+   "physics:localPos1": "point3f varying",
+   "physics:localRot0": "quatf varying",
+   "physics:localRot1": "quatf varying",
+   "proxyPrim": "relationship",
+   "purpose": "token uniform",
+   "visibility": "token varying"
+  }
+ },
+ "PhysicsJoint": {
+  "appliedSchemas": [],
+  "properties": {
+   "physics:body0": "relationship",
+   "physics:body1": "relationship",
+   "physics:breakForce": "float varying",
+   "physics:breakTorque": "float varying",
+   "physics:collisionEnabled": "bool varying",
+   "physics:excludeFromArticulation": "bool uniform",
+   "physics:jointEnabled": "bool varying",
+   "physics:localPos0": "point3f varying",
+   "physics:localPos1": "point3f varying",
+   "physics:localRot0": "quatf varying",
+   "physics:localRot1": "quatf varying",
+   "proxyPrim": "relationship",
+   "purpose": "token uniform",
+   "visibility": "token varying"
+  }
+ },
+ "PhysicsLimitAPI": {
+  "appliedSchemas": [
+   "PhysicsLimitAPI:x"
+  ],
+  "properties": {
+   "limit:x:physics:high": "float varying",
+   "limit:x:physics:low": "float varying"
+  }
+ },
+ "PhysicsMassAPI": {
+  "appliedSchemas": [
+   "PhysicsMassAPI"
+  ],
+  "properties": {
+   "physics:centerOfMass": "point3f varying",
+   "physics:density": "float varying",
+   "physics:diagonalInertia": "float3 varying",
+   "physics:mass": "float varying",
+   "physics:principalAxes": "quatf varying"
+  }
+ },
+ "PhysicsMaterialAPI": {
+  "appliedSchemas": [
+   "PhysicsMaterialAPI"
+  ],
+  "properties": {
+   "physics:density": "float varying",
+   "physics:dynamicFriction": "float varying",
+   "physics:restitution": "float varying",
+   "physics:staticFriction": "float varying"
+  }
+ },
+ "PhysicsMeshCollisionAPI": {
+  "appliedSchemas": [
+   "PhysicsMeshCollisionAPI"
+  ],
+  "properties": {
+   "physics:approximation": "token uniform"
+  }
+ },
+ "PhysicsPrismaticJoint": {
+  "appliedSchemas": [],
+  "properties": {
+   "physics:axis": "token uniform",
+   "physics:body0": "relationship",
+   "physics:body1": "relationship",
+   "physics:breakForce": "float varying",
+   "physics:breakTorque": "float varying",
+   "physics:collisionEnabled": "bool varying",
+   "physics:excludeFromArticulation": "bool uniform",
+   "physics:jointEnabled": "bool varying",
+   "physics:localPos0": "point3f varying",
+   "physics:localPos1": "point3f varying",
+   "physics:localRot0": "quatf varying",
+   "physics:localRot1": "quatf varying",
+   "physics:lowerLimit": "float varying",
+   "physics:upperLimit": "float varying",
+   "proxyPrim": "relationship",
+   "purpose": "token uniform",
+   "visibility": "token varying"
+  }
+ },
+ "PhysicsRevoluteJoint": {
+  "appliedSchemas": [],
+  "properties": {
+   "physics:axis": "token uniform",
+   "physics:body0": "relationship",
+   "physics:body1": "relationship",
+   "physics:breakForce": "float varying",
+   "physics:breakTorque": "float varying",
+   "physics:collisionEnabled": "bool varying",
+   "physics:excludeFromArticulation": "bool uniform",
+   "physics:jointEnabled": "bool varying",
+   "physics:localPos0": "point3f varying",
+   "physics:localPos1": "point3f varying",
+   "physics:localRot0": "quatf varying",
+   "physics:localRot1": "quatf varying",
+   "physics:lowerLimit": "float varying",
+   "physics:upperLimit": "float varying",
+   "proxyPrim": "relationship",
+   "purpose": "token uniform",
+   "visibility": "token varying"
+  }
+ },
+ "PhysicsRigidBodyAPI": {
+  "appliedSchemas": [
+   "PhysicsRigidBodyAPI"
+  ],
+  "properties": {
+   "physics:angularVelocity": "vector3f varying",
+   "physics:kinematicEnabled": "bool varying",
+   "physics:rigidBodyEnabled": "bool varying",
+   "physics:simulationOwner": "relationship",
+   "physics:startsAsleep": "bool uniform",
+   "physics:velocity": "vector3f varying"
+  }
+ },
+ "PhysicsScene": {
+  "appliedSchemas": [],
+  "properties": {
+   "physics:gravityDirection": "vector3f varying",
+   "physics:gravityMagnitude": "float varying"
+  }
+ },
+ "PhysicsSphericalJoint": {
+  "appliedSchemas": [],
+  "properties": {
+   "physics:axis": "token uniform",
+   "physics:body0": "relationship",
+   "physics:body1": "relationship",
+   "physics:breakForce": "float varying",
+   "physics:breakTorque": "float varying",
+   "physics:collisionEnabled": "bool varying",
+   "physics:coneAngle0Limit": "float varying",
+   "physics:coneAngle1Limit": "float varying",
+   "physics:excludeFromArticulation": "bool uniform",
+   "physics:jointEnabled": "bool varying",
+   "physics:localPos0": "point3f varying",
+   "physics:localPos1": "point3f varying",
+   "physics:localRot0": "quatf varying",
+   "physics:localRot1": "quatf varying",
+   "proxyPrim": "relationship",
+   "purpose": "token uniform",
+   "visibility": "token varying"
+  }
+ },
+ "Plane": {
+  "appliedSchemas": [],
+  "properties": {
+   "axis": "token uniform",
+   "doubleSided": "bool uniform",
+   "extent": "float3[] varying",
+   "length": "double varying",
+   "orientation": "token uniform",
+   "primvars:displayColor": "color3f[] varying",
+   "primvars:displayOpacity": "float[] varying",
+   "proxyPrim": "relationship",
+   "purpose": "token uniform",
+   "visibility": "token varying",
+   "width": "double varying",
+   "xformOpOrder": "token[] uniform"
+  }
+ },
+ "PluginLight": {
+  "appliedSchemas": [
+   "NodeDefAPI",
+   "LightAPI",
+   "CollectionAPI:lightLink",
+   "CollectionAPI:shadowLink"
+  ],
+  "properties": {
+   "collection:lightLink": "opaque uniform",
+   "collection:lightLink:excludes": "relationship",
+   "collection:lightLink:expansionRule": "token uniform",
+   "collection:lightLink:includeRoot": "bool uniform",
+   "collection:lightLink:includes": "relationship",
+   "collection:lightLink:membershipExpression": "pathExpression uniform",
+   "collection:lightLink:mode": "token uniform",
+   "collection:shadowLink": "opaque uniform",
+   "collection:shadowLink:excludes": "relationship",
+   "collection:shadowLink:expansionRule": "token uniform",
+   "collection:shadowLink:includeRoot": "bool uniform",
+   "collection:shadowLink:includes": "relationship",
+   "collection:shadowLink:membershipExpression": "pathExpression uniform",
+   "collection:shadowLink:mode": "token uniform",
+   "info:id": "token uniform",
+   "info:implementationSource": "token uniform",
+   "inputs:color": "color3f varying",
+   "inputs:colorTemperature": "float varying",
+   "inputs:diffuse": "float varying",
+   "inputs:enableColorTemperature": "bool varying",
+   "inputs:exposure": "float varying",
+   "inputs:intensity": "float varying",
+   "inputs:normalize": "bool varying",
+   "inputs:specular": "float varying",
+   "light:filters": "relationship",
+   "light:materialSyncMode": "token uniform",
+   "light:shaderId": "token uniform",
+   "proxyPrim": "relationship",
+   "purpose": "token uniform",
+   "visibility": "token varying",
+   "xformOpOrder": "token[] uniform"
+  }
+ },
+ "PluginLightFilter": {
+  "appliedSchemas": [
+   "NodeDefAPI",
+   "CollectionAPI:filterLink"
+  ],
+  "properties": {
+   "collection:filterLink": "opaque uniform",
+   "collection:filterLink:excludes": "relationship",
+   "collection:filterLink:expansionRule": "token uniform",
+   "collection:filterLink:includeRoot": "bool uniform",
+   "collection:filterLink:includes": "relationship",
+   "collection:filterLink:membershipExpression": "pathExpression uniform",
+   "collection:filterLink:mode": "token uniform",
+   "info:id": "token uniform",
+   "info:implementationSource": "token uniform",
+   "lightFilter:shaderId": "token uniform",
+   "proxyPrim": "relationship",
+   "purpose": "token uniform",
+   "visibility": "token varying",
+   "xformOpOrder": "token[] uniform"
+  }
+ },
+ "PointInstancer": {
+  "appliedSchemas": [],
+  "properties": {
+   "accelerations": "vector3f[] varying",
+   "angularVelocities": "vector3f[] varying",
+   "extent": "float3[] varying",
+   "ids": "int64[] varying",
+   "invisibleIds": "int64[] varying",
+   "orientations": "quath[] varying",
+   "orientationsf": "quatf[] varying",
+   "positions": "point3f[] varying",
+   "protoIndices": "int[] varying",
+   "prototypes": "relationship",
+   "proxyPrim": "relationship",
+   "purpose": "token uniform",
+   "scales": "float3[] varying",
+   "velocities": "vector3f[] varying",
+   "visibility": "token varying",
+   "xformOpOrder": "token[] uniform"
+  }
+ },
+ "Points": {
+  "appliedSchemas": [],
+  "properties": {
+   "accelerations": "vector3f[] varying",
+   "doubleSided": "bool uniform",
+   "extent": "float3[] varying",
+   "ids": "int64[] varying",
+   "normals": "normal3f[] varying",
+   "orientation": "token uniform",
+   "points": "point3f[] varying",
+   "primvars:displayColor": "color3f[] varying",
+   "primvars:displayOpacity": "float[] varying",
+   "proxyPrim": "relationship",
+   "purpose": "token uniform",
+   "velocities": "vector3f[] varying",
+   "visibility": "token varying",
+   "widths": "float[] varying",
+   "xformOpOrder": "token[] uniform"
+  }
+ },
+ "PortalLight": {
+  "appliedSchemas": [
+   "LightAPI",
+   "CollectionAPI:lightLink",
+   "CollectionAPI:shadowLink"
+  ],
+  "properties": {
+   "collection:lightLink": "opaque uniform",
+   "collection:lightLink:excludes": "relationship",
+   "collection:lightLink:expansionRule": "token uniform",
+   "collection:lightLink:includeRoot": "bool uniform",
+   "collection:lightLink:includes": "relationship",
+   "collection:lightLink:membershipExpression": "pathExpression uniform",
+   "collection:lightLink:mode": "token uniform",
+   "collection:shadowLink": "opaque uniform",
+   "collection:shadowLink:excludes": "relationship",
+   "collection:shadowLink:expansionRule": "token uniform",
+   "collection:shadowLink:includeRoot": "bool uniform",
+   "collection:shadowLink:includes": "relationship",
+   "collection:shadowLink:membershipExpression": "pathExpression uniform",
+   "collection:shadowLink:mode": "token uniform",
+   "extent": "float3[] varying",
+   "inputs:color": "color3f varying",
+   "inputs:colorTemperature": "float varying",
+   "inputs:diffuse": "float varying",
+   "inputs:enableColorTemperature": "bool varying",
+   "inputs:exposure": "float varying",
+   "inputs:height": "float varying",
+   "inputs:intensity": "float varying",
+   "inputs:normalize": "bool varying",
+   "inputs:specular": "float varying",
+   "inputs:width": "float varying",
+   "light:filters": "relationship",
+   "light:materialSyncMode": "token uniform",
+   "light:shaderId": "token uniform",
+   "proxyPrim": "relationship",
+   "purpose": "token uniform",
+   "visibility": "token varying",
+   "xformOpOrder": "token[] uniform"
+  }
+ },
+ "RectLight": {
+  "appliedSchemas": [
+   "LightAPI",
+   "CollectionAPI:lightLink",
+   "CollectionAPI:shadowLink"
+  ],
+  "properties": {
+   "collection:lightLink": "opaque uniform",
+   "collection:lightLink:excludes": "relationship",
+   "collection:lightLink:expansionRule": "token uniform",
+   "collection:lightLink:includeRoot": "bool uniform",
+   "collection:lightLink:includes": "relationship",
+   "collection:lightLink:membershipExpression": "pathExpression uniform",
+   "collection:lightLink:mode": "token uniform",
+   "collection:shadowLink": "opaque uniform",
+   "collection:shadowLink:excludes": "relationship",
+   "collection:shadowLink:expansionRule": "token uniform",
+   "collection:shadowLink:includeRoot": "bool uniform",
+   "collection:shadowLink:includes": "relationship",
+   "collection:shadowLink:membershipExpression": "pathExpression uniform",
+   "collection:shadowLink:mode": "token uniform",
+   "extent": "float3[] varying",
+   "inputs:color": "color3f varying",
+   "inputs:colorTemperature": "float varying",
+   "inputs:diffuse": "float varying",
+   "inputs:enableColorTemperature": "bool varying",
+   "inputs:exposure": "float varying",
+   "inputs:height": "float varying",
+   "inputs:intensity": "float varying",
+   "inputs:normalize": "bool varying",
+   "inputs:specular": "float varying",
+   "inputs:texture:file": "asset varying",
+   "inputs:width": "float varying",
+   "light:filters": "relationship",
+   "light:materialSyncMode": "token uniform",
+   "light:shaderId": "token uniform",
+   "proxyPrim": "relationship",
+   "purpose": "token uniform",
+   "visibility": "token varying",
+   "xformOpOrder": "token[] uniform"
+  }
+ },
+ "RenderPass": {
+  "appliedSchemas": [
+   "CollectionAPI:renderVisibility",
+   "CollectionAPI:cameraVisibility",
+   "CollectionAPI:prune",
+   "CollectionAPI:matte"
+  ],
+  "properties": {
+   "collection:cameraVisibility": "opaque uniform",
+   "collection:cameraVisibility:excludes": "relationship",
+   "collection:cameraVisibility:expansionRule": "token uniform",
+   "collection:cameraVisibility:includeRoot": "bool uniform",
+   "collection:cameraVisibility:includes": "relationship",
+   "collection:cameraVisibility:membershipExpression": "pathExpression uniform",
+   "collection:cameraVisibility:mode": "token uniform",
+   "collection:matte": "opaque uniform",
+   "collection:matte:excludes": "relationship",
+   "collection:matte:expansionRule": "token uniform",
+   "collection:matte:includeRoot": "bool uniform",
+   "collection:matte:includes": "relationship",
+   "collection:matte:membershipExpression": "pathExpression uniform",
+   "collection:matte:mode": "token uniform",
+   "collection:prune": "opaque uniform",
+   "collection:prune:excludes": "relationship",
+   "collection:prune:expansionRule": "token uniform",
+   "collection:prune:includeRoot": "bool uniform",
+   "collection:prune:includes": "relationship",
+   "collection:prune:membershipExpression": "pathExpression uniform",
+   "collection:prune:mode": "token uniform",
+   "collection:renderVisibility": "opaque uniform",
+   "collection:renderVisibility:excludes": "relationship",
+   "collection:renderVisibility:expansionRule": "token uniform",
+   "collection:renderVisibility:includeRoot": "bool uniform",
+   "collection:renderVisibility:includes": "relationship",
+   "collection:renderVisibility:membershipExpression": "pathExpression uniform",
+   "collection:renderVisibility:mode": "token uniform",
+   "command": "string[] uniform",
+   "fileName": "asset uniform",
+   "inputPasses": "relationship",
+   "passType": "token uniform",
+   "renderSource": "relationship"
+  }
+ },
+ "RenderProduct": {
+  "appliedSchemas": [],
+  "properties": {
+   "aspectRatioConformPolicy": "token uniform",
+   "camera": "relationship",
+   "dataWindowNDC": "float4 uniform",
+   "disableDepthOfField": "bool uniform",
+   "disableMotionBlur": "bool uniform",
+   "instantaneousShutter": "bool uniform",
+   "orderedVars": "relationship",
+   "pixelAspectRatio": "float uniform",
+   "productName": "token varying",
+   "productType": "token uniform",
+   "resolution": "int2 uniform"
+  }
+ },
+ "RenderSettings": {
+  "appliedSchemas": [],
+  "properties": {
+   "aspectRatioConformPolicy": "token uniform",
+   "camera": "relationship",
+   "dataWindowNDC": "float4 uniform",
+   "disableDepthOfField": "bool uniform",
+   "disableMotionBlur": "bool uniform",
+   "includedPurposes": "token[] uniform",
+   "instantaneousShutter": "bool uniform",
+   "materialBindingPurposes": "token[] uniform",
+   "pixelAspectRatio": "float uniform",
+   "products": "relationship",
+   "renderingColorSpace": "token uniform",
+   "resolution": "int2 uniform"
+  }
+ },
+ "RenderVar": {
+  "appliedSchemas": [],
+  "properties": {
+   "dataType": "token uniform",
+   "sourceName": "string uniform",
+   "sourceType": "token uniform"
+  }
+ },
+ "RiMaterialAPI": {
+  "appliedSchemas": [
+   "RiMaterialAPI"
+  ],
+  "properties": {
+   "outputs:ri:displacement": "token varying",
+   "outputs:ri:surface": "token varying",
+   "outputs:ri:volume": "token varying"
+  }
+ },
+ "RiSplineAPI": {
+  "appliedSchemas": [
+   "RiSplineAPI"
+  ],
+  "properties": {}
+ },
+ "SceneGraphPrimAPI": {
+  "appliedSchemas": [
+   "SceneGraphPrimAPI"
+  ],
+  "properties": {
+   "ui:displayGroup": "token uniform",
+   "ui:displayName": "token uniform"
+  }
+ },
+ "Scope": {
+  "appliedSchemas": [],
+  "properties": {
+   "proxyPrim": "relationship",
+   "purpose": "token uniform",
+   "visibility": "token varying"
+  }
+ },
+ "SemanticsLabelsAPI": {
+  "appliedSchemas": [
+   "SemanticsLabelsAPI:x"
+  ],
+  "properties": {
+   "semantics:labels:x": "token[] varying"
+  }
+ },
+ "Shader": {
+  "appliedSchemas": [
+   "NodeDefAPI"
+  ],
+  "properties": {
+   "info:id": "token uniform",
+   "info:implementationSource": "token uniform"
+  }
+ },
+ "ShadowAPI": {
+  "appliedSchemas": [
+   "ShadowAPI"
+  ],
+  "properties": {
+   "inputs:shadow:color": "color3f varying",
+   "inputs:shadow:distance": "float varying",
+   "inputs:shadow:enable": "bool varying",
+   "inputs:shadow:falloff": "float varying",
+   "inputs:shadow:falloffGamma": "float varying"
+  }
+ },
+ "ShapingAPI": {
+  "appliedSchemas": [
+   "ShapingAPI"
+  ],
+  "properties": {
+   "inputs:shaping:cone:angle": "float varying",
+   "inputs:shaping:cone:softness": "float varying",
+   "inputs:shaping:focus": "float varying",
+   "inputs:shaping:focusTint": "color3f varying",
+   "inputs:shaping:ies:angleScale": "float varying",
+   "inputs:shaping:ies:file": "asset varying",
+   "inputs:shaping:ies:normalize": "bool varying"
+  }
+ },
+ "SkelAnimation": {
+  "appliedSchemas": [],
+  "properties": {
+   "blendShapeWeights": "float[] varying",
+   "blendShapes": "token[] uniform",
+   "joints": "token[] uniform",
+   "rotations": "quatf[] varying",
+   "scales": "half3[] varying",
+   "translations": "float3[] varying"
+  }
+ },
+ "SkelBindingAPI": {
+  "appliedSchemas": [
+   "SkelBindingAPI"
+  ],
+  "properties": {
+   "primvars:skel:geomBindTransform": "matrix4d varying",
+   "primvars:skel:jointIndices": "int[] varying",
+   "primvars:skel:jointWeights": "float[] varying",
+   "primvars:skel:skinningMethod": "token uniform",
+   "skel:animationSource": "relationship",
+   "skel:blendShapeTargets": "relationship",
+   "skel:blendShapes": "token[] uniform",
+   "skel:joints": "token[] uniform",
+   "skel:skeleton": "relationship"
+  }
+ },
+ "SkelRoot": {
+  "appliedSchemas": [],
+  "properties": {
+   "extent": "float3[] varying",
+   "proxyPrim": "relationship",
+   "purpose": "token uniform",
+   "visibility": "token varying",
+   "xformOpOrder": "token[] uniform"
+  }
+ },
+ "Skeleton": {
+  "appliedSchemas": [],
+  "properties": {
+   "bindTransforms": "matrix4d[] uniform",
+   "extent": "float3[] varying",
+   "jointNames": "token[] uniform",
+   "joints": "token[] uniform",
+   "proxyPrim": "relationship",
+   "purpose": "token uniform",
+   "restTransforms": "matrix4d[] uniform",
+   "visibility": "token varying",
+   "xformOpOrder": "token[] uniform"
+  }
+ },
+ "SpatialAudio": {
+  "appliedSchemas": [],
+  "properties": {
+   "auralMode": "token uniform",
+   "endTime": "timecode uniform",
+   "filePath": "asset uniform",
+   "gain": "double varying",
+   "mediaOffset": "double uniform",
+   "playbackMode": "token uniform",
+   "proxyPrim": "relationship",
+   "purpose": "token uniform",
+   "startTime": "timecode uniform",
+   "visibility": "token varying",
+   "xformOpOrder": "token[] uniform"
+  }
+ },
+ "Sphere": {
+  "appliedSchemas": [],
+  "properties": {
+   "doubleSided": "bool uniform",
+   "extent": "float3[] varying",
+   "orientation": "token uniform",
+   "primvars:displayColor": "color3f[] varying",
+   "primvars:displayOpacity": "float[] varying",
+   "proxyPrim": "relationship",
+   "purpose": "token uniform",
+   "radius": "double varying",
+   "visibility": "token varying",
+   "xformOpOrder": "token[] uniform"
+  }
+ },
+ "SphereLight": {
+  "appliedSchemas": [
+   "LightAPI",
+   "CollectionAPI:lightLink",
+   "CollectionAPI:shadowLink"
+  ],
+  "properties": {
+   "collection:lightLink": "opaque uniform",
+   "collection:lightLink:excludes": "relationship",
+   "collection:lightLink:expansionRule": "token uniform",
+   "collection:lightLink:includeRoot": "bool uniform",
+   "collection:lightLink:includes": "relationship",
+   "collection:lightLink:membershipExpression": "pathExpression uniform",
+   "collection:lightLink:mode": "token uniform",
+   "collection:shadowLink": "opaque uniform",
+   "collection:shadowLink:excludes": "relationship",
+   "collection:shadowLink:expansionRule": "token uniform",
+   "collection:shadowLink:includeRoot": "bool uniform",
+   "collection:shadowLink:includes": "relationship",
+   "collection:shadowLink:membershipExpression": "pathExpression uniform",
+   "collection:shadowLink:mode": "token uniform",
+   "extent": "float3[] varying",
+   "inputs:color": "color3f varying",
+   "inputs:colorTemperature": "float varying",
+   "inputs:diffuse": "float varying",
+   "inputs:enableColorTemperature": "bool varying",
+   "inputs:exposure": "float varying",
+   "inputs:intensity": "float varying",
+   "inputs:normalize": "bool varying",
+   "inputs:radius": "float varying",
+   "inputs:specular": "float varying",
+   "light:filters": "relationship",
+   "light:materialSyncMode": "token uniform",
+   "light:shaderId": "token uniform",
+   "proxyPrim": "relationship",
+   "purpose": "token uniform",
+   "treatAsPoint": "bool varying",
+   "visibility": "token varying",
+   "xformOpOrder": "token[] uniform"
+  }
+ },
+ "StatementsAPI": {
+  "appliedSchemas": [
+   "StatementsAPI"
+  ],
+  "properties": {}
+ },
+ "TetMesh": {
+  "appliedSchemas": [],
+  "properties": {
+   "accelerations": "vector3f[] varying",
+   "doubleSided": "bool uniform",
+   "extent": "float3[] varying",
+   "normals": "normal3f[] varying",
+   "orientation": "token uniform",
+   "points": "point3f[] varying",
+   "primvars:displayColor": "color3f[] varying",
+   "primvars:displayOpacity": "float[] varying",
+   "proxyPrim": "relationship",
+   "purpose": "token uniform",
+   "surfaceFaceVertexIndices": "int3[] varying",
+   "tetVertexIndices": "int4[] varying",
+   "velocities": "vector3f[] varying",
+   "visibility": "token varying",
+   "xformOpOrder": "token[] uniform"
+  }
+ },
+ "VisibilityAPI": {
+  "appliedSchemas": [
+   "VisibilityAPI"
+  ],
+  "properties": {
+   "guideVisibility": "token uniform",
+   "proxyVisibility": "token uniform",
+   "renderVisibility": "token uniform"
+  }
+ },
+ "Volume": {
+  "appliedSchemas": [],
+  "properties": {
+   "doubleSided": "bool uniform",
+   "extent": "float3[] varying",
+   "orientation": "token uniform",
+   "primvars:displayColor": "color3f[] varying",
+   "primvars:displayOpacity": "float[] varying",
+   "proxyPrim": "relationship",
+   "purpose": "token uniform",
+   "visibility": "token varying",
+   "xformOpOrder": "token[] uniform"
+  }
+ },
+ "VolumeLightAPI": {
+  "appliedSchemas": [
+   "VolumeLightAPI",
+   "LightAPI",
+   "CollectionAPI:lightLink",
+   "CollectionAPI:shadowLink"
+  ],
+  "properties": {
+   "collection:lightLink": "opaque uniform",
+   "collection:lightLink:excludes": "relationship",
+   "collection:lightLink:expansionRule": "token uniform",
+   "collection:lightLink:includeRoot": "bool uniform",
+   "collection:lightLink:includes": "relationship",
+   "collection:lightLink:membershipExpression": "pathExpression uniform",
+   "collection:lightLink:mode": "token uniform",
+   "collection:shadowLink": "opaque uniform",
+   "collection:shadowLink:excludes": "relationship",
+   "collection:shadowLink:expansionRule": "token uniform",
+   "collection:shadowLink:includeRoot": "bool uniform",
+   "collection:shadowLink:includes": "relationship",
+   "collection:shadowLink:membershipExpression": "pathExpression uniform",
+   "collection:shadowLink:mode": "token uniform",
+   "inputs:color": "color3f varying",
+   "inputs:colorTemperature": "float varying",
+   "inputs:diffuse": "float varying",
+   "inputs:enableColorTemperature": "bool varying",
+   "inputs:exposure": "float varying",
+   "inputs:intensity": "float varying",
+   "inputs:normalize": "bool varying",
+   "inputs:specular": "float varying",
+   "light:filters": "relationship",
+   "light:materialSyncMode": "token uniform",
+   "light:shaderId": "token uniform"
+  }
+ },
+ "Xform": {
+  "appliedSchemas": [],
+  "properties": {
+   "proxyPrim": "relationship",
+   "purpose": "token uniform",
+   "visibility": "token varying",
+   "xformOpOrder": "token[] uniform"
+  }
+ }
+}
