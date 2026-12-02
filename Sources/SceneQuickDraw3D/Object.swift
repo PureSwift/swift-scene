@@ -168,14 +168,14 @@ open class Q3Object {
     /// The types from the root down to this object's own: `[shared, shape, geometry, triMesh]` for a TriMesh.
     open class var typeHierarchy: [Q3ObjectType] { [] }
 
-    /// `Q3Object_GetLeafType`.
-    public var leafType: Q3ObjectType { Self.typeHierarchy.last ?? .invalid }
+    /// `Q3Object_GetLeafType`. A class whose objects differ in type overrides it.
+    open var leafType: Q3ObjectType { Self.typeHierarchy.last ?? .invalid }
 
     /// `Q3Object_GetType`: the type one level below the root, as QuickDraw 3D answers it.
     public var type: Q3ObjectType { Self.typeHierarchy.first ?? .invalid }
 
     /// `Q3Object_IsType`.
-    public func isType(_ type: Q3ObjectType) -> Bool { Self.typeHierarchy.contains(type) }
+    open func isType(_ type: Q3ObjectType) -> Bool { Self.typeHierarchy.contains(type) }
 
     /// `Q3Object_IsDrawable`: whether a view draws it when submitted.
     open var isDrawable: Bool { false }
