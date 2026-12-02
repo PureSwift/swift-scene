@@ -11,6 +11,9 @@ struct USDPreviewMaterial {
     let opacityThreshold: Float
 
     init(_ material: MaterialDescriptor, nodeOpacity: Float = 1) throws(SceneFormatError) {
+        guard material.shaderModifiers.isEmpty, material.shaderUniforms.isEmpty else {
+            throw .unsupported("USD shader modifiers; opt into geometryOnly")
+        }
         guard material.cullMode == .back, material.blendMode == .alpha,
               material.writesToDepthBuffer, material.readsFromDepthBuffer else {
             throw .unsupported("USD custom culling, blending or depth state; opt into geometryOnly")
