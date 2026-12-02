@@ -107,6 +107,9 @@ extension USDPrim.Property {
         guard [.property, .attribute, .relationship].contains(object.kind), let stage = object.owner else { return nil }
         self.init(stage: stage, path: object.path)
     }
+
+    public init(_ attribute: USDPrim.Attribute) { self.init(stage: attribute.stage, path: attribute.path) }
+    public init(_ relationship: USDPrim.Relationship) { self.init(stage: relationship.stage, path: relationship.path) }
 }
 
 extension USDPrim.Attribute {
@@ -114,12 +117,24 @@ extension USDPrim.Attribute {
         guard object.kind == .attribute, let stage = object.owner else { return nil }
         self.init(stage: stage, path: object.path)
     }
+
+    /// The property as an attribute; nil unless it is one.
+    public init?(_ property: USDPrim.Property) {
+        guard property.isAttribute else { return nil }
+        self.init(stage: property.stage, path: property.path)
+    }
 }
 
 extension USDPrim.Relationship {
     public init?(_ object: USDStage.Object) {
         guard object.kind == .relationship, let stage = object.owner else { return nil }
         self.init(stage: stage, path: object.path)
+    }
+
+    /// The property as a relationship; nil unless it is one.
+    public init?(_ property: USDPrim.Property) {
+        guard property.isRelationship else { return nil }
+        self.init(stage: property.stage, path: property.path)
     }
 }
 
@@ -155,6 +170,7 @@ extension UInt32: USDStage.Object.MetadataValue {}
 extension UInt64: USDStage.Object.MetadataValue {}
 extension Float: USDStage.Object.MetadataValue {}
 extension Double: USDStage.Object.MetadataValue {}
+extension Float16: USDStage.Object.MetadataValue {}
 extension String: USDStage.Object.MetadataValue {}
 extension USDToken: USDStage.Object.MetadataValue {}
 extension USDValue.Matrix2d: USDStage.Object.MetadataValue {}
@@ -162,6 +178,7 @@ extension USDValue.Matrix3d: USDStage.Object.MetadataValue {}
 extension USDValue.Matrix4d: USDStage.Object.MetadataValue {}
 extension USDValue.Quatf: USDStage.Object.MetadataValue {}
 extension USDValue.Quatd: USDStage.Object.MetadataValue {}
+extension USDValue.Quath: USDStage.Object.MetadataValue {}
 extension USDValue.Vec2d: USDStage.Object.MetadataValue {}
 extension USDValue.Vec2f: USDStage.Object.MetadataValue {}
 extension USDValue.Vec2i: USDStage.Object.MetadataValue {}
@@ -171,6 +188,9 @@ extension USDValue.Vec3i: USDStage.Object.MetadataValue {}
 extension USDValue.Vec4d: USDStage.Object.MetadataValue {}
 extension USDValue.Vec4f: USDStage.Object.MetadataValue {}
 extension USDValue.Vec4i: USDStage.Object.MetadataValue {}
+extension USDValue.Vec2h: USDStage.Object.MetadataValue {}
+extension USDValue.Vec3h: USDStage.Object.MetadataValue {}
+extension USDValue.Vec4h: USDStage.Object.MetadataValue {}
 
 extension USDStage.Object: USDStage.Object.MetadataCollection { public var _object: USDStage.Object { self } }
 extension USDPrim: USDStage.Object.MetadataCollection { public var _object: USDStage.Object { USDStage.Object(self) } }
