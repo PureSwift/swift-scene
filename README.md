@@ -462,7 +462,8 @@ beside Apple's framework too. On platforms without Apple's framework, the `USDKi
 - **Values (done):** `USDValue` (with OpenUSD's C++ type names, as Apple's reports them), `USDArray`, the vector,
   quaternion and matrix types, `USDLayer.AssetPath`, `TimeCode`, `TimeOffset` and `PathExpression`, and
   `USDPrim.Attribute.ValueType` with its arrays and roles. Values are kept in SIMD storage; matrix rows and columns
-  are `InlineArray`s, as in USDKit, so those subscripts need an OS with `InlineArray`.
+  are `InlineArray`s, as in USDKit, so those subscripts need an OS with `InlineArray`. Matrices convert to and
+  from `simd` and `Spatial` types where those exist.
 - **Layers (done):** anonymous and registered layers, specs and their fields as `SdfData` keeps them, every
   spec handle, time samples, traversal, list operations and `USDLayer.Path`. Layers open, reload and import from
   USDA, Crate and USDZ (the package's first file), read into the same specs and fields OpenUSD reads
@@ -504,6 +505,13 @@ beside Apple's framework too. On platforms without Apple's framework, the `USDKi
   OpenUSD's `UsdUtils.CreateNewUsdzPackage` lays them out, each layer as the stage holds it, unsaved edits included.
   Both are checked against OpenUSD 26.11 (`Fixtures/generate-export-reference.py`). Mesh and texture compression
   options aren't applied.
+
+- **Handles (done):** prims and properties compare, hash and describe themselves as Apple's USDKit and OpenUSD's
+  `UsdDescribe` do; properties convert between kinds; predicates, time codes, references and payloads print as
+  Apple's; and a stage's default prim and timing, and prim specs' children, properties, default values,
+  substitutions and relocates, are settable. Relocates on prims, which Apple's USDKit keeps and OpenUSD 26.11 no
+  longer has, are read and written in USDA and Crate but not composed. Checked against Apple's USDKit
+  (`Scenarios/ObjectScenarios.swift`).
 
 Handles and queries that can't throw return invalid handles and empty collections, as USDKit does for a missing
 object.
