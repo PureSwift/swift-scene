@@ -5,10 +5,19 @@ import SceneQuickDraw3D
 
 // MARK: - Attribute data
 
+extension Q3AttributeType {
+    /// QuickDraw 3D 1.6's attribute types, surface UV to surface shader. The engine's emissive colour and metallic
+    /// are Quesa's, which the C API doesn't take or report.
+    init?(qd3d type: TQ3AttributeType) {
+        guard let value = Q3AttributeType(rawValue: type), value != .emissiveColor, value != .metallic else { return nil }
+        self = value
+    }
+}
+
 /// An attribute read from the C data its type names. A surface shader is read as a handle, and the set that takes
 /// it adds its own reference.
 func attribute(_ type: TQ3AttributeType, _ data: UnsafeRawPointer) throws(Q3Error) -> Q3Attribute {
-    guard let type = Q3AttributeType(rawValue: type) else { throw .attributeInvalidType }
+    guard let type = Q3AttributeType(qd3d: type) else { throw .attributeInvalidType }
     switch type {
     case .surfaceUV: return .surfaceUV(data.loadUnaligned(as: TQ3Param2D.self).q3)
     case .shadingUV: return .shadingUV(data.loadUnaligned(as: TQ3Param2D.self).q3)
@@ -56,10 +65,10 @@ func attributeSize(_ type: Q3AttributeType) -> Int {
     }
 }
 
-/// The types in a set as `GetNextAttributeType` and `GetNextElementType` walk them: the built-in attributes by
-/// number, then the custom elements.
+/// The types in a set as `GetNextAttributeType` and `GetNextElementType` walk them: QuickDraw 3D's built-in
+/// attributes by number, then the custom elements.
 private func types(in set: Q3Set) -> [TQ3ElementType] {
-    let attributes = (set as? Q3AttributeSet)?.types.map(\.rawValue) ?? []
+    let attributes = (set as? Q3AttributeSet)?.types.map(\.rawValue).filter { Q3AttributeType(qd3d: $0) != nil } ?? []
     return attributes + set.elementTypes.map(\.rawValue)
 }
 
@@ -89,7 +98,7 @@ public func Q3Set_GetType(_ theSet: TQ3SetObject) -> TQ3ObjectType {
 public func Q3Set_Contains(_ theSet: TQ3SetObject, _ theType: TQ3ElementType) -> TQ3Boolean {
     attempt(failing: kQ3False) { () throws(Q3Error) -> TQ3Boolean in
         let set = try object(theSet, as: Q3Set.self)
-        if let attributes = set as? Q3AttributeSet, let type = Q3AttributeType(rawValue: theType) {
+        if let attributes = set as? Q3AttributeSet, let type = Q3AttributeType(qd3d: theType) {
             return TQ3Boolean(attributes.contains(type))
         }
         return TQ3Boolean(set.contains(elementOfType: Q3ObjectType(theType)))
@@ -100,7 +109,7 @@ public func Q3Set_Contains(_ theSet: TQ3SetObject, _ theType: TQ3ElementType) ->
 public func Q3Set_Clear(_ theSet: TQ3SetObject, _ theType: TQ3ElementType) -> TQ3Status {
     attempt { () throws(Q3Error) in
         let set = try object(theSet, as: Q3Set.self)
-        if let attributes = set as? Q3AttributeSet, let type = Q3AttributeType(rawValue: theType) {
+        if let attributes = set as? Q3AttributeSet, let type = Q3AttributeType(qd3d: theType) {
             attributes.clear(type)
         } else {
             set.clear(elementOfType: Q3ObjectType(theType))
@@ -146,7 +155,7 @@ public func Q3AttributeSet_Contains(_ attributeSet: TQ3AttributeSet, _ attribute
 public func Q3AttributeSet_Get(_ attributeSet: TQ3AttributeSet, _ theType: TQ3AttributeType,
                                _ data: UnsafeMutableRawPointer) -> TQ3Status {
     attempt { () throws(Q3Error) in
-        guard let type = Q3AttributeType(rawValue: theType) else { throw .attributeInvalidType }
+        guard let type = Q3AttributeType(qd3d: theType) else { throw .attributeInvalidType }
         guard let value = try object(attributeSet, as: Q3AttributeSet.self)[type] else { throw .attributeNotContained }
         store(value, in: data)
     }
