@@ -15,7 +15,8 @@ import SceneQuickDraw3DABI
 
     // MARK: System
 
-    @Test func initializingIsCountedAndTheVersionIs16() {
+    /// On the main thread, as the last `Q3Exit` stops what draws pixmaps, whose SDL video is the main thread's.
+    @Test @MainActor func initializingIsCountedAndTheVersionIs16() {
         #expect(Q3Initialize() == kQ3Success && Q3Initialize() == kQ3Success)
         #expect(Q3IsInitialized() == kQ3True)
         #expect(Q3Exit() == kQ3Success && Q3IsInitialized() == kQ3True)
