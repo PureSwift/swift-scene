@@ -10,9 +10,14 @@ import SceneCore
 import SceneFormats
 @testable import SceneQuickDraw3D
 
-/// Quesa's sample models, when a checkout of Quesa sits beside this package or a folder above it (as it does
-/// beside a worktree's repository). They aren't copied here.
+/// Quesa's sample models, in `QUICKDRAW3D_ASSETS` (Tools/fetch-quickdraw3d-assets.sh fetches them there), or when a
+/// checkout of Quesa sits beside this package or a folder above it (as it does beside a worktree's repository). They
+/// aren't copied here.
 private let quesaModels: String? = {
+    if let assets = getenv("QUICKDRAW3D_ASSETS") {
+        let path = String(cString: assets) + "/Quesa/SDK/Models"
+        return access(path, R_OK) == 0 ? path : nil
+    }
     var root = "/" + String(#filePath).split(separator: "/").dropLast(3).joined(separator: "/")
     for _ in 0..<5 {
         let path = root + "/../Quesa/SDK/Models"
@@ -50,6 +55,12 @@ private func readFile(_ path: String) -> [UInt8]? {
         bytes += buffer[0..<count]
     }
     return bytes
+}
+
+/// With `SCENE_REQUIRE_QUICKDRAW3D_ASSETS=1`, as in CI, missing models fail rather than skip.
+@Test(.enabled(if: getenv("SCENE_REQUIRE_QUICKDRAW3D_ASSETS").map { String(cString: $0) } == "1"))
+func quesaModelsAreThere() {
+    #expect(quesaModels != nil, "No Quesa models; Tools/fetch-quickdraw3d-assets.sh fetches them into QUICKDRAW3D_ASSETS")
 }
 
 @Suite(.enabled(if: quesaModels != nil, "Needs a Quesa checkout beside this package"))
