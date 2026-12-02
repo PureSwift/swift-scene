@@ -232,7 +232,10 @@ interactive renderer.
   shapes copy their elements, each as it says (`duplicate()`); inheriting attributes keeps the child's elements
   that aren't attributes, and an attribute passes down when it says so (`passesDown`). An element type can also be
   registered by its name alone, for elements whose kind is known only when the program runs; a metafile leaves out
-  an element that says it isn't written.
+  an element that says it isn't written. A class can be registered the same way, below a class in the tree, with a
+  closure that reads its objects; its objects answer its type as their leaf type. Custom data reads and writes
+  every width of number QuickDraw 3D's primitives have, and objects inside its own (`subObject`,
+  `readSubObject()`).
 - **3DMF.** A custom element is carried by its name, as a child of its attribute set, or of its shape for a shape's
   set, with the data it writes through `Q3MetafileWriter` and reads through `Q3MetafileReader` (`Q3Uns32_Write`,
   `Q3String_Read` and their kin). A custom class conforming to `Q3MetafileCodable` is read and written the same
@@ -293,11 +296,13 @@ rebuilt for Linux; then Perry, which calls it directly. Tools/quickdraw3d-abi ho
   the color utilities; shaders' UV transforms and boundaries, illumination and texture shaders; mipmap and pixmap textures; orthographic, view
   plane and view angle cameras; ambient, directional, point and spot lights; draw contexts and pixmap draw
   contexts, and the validation flags a renderer reads of them; renderers by type and their nicknames, with the interactive renderer's settings; extensions' shared library
-  registration; views, their rendering, bounding and
+  registration; and classes a C program registers, its objects' private data, and the primitives their read and
+  write methods read and write 3DMF with (`Q3Uns32_Read` and its kin), with the objects written inside them, an
+  idle method while a file is read, and the objects marked as external references; views, their rendering, bounding and
   picking loops, and the matrices and styles of their state; and window point, window rectangle and world ray
   picks, their hit lists and every detail 1.6 has, and shape and mesh parts. Each but the Error Manager's `_Get` and `_Post`
   starts by clearing what was last reported, and a function given an object of the wrong class posts
-  `kQ3ErrorInvalidObjectType` and fails. 967 functions in all; 118 are stubs.
+  `kQ3ErrorInvalidObjectType` and fails. 1026 functions in all; 59 are stubs: Quesa's 37, which QuickDraw 3D 1.6 never had, and 22 of 1.6's.
 - **Objects.** A handle is the engine object's address. It holds a Swift reference for each QuickDraw 3D reference
   the program holds: a function that hands out an object with a reference retains it, and `Q3Object_Dispose` gives
   up the engine's reference and the Swift one. A group position names its object's place, not its index, so it
@@ -374,9 +379,8 @@ rebuilt for Linux; then Perry, which calls it directly. Tools/quickdraw3d-abi ho
   installed in `include/QuickDraw3D`. It links SceneSDL and SDL3 to draw pixmaps, so it needs `SCENE_BUILD_SDL`.
   `check-exports.sh` checks a built library's exports against `symbols.txt`.
 - **Not yet.** Mac draw contexts over the program's window; draw context masks, renderer configuration, and a
-  mesh's edge attribute sets in 3DMF; then a C program's custom elements in 3DMF and its custom object classes,
-  path and `FSSpec` storage, file idle
-  methods and external references,. Every 1.6 function Bugdom 1.3.0
+  mesh's edge attribute sets in 3DMF; the interactive renderer's RAVE draw contexts; and `FSSpec`, `Handle` and
+  Macintosh file storage, and path storage. Every 1.6 function Bugdom 1.3.0
   calls is implemented; what it calls beside them (`Q3SDLDrawContext_New`, the blending and z-write transparency
   styles, `Q3Object_SetProperty`, `Q3Object_AddElement`) is Quesa's. Not planned:
   the Controller and Tracker (`QD3DController.h`), the Viewer, QuickTime's compressed pixmap textures, Windows draw
