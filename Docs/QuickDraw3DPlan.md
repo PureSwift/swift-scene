@@ -191,6 +191,9 @@ modes.
   class name, its data and byte order) or `Q3UnknownText` (its class name and values), with the dirty flag, and is
   written back as it was read: a binary one to a binary file of its byte order, a text one to a text file. Inside
   groups, and through `Q3Metafile.read`, they're still left out.
+- **Strings.** `Q3CString`, a shared object of the `Q3String` class, as Apple's "String Objects" chapter gives it,
+  holding text read as UTF-8. An info group holds string objects and nothing else, as in 1.6; its `strings` are
+  theirs. A file's top-level `CString` is read as one, and one is written back as a `CString`.
 - **Writing.** `openWrite` and a view's writing loop, `startWriting` and `endWriting`: a shared object submitted is
   written whole, a group with its contents, and the loop's end writes every object written so far to the storage.
   Binary files are written in the machine's byte order, or the other with the swap mode, as Quesa writes them, or
@@ -276,7 +279,8 @@ rebuilt for Linux; then Perry, which calls it directly. Tools/quickdraw3d-abi ho
   its declaration in the header: the system functions (`Q3Initialize` counted, as Quesa counts it; version 1.6,
   release `0x01608000`), the Error Manager's, and all 133 math functions; objects, shared objects, shapes' sets and
   state operators; groups, display, ordered display, light and info groups, and every way of walking their
-  positions; storage and memory storage; file objects, opened, read object by object and closed; sets and
+  positions; storage and memory storage; file objects, opened, read object by object and closed, the unknown
+  objects and view hints they read, and C string objects; sets and
   attribute sets, with every built-in attribute; geometries' attribute sets, and points, lines, polylines,
   triangles, polygons, ellipses, TriMeshes, boxes, disks, ellipsoids, cones, cylinders, tori, general polygons,
   polyhedra, trigrids, NURB curves and patches, bitmap markers with the bitmap functions, and pixmap markers,
@@ -288,7 +292,7 @@ rebuilt for Linux; then Perry, which calls it directly. Tools/quickdraw3d-abi ho
   picking loops, and the matrices and styles of their state; and window point, window rectangle and world ray
   picks, their hit lists and every detail 1.6 has, and shape and mesh parts. Each but the Error Manager's `_Get` and `_Post`
   starts by clearing what was last reported, and a function given an object of the wrong class posts
-  `kQ3ErrorInvalidObjectType` and fails. 891 functions in all; 194 are stubs.
+  `kQ3ErrorInvalidObjectType` and fails. 927 functions in all; 158 are stubs.
 - **Objects.** A handle is the engine object's address. It holds a Swift reference for each QuickDraw 3D reference
   the program holds: a function that hands out an object with a reference retains it, and `Q3Object_Dispose` gives
   up the engine's reference and the Swift one. A group position names its object's place, not its index, so it
