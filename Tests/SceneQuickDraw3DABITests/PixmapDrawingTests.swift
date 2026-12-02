@@ -6,7 +6,7 @@ import SceneQuickDraw3DABI
 
 /// Whether a window can be opened here: not on a headless build machine. SDL's video starts on the main thread.
 @MainActor
-private func canOpenWindow() throws -> Bool {
+func canOpenWindow() throws -> Bool {
     do {
         try SDL.initialize(subSystems: [.video])
         SDL.quit(subSystems: [.video])
