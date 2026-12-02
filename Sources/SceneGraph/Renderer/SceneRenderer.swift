@@ -44,25 +44,31 @@ public final class SceneRenderer<Backend: RenderBackend> {
 
     /// Encodes a frame of the scene into a command buffer, for a caller that adds commands of its own.
     public func encode(_ scene: Scene, target: RenderTargetDescriptor, into commands: inout Backend.CommandBuffer) {
-        let camera = cameraUniforms(for: scene, aspectRatio: target.aspectRatio)
+        var camera = cameraUniforms(for: scene, aspectRatio: target.aspectRatio)
+        let (seconds, attoseconds) = scene.time.components
+        camera.time = Float(Double(seconds) + Double(attoseconds) * 1e-18)
         commands.setCamera(camera)
         commands.setLights(lights(in: scene, camera: camera))
         let frustum = isFrustumCullingEnabled ? camera.frustum : nil
-        var opaque: [DrawCall] = [], translucent: [(depth: Float, call: DrawCall)] = []
-        collect(scene.rootNode, parentWorld: .identity, opacity: 1, frustum: frustum) { call in
+        // By rendering order, then opaque before translucent, as SceneKit draws.
+        var layers: [Int: (opaque: [DrawCall], translucent: [(depth: Float, call: DrawCall)])] = [:]
+        collect(scene.rootNode, parentWorld: .identity, opacity: 1, frustum: frustum) { order, call in
             if call.material.isTranslucent || call.opacity < 1 {
                 let center = call.worldTransform.transformPoint(call.mesh.bounds.center)
-                translucent.append(((camera.viewMatrix.transformPoint(center)).z, call))
+                layers[order, default: ([], [])].translucent.append(((camera.viewMatrix.transformPoint(center)).z, call))
             } else {
-                opaque.append(call)
+                layers[order, default: ([], [])].opaque.append(call)
             }
         }
-        for call in opaque {
-            commands.draw(call)
-        }
-        // Further first: view space looks down -z.
-        for item in translucent.sorted(by: { $0.depth < $1.depth }) {
-            commands.draw(item.call)
+        for order in layers.keys.sorted() {
+            let layer = layers[order]!
+            for call in layer.opaque {
+                commands.draw(call)
+            }
+            // Further first: view space looks down -z.
+            for item in layer.translucent.sorted(by: { $0.depth < $1.depth }) {
+                commands.draw(item.call)
+            }
         }
     }
 
@@ -115,7 +121,7 @@ public final class SceneRenderer<Backend: RenderBackend> {
         parentWorld: Matrix4x4,
         opacity parentOpacity: Float,
         frustum: Frustum?,
-        _ emit: (DrawCall) -> Void
+        _ emit: (Int, DrawCall) -> Void
     ) {
         let visibility = node.visibility
         guard !visibility.isHidden else { return }
@@ -127,7 +133,7 @@ public final class SceneRenderer<Backend: RenderBackend> {
             let visible = frustum.map { $0.intersects(mesh.bounds.transformed(by: world)) } ?? true
             if visible {
                 for index in mesh.submeshes.indices where !mesh.submeshes[index].range.isEmpty {
-                    emit(DrawCall(
+                    emit(node.renderingOrder, DrawCall(
                         meshKey: geometry.key,
                         mesh: mesh,
                         submeshIndex: index,
