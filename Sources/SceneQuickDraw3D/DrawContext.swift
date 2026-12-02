@@ -61,13 +61,14 @@ open class Q3DrawContext: Q3SharedObject {
     /// Draws the frame.
     open func endFrame() throws(Q3Error) {}
 
-    /// The target the frame is drawn into, with its clear colour.
+    /// The target the frame is drawn into, with its clear colour. QuickDraw 3D's colours are drawn as they are,
+    /// with no gamma, so the target is in the display color space.
     public var renderTarget: RenderTargetDescriptor {
         let size = size
         let clear = data.clearImageMethod == .withColor
             ? SIMD4(data.clearImageColor.r, data.clearImageColor.g, data.clearImageColor.b, data.clearImageColor.a)
             : nil
-        return RenderTargetDescriptor(width: size.width, height: size.height, clearColor: clear)
+        return RenderTargetDescriptor(width: size.width, height: size.height, clearColor: clear, colorSpace: .display)
     }
 }
 
