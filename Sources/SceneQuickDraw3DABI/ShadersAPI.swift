@@ -5,6 +5,13 @@ import SceneQuickDraw3D
 
 // MARK: - Shaders
 
+/// QuickDraw 3D's boundaries, wrap and clamp: Quesa's mirrored repeat is refused.
+private func boundary(_ boundary: TQ3ShaderUVBoundary) throws(Q3Error) -> Q3ShaderUVBoundary {
+    let value: Q3ShaderUVBoundary = try enumValue(boundary.rawValue)
+    guard value != .mirrorRepeat else { throw .parameterOutOfRange }
+    return value
+}
+
 @c @implementation
 public func Q3Shader_GetType(_ shader: TQ3ShaderObject) -> TQ3ObjectType {
     subtype(of: shader, below: .shader)
@@ -27,12 +34,12 @@ public func Q3Shader_GetUVTransform(_ shader: TQ3ShaderObject, _ uvTransform: Un
 
 @c @implementation
 public func Q3Shader_SetUBoundary(_ shader: TQ3ShaderObject, _ uBoundary: TQ3ShaderUVBoundary) -> TQ3Status {
-    attempt { () throws(Q3Error) in try object(shader, as: Q3Shader.self).uBoundary = try enumValue(uBoundary.rawValue) }
+    attempt { () throws(Q3Error) in try object(shader, as: Q3Shader.self).uBoundary = try boundary(uBoundary) }
 }
 
 @c @implementation
 public func Q3Shader_SetVBoundary(_ shader: TQ3ShaderObject, _ vBoundary: TQ3ShaderUVBoundary) -> TQ3Status {
-    attempt { () throws(Q3Error) in try object(shader, as: Q3Shader.self).vBoundary = try enumValue(vBoundary.rawValue) }
+    attempt { () throws(Q3Error) in try object(shader, as: Q3Shader.self).vBoundary = try boundary(vBoundary) }
 }
 
 @c @implementation
@@ -66,12 +73,6 @@ public func Q3PhongIllumination_New() -> TQ3ShaderObject? {
 public func Q3LambertIllumination_New() -> TQ3ShaderObject? {
     Q3ErrorManager.bottleneck()
     return handle(Q3IlluminationShader(.lambert))
-}
-
-@c @implementation
-public func Q3NondirectionalIllumination_New() -> TQ3ShaderObject? {
-    Q3ErrorManager.bottleneck()
-    return handle(Q3IlluminationShader(.nondirectional))
 }
 
 @c @implementation
