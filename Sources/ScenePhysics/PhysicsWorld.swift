@@ -121,6 +121,33 @@ public final class PhysicsWorld {
         return PhysicsRayHit(body: body, point: SIMD3(result.point), normal: SIMD3(result.normal), fraction: result.fraction)
     }
 
+    /// The shapes a ray from `origin` along `translation` meets, nearest first, among those whose categories are in
+    /// `categories`: every one, or just the nearest.
+    public func castRay(
+        from origin: SIMD3<Float>, along translation: SIMD3<Float>,
+        categories: UInt64, all: Bool
+    ) -> [PhysicsRayHit] {
+        var filter = b3DefaultQueryFilter()
+        filter.categoryBits = .max
+        filter.maskBits = categories
+        let collector = RayCollector(all: all)
+        withExtendedLifetime(collector) {
+            _ = b3World_CastRay(id, b3Vec3(origin), b3Vec3(translation), filter, { shapeId, point, normal, fraction, _, _, _, context in
+                guard let context else { return 0 }
+                let collector = Unmanaged<RayCollector>.fromOpaque(context).takeUnretainedValue()
+                collector.hits.append((shapeId, SIMD3(point), SIMD3(normal), fraction))
+                // Clipping the ray to the hit leaves only nearer ones to find.
+                return collector.all ? 1 : fraction
+            }, Unmanaged.passUnretained(collector).toOpaque())
+        }
+        var hits = collector.hits.compactMap { hit -> PhysicsRayHit? in
+            guard let body = body(forShape: hit.shape) else { return nil }
+            return PhysicsRayHit(body: body, point: hit.point, normal: hit.normal, fraction: hit.fraction)
+        }
+        hits.sort { $0.fraction < $1.fraction }
+        return all ? hits : Array(hits.prefix(1))
+    }
+
     // MARK: Events
 
     /// The pairs of bodies whose shapes began touching in the last step, for shapes with contact events enabled.
@@ -130,6 +157,40 @@ public final class PhysicsWorld {
         return (0 ..< Int(events.beginCount)).compactMap { i in
             guard let a = body(forShape: begun[i].shapeIdA), let b = body(forShape: begun[i].shapeIdB) else { return nil }
             return (a, b)
+        }
+    }
+
+    /// The contacts that began in the last step, for shapes with contact events enabled, with where and how hard the
+    /// bodies met.
+    public var contactsBegunWithDetails: [PhysicsContact] {
+        let events = b3World_GetContactEvents(id)
+        guard events.beginCount > 0, let begun = events.beginEvents else { return [] }
+        return (0 ..< Int(events.beginCount)).compactMap { i in
+            let event = begun[i]
+            guard let a = body(forShape: event.shapeIdA), let b = body(forShape: event.shapeIdB) else { return nil }
+            var contact = PhysicsContact(bodyA: a, bodyB: b)
+            guard b3Contact_IsValid(event.contactId) else { return contact }
+            let data = b3Contact_GetData(event.contactId)
+            guard let manifolds = data.manifolds, data.manifoldCount > 0 else { return contact }
+            let centerA = a.worldCenterOfMass
+            var pointSum = SIMD3<Float>.zero, normalSum = SIMD3<Float>.zero, points = 0
+            for m in 0 ..< Int(data.manifoldCount) {
+                let manifold = manifolds[m]
+                normalSum += SIMD3(manifold.normal)
+                withUnsafeBytes(of: manifold.points) { raw in
+                    let list = raw.bindMemory(to: b3ManifoldPoint.self)
+                    for p in 0 ..< min(Int(manifold.pointCount), list.count) {
+                        let point = list[p]
+                        pointSum += centerA + SIMD3(point.anchorA)
+                        contact.impulse += point.totalNormalImpulse
+                        contact.penetration = max(contact.penetration, -point.separation)
+                        points += 1
+                    }
+                }
+            }
+            if points > 0 { contact.point = pointSum / Float(points) }
+            if normalSum.lengthSquared > 0 { contact.normal = normalSum.normalized }
+            return contact
         }
     }
 
@@ -151,6 +212,35 @@ public struct PhysicsRayHit {
     public let normal: SIMD3<Float>
     /// How far along the ray, from 0 to 1.
     public let fraction: Float
+}
+
+/// Where two bodies began touching.
+public struct PhysicsContact {
+    public let bodyA: PhysicsBody
+    public let bodyB: PhysicsBody
+    /// The contact points' middle, in the world.
+    public var point: SIMD3<Float> = .zero
+    /// From body A toward body B.
+    public var normal: SIMD3<Float> = .zero
+    /// The impulse that pushed them apart, over the step.
+    public var impulse: Float = 0
+    /// How far they overlap; 0 when they only touch.
+    public var penetration: Float = 0
+
+    init(bodyA: PhysicsBody, bodyB: PhysicsBody) {
+        self.bodyA = bodyA
+        self.bodyB = bodyB
+    }
+}
+
+/// What a ray cast found, gathered by Box3D's callback.
+private final class RayCollector {
+    let all: Bool
+    var hits: [(shape: b3ShapeId, point: SIMD3<Float>, normal: SIMD3<Float>, fraction: Float)] = []
+
+    init(all: Bool) {
+        self.all = all
+    }
 }
 
 /// A Box3D body identifier as a dictionary key.
