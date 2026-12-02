@@ -59,55 +59,6 @@ TQ3Boolean Q3Shared_IsEditIndexLocked(TQ3SharedObject _Nonnull inObject)
     return 0;
 }
 
-TQ3Status Q3Shape_AddElement(TQ3ShapeObject _Nonnull shape, TQ3ElementType theType, const void * _Nonnull data)
-{
-    (void) shape;
-    (void) theType;
-    (void) data;
-    cquickdraw3d_unimplemented("Q3Shape_AddElement");
-    return 0;
-}
-
-TQ3Status Q3Shape_GetElement(TQ3ShapeObject _Nonnull shape, TQ3ElementType theType, void * _Nonnull data)
-{
-    (void) shape;
-    (void) theType;
-    (void) data;
-    cquickdraw3d_unimplemented("Q3Shape_GetElement");
-    return 0;
-}
-
-TQ3Boolean Q3Shape_ContainsElement(TQ3ShapeObject _Nonnull shape, TQ3ElementType theType)
-{
-    (void) shape;
-    (void) theType;
-    cquickdraw3d_unimplemented("Q3Shape_ContainsElement");
-    return 0;
-}
-
-TQ3Status Q3Shape_GetNextElementType(TQ3ShapeObject _Nonnull shape, TQ3ElementType * _Nonnull theType)
-{
-    (void) shape;
-    (void) theType;
-    cquickdraw3d_unimplemented("Q3Shape_GetNextElementType");
-    return 0;
-}
-
-TQ3Status Q3Shape_EmptyElements(TQ3ShapeObject _Nonnull shape)
-{
-    (void) shape;
-    cquickdraw3d_unimplemented("Q3Shape_EmptyElements");
-    return 0;
-}
-
-TQ3Status Q3Shape_ClearElement(TQ3ShapeObject _Nonnull shape, TQ3ElementType theType)
-{
-    (void) shape;
-    (void) theType;
-    cquickdraw3d_unimplemented("Q3Shape_ClearElement");
-    return 0;
-}
-
 void Q3Camera_TransformViewToFrustum(TQ3CameraObject _Nonnull camera, const TQ3Point3D * _Nonnull viewPt, TQ3Point3D * _Nonnull frustumPt)
 {
     (void) camera;
@@ -296,14 +247,6 @@ TQ3Status Q3XObjectHierarchy_UnregisterClass(TQ3XObjectClass _Nonnull objectClas
     return 0;
 }
 
-TQ3XFunctionPointer  _Nullable Q3XObjectClass_GetMethod(TQ3XObjectClass _Nonnull objectClass, TQ3XMethodType methodType)
-{
-    (void) objectClass;
-    (void) methodType;
-    cquickdraw3d_unimplemented("Q3XObjectClass_GetMethod");
-    return 0;
-}
-
 TQ3Object  _Nullable Q3XObjectHierarchy_NewObject(TQ3XObjectClass _Nonnull objectClass, void * _Null_unspecified parameters)
 {
     (void) objectClass;
@@ -324,14 +267,6 @@ TQ3Status Q3XObjectHierarchy_GetClassVersion(TQ3ObjectType objectClassType, TQ3X
     (void) objectClassType;
     (void) version;
     cquickdraw3d_unimplemented("Q3XObjectHierarchy_GetClassVersion");
-    return 0;
-}
-
-TQ3Status Q3XObjectClass_GetType(TQ3XObjectClass _Nonnull objectClass, TQ3ObjectType * _Nonnull theType)
-{
-    (void) objectClass;
-    (void) theType;
-    cquickdraw3d_unimplemented("Q3XObjectClass_GetType");
     return 0;
 }
 
@@ -368,67 +303,6 @@ TQ3Status Q3XSharedLibrary_Unregister(TQ3Uns32 sharedLibrary)
 {
     (void) sharedLibrary;
     cquickdraw3d_unimplemented("Q3XSharedLibrary_Unregister");
-    return 0;
-}
-
-TQ3Status Q3Set_Add(TQ3SetObject _Nonnull theSet, TQ3ElementType theType, const void * _Nonnull data)
-{
-    (void) theSet;
-    (void) theType;
-    (void) data;
-    cquickdraw3d_unimplemented("Q3Set_Add");
-    return 0;
-}
-
-TQ3Status Q3Set_Get(TQ3SetObject _Nonnull theSet, TQ3ElementType theType, void * _Nonnull data)
-{
-    (void) theSet;
-    (void) theType;
-    (void) data;
-    cquickdraw3d_unimplemented("Q3Set_Get");
-    return 0;
-}
-
-TQ3XObjectClass  _Nullable Q3XElementClass_Register(TQ3ElementType * _Nonnull elementType, const char * _Nonnull name, TQ3Uns32 sizeOfElement, TQ3XMetaHandler _Nonnull metaHandler)
-{
-    (void) elementType;
-    (void) name;
-    (void) sizeOfElement;
-    (void) metaHandler;
-    cquickdraw3d_unimplemented("Q3XElementClass_Register");
-    return 0;
-}
-
-TQ3Status Q3XElementType_GetElementSize(TQ3ElementType elementType, TQ3Uns32 * _Nonnull sizeOfElement)
-{
-    (void) elementType;
-    (void) sizeOfElement;
-    cquickdraw3d_unimplemented("Q3XElementType_GetElementSize");
-    return 0;
-}
-
-TQ3XObjectClass  _Nullable Q3XAttributeClass_Register(TQ3AttributeType * _Nonnull attributeType, const char * _Nonnull className, TQ3Uns32 sizeOfElement, TQ3XMetaHandler _Nonnull metaHandler)
-{
-    (void) attributeType;
-    (void) className;
-    (void) sizeOfElement;
-    (void) metaHandler;
-    cquickdraw3d_unimplemented("Q3XAttributeClass_Register");
-    return 0;
-}
-
-void * _Nullable Q3XAttributeSet_GetPointer(TQ3AttributeSet _Nonnull attributeSet, TQ3AttributeType attributeType)
-{
-    (void) attributeSet;
-    (void) attributeType;
-    cquickdraw3d_unimplemented("Q3XAttributeSet_GetPointer");
-    return 0;
-}
-
-TQ3XAttributeMask Q3XAttributeSet_GetMask(TQ3AttributeSet _Nonnull attributeSet)
-{
-    (void) attributeSet;
-    cquickdraw3d_unimplemented("Q3XAttributeSet_GetMask");
     return 0;
 }
 
