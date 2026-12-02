@@ -68,7 +68,7 @@ public struct Q3ViewState {
 public final class Q3View: Q3Object {
 
     public enum Mode: Hashable, Sendable {
-        case idle, drawing, bounds
+        case idle, drawing, bounds, picking
     }
 
     /// `Q3View_SetCamera`: the view holds a reference to it.
@@ -85,6 +85,9 @@ public final class Q3View: Q3Object {
     public internal(set) var state = Q3ViewState()
     private var stack: [Q3ViewState] = []
     private var bounds = Q3BoundingBox.empty
+    private var pick: Q3Pick?
+    /// The groups being submitted while picking, outermost first, with the position of the object within each.
+    private var groupPath: [(group: Q3Group, position: Int)] = []
 
     /// `Q3View_New`: no camera, lights, renderer or draw context.
     public override init() {
@@ -168,10 +171,18 @@ public final class Q3View: Q3Object {
         state.attributes.apply(defaultAttributeSet)
     }
 
-    /// `Q3Object_Submit`: hands an object to the view, within a rendering or bounding loop.
+    /// `Q3Object_Submit`: hands an object to the view, within a rendering, bounding or picking loop.
     public func submit(_ object: Q3Object) throws(Q3Error) {
         guard mode != .idle else { throw .viewNotStarted }
         try object.submit(to: self)
+    }
+
+    /// Submits a group's object at its position, which picking records as part of the path to what it hits.
+    func submit(_ object: Q3Object, in group: Q3Group, at position: Int) throws(Q3Error) {
+        guard mode == .picking else { return try submit(object) }
+        groupPath.append((group, position))
+        defer { groupPath.removeLast() }
+        try submit(object)
     }
 
     /// `Q3Push_Submit`.
@@ -216,6 +227,8 @@ public final class Q3View: Q3Object {
             renderer?.submitGeometry(geometry, view: self)
         case .bounds:
             bounds.formUnion(geometry.decompose(decompositionContext).bounds.transformed(by: state.localToWorld))
+        case .picking:
+            if let pick { pickGeometry(geometry, with: pick) }
         }
     }
 
@@ -251,6 +264,126 @@ public final class Q3View: Q3Object {
         guard mode == .bounds else { throw .boundsNotStarted }
         mode = .idle
         return bounds
+    }
+
+    // MARK: Picking
+
+    /// `Q3View_StartPicking`: submits test the model against the pick instead of drawing it. Its hits add to those
+    /// it has until `emptyHitList`.
+    public func startPicking(_ pick: Q3Pick) throws(Q3Error) {
+        guard mode == .idle else { throw .renderingIsActive }
+        if !(pick is Q3WorldRayPick) {
+            guard camera != nil else { throw .cameraNotSet }
+            guard drawContext != nil else { throw .drawContextNotSet }
+        }
+        mode = .picking
+        pass = 1
+        self.pick = pick
+        groupPath.removeAll()
+        stack.removeAll()
+        resetState()
+    }
+
+    /// `Q3View_EndPicking`: sorts the pick's hits and keeps as many as it asks for.
+    @discardableResult
+    public func endPicking() throws(Q3Error) -> Q3ViewStatus {
+        guard mode == .picking, let pick else { throw .pickingNotStarted }
+        pick.finishHitList()
+        self.pick = nil
+        groupPath.removeAll()
+        mode = .idle
+        return .done
+    }
+
+    /// The ray a pick measures along, in world space: a world ray pick's own, or the one through a window point
+    /// from the camera, or from the hither plane for an orthographic camera.
+    private func pickRay(_ pick: Q3Pick, worldToWindow: Q3Matrix4x4?) -> Q3Ray3D? {
+        if let pick = pick as? Q3WorldRayPick {
+            return Q3Ray3D(origin: pick.ray.origin, direction: Q3Math.normalize(pick.ray.direction))
+        }
+        guard let pick = pick as? Q3WindowPointPick, let camera, let windowToWorld = worldToWindow?.inverse else { return nil }
+        let near = windowToWorld.transform(Q3Point3D(pick.point.x, pick.point.y, 0))
+        let far = windowToWorld.transform(Q3Point3D(pick.point.x, pick.point.y, -1))
+        let direction = Q3Math.normalize(far - near)
+        if case .orthographic = camera.projection { return Q3Ray3D(origin: near, direction: direction) }
+        return Q3Ray3D(origin: camera.data.placement.cameraLocation, direction: direction)
+    }
+
+    private func pickGeometry(_ geometry: Q3Geometry, with pick: Q3Pick) {
+        var worldToWindow: Q3Matrix4x4?
+        if !(pick is Q3WorldRayPick), let camera, let frustumToWindow = try? frustumToWindowMatrixState() {
+            worldToWindow = camera.worldToFrustum * frustumToWindow
+        }
+        let ray = pickRay(pick, worldToWindow: worldToWindow)
+        let tester = Q3PickTester(pick: pick, localToWorld: state.localToWorld, worldToWindow: worldToWindow, ray: ray)
+
+        // A mesh's faces, edges or vertices, when the pick parts style asks for them.
+        let parts = Q3PickParts(rawValue: state.pickParts).intersection([.face, .edge, .vertex])
+        if !parts.isEmpty, let mesh = geometry as? Q3Mesh {
+            for found in tester.testMesh(mesh.data, parts: parts, context: decompositionContext) {
+                let part: Q3MeshPart = switch found.part {
+                case .face(let f): Q3MeshFacePart(mesh: mesh, face: f)
+                case .edge(let a, let b): Q3MeshEdgePart(mesh: mesh, vertices: SIMD2(a, b))
+                case .vertex(let v): Q3MeshVertexPart(mesh: mesh, vertex: v)
+                }
+                addHit(geometry, to: pick, ray: ray, contact: found.contact, part: part, kind: found.part.kind)
+                part.dispose()
+            }
+            return
+        }
+
+        let decomposition = Q3PickTester.marker(geometry) == nil ? geometry.decompose(decompositionContext) : Q3Decomposition(.points)
+        let result = tester.test(geometry, decomposition: decomposition)
+        guard result.hit else { return }
+        addHit(geometry, to: pick, ray: ray, contact: result.contact, part: nil, kind: .object)
+    }
+
+    /// Adds a hit on the geometry with what the view's state and the contact tell, as much as the pick asks for.
+    private func addHit(_ geometry: Q3Geometry, to pick: Q3Pick, ray: Q3Ray3D?, contact: Q3PickTester.Contact?,
+                        part: Q3ShapePart?, kind: Q3PickParts) {
+        // What's always known, then what the contact tells.
+        var available: Q3PickDetail = [.pickID, .object, .localToWorldMatrix, .pickPart]
+        var hit = Q3Hit(validMask: [])
+        hit.pickPart = kind
+        if let part {
+            available.insert(.shapePart)
+            hit.shapePart = part
+        }
+        hit.pickID = state.pickID
+        hit.object = geometry
+        hit.localToWorld = state.localToWorld
+        if let root = groupPath.first {
+            available.insert(.path)
+            hit.path = Q3HitPath(rootGroup: root.group, positions: groupPath.map(\.position))
+        }
+        if let contact, let ray {
+            available.formUnion([.xyz, .distance])
+            hit.xyz = contact.xyz
+            hit.distance = Q3Math.length(contact.xyz - ray.origin)
+            hit.sortDistance = contact.sortDistance
+            if let normal = contact.normal {
+                available.insert(.normal)
+                hit.normal = normal
+            }
+            if let uv = contact.uv {
+                available.insert(.uv)
+                hit.uv = uv
+            }
+            if let barycentric = contact.barycentric {
+                available.insert(.barycentric)
+                hit.barycentric = barycentric
+            }
+            if let triangle = contact.triangle, geometry is Q3TriMesh {
+                available.insert(.triMeshFace)
+                hit.triMeshFace = triangle
+            }
+        }
+        hit.validMask = pick.data.mask.intersection(available)
+        if !hit.validMask.contains(.object) { hit.object = nil }
+        if !hit.validMask.contains(.path) { hit.path = Q3HitPath(rootGroup: nil, positions: []) }
+        if !hit.validMask.contains(.shapePart) { hit.shapePart = nil }
+        if !hit.validMask.contains(.pickPart) { hit.pickPart = .object }
+        pick.add(hit)
     }
 
     // MARK: State queries

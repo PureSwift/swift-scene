@@ -110,7 +110,7 @@ open class Q3Group: Q3Shape {
 
     /// A plain group submits its contents in order, with no state of its own.
     override open func submit(to view: Q3View) throws(Q3Error) {
-        for object in objects { try view.submit(object) }
+        for (position, object) in objects.enumerated() { try view.submit(object, in: self, at: position) }
     }
 }
 
@@ -148,10 +148,12 @@ open class Q3DisplayGroup: Q3Group {
 
     override open func submit(to view: Q3View) throws(Q3Error) {
         guard state.contains(.isDrawn) else { return }
+        // A group that isn't picked is left out of picking, but still drawn.
+        if view.mode == .picking, !state.contains(.isPicked) { return }
         if state.contains(.useBoundingBox), let boundingBox, view.isCulled(boundingBox) { return }
         let isInline = state.contains(.isInline)
         if !isInline { try view.push() }
-        for object in objects { try view.submit(object) }
+        for (position, object) in objects.enumerated() { try view.submit(object, in: self, at: position) }
         if !isInline { try view.pop() }
     }
 }
