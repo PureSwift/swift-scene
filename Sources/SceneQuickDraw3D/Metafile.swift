@@ -434,7 +434,8 @@ private enum Reader {
     static func group(_ object: MetafileObject, type: Q3ObjectType) throws(Error) -> Q3Group {
         let group: Q3Group
         switch type {
-        case .displayGroup, .ioProxyDisplayGroup: group = Q3DisplayGroup()
+        case .displayGroup: group = Q3DisplayGroup()
+        case .ioProxyDisplayGroup: group = Q3IOProxyDisplayGroup()
         case .orderedDisplayGroup: group = Q3OrderedDisplayGroup()
         case .lightGroup: group = Q3LightGroup()
         case .infoGroup: group = Q3InfoGroup()
