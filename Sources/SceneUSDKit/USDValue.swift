@@ -13,14 +13,20 @@ public struct USDValue: Equatable {
         var count: Int?
     }
 
-    internal var stored: _Stored?
+    /// Printed by reflection, as `USDValue(core: (1, 2, 3))`: the value as OpenUSD prints a `VtValue`.
+    internal var core: _VtValue
+
+    internal var stored: _Stored? {
+        get { core.stored }
+        set { core.stored = newValue }
+    }
 
     /// An empty value.
-    public init() {}
+    public init() { core = _VtValue(stored: nil) }
 
-    public init<T: USDValueProtocol>(_ value: T) { stored = T._store(value) }
+    public init<T: USDValueProtocol>(_ value: T) { core = _VtValue(stored: T._store(value)) }
 
-    internal init(stored: _Stored?) { self.stored = stored }
+    internal init(stored: _Stored?) { core = _VtValue(stored: stored) }
 
     /// The value as a `T`, or nil if it holds another type.
     public func value<T: USDValueProtocol>(as type: T.Type = T.self) -> T? { stored.flatMap(T._load) }
@@ -140,3 +146,84 @@ extension USDArray: RandomAccessCollection {
 extension USDArray: ExpressibleByArrayLiteral {
     public init(arrayLiteral: Element...) { elements = arrayLiteral }
 }
+
+/// A `VtValue`, as OpenUSD prints it: numbers as C++ streams them, `bool` as `1` or `0`, strings and tokens as they
+/// are, dictionaries as `{'key': value}` in key order, vectors and quaternions as `(x, y, z)`, matrices row by row as
+/// `( (a, b), (c, d) )`, arrays as `[a, b]`, and Sdf's enumerations by their C++ names.
+struct _VtValue: Hashable, @unchecked Sendable, CustomDebugStringConvertible {
+    var stored: USDValue._Stored?
+
+    var debugDescription: String { stored.map(Self.text) ?? "" }
+
+    static func text(_ stored: USDValue._Stored) -> String {
+        if stored.count != nil, let elements = stored.value.base as? [USDValue._Stored] {
+            return "[" + elements.map(text).joined(separator: ", ") + "]"
+        }
+        switch stored.value.base {
+        case let value as Bool: return value ? "1" : "0"
+        case let value as Double: return _CPP.number(value)
+        case let value as Float: return _CPP.number(Double(value))
+        case let value as Float16: return _CPP.number(Double(value))
+        case let value as String: return value
+        case let value as USDToken: return value.string
+        case let value as _Dictionary:
+            return "{" + value.entries.sorted { $0.key.utf8.lexicographicallyPrecedes($1.key.utf8) }
+                .map { "'\($0.key)': " + ($0.value.stored.map(text) ?? "") }.joined(separator: ", ") + "}"
+        case let value as USDPrim.Specifier:
+            switch value {
+            case .def: return "SdfSpecifierDef"
+            case .over: return "SdfSpecifierOver"
+            case .class: return "SdfSpecifierClass"
+            }
+        case let value as USDPrim.Property.Variability: return value == .varying ? "SdfVariabilityVarying" : "SdfVariabilityUniform"
+        case let value as USDLayer.Permission: return value == .public ? "SdfPermissionPublic" : "SdfPermissionPrivate"
+        case let value as USDLayer.TimeCode: return _CPP.number(value.value)
+        case let value as USDLayer.TimeOffset: return value.core.debugDescription
+        case let value as USDLayer.AssetPath: return value.core.debugDescription
+        case let value as USDLayer.Path: return value.text
+        case let value as any _VtStreamable: return value._vtText
+        default: return "\(stored.value.base)"
+        }
+    }
+
+    /// Components as GfVec and GfQuat print them.
+    static func tuple<S: SIMD>(_ storage: S, _ count: Int, _ text: (S.Scalar) -> String) -> String {
+        "(" + (0..<count).map { text(storage[$0]) }.joined(separator: ", ") + ")"
+    }
+
+    /// Rows as GfMatrix prints them.
+    static func matrix<S: SIMD>(_ storage: S, _ size: Int, _ text: (S.Scalar) -> String) -> String {
+        "( " + (0..<size).map { row in "(" + (0..<size).map { text(storage[row * size + $0]) }.joined(separator: ", ") + ")" }
+            .joined(separator: ", ") + " )"
+    }
+}
+
+/// A Gf type, printed as OpenUSD prints it.
+protocol _VtStreamable { var _vtText: String { get } }
+
+private func vt(_ value: Double) -> String { _CPP.number(value) }
+private func vt(_ value: Float) -> String { _CPP.number(Double(value)) }
+private func vt(_ value: Float16) -> String { _CPP.number(Double(value)) }
+private func vt(_ value: Int32) -> String { "\(value)" }
+
+extension USDValue.Vec2d: _VtStreamable { var _vtText: String { _VtValue.tuple(_storage, 2, vt) } }
+extension USDValue.Vec2f: _VtStreamable { var _vtText: String { _VtValue.tuple(_storage, 2, vt) } }
+extension USDValue.Vec2h: _VtStreamable { var _vtText: String { _VtValue.tuple(_storage, 2, vt) } }
+extension USDValue.Vec2i: _VtStreamable { var _vtText: String { _VtValue.tuple(_storage, 2, vt) } }
+extension USDValue.Vec3d: _VtStreamable { var _vtText: String { _VtValue.tuple(_storage, 3, vt) } }
+extension USDValue.Vec3f: _VtStreamable { var _vtText: String { _VtValue.tuple(_storage, 3, vt) } }
+extension USDValue.Vec3h: _VtStreamable { var _vtText: String { _VtValue.tuple(_storage, 3, vt) } }
+extension USDValue.Vec3i: _VtStreamable { var _vtText: String { _VtValue.tuple(_storage, 3, vt) } }
+extension USDValue.Vec4d: _VtStreamable { var _vtText: String { _VtValue.tuple(_storage, 4, vt) } }
+extension USDValue.Vec4f: _VtStreamable { var _vtText: String { _VtValue.tuple(_storage, 4, vt) } }
+extension USDValue.Vec4h: _VtStreamable { var _vtText: String { _VtValue.tuple(_storage, 4, vt) } }
+extension USDValue.Vec4i: _VtStreamable { var _vtText: String { _VtValue.tuple(_storage, 4, vt) } }
+extension USDValue.Quatd: _VtStreamable { var _vtText: String { _VtValue.tuple(_storage, 4, vt) } }
+extension USDValue.Quatf: _VtStreamable { var _vtText: String { _VtValue.tuple(_storage, 4, vt) } }
+extension USDValue.Quath: _VtStreamable { var _vtText: String { _VtValue.tuple(_storage, 4, vt) } }
+extension USDValue.Matrix2d: _VtStreamable { var _vtText: String { _VtValue.matrix(_storage, 2, vt) } }
+extension USDValue.Matrix2f: _VtStreamable { var _vtText: String { _VtValue.matrix(_storage, 2, vt) } }
+extension USDValue.Matrix3d: _VtStreamable { var _vtText: String { _VtValue.matrix(_storage, 3, vt) } }
+extension USDValue.Matrix3f: _VtStreamable { var _vtText: String { _VtValue.matrix(_storage, 3, vt) } }
+extension USDValue.Matrix4d: _VtStreamable { var _vtText: String { _VtValue.matrix(_storage, 4, vt) } }
+extension USDValue.Matrix4f: _VtStreamable { var _vtText: String { _VtValue.matrix(_storage, 4, vt) } }
