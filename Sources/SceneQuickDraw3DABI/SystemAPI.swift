@@ -11,7 +11,14 @@ private let initializations = Mutex(0)
 @c @implementation
 public func Q3Initialize() -> TQ3Status {
     Q3ErrorManager.bottleneck()
-    initializations.withLock { $0 += 1 }
+    let first = initializations.withLock { count -> Bool in
+        count += 1
+        return count == 1
+    }
+    // The first call starts the extensions registered while QuickDraw 3D wasn't running.
+    if first {
+        for library in sharedLibraries.withLock({ $0 }) { _ = library.register() }
+    }
     return kQ3Success
 }
 
@@ -51,4 +58,37 @@ public func Q3GetReleaseVersion(_ releaseRevision: UnsafeMutablePointer<TQ3Uns32
     Q3ErrorManager.bottleneck()
     releaseRevision.pointee = 0x0160_8000
     return kQ3Success
+}
+
+// MARK: - Extensions
+
+/// An extension a program registered: the function that registers its classes, and the number it's known by.
+private struct SharedLibrary: @unchecked Sendable {
+    let register: TQ3XSharedLibraryRegister
+    let id: TQ3Uns32
+}
+
+private let sharedLibraries = Mutex<[SharedLibrary]>([])
+
+/// Keeps the extension's register function, which runs at once while QuickDraw 3D is running, and again each time
+/// it starts.
+@c @implementation
+public func Q3XSharedLibrary_Register(_ sharedLibraryInfo: UnsafeMutablePointer<TQ3XSharedLibraryInfo>) -> TQ3Status {
+    Q3ErrorManager.bottleneck()
+    let library = SharedLibrary(register: sharedLibraryInfo.pointee.registerFunction, id: sharedLibraryInfo.pointee.sharedLibrary)
+    sharedLibraries.withLock { $0.append(library) }
+    return initializations.withLock { $0 } > 0 ? library.register() : kQ3Success
+}
+
+/// Forgets the extension registered with that number.
+@c @implementation
+public func Q3XSharedLibrary_Unregister(_ sharedLibrary: TQ3Uns32) -> TQ3Status {
+    attempt { () throws(Q3Error) in
+        let removed = sharedLibraries.withLock { libraries -> Bool in
+            guard let index = libraries.firstIndex(where: { $0.id == sharedLibrary }) else { return false }
+            libraries.remove(at: index)
+            return true
+        }
+        guard removed else { throw .invalidParameter }
+    }
 }
