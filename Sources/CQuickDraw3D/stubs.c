@@ -1115,108 +1115,6 @@ TQ3MeshFace  _Nullable Q3Mesh_NextContourFace(TQ3MeshIterator * _Nonnull iterato
     return 0;
 }
 
-TQ3GeometryObject  _Nullable Q3PixmapMarker_New(const TQ3PixmapMarkerData * _Nonnull pixmapMarkerData)
-{
-    (void) pixmapMarkerData;
-    cquickdraw3d_unimplemented("Q3PixmapMarker_New");
-    return 0;
-}
-
-TQ3Status Q3PixmapMarker_Submit(const TQ3PixmapMarkerData * _Nonnull pixmapMarkerData, TQ3ViewObject _Nonnull view)
-{
-    (void) pixmapMarkerData;
-    (void) view;
-    cquickdraw3d_unimplemented("Q3PixmapMarker_Submit");
-    return 0;
-}
-
-TQ3Status Q3PixmapMarker_SetData(TQ3GeometryObject _Nonnull geometry, const TQ3PixmapMarkerData * _Nonnull pixmapMarkerData)
-{
-    (void) geometry;
-    (void) pixmapMarkerData;
-    cquickdraw3d_unimplemented("Q3PixmapMarker_SetData");
-    return 0;
-}
-
-TQ3Status Q3PixmapMarker_GetData(TQ3GeometryObject _Nonnull geometry, TQ3PixmapMarkerData * _Nonnull pixmapMarkerData)
-{
-    (void) geometry;
-    (void) pixmapMarkerData;
-    cquickdraw3d_unimplemented("Q3PixmapMarker_GetData");
-    return 0;
-}
-
-TQ3Status Q3PixmapMarker_EmptyData(TQ3PixmapMarkerData * _Nonnull pixmapMarkerData)
-{
-    (void) pixmapMarkerData;
-    cquickdraw3d_unimplemented("Q3PixmapMarker_EmptyData");
-    return 0;
-}
-
-TQ3Status Q3PixmapMarker_GetPosition(TQ3GeometryObject _Nonnull pixmapMarker, TQ3Point3D * _Nonnull position)
-{
-    (void) pixmapMarker;
-    (void) position;
-    cquickdraw3d_unimplemented("Q3PixmapMarker_GetPosition");
-    return 0;
-}
-
-TQ3Status Q3PixmapMarker_SetPosition(TQ3GeometryObject _Nonnull pixmapMarker, const TQ3Point3D * _Nonnull position)
-{
-    (void) pixmapMarker;
-    (void) position;
-    cquickdraw3d_unimplemented("Q3PixmapMarker_SetPosition");
-    return 0;
-}
-
-TQ3Status Q3PixmapMarker_GetXOffset(TQ3GeometryObject _Nonnull pixmapMarker, TQ3Int32 * _Nonnull xOffset)
-{
-    (void) pixmapMarker;
-    (void) xOffset;
-    cquickdraw3d_unimplemented("Q3PixmapMarker_GetXOffset");
-    return 0;
-}
-
-TQ3Status Q3PixmapMarker_SetXOffset(TQ3GeometryObject _Nonnull pixmapMarker, TQ3Int32 xOffset)
-{
-    (void) pixmapMarker;
-    (void) xOffset;
-    cquickdraw3d_unimplemented("Q3PixmapMarker_SetXOffset");
-    return 0;
-}
-
-TQ3Status Q3PixmapMarker_GetYOffset(TQ3GeometryObject _Nonnull pixmapMarker, TQ3Int32 * _Nonnull yOffset)
-{
-    (void) pixmapMarker;
-    (void) yOffset;
-    cquickdraw3d_unimplemented("Q3PixmapMarker_GetYOffset");
-    return 0;
-}
-
-TQ3Status Q3PixmapMarker_SetYOffset(TQ3GeometryObject _Nonnull pixmapMarker, TQ3Int32 yOffset)
-{
-    (void) pixmapMarker;
-    (void) yOffset;
-    cquickdraw3d_unimplemented("Q3PixmapMarker_SetYOffset");
-    return 0;
-}
-
-TQ3Status Q3PixmapMarker_GetPixmap(TQ3GeometryObject _Nonnull pixmapMarker, TQ3StoragePixmap * _Nonnull pixmap)
-{
-    (void) pixmapMarker;
-    (void) pixmap;
-    cquickdraw3d_unimplemented("Q3PixmapMarker_GetPixmap");
-    return 0;
-}
-
-TQ3Status Q3PixmapMarker_SetPixmap(TQ3GeometryObject _Nonnull pixmapMarker, const TQ3StoragePixmap * _Nonnull pixmap)
-{
-    (void) pixmapMarker;
-    (void) pixmap;
-    cquickdraw3d_unimplemented("Q3PixmapMarker_SetPixmap");
-    return 0;
-}
-
 TQ3GeometryObject  _Nullable Q3TriMesh_New_NoCopy(const TQ3TriMeshData * _Nonnull triMeshData)
 {
     (void) triMeshData;
@@ -2115,29 +2013,6 @@ float * _Nonnull Q3ColorRGB_Luminance(const TQ3ColorRGB * _Nonnull color, float 
 TQ3ShaderObject  _Nullable Q3NondirectionalIllumination_New(void)
 {
     cquickdraw3d_unimplemented("Q3NondirectionalIllumination_New");
-    return 0;
-}
-
-TQ3TextureObject  _Nullable Q3PixmapTexture_New(const TQ3StoragePixmap * _Nonnull pixmap)
-{
-    (void) pixmap;
-    cquickdraw3d_unimplemented("Q3PixmapTexture_New");
-    return 0;
-}
-
-TQ3Status Q3PixmapTexture_GetPixmap(TQ3TextureObject _Nonnull texture, TQ3StoragePixmap * _Nonnull pixmap)
-{
-    (void) texture;
-    (void) pixmap;
-    cquickdraw3d_unimplemented("Q3PixmapTexture_GetPixmap");
-    return 0;
-}
-
-TQ3Status Q3PixmapTexture_SetPixmap(TQ3TextureObject _Nonnull texture, const TQ3StoragePixmap * _Nonnull pixmap)
-{
-    (void) texture;
-    (void) pixmap;
-    cquickdraw3d_unimplemented("Q3PixmapTexture_SetPixmap");
     return 0;
 }
 

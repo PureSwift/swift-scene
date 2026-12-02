@@ -871,25 +871,72 @@ public struct Q3MarkerData: Q3GeometryData {
     }
 }
 
-/// `TQ3PixmapMarkerData`.
+/// `TQ3PixmapMarkerData`. Its image is bytes of its own, or a storage object's, as QuickDraw 3D's `TQ3StoragePixmap`
+/// holds it: a storage's bytes are read whenever the image is, so a program that changes the storage changes the
+/// marker.
 public struct Q3PixmapMarkerData: Q3GeometryData {
     public var position: Q3Point3D
     public var xOffset: Int
     public var yOffset: Int
-    public var pixmap: Q3StoragePixmap
+
+    /// The storage the image is read from, if it has one. The marker holds a reference to it.
+    public private(set) var storage: Q3Storage?
+
+    private var ownPixmap: Q3StoragePixmap
+
+    /// The pixmap, its image the storage's bytes when it has one. Setting it drops the storage.
+    public var pixmap: Q3StoragePixmap {
+        get { storage.map(ownPixmap.reading) ?? ownPixmap }
+        set {
+            storage = nil
+            ownPixmap = newValue
+        }
+    }
 
     public init(position: Q3Point3D, xOffset: Int = 0, yOffset: Int = 0, pixmap: Q3StoragePixmap) {
         self.position = position
         self.xOffset = xOffset
         self.yOffset = yOffset
-        self.pixmap = pixmap
+        ownPixmap = pixmap
+    }
+
+    /// A marker whose image is read from a storage; `pixmap`'s own image is unused.
+    public init(position: Q3Point3D, xOffset: Int = 0, yOffset: Int = 0, pixmap: Q3StoragePixmap, storage: Q3Storage) {
+        self.init(position: position, xOffset: xOffset, yOffset: yOffset, pixmap: pixmap)
+        setPixmap(pixmap, storage: storage)
+    }
+
+    /// The image read from a storage from now on, laid out as `pixmap` says; its own image is unused.
+    public mutating func setPixmap(_ pixmap: Q3StoragePixmap, storage newStorage: Q3Storage) {
+        ownPixmap = pixmap
+        ownPixmap.image = []
+        storage = newStorage
     }
 
     public static var geometryType: Q3ObjectType { .pixmapMarker }
-    public func duplicated() -> Self { self }
+    public var heldObjects: [Q3SharedObject] { storage.map { [$0] } ?? [] }
+
+    /// A copy holds a copy of the image, not the storage.
+    public func duplicated() -> Self {
+        Q3PixmapMarkerData(position: position, xOffset: xOffset, yOffset: yOffset, pixmap: pixmap)
+    }
 
     /// Its place, as a point. The interactive renderer draws its image instead, screen-aligned.
     public func decompose(_ context: Q3DecompositionContext) -> Q3Decomposition {
         Q3PointData(point: position).decompose(context)
+    }
+}
+
+extension Q3GeometryObject where Data == Q3PixmapMarkerData {
+
+    /// The storage holding the image, for `Q3PixmapMarker_GetPixmap`: its storage, or a memory storage made from
+    /// its bytes, which it reads from afterwards, so changes made to it show.
+    public func imageStorage() -> Q3Storage {
+        if let storage = data.storage { return storage }
+        let pixmap = data.pixmap
+        let made = Q3MemoryStorage(pixmap.image)
+        data.setPixmap(pixmap, storage: made)
+        made.dispose()
+        return made
     }
 }

@@ -1,3 +1,4 @@
+import SceneCore
 import Testing
 @testable import SceneQuickDraw3D
 
@@ -137,5 +138,54 @@ import Testing
         #expect(copy?.storage == nil && copy?.image == [0, 0, 0, 0])
         texture.image = [1, 1, 1, 1]
         #expect(texture.storage == nil && !storage.isReferenced)
+    }
+
+    /// A pixmap texture over a storage reads the storage's bytes, as a mipmap texture does.
+    @Test func pixmapTexturesReadTheirStorage() {
+        let layout = Q3StoragePixmap(image: [], width: 1, height: 1, rowBytes: 4, pixelType: .argb32)
+        let storage = Q3MemoryStorage([255, 10, 20, 30])
+        let texture = Q3PixmapTexture(layout, storage: storage)
+        #expect(storage.isReferenced && texture.pixmap.image == [255, 10, 20, 30])
+        #expect(texture.imageBuffer.pixels == [10, 20, 30, 255])
+        let edit = texture.imageEditIndex
+        storage.set([255, 40, 50, 60])
+        #expect(texture.imageEditIndex != edit && texture.imageBuffer.pixels == [40, 50, 60, 255])
+
+        // Setting the storage it has, after its other holder lets go, keeps it.
+        storage.dispose()
+        texture.setPixmap(layout, storage: storage)
+        #expect(texture.storage === storage && texture.pixmap.image == [255, 40, 50, 60])
+
+        // Its copy keeps the bytes; setting its pixmap keeps the bytes it's given and lets the storage go.
+        let copy = (try? texture.duplicate()) as? Q3PixmapTexture
+        #expect(copy?.storage == nil && copy?.pixmap.image == [255, 40, 50, 60])
+        storage.addReference()
+        texture.pixmap = Q3StoragePixmap(image: [255, 0, 0, 0], width: 1, height: 1, rowBytes: 4, pixelType: .argb32)
+        #expect(texture.storage == nil && !storage.isReferenced)
+
+        // A texture made from bytes hands out a storage over them, and reads from it after.
+        let made = texture.imageStorage()
+        #expect(texture.storage === made && texture.imageStorage() === made && texture.pixmap.image == [255, 0, 0, 0])
+    }
+
+    /// A pixmap marker over a storage holds a reference to it and reads its bytes; a copy holds the bytes.
+    @Test func pixmapMarkersHoldTheirStorage() throws {
+        let layout = Q3StoragePixmap(image: [], width: 1, height: 1, rowBytes: 4, pixelType: .argb32)
+        let storage = Q3MemoryStorage([255, 1, 2, 3])
+        let marker = Q3PixmapMarker(Q3PixmapMarkerData(position: .zero, pixmap: layout, storage: storage))
+        #expect(storage.isReferenced && marker.data.pixmap.image == [255, 1, 2, 3])
+        storage.set([255, 4, 5, 6])
+        #expect(marker.data.pixmap.image == [255, 4, 5, 6])
+
+        let copy = try #require(try marker.duplicate() as? Q3PixmapMarker)
+        #expect(copy.data.storage == nil && copy.data.pixmap.image == [255, 4, 5, 6])
+        copy.dispose()
+        #expect(storage.isReferenced)
+
+        marker.data.pixmap = Q3StoragePixmap(image: [255, 7, 8, 9], width: 1, height: 1, rowBytes: 4, pixelType: .argb32)
+        #expect(!storage.isReferenced && marker.data.pixmap.image == [255, 7, 8, 9])
+        let made = marker.imageStorage()
+        #expect(marker.data.storage === made && made.isReferenced == false && marker.data.pixmap.image == [255, 7, 8, 9])
+        marker.dispose()
     }
 }

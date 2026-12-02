@@ -245,7 +245,7 @@ public final class Q3InteractiveRenderer: Q3Renderer {
         if let texture = (a.surfaceShader as? Q3TextureShader)?.texture {
             hasher.combine(ObjectIdentifier(texture))
             hasher.combine(texture.editIndex)
-            if let mipmap = texture as? Q3MipmapTexture { hasher.combine(mipmap.imageEditIndex) }
+            hasher.combine(texture.imageEditIndex)
         }
         hasher.combine(state.illumination)
         hasher.combine(state.backfacing)
