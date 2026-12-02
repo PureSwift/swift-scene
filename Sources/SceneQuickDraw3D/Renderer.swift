@@ -42,7 +42,7 @@ public final class Q3GenericRenderer: Q3Renderer {
 }
 
 /// `kQ3RendererTypeInteractive`: draws through the draw context's render backend, as Quesa's OpenGL renderer does:
-/// opaque geometry as it comes, transparent geometry after it, back to front.
+/// opaque geometry as it comes, transparent geometry after it, back to front, then markers on top.
 public final class Q3InteractiveRenderer: Q3Renderer {
 
     public override init() {}
@@ -55,10 +55,11 @@ public final class Q3InteractiveRenderer: Q3Renderer {
     private weak var drawContext: Q3DrawContext?
     private var worldToView = Q3Matrix4x4.identity
     private var transparent: [(depth: Float, call: DrawCall)] = []
+    private var overlays: [DrawCall] = []
     private var cache: [ObjectIdentifier: CachedGeometry] = [:]
     private var usedThisFrame: Set<ObjectIdentifier> = []
 
-    /// Draw calls made this frame, for tests: opaque first, then transparent back to front.
+    /// Draw calls made this frame, for tests: opaque first, then transparent back to front, then markers.
     public private(set) var frameDrawCalls: [DrawCall] = []
 
     private struct CachedGeometry {
@@ -76,6 +77,7 @@ public final class Q3InteractiveRenderer: Q3Renderer {
     override public func startPass(_ view: Q3View, camera: Q3Camera, lights: [Q3Light]) {
         worldToView = camera.worldToView
         transparent = []
+        overlays = []
         drawContext?.encode(.setCamera(CameraUniforms(viewMatrix: camera.worldToView.engineMatrix,
                                                       projectionMatrix: camera.viewToClip.engineMatrix)))
         drawContext?.encode(.setLights(lights.compactMap(Self.lightInstance)))
@@ -83,7 +85,9 @@ public final class Q3InteractiveRenderer: Q3Renderer {
 
     override public func endPass(_ view: Q3View) -> Q3ViewStatus {
         for entry in transparent.sorted(by: { $0.depth < $1.depth }) { emit(entry.call) }
+        for call in overlays { emit(call) }
         transparent = []
+        overlays = []
         return .done
     }
 
@@ -105,12 +109,25 @@ public final class Q3InteractiveRenderer: Q3Renderer {
         if let cached = cache[id], cached.signature == signature, cached.geometry === geometry {
             draws = cached.draws
         } else {
-            let built = Q3DrawBuilder(state: state, geometrySet: geometry.attributeSet)
-                .build(geometry.decompose(view.decompositionContext))
+            let builder = Q3DrawBuilder(state: state, geometrySet: geometry.attributeSet)
+            // A marker with no image draws nothing.
+            let built = Self.markerPlacement(geometry) != nil ? builder.marker(geometry).map { [$0] } ?? []
+                : builder.build(geometry.decompose(view.decompositionContext))
             draws = built.map { (ResourceKey.unique(), $0.mesh, $0.material, $0.transparent) }
             cache[id] = CachedGeometry(signature: signature, draws: draws, geometry: geometry)
         }
         usedThisFrame.insert(id)
+        if let marker = Self.markerPlacement(geometry) {
+            // On top of the scene, where its place falls on the screen, if in front of the camera.
+            guard let placement = Self.screenPlacement(of: marker.location, offset: marker.offset, view: view) else { return }
+            for draw in draws {
+                for index in draw.mesh.submeshes.indices {
+                    overlays.append(DrawCall(meshKey: draw.key, mesh: draw.mesh, submeshIndex: index, material: draw.material,
+                                             worldTransform: placement))
+                }
+            }
+            return
+        }
         let transform = state.localToWorld.engineMatrix
         for draw in draws {
             for index in draw.mesh.submeshes.indices {
@@ -156,11 +173,58 @@ public final class Q3InteractiveRenderer: Q3Renderer {
         hasher.combine(state.highlight?.editIndex)
         hasher.combine(state.subdivision)
         hasher.combine(state.orientation)
+        hasher.combine(state.fog)
         if state.subdivision.method != .constant { hasher.combine(state.localToWorld.determinant) }
         return hasher.finalize()
     }
 
-    /// A light as the engine shines it: brightness times colour, at its place in the world, shining down −z.
+    /// A marker's place and the offset of its image's top-left corner from it, in pixels.
+    private static func markerPlacement(_ geometry: Q3Geometry) -> (location: Q3Point3D, offset: SIMD2<Int>)? {
+        switch geometry {
+        case let marker as Q3Marker: (marker.data.location, SIMD2(marker.data.xOffset, marker.data.yOffset))
+        case let marker as Q3PixmapMarker: (marker.data.position, SIMD2(marker.data.xOffset, marker.data.yOffset))
+        default: nil
+        }
+    }
+
+    /// The world transform that lays a marker's draw, a unit for each pixel with x right and y down, over the window's
+    /// pixels from `offset` past where the local point falls, at its depth; nil when the point is outside the frustum's
+    /// depth.
+    static func screenPlacement(of location: Q3Point3D, offset: SIMD2<Int>, view: Q3View) -> Matrix4x4? {
+        guard let worldToFrustum = try? view.worldToFrustumMatrixState(),
+              let frustumToWindow = try? view.frustumToWindowMatrixState(),
+              let windowToWorld = (worldToFrustum * frustumToWindow).inverse else { return nil }
+        let localToFrustum = view.state.localToWorld * worldToFrustum
+        let clip = localToFrustum.transform(rational: Q3RationalPoint4D(location.x, location.y, location.z, 1))
+        guard clip.w > 0, clip.z / clip.w <= 0, clip.z / clip.w >= -1 else { return nil }
+        let window = frustumToWindow.transform(Q3Point3D(clip.x / clip.w, clip.y / clip.w, clip.z / clip.w))
+        // The corner on a pixel's edge, so each of the image's pixels covers one of the window's.
+        let left = (window.x).rounded() + Float(offset.x), top = (window.y).rounded() + Float(offset.y)
+        let origin = windowToWorld.transform(Q3Point3D(left, top, window.z))
+        let across = windowToWorld.transform(Q3Point3D(left + 1, top, window.z)) - origin
+        let down = windowToWorld.transform(Q3Point3D(left, top + 1, window.z)) - origin
+        let normal = Q3Math.cross(across, down)
+        return Matrix4x4(SIMD4(across, 0), SIMD4(down, 0), SIMD4(normal, 0), SIMD4(origin, 1))
+    }
+
+    /// QuickDraw 3D's attenuation and spot fall-off as OpenGL's terms, as Quesa's OpenGL renderer sets them.
+    static func falloff(_ attenuation: Q3AttenuationType, _ fallOff: Q3FallOffType) -> LightDescriptor.FalloffModel {
+        let spot: LightDescriptor.SpotFalloff = switch fallOff {
+        case .none: .none
+        case .linear: .linear
+        case .exponential: .exponential
+        case .cosine: .cosine
+        case .smoothCubic: .smoothCubic
+        }
+        switch attenuation {
+        case .none: return .reciprocal(constant: 1, linear: 0, quadratic: 0, spot: spot)
+        case .inverseDistance: return .reciprocal(constant: 0, linear: 1, quadratic: 0, spot: spot)
+        case .inverseDistanceSquared: return .reciprocal(constant: 0, linear: 0, quadratic: 1, spot: spot)
+        }
+    }
+
+    /// A light as the engine shines it: brightness times colour, at its place in the world, shining down −z, with
+    /// its attenuation and fall-off.
     static func lightInstance(_ light: Q3Light) -> LightInstance? {
         guard light.data.isOn, light.data.brightness > 0 else { return nil }
         var descriptor = LightDescriptor(color: light.data.color, intensity: 1000 * light.data.brightness)
@@ -172,13 +236,15 @@ public final class Q3InteractiveRenderer: Q3Renderer {
             descriptor.kind = .directional
             descriptor.castsShadow = shadows
             direction = d
-        case .point(let l, _, let shadows):
+        case .point(let l, let attenuation, let shadows):
             descriptor.kind = .omni
             descriptor.castsShadow = shadows
+            descriptor.falloffModel = falloff(attenuation, .none)
             location = l
-        case .spot(let l, let d, let hot, let outer, _, _, let shadows):
+        case .spot(let l, let d, let hot, let outer, let fallOff, let attenuation, let shadows):
             descriptor.kind = .spot
             descriptor.castsShadow = shadows
+            descriptor.falloffModel = falloff(attenuation, fallOff)
             location = l
             direction = d
             // Whole cones, in degrees.
@@ -328,7 +394,96 @@ struct Q3DrawBuilder {
             material.alphaMode = .blend
             material.writesToDepthBuffer = false
         }
+        Self.applyFog(state.fog, to: &material)
         return Draw(mesh: mesh, material: material, transparent: transparent)
+    }
+
+    /// Fades a surface toward the fog's colour by its distance from the camera, as Quesa's OpenGL renderer does in its
+    /// fragment shader: by (end − distance) ÷ (end − start) for linear fog, e^−(density × distance) for exponential
+    /// and e^−(density × distance)² for exponential squared, the colour mixed by 1 less that. Alpha fog is QuickDraw
+    /// 3D's alone, and Quesa draws none.
+    static func applyFog(_ fog: Q3FogStyle, to material: inout MaterialDescriptor) {
+        guard fog.isOn, fog.mode != .alpha else { return }
+        material.shaderModifiers[.fragment] = fogModifier
+        material.shaderUniforms["q3FogMode"] = .int(Int32(fog.mode.rawValue))
+        material.shaderUniforms["q3FogRange"] = .vector3(SIMD3(fog.fogStart, fog.fogEnd, fog.density))
+        material.shaderUniforms["q3FogColor"] = .vector3(SIMD3(fog.color.r, fog.color.g, fog.color.b))
+    }
+
+    static let fogModifier = """
+        #pragma arguments
+        int q3FogMode;
+        vec3 q3FogRange;
+        vec3 q3FogColor;
+        #pragma body
+        float q3Distance = length(v_worldPosition - u_cameraPosition);
+        float q3Fog;
+        if (q3FogMode == 0) {
+            q3Fog = (q3FogRange.y - q3Distance) / max(q3FogRange.y - q3FogRange.x, 1e-6);
+        } else if (q3FogMode == 1) {
+            q3Fog = exp(-q3FogRange.z * q3Distance);
+        } else {
+            float q3Density = q3FogRange.z * q3Distance;
+            q3Fog = exp(-q3Density * q3Density);
+        }
+        _output.color.rgb = mix(_output.color.rgb, q3FogColor, clamp(1.0 - q3Fog, 0.0, 1.0));
+        """
+
+    /// A marker's image on a rectangle a unit for each of its pixels, x right and y down, which the renderer lays over
+    /// the window:
+    /// a bitmap's set bits in the diffuse colour and transparency, or a pixmap as it is. Nil for other geometry.
+    func marker(_ geometry: Q3Geometry) -> Draw? {
+        let image: ImageBuffer
+        switch geometry {
+        case let marker as Q3Marker:
+            var colorState = state.attributes
+            colorState.apply(geometrySet, naturalOnly: true)
+            if colorState.highlightState { colorState.apply(state.highlight, naturalOnly: true) }
+            let t = colorState.transparencyColor
+            let color = SIMD4(colorState.diffuseColor, (t.x + t.y + t.z) / 3)
+            image = Self.image(of: marker.data.bitmap, color: color)
+        case let marker as Q3PixmapMarker:
+            image = marker.data.pixmap.imageBuffer
+        default:
+            return nil
+        }
+        guard image.width > 0, image.height > 0 else { return nil }
+        let w = Float(image.width), h = Float(image.height)
+        let mesh = MeshBuffer(
+            vertexCount: 4,
+            streams: [
+                VertexStream(semantic: .position, vectors: [SIMD3(0, 0, 0), SIMD3(w, 0, 0), SIMD3(w, h, 0), SIMD3(0, h, 0)]),
+                VertexStream(semantic: .textureCoordinate(0), vectors: [SIMD2<Float>(0, 0), SIMD2(1, 0), SIMD2(1, 1), SIMD2(0, 1)]),
+            ],
+            indices: IndexBuffer([0, 1, 2, 0, 2, 3]),
+            submeshes: [Submesh(range: 0..<6, materialIndex: 0)]
+        )
+        var material = MaterialDescriptor(lightingModel: .unlit)
+        material.diffuse = MaterialProperty(.texture(.image(image)),
+                                            sampler: TextureSampler(minificationFilter: .nearest, magnificationFilter: .nearest))
+        material.isDoubleSided = true
+        material.alphaMode = .blend
+        material.writesToDepthBuffer = false
+        material.readsFromDepthBuffer = false
+        return Draw(mesh: mesh, material: material, transparent: false)
+    }
+
+    /// A bitmap as RGBA, rows from the top: its set bits in the colour, its clear ones clear.
+    static func image(of bitmap: Q3Bitmap, color: SIMD4<Float>) -> ImageBuffer {
+        let rgba = (color * 255).rounded(.toNearestOrAwayFromZero).clamped(lowerBound: .zero, upperBound: SIMD4(repeating: 255))
+        let set: [UInt8] = [UInt8(rgba.x), UInt8(rgba.y), UInt8(rgba.z), UInt8(rgba.w)]
+        var pixels = [UInt8](repeating: 0, count: bitmap.width * bitmap.height * 4)
+        for y in 0..<bitmap.height {
+            for x in 0..<bitmap.width {
+                let index = y * bitmap.rowBytes + x / 8
+                guard index < bitmap.image.count else { continue }
+                let bit = bitmap.bitOrder == .big ? 7 - x % 8 : x % 8
+                if bitmap.image[index] & (1 << bit) != 0 {
+                    pixels.replaceSubrange((y * bitmap.width + x) * 4 ..< (y * bitmap.width + x + 1) * 4, with: set)
+                }
+            }
+        }
+        return ImageBuffer(width: bitmap.width, height: bitmap.height, format: .rgba8, pixels: pixels)
     }
 
     private func lightingModel(_ primitive: Q3Decomposition.Primitive) -> LightingModel {
