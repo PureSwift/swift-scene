@@ -151,6 +151,8 @@ struct Payload {
         case uint16(UInt16)
         case uint8(UInt8)
         case float(Float)
+        case uint64(UInt64)
+        case float64(Double)
         /// A number in binary, a name in text.
         case constant(UInt32, String?)
         case string(String)
@@ -202,6 +204,8 @@ struct Payload {
             case .uint16(let v): put(v)
             case .uint8(let v): bytes.append(v)
             case .float(let v): put(v.bitPattern)
+            case .uint64(let v): put(v)
+            case .float64(let v): put(v.bitPattern)
             case .string(let s):
                 bytes += Array(s.utf8) + [0]
                 pad()
@@ -221,6 +225,8 @@ struct Payload {
             case .uint16(let v): tokens.append(String(v))
             case .uint8(let v): tokens.append(String(v))
             case .float(let v): tokens.append(String(describing: v))
+            case .uint64(let v): tokens.append(String(v))
+            case .float64(let v): tokens.append(String(describing: v))
             case .constant(let v, let name): tokens.append(name ?? String(v))
             case .string(let s):
                 var quoted = "\""
@@ -251,6 +257,40 @@ struct Payload {
 }
 
 // MARK: - Reading
+
+extension Q3MetafileReader {
+
+    /// `Q3File_GetNextObjectType` inside an object's reading: the type of the next object inside it, or `invalid`
+    /// when every one has been read. A custom class's is the type its name is registered under.
+    public var nextSubObjectType: Q3ObjectType {
+        guard subObjectIndex < subObjects.count else { return .invalid }
+        let next = subObjects[subObjectIndex].type
+        if case .custom(let name) = next { return Q3ObjectHierarchy.type(named: name) ?? .invalid }
+        return next.quickDraw3D ?? .invalid
+    }
+
+    /// Whether every object inside this one has been read.
+    public var isAtEndOfSubObjects: Bool { subObjectIndex >= subObjects.count }
+
+    /// `Q3File_ReadObject` inside an object's reading: the next object inside it, with a reference for the caller,
+    /// or nil for one that isn't made. Throws when there's none left.
+    public mutating func readSubObject() throws(Q3Error) -> Q3SharedObject? {
+        guard subObjectIndex < subObjects.count else { throw .endOfContainer }
+        let next = subObjects[subObjectIndex]
+        subObjectIndex += 1
+        do {
+            return try Reader.object(next)
+        } catch {
+            throw .invalidMetafileObject
+        }
+    }
+
+    /// `Q3File_SkipObject` inside an object's reading.
+    public mutating func skipSubObject() throws(Q3Error) {
+        guard subObjectIndex < subObjects.count else { throw .endOfContainer }
+        subObjectIndex += 1
+    }
+}
 
 private enum Reader {
 
@@ -323,10 +363,18 @@ private enum Reader {
     /// An object of a custom class registered as `Q3MetafileCodable`, read by its name.
     static func customObject(_ object: MetafileObject) throws(Error) -> Q3SharedObject? {
         guard case .custom(let name) = object.type, let type = Q3ObjectHierarchy.type(named: name),
-              let codable = Q3ObjectHierarchy.classInfo(of: type)?.codable else { return nil }
-        var reader = Q3MetafileReader(base: object.reader())
+              let info = Q3ObjectHierarchy.classInfo(of: type) else { return nil }
+        let read: (inout Q3MetafileReader) throws(Q3Error) -> Q3SharedObject
+        if let codable = info.codable {
+            read = { reader throws(Q3Error) in try codable.read(from: &reader) }
+        } else if let readObject = info.readObject {
+            read = readObject
+        } else {
+            return nil
+        }
+        var reader = Q3MetafileReader(base: object.reader(), subObjects: object.children)
         do {
-            return try codable.read(from: &reader)
+            return try read(&reader)
         } catch {
             throw .malformed("\(name): \(error)", offset: nil)
         }
@@ -336,7 +384,7 @@ private enum Reader {
     static func customElement(_ object: MetafileObject) throws(Error) -> (Q3ObjectType, any Q3CustomElement)? {
         guard case .custom(let name) = object.type, let type = Q3ObjectHierarchy.type(named: name),
               let read = Q3ObjectHierarchy.classInfo(of: type)?.readElement else { return nil }
-        var reader = Q3MetafileReader(base: object.reader())
+        var reader = Q3MetafileReader(base: object.reader(), subObjects: object.children)
         do {
             return (type, try read(&reader))
         } catch {
@@ -1229,7 +1277,7 @@ private struct Writer {
         } catch {
             throw .unsupported("\(info.name): \(error)")
         }
-        return MetafileObject(type: .custom(info.name), data: writer.payload.data(encoding))
+        return writer.object(.custom(info.name), encoding)
     }
 
     /// A custom element, by its name and the data it writes.
@@ -1241,7 +1289,7 @@ private struct Writer {
         } catch {
             throw .unsupported("\(name): \(error)")
         }
-        return MetafileObject(type: .custom(name), data: writer.payload.data(encoding))
+        return writer.object(.custom(name), encoding)
     }
 
     // MARK: View hints
