@@ -56,6 +56,21 @@ public struct ImageBuffer: Hashable, Sendable {
         self.bytesPerRow = bytesPerRow
         self.pixels = pixels
     }
+
+    /// Hashes the size, the format and up to 64 evenly spaced pixel bytes, not every byte: renderers key their
+    /// textures by image each frame, and hashing a large texture's every byte then costs milliseconds. Equal images
+    /// still hash the same, and `==` still compares every byte, returning early for the same pixel storage.
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(width)
+        hasher.combine(height)
+        hasher.combine(format)
+        hasher.combine(bytesPerRow)
+        hasher.combine(pixels.count)
+        let samples = min(pixels.count, 64)
+        guard samples > 0 else { return }
+        let step = pixels.count / samples
+        for index in 0..<samples { hasher.combine(pixels[index * step]) }
+    }
 }
 
 /// Where a texture's image comes from.
