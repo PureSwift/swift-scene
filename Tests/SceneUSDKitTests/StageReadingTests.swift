@@ -82,10 +82,15 @@ import Testing
         }
     }
 
+    /// An object's authored metadata, as the reference writes it.
+    static func metadata(_ object: some USDStage.Object.MetadataCollection) -> [String: String] {
+        Dictionary(uniqueKeysWithValues: object.allAuthoredMetadata.map { ($0.key.string, SdfReadingTests.canon($0.value)) })
+    }
+
     static func expectSame(_ expected: Stage.Property, _ property: USDPrim.Property, _ label: String) {
         let label = label + "." + expected.name
         #expect(property.isCustom == expected.custom, "\(label): custom")
-        #expect(property.authoredMetadata.mapValues { SdfReadingTests.canon($0) } == expected.metadata, "\(label): metadata")
+        #expect(Self.metadata(property) == expected.metadata, "\(label): metadata")
         if expected.kind == "relationship" {
             let relationship = USDPrim.Relationship(stage: property.stage, path: property.path)
             #expect(relationship.isValid, "\(label): relationship")
@@ -120,7 +125,7 @@ import Testing
                 #expect(ours.typeName.string == prim.typeName, "\(label) \(prim.path): type")
                 #expect(Self.flags(ours) == prim.flags, "\(label) \(prim.path): flags")
                 #expect(ours.allChildren.map(\.path.name.string) == prim.children, "\(label) \(prim.path): children")
-                #expect(ours.authoredMetadata.mapValues { SdfReadingTests.canon($0) } == prim.metadata, "\(label) \(prim.path): metadata")
+                #expect(Self.metadata(ours) == prim.metadata, "\(label) \(prim.path): metadata")
                 #expect(ours.authoredProperties.map(\.name.string) == prim.properties.map(\.name), "\(label) \(prim.path): properties")
                 Self.expectSameTransform(prim.transform, ours, "\(label) \(prim.path)")
                 for property in prim.properties { Self.expectSame(property, ours.property(named: USDToken(property.name)), "\(label) \(prim.path)") }
