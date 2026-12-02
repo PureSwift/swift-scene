@@ -1,5 +1,6 @@
 import SceneCore
 import SDL3Swift
+import CSDL3
 
 /// A window with an OpenGL context, as a `RenderBackend`: each frame's commands are drawn into the window and
 /// shown.
@@ -73,9 +74,16 @@ public final class SDLRenderBackend: SnapshotRenderBackend {
     }
 
     deinit {
-        // The renderer's objects go while their context is still current.
+        // The renderer's objects go while their context is still current. Once SDL's video has stopped, as when an
+        // app quits, the context and GL itself are gone, and so are the objects.
+        guard Self.isVideoRunning else { return }
         try? context.makeCurrent(in: window)
         renderer.releaseResources()
+    }
+
+    /// Whether SDL's video is still running, so GL can still be called.
+    static var isVideoRunning: Bool {
+        SDL_WasInit(SDL_INIT_VIDEO) != 0
     }
 
     /// A target the size of the window's drawable, in pixels.
