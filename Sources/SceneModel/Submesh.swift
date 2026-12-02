@@ -146,11 +146,11 @@ public final class ModelSubmesh {
     /// The index buffer in another index type (`indexBufferAsIndexType:`): this one for the same type, else a new
     /// buffer from the same allocator.
     ///
-    /// Model I/O sizes the new buffer at the index count times the bit depth, as if bits were bytes, and fills only
-    /// the start of it; this does the same, so lengths match.
+    /// Model I/O sizes the new buffer at 8 bytes an index, whatever the bit depths, and fills only the start of it;
+    /// this does the same, so lengths match.
     public func indexBuffer(as type: IndexBitDepth) -> any ModelMeshBuffer {
         guard type != indexType, type != .invalid else { return indexBuffer }
-        let buffer = indexBuffer.allocator.makeBuffer(length: indexCount * Int(type.rawValue), type: .index)
+        let buffer = indexBuffer.allocator.makeBuffer(length: indexCount * 8, type: .index)
         buffer.fill(type.bytes(indices), offset: 0)
         return buffer
     }
