@@ -42,9 +42,13 @@ public struct CameraUniforms: Hashable, Sendable {
 
     public var projectionMatrix: Matrix4x4
 
-    public init(viewMatrix: Matrix4x4, projectionMatrix: Matrix4x4) {
+    /// Seconds the scene has run: SceneKit's `scn_frame.time`, for shader modifiers.
+    public var time: Float
+
+    public init(viewMatrix: Matrix4x4, projectionMatrix: Matrix4x4, time: Float = 0) {
         self.viewMatrix = viewMatrix
         self.projectionMatrix = projectionMatrix
+        self.time = time
     }
 
     public var viewProjectionMatrix: Matrix4x4 { projectionMatrix * viewMatrix }
