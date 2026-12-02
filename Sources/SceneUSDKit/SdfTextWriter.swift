@@ -60,7 +60,7 @@ enum SdfTextWriter {
         }
         header += " " + quoted(path.specName.string)
         out += header
-        metadataBlock(primMetadata(spec.fields, indent: indent + "    "), indent: indent, into: &out)
+        metadataBlock(primMetadata(spec.fields, at: path, indent: indent + "    "), indent: indent, into: &out)
         out += "\n" + indent + "{\n"
         body(data, path, indent: indent + "    ", into: &out)
         out += indent + "}\n"
@@ -89,7 +89,7 @@ enum SdfTextWriter {
             for variant in data.names(setPath, "variantChildren") {
                 let variantPath = setPath.appendingVariant(variant)
                 text += indent + "    " + quoted(variant.string)
-                metadataBlock(primMetadata(data.spec(variantPath)?.fields ?? [], indent: indent + "        "), indent: indent + "    ", into: &text)
+                metadataBlock(primMetadata(data.spec(variantPath)?.fields ?? [], at: variantPath, indent: indent + "        "), indent: indent + "    ", into: &text)
                 text += " {\n"
                 body(data, variantPath, indent: indent + "        ", into: &text)
                 text += indent + "    }\n"
@@ -100,7 +100,7 @@ enum SdfTextWriter {
         out += sections.joined(separator: "\n")
     }
 
-    private static func primMetadata(_ fields: [(name: String, value: USDValue)], indent: String) -> [String] {
+    private static func primMetadata(_ fields: [(name: String, value: USDValue)], at path: USDLayer.Path, indent: String) -> [String] {
         var lines: [String] = []
         var rest = fields.filter { !primStructure.contains($0.name) }
         if let index = rest.firstIndex(where: { $0.name == "documentation" }) {
@@ -120,6 +120,13 @@ enum SdfTextWriter {
                 let selections = field.value.variantSelectionValue ?? [:]
                 let entries = selections.keys.sorted().map { indent + "    string " + $0 + " = " + quoted(selections[$0]!) }
                 lines.append("variants = {\n" + entries.joined(separator: "\n") + "\n" + indent + "}")
+            case "relocates":
+                // Relative to the prim, in source order.
+                let anchor = path.primPath.strippingAllVariantSelections()
+                let entries = (field.value.relocatesValue ?? [:]).sorted { $0.key.text < $1.key.text }.map {
+                    indent + "    <" + $0.key.relative(to: anchor).text + ">: <" + $0.value.relative(to: anchor).text + ">"
+                }
+                lines.append("relocates = {\n" + entries.joined(separator: ",\n") + (entries.isEmpty ? "" : "\n") + indent + "}")
             default:
                 lines.append(field.name + " = " + literal(field.value, indent: indent))
             }

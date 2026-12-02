@@ -150,6 +150,8 @@ extension USDPrim {
     // MARK: Variants
 
     public typealias VariantSelectionMap = [USDToken: USDToken]
+    /// Variant names by variant set.
+    public typealias VariantsMap = [USDToken: [USDToken]]
 
     /// The prim's variant sets.
     public struct VariantSetCollection: Sendable {

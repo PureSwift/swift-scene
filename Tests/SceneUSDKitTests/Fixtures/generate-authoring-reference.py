@@ -6,7 +6,7 @@ repository root:
     python3 Tests/SceneUSDKitTests/Fixtures/generate-authoring-reference.py
 
 Each scenario in `authoring/scenarios.json` opens a stage on a new root layer whose sublayer is `stage/weak.usda`,
-performs its operations through `Usd`, and records each operation's result, the `ObjectsChanged` notices it
+performs its operations through `Usd` (or, for `layer…` operations, through the root layer's `Sdf` API), and records each operation's result, the `ObjectsChanged` notices it
 sends (resynced and changed-info-only paths), the root layer's specs and fields
 afterwards (as `generate-sdf-reference.py` records a layer, without the root's `subLayers`) to
 `authoring-reference.json`. Values are USDA literals of the operation's type; an operation that reads gives JSON text.
@@ -157,6 +157,28 @@ def perform(stage, op):
         return prim.SetDocumentation(op["value"])
     if kind == "setHidden":
         return prim.SetHidden(op["value"])
+    # Edits made through the root layer itself, not the stage.
+    layer = stage.GetRootLayer()
+    if kind == "layerDefinePrim":
+        parent = layer.GetPrimAtPath(path.GetParentPath()) if path.GetParentPath() != Sdf.Path.absoluteRootPath else layer.pseudoRoot
+        specifier = {"over": Sdf.SpecifierOver, "class": Sdf.SpecifierClass}.get(op.get("specifier"), Sdf.SpecifierDef)
+        return Sdf.PrimSpec(parent, path.name, specifier, op.get("type", "")) is not None
+    if kind == "layerRemovePrim":
+        parent = layer.GetPrimAtPath(path.GetParentPath()) if path.GetParentPath() != Sdf.Path.absoluteRootPath else layer.pseudoRoot
+        del parent.nameChildren[path.name]
+        return True
+    if kind == "layerCreateAttribute":
+        owner = layer.GetPrimAtPath(path.GetPrimPath())
+        return Sdf.AttributeSpec(owner, path.name, Sdf.ValueTypeNames.Find(op["type"])) is not None
+    if kind == "layerSetField":
+        layer.GetObjectAtPath(path).SetInfo(op["key"], literal(op["type"], op["value"]))
+        return True
+    if kind == "layerClearField":
+        layer.GetObjectAtPath(path).ClearInfo(op["key"])
+        return True
+    if kind == "layerSetTimeSample":
+        layer.SetTimeSample(path, op["time"], literal(op["type"], op["value"]))
+        return True
     if kind == "setCustomDataByKey":
         prim.SetCustomDataByKey(op["key"], literal(op["type"], op["value"]))
         return True

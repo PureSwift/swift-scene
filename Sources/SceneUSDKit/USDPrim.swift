@@ -25,7 +25,7 @@ public struct USDPrim: Sendable, CustomStringConvertible {
         guard isValid, let parent = path.parent else { return nil }
         return USDPrim(stage: stage, path: parent)
     }
-    public var description: String { "USDPrim(\(path))" }
+    public var description: String { stage.data.describePrim(path) }
 
     /// The prim's schema type name, as its strongest opinion authors it.
     public var typeName: USDToken { entry?.index.field("typeName")?.value(as: USDToken.self) ?? "" }
@@ -86,7 +86,7 @@ public struct USDPrim: Sendable, CustomStringConvertible {
     public func prim(at path: USDLayer.Path) -> USDPrim { USDPrim(stage: stage, path: path.absolute(at: self.path)) }
 
     /// A filter which returns true or false for prims based on their flags.
-    public struct Predicate: ExpressibleByArrayLiteral, Sendable {
+    public struct Predicate: ExpressibleByArrayLiteral, Sendable, CustomStringConvertible {
         private let required: Set<String>
         private let forbidden: Set<String>
 
@@ -104,6 +104,16 @@ public struct USDPrim: Sendable, CustomStringConvertible {
         /// A predicate that holds when `predicate`, which must name one flag, does not.
         public static prefix func ! (predicate: Predicate) -> Predicate {
             Predicate(required: predicate.forbidden, forbidden: predicate.required)
+        }
+
+        /// As Apple's USDKit prints them: a predicate on one flag as OpenUSD's `Usd_PrimFlags` value, negated with `!`.
+        public var description: String {
+            let flags = ["isActive", "isLoaded", "isModel", "isGroup", "isComponent", "isAbstract", "isDefined", "hasDefSpecifier",
+                         "isInstance"]
+            func flag(_ name: String) -> String { "pxrInternal__aapl__pxrReserved__::Usd_PrimFlags(rawValue: \(flags.firstIndex(of: name)!))" }
+            if required.count == 1, forbidden.isEmpty, let name = required.first, flags.contains(name) { return flag(name) }
+            if forbidden.count == 1, required.isEmpty, let name = forbidden.first, flags.contains(name) { return "!" + flag(name) }
+            return "Predicate"
         }
 
         public static let all = Predicate(required: [], forbidden: [])
@@ -198,7 +208,15 @@ public struct USDPrim: Sendable, CustomStringConvertible {
 
     public func hasRelationship(named name: USDToken) -> Bool { relationship(named: name).isValid }
 
-    /// A named attribute's value at the default time. Stub: reads nil and ignores writes.
+    /// Whether the prim has a property of that name, authored or defined by its schemas.
+    public func hasProperty(named name: USDToken) -> Bool { property(named: name).isValid }
+
+    /// The relationship at a path, relative to this prim when it is relative.
+    public func relationship(at path: USDLayer.Path) -> Relationship {
+        Relationship(stage: stage, path: path.absolute(at: self.path))
+    }
+
+    /// A named attribute's value at the default time; setting nil clears it.
     public subscript<T: Attribute.Value>(attributeName: USDToken, as type: T.Type) -> T? {
         get { attribute(named: attributeName).value(at: .default) }
         nonmutating set {
@@ -209,84 +227,18 @@ public struct USDPrim: Sendable, CustomStringConvertible {
 
     // MARK: Metadata
 
-    /// The metadata its specs author, composed; `specifier` as the prim resolves it.
-    internal var authoredMetadata: [String: USDValue] {
-        guard let entry, path.kind == .prim else { return [:] }
-        var result = UsdMetadata.all(entry.index.nodes)
-        if result["specifier"] != nil { result["specifier"] = USDValue(entry.flags.specifier) }
-        return result
-    }
+    /// An `Int` metadata value, as USDKit's deprecated overload reads it.
+    @available(*, deprecated, message: "Use Int32 for int or Int64 for int64.")
+    public func metadata(_ key: USDToken) -> Int? { USDStage.Object(self).metadata(key) }
 
-    /// Setting metadata authors it on the edit target's spec for the prim.
-    public var displayName: String {
-        get { metadata("displayName")?.value(as: String.self) ?? "" }
-        nonmutating set { setMetadata("displayName", value: USDValue(newValue)) }
-    }
-    public var documentation: String {
-        get { metadata("documentation")?.value(as: String.self) ?? "" }
-        nonmutating set { setMetadata("documentation", value: USDValue(newValue)) }
-    }
-    public var isHidden: Bool {
-        get { metadata("hidden")?.value(as: Bool.self) ?? false }
-        nonmutating set { setMetadata("hidden", value: USDValue(newValue)) }
-    }
-    public var customData: [String: USDValue] {
-        get { metadata("customData")?.dictionaryValue ?? [:] }
-        nonmutating set { setMetadata("customData", value: .dictionary(newValue)) }
-    }
-    public var assetInfo: [String: USDValue] {
-        get { metadata("assetInfo")?.dictionaryValue ?? [:] }
-        nonmutating set { setMetadata("assetInfo", value: .dictionary(newValue)) }
-    }
-    /// Sets an entry of `customData` at a `:`-separated key path, in the edit target's spec.
-    public func setCustomDataByKey(_ key: String, value: USDValue) { setDictionaryEntry("customData", key, value) }
-    public func setAssetInfoByKey(_ key: String, value: USDValue) { setDictionaryEntry("assetInfo", key, value) }
-    public func clearCustomDataByKey(_ key: String) { setDictionaryEntry("customData", key, nil) }
+    /// Sets an `Int` metadata value, as USDKit's deprecated overload does.
+    @available(*, deprecated, message: "Use Int32 for int or Int64 for int64.")
+    public func setMetadata(_ key: USDToken, value: Int) throws { try USDStage.Object(self).setMetadata(key, value: value) }
 
-    private func setDictionaryEntry(_ field: String, _ key: String, _ value: USDValue?) {
-        stage.data.changing { _setDictionaryEntry(field, key, value) }
-    }
-
-    private func _setDictionaryEntry(_ field: String, _ key: String, _ value: USDValue?) {
-        guard isValid else { return }
-        let spec = USDLayer.Path(unchecked: stage.editTarget.specPath(path.text))
-        let authored = stage.data.targetLayer.field(spec, field)?.dictionaryValue ?? [:]
-        let updated = USDValue.dictionary(authored, setting: key, to: value)
-        stage.data.setPrimField(path.text, field, updated.isEmpty ? nil : .dictionary(updated))
-    }
-    /// An entry of `customData`, by a `:`-separated path into nested dictionaries.
-    public func customDataByKey(_ key: String) -> USDValue? { Self.entry(customData, key) }
-    public func assetInfoByKey(_ key: String) -> USDValue? { Self.entry(assetInfo, key) }
-    public func metadata(_ key: USDToken) -> USDValue? { authoredMetadata[key.string] }
-    public func setMetadata(_ key: USDToken, value: USDValue) {
-        stage.data.changing { _setMetadata(key, value: value) }
-    }
-
-    private func _setMetadata(_ key: USDToken, value: USDValue) {
-        guard isValid, path.kind == .prim else { return }
-        stage.data.setPrimField(path.text, key.string, value)
-    }
-    public func hasMetadata(_ key: USDToken) -> Bool { metadata(key) != nil }
-    public func hasAuthoredMetadata(_ key: USDToken) -> Bool { metadata(key) != nil }
-    public func clearMetadata(_ key: USDToken) {
-        stage.data.changing { _clearMetadata(key) }
-    }
-
-    private func _clearMetadata(_ key: USDToken) {
-        guard isValid else { return }
-        stage.data.setPrimField(path.text, key.string, nil)
-    }
-
-    private static func entry(_ dictionary: [String: USDValue], _ keyPath: String) -> USDValue? {
-        var current = dictionary
-        let keys = keyPath.split(separator: ":").map(String.init)
-        for (index, key) in keys.enumerated() {
-            guard let value = current[key] else { return nil }
-            if index == keys.count - 1 { return value }
-            guard let inner = value.dictionaryValue else { return nil }
-            current = inner
-        }
-        return nil
+    /// Sets a metadata value of any type on the edit target's spec for the prim, as `setMetadata` does for the
+    /// types USDKit's API takes.
+    internal func setMetadata(_ key: USDToken, value: USDValue) {
+        stage.data.changing { _ = USDStage.Object(self).setMetadataValue(key.string, keyPath: nil, value) }
     }
 
     // MARK: Schemas
@@ -354,48 +306,71 @@ public struct USDPrim: Sendable, CustomStringConvertible {
     public var inherits: InheritCollection { InheritCollection(prim: self) }
     public var specializes: SpecializeCollection { SpecializeCollection(prim: self) }
     public var variantSets: VariantSetCollection { VariantSetCollection(prim: self) }
-    public var isPrototype: Bool { false }
-    public var prototype: USDPrim { USDPrim(stage: stage, path: .empty) }
+    /// Whether the prim is a prototype instances share, `/__Prototype_N`.
+    public var isPrototype: Bool { entry?.isPrototype ?? false }
+    /// An instance's prototype; an invalid prim for a prim that isn't an instance.
+    public var prototype: USDPrim {
+        guard let entry, let path = stage.data.prototypePath(of: entry) else { return USDPrim(stage: stage, path: .empty) }
+        return USDPrim(stage: stage, path: USDLayer.Path(unchecked: path))
+    }
 
     /// Where an item goes in a composition list.
     /// Unverified: the cases follow USD's list positions, not Apple's documentation.
     public enum ListPosition: Sendable, Hashable { case frontOfPrependList, backOfPrependList, frontOfAppendList, backOfAppendList }
 
-    /// A reference to an external layer or asset.
+    /// A reference to an external layer or asset. Printed by reflection, as Apple's USDKit prints it:
+    /// `Reference(core: SdfReference(a.usda, /A, SdfLayerOffset(0, 1), {'k': 1}))`.
     public struct Reference: Hashable, @unchecked Sendable {
-        public var assetPath: String?
-        public var primPath: USDLayer.Path?
-        public var layerOffset: USDLayer.TimeOffset
-        public private(set) var customData: [String: USDValue] = [:]
+        internal var core: _SdfArc
 
-        public init(assetPath: String? = nil, primPath: USDLayer.Path? = nil, layerOffset: USDLayer.TimeOffset = USDLayer.TimeOffset()) {
-            self.assetPath = assetPath
-            self.primPath = primPath
-            self.layerOffset = layerOffset
+        public init(assetPath: String? = nil, primPath: USDLayer.Path? = nil, layerOffset: USDLayer.TimeOffset = USDLayer.TimeOffset(),
+                    customData: [String: USDValue] = [:]) {
+            core = _SdfArc(kind: "SdfReference", assetPath: assetPath, primPath: primPath, layerOffset: layerOffset, customData: customData)
+        }
+
+        public var assetPath: String? {
+            get { core.assetPath }
+            set { core.assetPath = newValue }
+        }
+        public var primPath: USDLayer.Path? {
+            get { core.primPath }
+            set { core.primPath = newValue }
+        }
+        public var layerOffset: USDLayer.TimeOffset {
+            get { core.layerOffset }
+            set { core.layerOffset = newValue }
+        }
+        public var customData: [String: USDValue] {
+            get { core.customData ?? [:] }
+            set { core.customData = newValue }
         }
 
         public mutating func setCustomData(_ key: String, to value: USDValue) { customData[key] = value }
 
-        public static func == (lhs: Reference, rhs: Reference) -> Bool {
-            lhs.assetPath == rhs.assetPath && lhs.primPath == rhs.primPath && lhs.layerOffset == rhs.layerOffset
-        }
-        public func hash(into hasher: inout Hasher) {
-            hasher.combine(assetPath)
-            hasher.combine(primPath)
-            hasher.combine(layerOffset)
-        }
+        /// Whether it names a prim in the same layer stack, with no asset.
+        public var isInternal: Bool { assetPath?.isEmpty ?? true }
     }
 
-    /// A payload: a reference that can be left unloaded.
+    /// A payload: a reference that can be left unloaded. Printed by reflection, as
+    /// `Payload(core: SdfPayload(a.usda, /A, SdfLayerOffset(0, 1)))`.
     public struct Payload: Hashable, @unchecked Sendable {
-        public var assetPath: String?
-        public var primPath: USDLayer.Path?
-        public var layerOffset: USDLayer.TimeOffset
+        internal var core: _SdfArc
 
         public init(assetPath: String? = nil, primPath: USDLayer.Path? = nil, layerOffset: USDLayer.TimeOffset = USDLayer.TimeOffset()) {
-            self.assetPath = assetPath
-            self.primPath = primPath
-            self.layerOffset = layerOffset
+            core = _SdfArc(kind: "SdfPayload", assetPath: assetPath, primPath: primPath, layerOffset: layerOffset, customData: nil)
+        }
+
+        public var assetPath: String? {
+            get { core.assetPath }
+            set { core.assetPath = newValue }
+        }
+        public var primPath: USDLayer.Path? {
+            get { core.primPath }
+            set { core.primPath = newValue }
+        }
+        public var layerOffset: USDLayer.TimeOffset {
+            get { core.layerOffset }
+            set { core.layerOffset = newValue }
         }
     }
 
@@ -407,6 +382,13 @@ public struct USDPrim: Sendable, CustomStringConvertible {
         public let path: USDLayer.Path
         public var isValid: Bool { !nodes.isEmpty }
         public var name: USDToken { USDToken(path.text.split(separator: ".").last.map(String.init) ?? "") }
+        /// The name's last component, after its namespaces.
+        public var baseName: USDToken { USDToken(name.string.split(separator: ":", omittingEmptySubsequences: false).last.map(String.init) ?? "") }
+        /// The namespaces before the name's last component, joined by `:`.
+        public var namespace: USDToken {
+            let components = name.string.split(separator: ":", omittingEmptySubsequences: false)
+            return USDToken(components.dropLast().joined(separator: ":"))
+        }
         public var primPath: USDLayer.Path { path.primPath }
         public var prim: USDPrim { USDPrim(stage: stage, path: path.primPath) }
 
@@ -437,9 +419,6 @@ public struct USDPrim: Sendable, CustomStringConvertible {
 
         internal var isAttribute: Bool { nodes.first?.spec?.type == .attribute }
         internal var isRelationship: Bool { nodes.first?.spec?.type == .relationship }
-
-        /// The metadata its specs author, composed.
-        internal var authoredMetadata: [String: USDValue] { UsdMetadata.all(authoredNodes) }
 
         /// Whether the strongest opinion declares it custom rather than part of a schema; never for a property its
         /// prim's schemas define.
@@ -508,6 +487,7 @@ public struct USDPrim: Sendable, CustomStringConvertible {
 
         /// Sets the attribute's value at a time (or its default) in the edit target; false when the attribute doesn't
         /// exist or the value isn't of its type.
+        @discardableResult
         public func setValue<T: Value>(_ value: T, at time: USDStage.TimeCode = .default) -> Bool {
             setStoredValue(T._attributeStore(value), at: time)
         }
@@ -533,6 +513,7 @@ public struct USDPrim: Sendable, CustomStringConvertible {
         }
 
         /// Clears its value (default and samples) in the edit target, keeping the spec and its connections.
+        @discardableResult
         public func clear() -> Bool { stage.data.changing { _clear() } }
 
         private func _clear() -> Bool {
@@ -584,3 +565,28 @@ public struct USDPrim: Sendable, CustomStringConvertible {
     }
 }
 
+
+/// `SdfReference` or `SdfPayload`, as OpenUSD prints them: asset, prim path, layer offset, and a reference's custom data.
+struct _SdfArc: Hashable, @unchecked Sendable, CustomDebugStringConvertible {
+    let kind: String
+    var assetPath: String?
+    var primPath: USDLayer.Path?
+    var layerOffset: USDLayer.TimeOffset
+    var customData: [String: USDValue]?
+
+    static func == (lhs: _SdfArc, rhs: _SdfArc) -> Bool {
+        lhs.assetPath == rhs.assetPath && lhs.primPath == rhs.primPath && lhs.layerOffset == rhs.layerOffset && lhs.customData == rhs.customData
+    }
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(assetPath)
+        hasher.combine(primPath)
+        hasher.combine(layerOffset)
+        hasher.combine(customData?.keys.sorted())
+    }
+
+    var debugDescription: String {
+        var parts = [assetPath ?? "", primPath?.text ?? "", layerOffset.core.debugDescription]
+        if let customData { parts.append(_VtValue(stored: USDValue.dictionary(customData).stored).debugDescription) }
+        return kind + "(" + parts.joined(separator: ", ") + ")"
+    }
+}

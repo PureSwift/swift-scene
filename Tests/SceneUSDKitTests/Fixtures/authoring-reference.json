@@ -473,6 +473,174 @@
    }
   ]
  },
+ "layerEdits": {
+  "notices": [
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/Direct"
+     ]
+    }
+   ],
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/Direct/Child"
+     ]
+    }
+   ],
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/Direct"
+     ]
+    }
+   ],
+   [
+    {
+     "changed": [
+      "/Direct"
+     ],
+     "resynced": []
+    }
+   ],
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/Direct.size"
+     ]
+    }
+   ],
+   [
+    {
+     "changed": [
+      "/Direct.size"
+     ],
+     "resynced": []
+    }
+   ],
+   [
+    {
+     "changed": [
+      "/Direct.size"
+     ],
+     "resynced": []
+    }
+   ],
+   [
+    {
+     "changed": [
+      "/Direct"
+     ],
+     "resynced": []
+    }
+   ],
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/"
+     ]
+    }
+   ],
+   [
+    {
+     "changed": [
+      "/World"
+     ],
+     "resynced": []
+    }
+   ],
+   [
+    {
+     "changed": [
+      "/World"
+     ],
+     "resynced": []
+    }
+   ],
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/Direct/Child"
+     ]
+    }
+   ],
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/Staged"
+     ]
+    }
+   ],
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/Staged"
+     ]
+    }
+   ],
+   [
+    {
+     "changed": [],
+     "resynced": [
+      "/Direct"
+     ]
+    }
+   ]
+  ],
+  "results": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "specs": [
+   {
+    "fields": {
+     "hidden": "true",
+     "specifier": "over"
+    },
+    "path": "/World",
+    "type": "prim"
+   },
+   {
+    "fields": {
+     "active": "false",
+     "specifier": "def",
+     "typeName": "Scope"
+    },
+    "path": "/Staged",
+    "type": "prim"
+   },
+   {
+    "fields": {
+     "defaultPrim": "Direct",
+     "primChildren": "[World, Staged]"
+    },
+    "path": "/",
+    "type": "pseudoRoot"
+   }
+  ]
+ },
  "metadata": {
   "notices": [
    [

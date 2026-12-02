@@ -59,7 +59,7 @@ final class SdfLayerData: @unchecked Sendable {
     private static let changes = Mutex<[UInt: (depth: Int, log: [Change])]>([:])
 
     /// The calling thread.
-    private static var thread: UInt {
+    static var thread: UInt {
         #if canImport(Darwin)
         UInt(bitPattern: pthread_self())
         #else
@@ -93,7 +93,7 @@ final class SdfLayerData: @unchecked Sendable {
         }
     }
 
-    private func record(_ path: String, _ kind: Change.Kind) {
+    func record(_ path: String, _ kind: Change.Kind) {
         let thread = Self.thread
         Self.changes.withLock { recordings in
             guard recordings[thread] != nil else { return }
@@ -137,7 +137,14 @@ final class SdfLayerData: @unchecked Sendable {
 
     func field(_ path: USDLayer.Path, _ name: String) -> USDValue? { specs[path.text]?.field(name) }
 
+    /// Runs edits to this layer as one change block, so stages observing it post one notice for them.
+    func changing<R>(_ body: () throws -> R) rethrows -> R { try UsdChangeBlock.run(body) }
+
     func setField(_ path: USDLayer.Path, _ name: String, _ value: USDValue) {
+        changing { setFieldUnblocked(path, name, value) }
+    }
+
+    private func setFieldUnblocked(_ path: USDLayer.Path, _ name: String, _ value: USDValue) {
         guard specs[path.text] != nil else { return }
         if value.isEmpty { clearField(path, name); return }
         specs[path.text]!.set(name, value)
@@ -147,6 +154,10 @@ final class SdfLayerData: @unchecked Sendable {
 
     @discardableResult
     func clearField(_ path: USDLayer.Path, _ name: String) -> Bool {
+        changing { clearFieldUnblocked(path, name) }
+    }
+
+    private func clearFieldUnblocked(_ path: USDLayer.Path, _ name: String) -> Bool {
         guard specs[path.text]?.clear(name) == true else { return false }
         record(path.text, .field(name))
         isDirty = true
@@ -160,6 +171,10 @@ final class SdfLayerData: @unchecked Sendable {
 
     /// Sets a list of children. As in OpenUSD, the field is removed and added again, so it moves after the others.
     func setNames(_ path: USDLayer.Path, _ field: String, _ names: [USDToken]) {
+        changing { setNamesUnblocked(path, field, names) }
+    }
+
+    private func setNamesUnblocked(_ path: USDLayer.Path, _ field: String, _ names: [USDToken]) {
         clearField(path, field)
         if !names.isEmpty { setField(path, field, .tokens(names)) }
     }
@@ -167,6 +182,10 @@ final class SdfLayerData: @unchecked Sendable {
     /// Creates a spec at `path`, listed by its parent in `listField`. False when one exists.
     @discardableResult
     func createSpec(_ path: USDLayer.Path, type: USDLayer.SpecType, listedIn listField: String?, parent: USDLayer.Path) -> Bool {
+        changing { createSpecUnblocked(path, type: type, listedIn: listField, parent: parent) }
+    }
+
+    private func createSpecUnblocked(_ path: USDLayer.Path, type: USDLayer.SpecType, listedIn listField: String?, parent: USDLayer.Path) -> Bool {
         guard specs[path.text] == nil, specs[parent.text] != nil else { return false }
         specs[path.text] = SpecData(type: type)
         record(path.text, .created(type))
@@ -177,6 +196,10 @@ final class SdfLayerData: @unchecked Sendable {
 
     /// Removes the spec at `path`, everything under it, and its entry in its parent's list.
     func removeSpec(_ path: USDLayer.Path, listedIn listField: String?, parent: USDLayer.Path) {
+        changing { removeSpecUnblocked(path, listedIn: listField, parent: parent) }
+    }
+
+    private func removeSpecUnblocked(_ path: USDLayer.Path, listedIn listField: String?, parent: USDLayer.Path) {
         let prefix = path.text
         if let type = specs[prefix]?.type { record(prefix, .removed(type)) }
         for key in specs.keys where key == prefix || key.hasPrefix(prefix + "/") || key.hasPrefix(prefix + ".") || key.hasPrefix(prefix + "{") {
@@ -188,7 +211,15 @@ final class SdfLayerData: @unchecked Sendable {
 
     /// Moves the spec at `from` and everything under it to `to`.
     func moveSpec(from: USDLayer.Path, to: USDLayer.Path) {
+        changing { moveSpecUnblocked(from: from, to: to) }
+    }
+
+    private func moveSpecUnblocked(from: USDLayer.Path, to: USDLayer.Path) {
         let old = from.text, new = to.text
+        if let type = specs[old]?.type {
+            record(old, .removed(type))
+            record(new, .created(type))
+        }
         var moved: [String: SpecData] = [:]
         for (key, spec) in specs where key == old || key.hasPrefix(old + "/") || key.hasPrefix(old + ".") || key.hasPrefix(old + "{") {
             moved[new + key.dropFirst(old.count)] = spec
@@ -201,6 +232,10 @@ final class SdfLayerData: @unchecked Sendable {
     /// Sets a property's `targetPaths` or `connectionPaths` to an explicit list, with a spec for each path, listed
     /// in path order, as OpenUSD's list editor leaves them.
     func setTargets(_ property: USDLayer.Path, _ field: String, _ paths: [USDLayer.Path]) {
+        changing { setTargetsUnblocked(property, field, paths) }
+    }
+
+    private func setTargetsUnblocked(_ property: USDLayer.Path, _ field: String, _ paths: [USDLayer.Path]) {
         guard let spec = specs[property.text] else { return }
         let childField = field == "targetPaths" ? "targetChildren" : "connectionChildren"
         let childType: USDLayer.SpecType = spec.type == .relationship ? .relationshipTarget : .connection
@@ -248,7 +283,22 @@ final class SdfLayerData: @unchecked Sendable {
 
     /// Replaces the layer's contents with `other`'s.
     func replaceContents(with other: SdfLayerData) {
-        specs = other.specs
+        changing {
+            // As OpenUSD reports it: the specs removed and added, and the fields that differ on the others.
+            for (path, old) in specs where other.specs[path] == nil { record(path, .removed(old.type)) }
+            for (path, new) in other.specs {
+                guard let old = specs[path] else { record(path, .created(new.type)); continue }
+                guard old.type == new.type else {
+                    record(path, .removed(old.type))
+                    record(path, .created(new.type))
+                    continue
+                }
+                for name in Set(old.fields.map(\.name) + new.fields.map(\.name)).sorted() where old.field(name) != new.field(name) {
+                    record(path, .field(name))
+                }
+            }
+            specs = other.specs
+        }
     }
 }
 

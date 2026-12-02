@@ -462,7 +462,8 @@ beside Apple's framework too. On platforms without Apple's framework, the `USDKi
 - **Values (done):** `USDValue` (with OpenUSD's C++ type names, as Apple's reports them), `USDArray`, the vector,
   quaternion and matrix types, `USDLayer.AssetPath`, `TimeCode`, `TimeOffset` and `PathExpression`, and
   `USDPrim.Attribute.ValueType` with its arrays and roles. Values are kept in SIMD storage; matrix rows and columns
-  are `InlineArray`s, as in USDKit, so those subscripts need an OS with `InlineArray`.
+  are `InlineArray`s, as in USDKit, so those subscripts need an OS with `InlineArray`. Matrices convert to and
+  from `simd` and `Spatial` types where those exist.
 - **Layers (done):** anonymous and registered layers, specs and their fields as `SdfData` keeps them, every
   spec handle, time samples, traversal, list operations and `USDLayer.Path`. Layers open, reload and import from
   USDA, Crate and USDZ (the package's first file), read into the same specs and fields OpenUSD reads
@@ -473,6 +474,17 @@ beside Apple's framework too. On platforms without Apple's framework, the `USDKi
   (sublayers, references, payloads, inherits, specializes, variants, layer offsets and value clips): prims with
   their flags and traversal, authored properties with values at time codes, targets, connections and metadata,
   checked against OpenUSD 26.11 (`Fixtures/generate-stage-reference.py`).
+- **Instancing (done):** instances whose own arcs bring in the same sites and select the same variants share a
+  prototype, `/__Prototype_N` at the stage's root, numbered as OpenUSD numbers them with
+  `USD_ASSIGN_PROTOTYPES_DETERMINISTICALLY` set and kept through edits that leave its instances. The prims below an
+  instance are instance proxies, its prototype's prims at its paths, and nothing is authored on them or in a
+  prototype. Checked against Apple's USDKit (`Scenarios/InstanceScenarios.swift`, prototypes named by their first
+  instance, since by default OpenUSD's numbers follow a hash table's order) and OpenUSD 26.11.
+- **Stage objects and metadata (done):** `USDStage.Object` for prims and properties, and the metadata every
+  stage object reads and writes as OpenUSD's `UsdObject` does: typed reads and writes, key paths into dictionaries,
+  composed and authored metadata (with a schema property's definition), `customData`, `assetInfo`,
+  `documentation`, `displayName` and `hidden`; only fields OpenUSD registers for the object's spec type are written.
+  Checked against Apple's USDKit (`Scenarios/MetadataScenarios.swift`) and OpenUSD 26.11.
 - **Schemas (done):** OpenUSD 26.11's schema registry, generated into `UsdSchemaDefinitions.swift`
   (`Tools/generate-usd-schemas.py`): prims list the properties their type and applied API schemas define, with
   their types, variability and fallback values, and the API schemas those build in; `isSchema` follows schema
@@ -482,8 +494,9 @@ beside Apple's framework too. On platforms without Apple's framework, the `USDKi
 - **Authoring stages (done):** prims, attributes and values, relationships, connections, metadata,
   composition arcs, variant sets, API schemas, transform operations, layer muting, up axis and units, in the edit
   target (the root layer, or a variant), checked against OpenUSD 26.11 (`Fixtures/authoring/scenarios.json`). Each
-  authoring call posts one `ObjectsDidChange` with the paths it resynced and those whose information changed, as
-  OpenUSD's notices report them; edits made directly through `USDLayer` aren't notified.
+  authoring call, and each edit made directly through `USDLayer`, posts one `ObjectsDidChange` to every observing
+  stage that uses the edited layer, with the paths it resynced and those whose information changed, as OpenUSD's
+  notices report them.
 - **Saving and exporting stages (done):** `save` and `saveSessionLayers` write the edited layers the stage uses,
   and `reload` reads them again. `exportFlattened` writes the composed stage as one USDA or Crate layer, as
   OpenUSD's `UsdStage::Export` does: prims in composed order with their resolved values (samples in stage time),
@@ -491,7 +504,14 @@ beside Apple's framework too. On platforms without Apple's framework, the `USDKi
   prims. `exportPackage` writes a USDZ with the root layer first and every layer and file it depends on, laid out as
   OpenUSD's `UsdUtils.CreateNewUsdzPackage` lays them out, each layer as the stage holds it, unsaved edits included.
   Both are checked against OpenUSD 26.11 (`Fixtures/generate-export-reference.py`). Mesh and texture compression
-  options aren't applied.
+  options aren't applied: Apple's USDKit compresses meshes into a private codec only its runtime reads.
+- **Handles (done):** prims and properties compare, hash and describe themselves as Apple's USDKit and OpenUSD's
+  `UsdDescribe` do; properties convert between kinds; predicates, time codes, references and payloads print as
+  Apple's; and a stage's default prim and timing, and prim specs' children, properties, default values,
+  substitutions and relocates, are settable. Relocates on prims, which Apple's USDKit keeps and OpenUSD 26.11 no
+  longer has, are read and written in USDA and Crate and, as in Apple's, don't move composed prims.
+  `USDLayer.ChangeList` is declared as Apple declares it, though neither API hands one out. Checked against
+  Apple's USDKit (`Scenarios/ObjectScenarios.swift`).
 
 Handles and queries that can't throw return invalid handles and empty collections, as USDKit does for a missing
 object.

@@ -33,6 +33,9 @@ traverse `descendants`, `definePrim`, `references.add`, `addTransformOperation` 
 - **Notices.** `addObserver(for: USDStage.ObjectsDidChange.self)` reports resynced and changed paths after edits.
 - **Out of scope here.** `USDPlayer` and `USDStageComponent` (RealityKit), Spatial Preview, and the mesh and
   texture compression of `exportPackage`'s options, which are preferences: the package is written uncompressed.
+  Apple's USDKit compresses meshes into its own codec (each mesh references a `<layer>.aaplmeshcodec/N.pmc` file in
+  a private `GCL24` format that only Apple's runtime reads), and on macOS 27.0.1 its packages leave textures out, so
+  there's no open format to match.
 
 ## Architecture
 
@@ -69,8 +72,8 @@ traverse `descendants`, `definePrim`, `references.add`, `addTransformOperation` 
 
 1. **Values (done).** `USDValue` with OpenUSD's C++ type names, `USDArray`, the vector, quaternion and matrix types,
    asset paths, time codes and offsets, path expressions, and `Attribute.ValueType`, matching 939 observations of
-   Apple's. Left for Phase 2: `USDValue`s holding arrays (from layer fields), the `Spatial` and `simd` matrix
-   conversions, and the `Permission`, `Specifier`, `Variability` and `ListOperation` values.
+   Apple's. `USDValue`s holding arrays (from layer fields) and the `Permission`, `Specifier`, `Variability` and
+   `ListOperation` values followed with layers, and the `simd` and `Spatial` matrix conversions with handles (below).
 2. **Layers (done).** In memory, matching Apple's observations: anonymous layers and the registry,
    `SdfData`-style specs with their fields (children lists, specifiers, variability and list operations with the
    C++ type names Apple reports), every spec handle (`USDLayer.Spec`, prim, pseudo-root, property, attribute,
@@ -92,9 +95,8 @@ traverse `descendants`, `definePrim`, `references.add`, `addTransformOperation` 
    (samples retimed by layer offsets, held or interpolated as USD does, blocks, and value clips), relationship
    targets and attribute connections mapped through arcs, and composed metadata (dictionaries merged, list
    operations applied): 13 stages compose as OpenUSD 26.11 composes them, with payloads loaded and not
-   (`generate-stage-reference.py`). Schema-defined properties came with the schema registry (below). Left for later:
-   instance prototypes, Apple's `USDStage.Object` and the generic `MetadataCollection`, and the metadata setters,
-   which are authoring.
+   (`generate-stage-reference.py`). Schema-defined properties came with the schema registry, and prototypes with
+   instancing (below), and stage objects and their metadata after them (below).
 4. **Authoring stages (done).** Stages compose again after edits to their layers (each layer counts its
    edits); the edit target (the root layer, or a variant in a layer through `VariantSet.withEditTarget`);
    `definePrim` (typeless `def`s for ancestors the stage doesn't define, stopping at a prim that doesn't come out
@@ -111,8 +113,13 @@ traverse `descendants`, `definePrim`, `references.add`, `addTransformOperation` 
    several) with the paths it resynced (new prims, property specs added or removed, composition fields, prims whose
    composition reads a resynced one) and the paths whose information only changed (values, other metadata, targets,
    stage metadata), matching OpenUSD's notices for every scenario's calls taken together. A stage composes again
-   only after edits to its own layers (each layer counts its edits). Left for later: notices for edits made
-   directly through `USDLayer` rather than the stage.
+   only after edits to its own layers (each layer counts its edits). Edits made directly through `USDLayer` are
+   notified too: each public layer call, like each stage call, is a change block, as OpenUSD's `SdfChangeBlock`s
+   make them, and when the outermost one ends every stage with observers that has opened an edited layer posts one
+   notice (`layerEdits` matches OpenUSD's notices call by call). The stage making the edits keeps the prims composed
+   before them; another stage classifies against the prims it last composed, reading only what it keeps, so stages
+   on other threads aren't composed from under them. Replacing a layer's contents (`importContents`, `reload`)
+   reports the specs removed and added and the fields that differ, as OpenUSD does.
 5. **Export (done).** `save` writes every edited, non-anonymous layer the stage uses outside the session layer's
    stack (each layer knows whether it has unsaved edits), `saveSessionLayers` those in it, and `reload` reads them
    all again. `exportFlattened` (and the `FilePath` overload) writes the stage as `UsdStage::Export` does: one layer
@@ -148,6 +155,60 @@ observes what OpenUSD observes (`generate-schema-reference.py`), and each of the
 properties, types, variability and applied schemas OpenUSD's does. Apple's USDKit on macOS 27.0.1 knows the schema
 types (inheritance and which schemas apply match it) but loads no definitions, since it can't parse the USDA they're
 written in, so OpenUSD is the reference for the rest.
+
+**Instancing (done, after the schema registry).** As OpenUSD's `Usd_InstanceCache`: an instance's key is the sites its
+own arcs bring in (not those its ancestors' arcs do, nor its own opinions on its descendants), with their time
+offsets, and the variants it selects; instances with the same key share a prototype, `/__Prototype_N` at the root, an
+untyped `def` without properties or metadata whose children compose from the first instance's sites alone.
+Prototypes nest: an instance inside a prototype shares the prototype of the stage's instances like it. New prototypes
+are numbered as OpenUSD numbers them with `USD_ASSIGN_PROTOTYPES_DETERMINISTICALLY` set (by their first instance's
+path, the stage's instances before those in prototypes), and a prototype keeps its number while it has instances, as
+OpenUSD's counter does; by default OpenUSD numbers them in its hash table's order, so the scenario names prototypes
+by their first instance. The prims below an instance are instance proxies, its prototype's prims at its paths, which
+the stage's traversals visit as `UsdPrimRange` does with instance proxies off (they don't reach a prototype or below
+an instance), and nothing is authored on them or in a prototype, as both OpenUSD and Apple refuse. `prototype` and
+`isPrototype` report them. The instancing scenario (`InstanceScenarios.swift`) observes what Apple's USDKit observes,
+and `InstancingTests` what OpenUSD 26.11 does on stages Apple's can't read (variants, `instanceable` in USDA). Flattening
+shares instance keys with the stage. Apple's API has nothing more for instancing: no list of a stage's prototypes,
+and no predicate that traverses instance proxies.
+
+**Stage objects and metadata (done, after instancing).** `USDStage.Object` is a prim or property: `object(at:)` gives
+a prim (invalid, with an empty path, where the stage has none) or a property of a prim the stage has, and objects
+convert to and from `USDPrim`, `Property`, `Attribute` and `Relationship`. Every stage object reads and writes its
+metadata through `MetadataCollection`, as `UsdObject` does: typed reads take the strongest opinion holding the type
+(nothing converts), key paths reach into dictionaries, and `allMetadata` and `allAuthoredMetadata` compose every
+field but those holding children, arcs and values. A dictionary opinion merges weaker dictionaries in but resolves to a
+weaker opinion that isn't one, as OpenUSD's composer does. A property a schema defines counts its definition's
+`custom`, `typeName` and `variability` as authored and takes its other fields as fallbacks (a dictionary only beneath
+an authored one), with `default`; the pseudo-root's metadata is the session and root layers' (not their sublayers').
+Writes go to the edit target's spec, values as given; only fields OpenUSD's schema registers for the object's spec
+type are written or cleared (others throw), and clearing a key path drops the dictionaries it empties. `USDValue`
+prints as Apple's does, `USDValue(core: …)` with OpenUSD's `VtValue` text. The metadata scenario
+(`MetadataScenarios.swift`) observes what Apple's USDKit observes (it ends the process reading an invalid prim's
+metadata, so the scenario reads none), the stage reference compares each prim's and property's authored metadata with
+OpenUSD's `GetAllAuthoredMetadata`, and `MetadataTests` checks schema properties, the pseudo-root and dictionary
+composition against OpenUSD 26.11.
+
+**Handles (done, after stage objects).** What was left of Apple's interface once the phases were done. Prims,
+properties, attributes and relationships are `Hashable`, equal when they name the same path on the same stage, and
+describe themselves as OpenUSD's `UsdDescribe` does (`'Xform' instance prim </Inst> with prototype <…> on stage with
+rootLayer @…@, sessionLayer @…@`, or `null prim`); their `init()` is an empty handle on no stage. Stages are equal when
+they're the same stage, and a stage's session layer is named after its root layer, as OpenUSD names it. Properties
+convert to attributes and relationships (`nil` for the other kind) and back, and give their `baseName` and
+`namespace`. Predicates, time codes (with `safeStep`), references and payloads print as Apple's do; references keep
+their `customData`, which their equality includes. A stage's `defaultPrim`, `timeCodesPerSecond` and
+`timeCodeRange` (`0...0` when none is authored) are settable. `ExportOptions` are `Hashable`. Prim specs' children
+and properties are settable (dropping those left out and moving in those from elsewhere), as are their default
+values, substitutions and `relocates`, which OpenUSD 26.11 no longer has on prims but Apple's USDKit keeps: they're
+read and written in USDA (relative to the prim, as Apple writes them) and Crate (value type 58), and, as in Apple's,
+they don't move what the prim composes.
+Half-precision values are metadata values, `Vec2h`…`Vec4h` give their `simd` vectors, and `Matrix3d`/`3f` and
+`Matrix4d`/`4f` convert to and from `simd` and `Spatial`, a row becoming a column as in Apple's. The objects scenario
+(`ObjectScenarios.swift`) observes what Apple's USDKit observes; Apple's USDKit can't reopen the USDA it exports and
+drops relocates from Crate on macOS 27.0.1, so those observations aren't compared. The scenario also observes that
+a package leaves out the stage's session layer, as both Apple's and OpenUSD's do. `USDLayer.ChangeList` and its
+entries and flags are declared as Apple declares them, but Apple's API hands one out nowhere, so nothing makes one
+and their descriptions are ours.
 
 Each phase ends with its differential tests passing on macOS, its recorded tests on Linux, and the Foundation check.
 

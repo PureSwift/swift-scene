@@ -252,9 +252,12 @@ enum UsdMetadata {
     static func value(_ nodes: [UsdNode], _ key: String) -> USDValue? {
         let values = nodes.compactMap { $0.field(key) }
         guard let strongest = values.first else { return nil }
-        if strongest.dictionaryValue != nil {
-            var merged: [String: USDValue] = [:]
-            for value in values.reversed() { merged = merge(value.dictionaryValue ?? [:], over: merged) }
+        if var merged = strongest.dictionaryValue {
+            // Weaker dictionaries merge in, until a weaker opinion that isn't one, which OpenUSD resolves to instead.
+            for value in values.dropFirst() {
+                guard let weaker = value.dictionaryValue else { return value }
+                merged = merge(merged, over: weaker)
+            }
             return .dictionary(merged)
         }
         if strongest.value(as: USDLayer.ListOperation<USDToken>.self) != nil {
@@ -266,7 +269,7 @@ enum UsdMetadata {
         return strongest
     }
 
-    private static func merge(_ strong: [String: USDValue], over weak: [String: USDValue]) -> [String: USDValue] {
+    static func merge(_ strong: [String: USDValue], over weak: [String: USDValue]) -> [String: USDValue] {
         var result = weak
         for (key, value) in strong {
             if let inner = value.dictionaryValue, let weaker = weak[key]?.dictionaryValue {
