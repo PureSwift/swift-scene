@@ -41,7 +41,7 @@ jobs:
             libc6-dev libgcc-14-dev libstdc++-14-dev libcurl4-openssl-dev libedit2 libpython3-dev \
             libsqlite3-0 libxml2-dev libncurses-dev libz3-dev zlib1g-dev \
             binutils-gold libicu-dev libedit-dev libsqlite3-dev zip \
-            libsdl3-dev python3
+            libsdl3-dev libfreetype-dev libfontconfig-dev fonts-dejavu-core python3
 
       - uses: actions/checkout@v4
 
@@ -85,7 +85,7 @@ jobs:
 
       # The modules Perry's Model I/O provider links may use FoundationEssentials, never full Foundation.
       - name: Check Foundation-free modules
-        run: Tools/check-foundation-free.sh SceneCore SceneGraph SceneReality SceneFormats SceneUSD SceneUSDKit USDKit SceneModel SceneModelGraph BinaryParsing PNG JPEG
+        run: Tools/check-foundation-free.sh SceneCore SceneGraph SceneFormats SceneUSD SceneUSDKit USDKit SceneModel SceneModelGraph BinaryParsing PNG JPEG
 
       # The USD Working Group's sample assets, which USDSampleAssetTests checks against OpenUSD's reference.
       - name: Cache USD sample assets

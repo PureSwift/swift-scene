@@ -92,12 +92,14 @@ struct FontFile: Hashable, Sendable {
     #if canImport(FontConfig)
     /// The file FontConfig matches a pattern to.
     static func find(pattern name: String) -> (path: String, index: Int)? {
-        guard let pattern = Pattern(name: name) else { return nil }
-        let configuration = FontConfiguration.current
-        _ = configuration.substitute(pattern: pattern, kind: FcMatchPattern)
-        pattern.defaultSubstitutions()
-        guard let match = configuration.match(pattern), let path = match.string(for: "file") else { return nil }
-        return (path, Int(match.integer(for: "index") ?? 0))
+        TextGlyphs.locked {
+            guard let pattern = Pattern(name: name) else { return nil }
+            let configuration = FontConfiguration.current
+            _ = configuration.substitute(pattern: pattern, kind: FcMatchPattern)
+            pattern.defaultSubstitutions()
+            guard let match = configuration.match(pattern), let path = match.string(for: "file") else { return nil }
+            return (path, Int(match.integer(for: "index") ?? 0))
+        }
     }
     #else
     static func find(pattern name: String) -> (path: String, index: Int)? { nil }
@@ -120,14 +122,16 @@ struct FontFile: Hashable, Sendable {
 
     /// The face in a file, such as a collection, with a family and style: the first when none matches.
     private static func faceIndex(in path: String, family: String, style: String?) -> Int {
-        guard let library = TextGlyphs.library, let first = try? library.face(path: path), first.faceCount > 1 else {
+        TextGlyphs.locked {
+            guard let library = TextGlyphs.library, let first = try? library.face(path: path), first.faceCount > 1 else {
+                return 0
+            }
+            for index in 0..<first.faceCount {
+                guard let face = try? library.face(path: path, index: index) else { continue }
+                if face.familyName == family, style == nil || face.styleName == style { return index }
+            }
             return 0
         }
-        for index in 0..<first.faceCount {
-            guard let face = try? library.face(path: path, index: index) else { continue }
-            if face.familyName == family, style == nil || face.styleName == style { return index }
-        }
-        return 0
     }
     #else
     init?(_ font: MeshResource.Font) {
