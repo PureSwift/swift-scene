@@ -397,10 +397,10 @@ rebuilt for Linux; then Perry, which calls it directly. Tools/quickdraw3d-abi ho
   1.6.0, compatibility version 1.0.0), exporting the API and nothing else, Swift's symbols included, with its headers
   installed in `include/QuickDraw3D`. It links SceneSDL and SDL3 to draw pixmaps, so it needs `SCENE_BUILD_SDL`.
   `check-exports.sh` checks a built library's exports against `symbols.txt`.
-- **Not yet.** Path storage. Every 1.6 function Bugdom 1.3.0
-  calls is implemented; what it calls beside them (`Q3SDLDrawContext_New`, the blending and z-write transparency
-  styles, `Q3Object_SetProperty`, `Q3Object_AddElement`) is Quesa's. Not planned:
-  the Controller and Tracker (`QD3DController.h`), the Viewer, QuickTime's compressed pixmap textures, Windows draw
+- **Not yet.** Nothing of 1.6's: every function it has is implemented, every one Bugdom 1.3.0 calls among them;
+  what Bugdom calls beside them (`Q3SDLDrawContext_New`, the blending and z-write transparency styles,
+  `Q3Object_SetProperty`, `Q3Object_AddElement`) is Quesa's. Not planned: Quesa's additions, path storage's
+  functions among them, which stay stubs; the Controller and Tracker (`QD3DController.h`), the Viewer, QuickTime's compressed pixmap textures, Windows draw
   contexts and storage, a renderer plug-in's `XDrawRegion`, and 1.5's `Q3ElementClass_Register` and
   `Q3AttributeClass_Register`. Quesa's nullability annotations are kept, but for the objects, positions and classes
   functions return, which are `_Nullable`: QuickDraw 3D returns `NULL` from any function that fails to make or find
