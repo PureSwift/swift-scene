@@ -68,6 +68,8 @@ Not carried: surface tangents in attribute sets, custom elements of types not re
 levels past the first (Quesa reads only that one). Quesa neither reads nor writes polyhedra, so a polyhedron is
 `TQ3PolyhedronData`'s fields in order, with its vertex, triangle and edge sets as vertex, face and geometry attribute
 set lists. TriMesh attribute arrays are written without use arrays, their unused values written all the same.
+A mesh's edge attribute sets are a `MeshEdges` child, its vertex pairs with an attribute set after it for each, as
+`MeshCorners` carries corners; one whose sets come as a list is read too.
 
 ## Phase 3: views and the interactive renderer
 
@@ -349,7 +351,8 @@ rebuilt for Linux; then Perry, which calls it directly. Tools/quickdraw3d-abi ho
   the program's bitmap, and a pixmap draw context draws only the pixels whose bits are set while its mask state is
   on; `Q3DrawContext_GetData` gives the mask's image as the context's own, as Quesa does. The interactive renderer's settings (CSG equation, RAVE vendor and engine, double
   buffer bypass, context hints and texture filter) are kept on every renderer, as Quesa keeps them, and change
-  nothing that's drawn; there are no RAVE draw contexts, so `Q3InteractiveRenderer_GetRAVEDrawContexts` gives none. The view's state, its matrices and styles, is read only
+  nothing that's drawn; a renderer's configuration data is kept as the program set it and given back, for its
+  settings to return the next time it runs; there are no RAVE draw contexts, so `Q3InteractiveRenderer_GetRAVEDrawContexts` gives none. The view's state, its matrices and styles, is read only
   while a model is submitted, and outside that fails without posting an error, as Quesa's does. A bounding sphere
   is the sphere around the bounding box, as Quesa's loop makes it. A hit's path is given with an allocated array
   of group positions, which `Q3HitPath_EmptyData` frees.
@@ -386,8 +389,8 @@ rebuilt for Linux; then Perry, which calls it directly. Tools/quickdraw3d-abi ho
   1.6.0, compatibility version 1.0.0), exporting the API and nothing else, Swift's symbols included, with its headers
   installed in `include/QuickDraw3D`. It links SceneSDL and SDL3 to draw pixmaps, so it needs `SCENE_BUILD_SDL`.
   `check-exports.sh` checks a built library's exports against `symbols.txt`.
-- **Not yet.** Mac draw contexts over the program's window; renderer configuration, a mesh's edge attribute sets
-  in 3DMF, and a mask applied to a window's draw context; and path storage. Every 1.6 function Bugdom 1.3.0
+- **Not yet.** Mac draw contexts over the program's window, and a mask applied to a window's draw context; and
+  path storage. Every 1.6 function Bugdom 1.3.0
   calls is implemented; what it calls beside them (`Q3SDLDrawContext_New`, the blending and z-write transparency
   styles, `Q3Object_SetProperty`, `Q3Object_AddElement`) is Quesa's. Not planned:
   the Controller and Tracker (`QD3DController.h`), the Viewer, QuickTime's compressed pixmap textures, Windows draw
