@@ -1,5 +1,8 @@
 import Foundation
 import SceneReality
+#if canImport(SceneRealityPhysics)
+import SceneRealityPhysics
+#endif
 import Testing
 
 struct ReadmeSpinComponent: Component { var speed: Float }
@@ -32,4 +35,27 @@ struct ReadmeSpinSystem: System {
         let forward = box.orientation.act(SIMD3<Float>(0, 0, -1))
         #expect(abs(forward.x - -sin(0.5)) < 1e-3)
     }
+
+    #if canImport(SceneRealityPhysics)
+    @Test func physicsExample() {
+        let view = ARView(frame: CGRect(x: 0, y: 0, width: 640, height: 480))
+        let floor = ModelEntity(mesh: .generatePlane(width: 10, depth: 10))
+        floor.components.set(CollisionComponent(shapes: [.generateBox(width: 10, height: 0.01, depth: 10)], isStatic: true))
+        let ball = ModelEntity(mesh: .generateSphere(radius: 0.1), collisionShape: .generateSphere(radius: 0.1), mass: 1)
+        ball.position.y = 2
+        let ground = AnchorEntity(world: .zero)
+        ground.addChild(floor)
+        ground.addChild(ball)
+        view.scene.addAnchor(ground)
+        var landed = false
+        let subscription = view.scene.subscribe(to: CollisionEvents.Began.self, on: ball) { _ in landed = true }
+        let hits = view.scene.raycast(origin: [0, 5, 0], direction: [0, -1, 0])
+        let tapped = view.entity(at: CGPoint(x: 320, y: 240))
+        #expect(hits.map(\.entity) == [ball, floor])
+        #expect(tapped === floor)
+        for frame in 0...90 { view.update(atTime: Double(frame) / 60) }
+        #expect(landed)
+        _ = subscription
+    }
+    #endif
 }
