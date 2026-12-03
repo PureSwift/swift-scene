@@ -6,7 +6,7 @@ import SceneGraph
 ///
 /// There is no UIKit or AppKit here, so it isn't a view class of its own. It holds the view's size and SceneKit's
 /// settings, and its host asks it for frames. Each frame, `renderFrame(atTime:)` runs the frame loop: the delegate's
-/// update, the scene moving on while `isPlaying`, and drawing. It then returns the pixels for the host to show, as a
+/// update, the scene moving on (and its scene time while `isPlaying`), and drawing. It then returns the pixels for the host to show, as a
 /// SwiftUI host does through Cacao's `ExternalSurfaceView`. The host calls it once per display refresh while
 /// `needsFrame` is true, in place of a display link. Gestures are the host's too.
 ///
