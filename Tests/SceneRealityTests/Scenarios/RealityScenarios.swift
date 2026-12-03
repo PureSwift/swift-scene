@@ -174,3 +174,75 @@ enum DefaultScenarios {
         return o
     }
 }
+
+/// How animation definitions and resources time, and what playing does outside a scene.
+@MainActor
+enum AnimationScenarios {
+    static func run() -> Observations {
+        var o = Observations()
+        let fade = FromToByAnimation<Float>(from: 0, to: 1, duration: 2, bindTarget: .opacity)
+        o.group("fromToBy") { o in
+            o.record("duration", Float(fade.duration))
+            o.record("repeatMode", fade.repeatMode)
+            o.record("fillMode", fade.fillMode.rawValue)
+            o.record("speed", fade.speed)
+            o.record("timingIsLinear", fade.timing == .linear)
+            o.record("repeated.duration", Float(fade.repeated(count: 3).duration))
+            o.record("repeated.trimDuration", fade.repeated(count: 3).trimDuration.map { Observations.text(Float($0)) })
+            o.record("repeated.repeatMode", fade.repeated(count: 3).repeatMode)
+            o.record("forever.trimDuration", fade.repeatingForever().trimDuration.map { Observations.text(Float($0)) })
+            o.record("trimmed.duration", Float(fade.trimmed(start: 0.5, end: 1.5).duration))
+        }
+        o.group("resources") { o in
+            guard let first = try? AnimationResource.generate(with: fade),
+                  let second = try? AnimationResource.generate(with: FromToByAnimation<Float>(
+                      from: 0, to: 1, duration: 3, bindTarget: .opacity)),
+                  let sequence = try? AnimationResource.sequence(with: [first, second]),
+                  let group = try? AnimationResource.group(with: [first, second]) else {
+                o.record("error", true)
+                return
+            }
+            o.record("generated.name", first.name)
+            o.record("generated.duration", Float(first.definition.duration))
+            o.record("sequence.duration", Float(sequence.definition.duration))
+            o.record("sequence.isGroup", sequence.definition is AnimationGroup)
+            if let members = (sequence.definition as? AnimationGroup)?.group {
+                o.record("sequence.members", members.count)
+                o.record("sequence.last.delay", Float(members.last?.delay ?? -1))
+                o.record("sequence.last.duration", Float(members.last?.duration ?? -1))
+                o.record("sequence.last.isView", members.last is AnimationView)
+            }
+            o.record("group.duration", Float(group.definition.duration))
+            o.record("repeatCount.duration", Float(first.repeat(count: 2).definition.duration))
+            o.record("repeatForever.duration", Float(first.repeat().definition.duration))
+            o.record("repeatDuration.duration", Float(first.repeat(duration: 5).definition.duration))
+        }
+        o.group("definitions") { o in
+            let sampled = SampledAnimation<Float>(frames: [0, 1, 2, 3], frameInterval: 0.5, bindTarget: .opacity)
+            o.record("sampled.duration", Float(sampled.duration))
+            o.record("sampled.end", Float(sampled.end))
+            o.record("sampled.tweenMode", sampled.tweenMode)
+            o.record("animationGroup.duration", Float(AnimationGroup(group: [
+                fade, FromToByAnimation<Float>(from: 0, to: 1, duration: 3, bindTarget: .opacity),
+            ]).duration))
+            o.record("orbit.duration", Float(OrbitAnimation().duration))
+            o.record("orbit.rotationCount", OrbitAnimation().rotationCount)
+            o.record("orbit.spinClockwise", OrbitAnimation().spinClockwise)
+            o.record("timing.defaultIsEaseInOut", AnimationTimingFunction.default == .easeInOut)
+            o.record("handoff.defaultIsReplace", AnimationHandoffType.default == .replace())
+        }
+        o.group("outsideScene") { o in
+            let entity = Entity()
+            let target = Transform(scale: SIMD3(1, 1, 1), rotation: Rotation(angle: 0, axis: SIMD3(0, 1, 0)),
+                                   translation: SIMD3(1, 2, 3))
+            let controller = entity.move(to: target, relativeTo: nil, duration: 0)
+            o.record("isValid", controller.isValid)
+            o.record("isPlaying", controller.isPlaying)
+            o.record("isComplete", controller.isComplete)
+            o.record("duration", Float(controller.duration))
+            o.record("position", entity.position)
+            o.record("availableAnimations", entity.availableAnimations.count)
+        }
+        return o
+    }
+}
