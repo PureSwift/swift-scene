@@ -1,8 +1,8 @@
 #if !canImport(simd)
-import SceneCore
 
-// Apple's simd names, where there is no simd module: SceneKit's API and the code written against it use them. The
-// vector types are Swift's own SIMD types, as on Apple platforms; quaternions and matrices are SceneCore's.
+// Apple's simd names, where there is no simd module: SceneKit's and RealityKit's APIs and the code written against
+// them use them. The vector types are Swift's own SIMD types, as on Apple platforms; quaternions and matrices are
+// SceneCore's.
 
 public typealias simd_float2 = SIMD2<Float>
 public typealias simd_float3 = SIMD3<Float>
@@ -20,6 +20,9 @@ public typealias simd_quatf = Quaternion
 
 /// A 4×4 matrix of columns, as `simd_float4x4`. Unlike simd's, `inverse` is optional: nil for a singular matrix.
 public typealias simd_float4x4 = Matrix4x4
+
+/// `simd_float4x4`'s shorter name, which RealityKit's API uses.
+public typealias float4x4 = Matrix4x4
 
 public let matrix_identity_float4x4 = Matrix4x4.identity
 
