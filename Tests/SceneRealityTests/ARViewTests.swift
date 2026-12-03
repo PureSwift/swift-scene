@@ -141,4 +141,51 @@ struct ARViewRenderTests {
         view.snapshot(saveToHDR: false) { snapshot = $0 }
         #expect(snapshot.map { pixel($0, x: 32, y: 32) } == middle)
     }
+
+    private func boxView() throws -> ARView {
+        let view = ARView(frame: CGRect(x: 0, y: 0, width: 64, height: 64),
+                          backend: try SDLOffscreenRenderBackend(profile: .core))
+        view.environment.background = .color(.blue)
+        let anchor = AnchorEntity(world: SIMD3(0, 0, -3))
+        anchor.addChild(ModelEntity(mesh: .generateBox(size: 1), materials: [UnlitMaterial(color: .red)]))
+        view.scene.addAnchor(anchor)
+        return view
+    }
+
+    @Test("A post-process pass changes the finished frame, with its own uniforms")
+    func postProcessInverts() throws {
+        let view = try boxView()
+        view.renderCallbacks.postProcess = ARView.PostProcessEffect(source: """
+        #pragma arguments
+        float amount;
+        #pragma body
+        vec4 postProcess(vec2 uv) {
+            vec4 color = texture(u_sourceColor, uv);
+            return vec4(mix(color.rgb, 1.0 - color.rgb, amount), 1.0);
+        }
+        """, uniforms: ["amount": .float(1)])
+        let image = try #require(view.renderFrame(atTime: 0))
+        let middle = pixel(image, x: 32, y: 32), corner = pixel(image, x: 1, y: 1)
+        // Red becomes cyan; blue becomes yellow.
+        #expect(middle.x < 40 && middle.y > 200 && middle.z > 200)
+        #expect(corner.x > 200 && corner.y > 200 && corner.z < 40)
+    }
+
+    @Test("A post-process pass reads depth: the box is nearer than the cleared background")
+    func postProcessReadsDepth() throws {
+        let view = try boxView()
+        view.renderCallbacks.postProcess = ARView.PostProcessEffect(source: """
+        vec4 postProcess(vec2 uv) {
+            float depth = texture(u_sourceDepth, uv).r;
+            vec4 view = u_inverseProjection * vec4(uv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
+            float distance = -view.z / view.w;
+            return depth < 1.0 ? vec4(distance / 10.0, 0.0, 0.0, 1.0) : vec4(0.0, 1.0, 0.0, 1.0);
+        }
+        """)
+        let image = try #require(view.renderFrame(atTime: 0))
+        let middle = pixel(image, x: 32, y: 32), corner = pixel(image, x: 1, y: 1)
+        // The default camera is 2 m back, so the box's front face is 4.5 m away.
+        #expect(abs(Int(middle.x) - 115) < 4 && middle.y == 0)
+        #expect(corner.y == 255 && corner.x == 0)
+    }
 }
