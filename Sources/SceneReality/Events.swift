@@ -10,9 +10,15 @@ public protocol Event {}
 @MainActor
 public protocol EventSource: AnyObject {}
 
-/// An event about one entity, which a subscription on that entity hears.
-protocol EntityEvent: Event {
+/// An event about an entity, which a subscription on that entity hears, and on a second one, as a collision is.
+/// Not RealityKit's: it lets modules over SceneReality, such as SceneRealityPhysics, send events about entities.
+public protocol EntityEvent: Event {
     @MainActor var eventEntity: Entity? { get }
+    @MainActor var otherEventEntity: Entity? { get }
+}
+
+extension EntityEvent {
+    @MainActor public var otherEventEntity: Entity? { nil }
 }
 
 /// Events a scene sends, as RealityKit's `SceneEvents`.
@@ -28,20 +34,20 @@ public enum SceneEvents {
     /// Sent for each entity that joins the scene, the entity first, then those below it.
     public struct DidAddEntity: EntityEvent {
         public let entity: Entity
-        var eventEntity: Entity? { entity }
+        public var eventEntity: Entity? { entity }
     }
 
     /// Sent for each entity about to leave the scene.
     public struct WillRemoveEntity: EntityEvent {
         public let entity: Entity
-        var eventEntity: Entity? { entity }
+        public var eventEntity: Entity? { entity }
     }
 
     /// Sent when an anchor joins or leaves the scene, which here anchors it or lets it go.
     public struct AnchoredStateChanged: EntityEvent {
         public let anchor: any HasAnchoring
         public let isAnchored: Bool
-        var eventEntity: Entity? { anchor as Entity }
+        public var eventEntity: Entity? { anchor as Entity }
     }
 }
 
