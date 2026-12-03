@@ -2,6 +2,7 @@
 
 import CQuickDraw3D
 import SceneQuickDraw3D
+import Synchronization
 
 private func file(_ handle: TQ3FileObject) throws(Q3Error) -> Q3File {
     try object(handle, as: Q3File.self)
@@ -64,7 +65,7 @@ public func Q3File_GetVersion(_ theFile: TQ3FileObject, _ version: UnsafeMutable
 
 @c @implementation
 public func Q3File_Close(_ theFile: TQ3FileObject) -> TQ3Status {
-    attempt { () throws(Q3Error) in try file(theFile).close() }
+    attempt { () throws(Q3Error) in try withCurrentFile(theFile) { () throws(Q3Error) in try file(theFile).close() } }
 }
 
 @c @implementation
@@ -74,31 +75,109 @@ public func Q3File_Cancel(_ theFile: TQ3FileObject) -> TQ3Status {
 
 // MARK: - Reading
 
+/// Inside a C class's read method, this and the functions after it read the objects inside the one being read.
 @c @implementation
 public func Q3File_GetNextObjectType(_ theFile: TQ3FileObject) -> TQ3ObjectType {
     attempt(failing: kQ3ObjectTypeInvalid) { () throws(Q3Error) -> TQ3ObjectType in
-        try file(theFile).nextObjectType().rawValue
+        if let reader = currentReader(for: theFile) { return reader.pointee.nextSubObjectType.rawValue }
+        return try withCurrentFile(theFile) { () throws(Q3Error) in try file(theFile).nextObjectType().rawValue }
     }
 }
 
 @c @implementation
 public func Q3File_IsNextObjectOfType(_ theFile: TQ3FileObject, _ ofType: TQ3ObjectType) -> TQ3Boolean {
     attempt(failing: kQ3False) { () throws(Q3Error) -> TQ3Boolean in
-        TQ3Boolean(try file(theFile).isNextObject(ofType: Q3ObjectType(ofType)))
+        if let reader = currentReader(for: theFile) {
+            let next = reader.pointee.nextSubObjectType
+            return TQ3Boolean(next != .invalid && Q3ObjectHierarchy.hierarchy(of: next).contains(Q3ObjectType(ofType)))
+        }
+        return try withCurrentFile(theFile) { () throws(Q3Error) in
+            TQ3Boolean(try file(theFile).isNextObject(ofType: Q3ObjectType(ofType)))
+        }
     }
 }
 
-/// The next object, with a reference for the caller, or nil at the end of the file.
+/// The next object, with a reference for the caller, or nil at the end of the file. The file's idle method runs
+/// first.
 @c @implementation
 public func Q3File_ReadObject(_ theFile: TQ3FileObject) -> TQ3Object? {
     attempt(failing: nil) { () throws(Q3Error) -> TQ3Object? in
-        try file(theFile).readObject().map(handle)
+        if let reader = currentReader(for: theFile) { return try reader.pointee.readSubObject().map(handle) }
+        let target = try file(theFile)
+        try runIdleMethod(of: target, theFile)
+        return try withCurrentFile(theFile) { () throws(Q3Error) in try target.readObject().map(handle) }
     }
 }
 
 @c @implementation
 public func Q3File_SkipObject(_ theFile: TQ3FileObject) -> TQ3Status {
-    attempt { () throws(Q3Error) in try file(theFile).skipObject() }
+    attempt { () throws(Q3Error) in
+        if let reader = currentReader(for: theFile) { return try reader.pointee.skipSubObject() }
+        try file(theFile).skipObject()
+    }
+}
+
+// MARK: - Idle methods and external references
+
+/// What a program keeps with a file: its idle method, and the objects it marked as external references, which the
+/// file holds references to.
+private final class FileExtras: @unchecked Sendable {
+    weak var file: Q3File?
+    var idle: (method: TQ3FileIdleMethod, data: UnsafeRawPointer?)?
+    var externalReferences: [Q3SharedObject] = []
+
+    init(_ file: Q3File) { self.file = file }
+
+    deinit { for object in externalReferences { object.dispose() } }
+}
+
+private let fileExtras = Mutex<[ObjectIdentifier: FileExtras]>([:])
+
+private func extras(of file: Q3File) -> FileExtras {
+    fileExtras.withLock { all in
+        all = all.filter { $0.value.file != nil }
+        if let existing = all[ObjectIdentifier(file)], existing.file === file { return existing }
+        let made = FileExtras(file)
+        all[ObjectIdentifier(file)] = made
+        return made
+    }
+}
+
+/// Runs the file's idle method, as reading does; a failure cancels the read.
+private func runIdleMethod(of file: Q3File, _ handle: TQ3FileObject) throws(Q3Error) {
+    guard let idle = extras(of: file).idle else { return }
+    let data = idle.data ?? UnsafeRawPointer(handle)
+    guard idle.method(handle, data) == kQ3Success else { throw .noRecovery }
+}
+
+/// Sets the method run as the file is read, given `idleData`.
+@c @implementation
+public func Q3File_SetIdleMethod(_ theFile: TQ3FileObject, _ idle: TQ3FileIdleMethod, _ idleData: UnsafeRawPointer?) -> TQ3Status {
+    attempt { () throws(Q3Error) in extras(of: try file(theFile)).idle = (idle, idleData) }
+}
+
+/// Marks an object as one the file refers to rather than holds. The engine writes it into the file all the same;
+/// the file keeps it for `Q3File_GetExternalReferences`.
+@c @implementation
+public func Q3File_MarkAsExternalReference(_ theFile: TQ3FileObject, _ sharedObject: TQ3SharedObject) -> TQ3Status {
+    attempt { () throws(Q3Error) in
+        let marked = try object(sharedObject, as: Q3SharedObject.self)
+        let fileExtras = extras(of: try file(theFile))
+        guard !fileExtras.externalReferences.contains(where: { $0 === marked }) else { return }
+        fileExtras.externalReferences.append(marked.addReference())
+    }
+}
+
+/// A group of the objects marked as external references, or NULL when there are none.
+@c @implementation
+public func Q3File_GetExternalReferences(_ theFile: TQ3FileObject) -> TQ3GroupObject? {
+    attempt(failing: nil) { () throws(Q3Error) -> TQ3GroupObject? in
+        let references = extras(of: try file(theFile)).externalReferences
+        guard !references.isEmpty else { return nil }
+        let group = Q3Group()
+        for object in references { _ = try group.add(object) }
+        return handle(group)
+    }
 }
 
 @c @implementation
@@ -129,6 +208,7 @@ public func Q3View_StartWriting(_ view: TQ3ViewObject, _ theFile: TQ3FileObject)
 @c @implementation
 public func Q3View_EndWriting(_ view: TQ3ViewObject) -> TQ3ViewStatus {
     attempt(failing: kQ3ViewStatusError) { () throws(Q3Error) -> TQ3ViewStatus in
+        // The C classes' write methods run as the objects are written, given a file made for the call.
         TQ3ViewStatus(rawValue: try object(view, as: Q3View.self).endWriting().rawValue)
     }
 }

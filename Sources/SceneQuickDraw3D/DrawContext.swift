@@ -19,6 +19,11 @@ public struct Q3DrawContextData: Hashable, Sendable {
     public var pane: Q3Area
     /// Whether the pane is drawn into rather than all of the target.
     public var paneState: Bool
+    /// The pixels of the target drawn into, from its top left, when `maskState` is on: those whose bits are set.
+    /// It's kept while the state is off, as the pane is.
+    public var mask: Q3Bitmap?
+    /// Whether the mask clips what's drawn.
+    public var maskState = false
     public var isDoubleBuffered: Bool
 
     /// A pane, when given, turns the pane state on.

@@ -87,6 +87,33 @@ import SceneCore
         #expect(bytes == [0xFF, 0, 0xFF, 0, 0xFF, 0x80, 0x7F, 0, 0xFF, 0xFF, 0, 0])
     }
 
+    /// Only the pixels whose mask bits are set are drawn, while the mask state is on, in either bit order.
+    @Test(arguments: [(Q3Endian.big, UInt8(0b1010_0000)), (.little, 0b0000_0101)])
+    func theMaskClipsTheFrame(_ order: Q3Endian, _ bits: UInt8) throws {
+        var bytes = [UInt8](repeating: 0xAB, count: 4 * 2 * 4)
+        try bytes.withUnsafeMutableBytes { buffer in
+            var data = Q3DrawContextData()
+            data.mask = Q3Bitmap(image: [bits, 0xFF], width: 4, height: 2, rowBytes: 1, bitOrder: order)
+            let context = Q3PixmapDrawContext(
+                pixmap: Q3PixmapBuffer(bytes: buffer, width: 4, height: 2, rowBytes: 16, pixelType: .argb32), data: data)
+            context.rasterize = solid([0xFF, 0, 0, 0xFF])
+            // Kept but unused while the state is off.
+            try frame(context)
+            #expect(buffer.allSatisfy { $0 != 0xAB })
+            buffer.initializeMemory(as: UInt8.self, repeating: 0xAB)
+            context.data.maskState = true
+            try frame(context)
+        }
+        // Columns 0 and 2 of the first row, and all of the second.
+        for y in 0..<2 {
+            for x in 0..<4 {
+                let pixel = Array(bytes[(y * 4 + x) * 4 ..< (y * 4 + x) * 4 + 4])
+                let drawn = y == 1 || x % 2 == 0
+                #expect(pixel == (drawn ? [0xFF, 0xFF, 0, 0] : [0xAB, 0xAB, 0xAB, 0xAB]), "(\(x), \(y))")
+            }
+        }
+    }
+
     @Test func withoutARasterizerFramesRunAndDrawNothing() throws {
         var bytes = [UInt8](repeating: 0xAB, count: 4)
         try bytes.withUnsafeMutableBytes { buffer in

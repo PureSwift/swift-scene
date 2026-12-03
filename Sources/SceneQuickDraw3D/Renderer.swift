@@ -26,6 +26,9 @@ open class Q3Renderer: Q3SharedObject {
     public var raveContextHints: UInt32 = 0 { didSet { edited() } }
     /// `Q3InteractiveRenderer_SetRAVETextureFilter`, which Quesa sets without marking the renderer edited.
     public var raveTextureFilter: UInt32 = 0
+    /// `Q3Renderer_SetConfigurationData`: the bytes a program saved from `Q3Renderer_GetConfigurationData`, kept as
+    /// given, for its settings to come back the next time it runs. The engine's renderers read nothing from them.
+    public var configurationData: [UInt8] = [] { didSet { edited() } }
 
     /// `Q3Renderer_IsInteractive`: whether it draws as a model is submitted, as all but the generic renderer do.
     open var isInteractive: Bool { true }

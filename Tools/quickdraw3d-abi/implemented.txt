@@ -9,6 +9,8 @@ Q3GetVersion
 Q3GetReleaseVersion
 Q3Bitmap_Empty
 Q3Bitmap_GetImageSize
+Q3XSharedLibrary_Register
+Q3XSharedLibrary_Unregister
 
 # QD3DErrors.h, and the Error Manager's half of QD3DExtension.h
 Q3Error_Register
@@ -167,6 +169,7 @@ Q3Object_IsDrawable
 Q3Object_GetType
 Q3Object_GetLeafType
 Q3Object_IsType
+Q3Object_IsWritable
 Q3Shared_GetType
 Q3Shared_GetReference
 Q3Shared_IsReferenced
@@ -175,6 +178,27 @@ Q3Shared_Edited
 Q3Shape_GetType
 Q3Shape_GetSet
 Q3Shape_SetSet
+Q3Shared_ClearEditTracking
+Q3Shared_GetEditTrackingState
+Q3Shape_AddElement
+Q3Shape_GetElement
+Q3Shape_ContainsElement
+Q3Shape_GetNextElementType
+Q3Shape_EmptyElements
+Q3Shape_ClearElement
+Q3ObjectHierarchy_GetTypeFromString
+Q3ObjectHierarchy_GetStringFromType
+Q3ObjectHierarchy_IsTypeRegistered
+Q3ObjectHierarchy_IsNameRegistered
+Q3ObjectHierarchy_GetSubClassData
+Q3ObjectHierarchy_EmptySubClassData
+Q3XObjectHierarchy_RegisterClass
+Q3XObjectHierarchy_UnregisterClass
+Q3XObjectHierarchy_NewObject
+Q3XObjectHierarchy_GetClassVersion
+Q3XObjectClass_GetLeafType
+Q3XObjectClass_GetPrivate
+Q3XObject_GetClass
 
 # QD3DGroup.h, and its state operators
 Q3Push_New
@@ -185,6 +209,8 @@ Q3StateOperator_Submit
 Q3Group_New
 Q3DisplayGroup_New
 Q3OrderedDisplayGroup_New
+Q3IOProxyDisplayGroup_New
+Q3XGroup_GetPositionPrivate
 Q3LightGroup_New
 Q3InfoGroup_New
 Q3Group_GetType
@@ -230,6 +256,16 @@ Q3MemoryStorage_Set
 Q3MemoryStorage_NewBuffer
 Q3MemoryStorage_SetBuffer
 Q3MemoryStorage_GetBuffer
+Q3HandleStorage_New
+Q3HandleStorage_Set
+Q3HandleStorage_Get
+Q3MacintoshStorage_New
+Q3MacintoshStorage_Set
+Q3MacintoshStorage_Get
+Q3MacintoshStorage_GetType
+Q3FSSpecStorage_New
+Q3FSSpecStorage_Set
+Q3FSSpecStorage_Get
 
 # QD3DIO.h: file objects
 Q3File_New
@@ -249,6 +285,98 @@ Q3File_SkipObject
 Q3File_IsEndOfFile
 Q3File_SetReadInGroup
 Q3File_GetReadInGroup
+Q3File_GetExternalReferences
+Q3File_MarkAsExternalReference
+Q3File_SetIdleMethod
+Q3File_IsEndOfData
+Q3File_IsEndOfContainer
+Q3XView_SubmitWriteData
+Q3XView_SubmitSubObjectData
+Q3Size_Pad
+Q3Comment_Write
+Q3NewLine_Write
+Q3String_Read
+Q3String_Write
+Q3RawData_Read
+Q3RawData_Write
+Q3Uns8_Read
+Q3Uns8_Write
+Q3Int8_Read
+Q3Int8_Write
+Q3Uns16_Read
+Q3Uns16_Write
+Q3Int16_Read
+Q3Int16_Write
+Q3Uns32_Read
+Q3Uns32_Write
+Q3Int32_Read
+Q3Int32_Write
+Q3Uns64_Read
+Q3Uns64_Write
+Q3Int64_Read
+Q3Int64_Write
+Q3Float32_Read
+Q3Float32_Write
+Q3Float64_Read
+Q3Float64_Write
+Q3Point2D_Read
+Q3Point2D_Write
+Q3Point3D_Read
+Q3Point3D_Write
+Q3RationalPoint3D_Read
+Q3RationalPoint3D_Write
+Q3RationalPoint4D_Read
+Q3RationalPoint4D_Write
+Q3Vector2D_Read
+Q3Vector2D_Write
+Q3Vector3D_Read
+Q3Vector3D_Write
+Q3Matrix4x4_Read
+Q3Matrix4x4_Write
+Q3Tangent2D_Read
+Q3Tangent2D_Write
+Q3Tangent3D_Read
+Q3Tangent3D_Write
+
+# QD3DIO.h: unknown objects and view hints
+Q3Unknown_GetType
+Q3Unknown_GetDirtyState
+Q3Unknown_SetDirtyState
+Q3UnknownText_GetData
+Q3UnknownText_EmptyData
+Q3UnknownBinary_GetData
+Q3UnknownBinary_EmptyData
+Q3UnknownBinary_GetTypeString
+Q3UnknownBinary_EmptyTypeString
+Q3ViewHints_New
+Q3ViewHints_SetRenderer
+Q3ViewHints_GetRenderer
+Q3ViewHints_SetCamera
+Q3ViewHints_GetCamera
+Q3ViewHints_SetLightGroup
+Q3ViewHints_GetLightGroup
+Q3ViewHints_SetAttributeSet
+Q3ViewHints_GetAttributeSet
+Q3ViewHints_SetDimensionsState
+Q3ViewHints_GetDimensionsState
+Q3ViewHints_SetDimensions
+Q3ViewHints_GetDimensions
+Q3ViewHints_SetMaskState
+Q3ViewHints_GetMaskState
+Q3ViewHints_SetMask
+Q3ViewHints_GetMask
+Q3ViewHints_SetClearImageMethod
+Q3ViewHints_GetClearImageMethod
+Q3ViewHints_SetClearImageColor
+Q3ViewHints_GetClearImageColor
+
+# QD3DString.h
+Q3String_GetType
+Q3CString_New
+Q3CString_GetLength
+Q3CString_SetString
+Q3CString_GetString
+Q3CString_EmptyData
 Q3View_StartWriting
 Q3View_EndWriting
 
@@ -269,6 +397,15 @@ Q3AttributeSet_GetNextAttributeType
 Q3AttributeSet_Submit
 Q3AttributeSet_Inherit
 Q3Attribute_Submit
+Q3Set_Add
+Q3Set_Get
+Q3XElementClass_Register
+Q3XElementType_GetElementSize
+Q3XAttributeClass_Register
+Q3XAttributeSet_GetPointer
+Q3XAttributeSet_GetMask
+Q3XObjectClass_GetType
+Q3XObjectClass_GetMethod
 
 # QD3DTransform.h
 Q3Transform_GetType
@@ -395,6 +532,15 @@ Q3MipmapTexture_SetMipmap
 Q3PixmapTexture_New
 Q3PixmapTexture_GetPixmap
 Q3PixmapTexture_SetPixmap
+Q3ColorARGB_Set
+Q3ColorRGB_Set
+Q3ColorRGB_Add
+Q3ColorRGB_Subtract
+Q3ColorRGB_Scale
+Q3ColorRGB_Clamp
+Q3ColorRGB_Lerp
+Q3ColorRGB_Accumulate
+Q3ColorRGB_Luminance
 
 # QD3DGeometry.h
 Q3Geometry_GetType
@@ -824,6 +970,10 @@ Q3DrawContext_GetDoubleBufferState
 Q3PixmapDrawContext_New
 Q3PixmapDrawContext_SetPixmap
 Q3PixmapDrawContext_GetPixmap
+Q3XDrawContext_ClearValidationFlags
+Q3XDrawContext_GetValidationFlags
+Q3DrawContext_SetMask
+Q3DrawContext_GetMask
 Q3MacDrawContext_New
 Q3MacDrawContext_SetWindow
 Q3MacDrawContext_GetWindow
@@ -855,6 +1005,8 @@ Q3InteractiveRenderer_GetRAVETextureFilter
 Q3InteractiveRenderer_CountRAVEDrawContexts
 Q3XView_IdleProgress
 Q3XView_EndFrame
+Q3RendererClass_GetNickNameString
+Q3InteractiveRenderer_GetRAVEDrawContexts
 
 # QD3DView.h
 Q3View_New

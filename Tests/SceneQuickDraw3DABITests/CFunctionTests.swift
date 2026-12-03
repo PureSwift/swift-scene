@@ -49,12 +49,14 @@ import SceneQuickDraw3DABI
 
     @Test func unimplementedFunctionsPostAndReturnZero() {
         Q3ErrorManager.withOwnState {
-            #expect(Q3IOProxyDisplayGroup_New() == nil)
+            // Quesa's own, which QuickDraw 3D 1.6 never had.
+            var pane = TQ3Area()
+            #expect(Q3GenericDrawContext_New(&pane) == nil)
             var first = kQ3ErrorNone
             #expect(Q3Error_Get(&first) == kQ3ErrorUnimplemented && first == kQ3ErrorUnimplemented)
-            let view = Q3View_New()!
-            defer { _ = Q3Object_Dispose(view) }
-            #expect(Q3ViewHints_New(view) == nil && Q3Error_Get(nil) == kQ3ErrorUnimplemented)
+            let storage = Q3MemoryStorage_New(nil, 0)!
+            #expect(Q3Storage_Close(storage) == kQ3Failure && Q3Error_Get(nil) == kQ3ErrorUnimplemented)
+            _ = Q3Object_Dispose(storage)
         }
     }
 
@@ -93,6 +95,65 @@ import SceneQuickDraw3DABI
                 [kQ3WarningInvalidPaneDimensions.rawValue, kQ3WarningInvalidPaneDimensions.rawValue, 7],
             ])
         }
+    }
+
+    // MARK: Colors
+
+    @Test func colorsAreAddedScaledAndClamped() {
+        var a = TQ3ColorRGB(), b = TQ3ColorRGB(), result = TQ3ColorRGB()
+        withUnsafeMutablePointer(to: &a) { #expect(Q3ColorRGB_Set($0, 0.5, 0.25, 1) == $0) }
+        _ = Q3ColorRGB_Set(&b, 0.75, 0.5, 0.25)
+        _ = Q3ColorRGB_Add(&a, &b, &result)
+        #expect(result.r == 1.25 && result.g == 0.75 && result.b == 1.25)
+        _ = Q3ColorRGB_Subtract(&a, &b, &result)
+        #expect(result.r == -0.25 && result.g == -0.25 && result.b == 0.75)
+        var difference = result
+        _ = Q3ColorRGB_Clamp(&difference, &result)
+        #expect(result.r == 0 && result.b == 0.75)
+        _ = Q3ColorRGB_Scale(&a, 2, &result)
+        #expect(result.r == 1 && result.g == 0.5 && result.b == 2)
+        _ = Q3ColorRGB_Lerp(&a, &b, 0.5, &result)
+        #expect(result.r == 0.625 && result.g == 0.375 && result.b == 0.625)
+        _ = Q3ColorRGB_Accumulate(&a, &b)
+        #expect(b.r == 1.25 && b.b == 1.25)
+
+        var white = TQ3ColorRGB(r: 1, g: 1, b: 1), luminance: Float = 0
+        _ = Q3ColorRGB_Luminance(&white, &luminance)
+        #expect(luminance == 1)
+        var argb = TQ3ColorARGB()
+        _ = Q3ColorARGB_Set(&argb, 0.5, 1, 0, 0.25)
+        #expect(argb.a == 0.5 && argb.r == 1 && argb.b == 0.25)
+    }
+
+    // MARK: Class tree
+
+    @Test func classesAreFoundByNameAndType() {
+        var type = kQ3ObjectTypeInvalid
+        #expect(Q3ObjectHierarchy_GetTypeFromString("Box", &type) == kQ3Success && type == kQ3GeometryTypeBox)
+        Q3ErrorManager.withOwnState {
+            #expect(Q3ObjectHierarchy_GetTypeFromString("No Such Class", &type) == kQ3Failure)
+            #expect(type == kQ3ObjectTypeInvalid && Q3Error_Get(nil) == kQ3ErrorInvalidObjectName)
+        }
+        var name = [CChar](repeating: 1, count: Int(kQ3StringMaximumLength))
+        #expect(Q3ObjectHierarchy_GetStringFromType(kQ3GeometryTypeBox, &name) == kQ3Success)
+        #expect(String(cString: name) == "Box")
+        #expect(Q3ObjectHierarchy_IsTypeRegistered(kQ3ShapeTypeGeometry) == kQ3True)
+        #expect(Q3ObjectHierarchy_IsTypeRegistered(0x7A7A_7A7A) == kQ3False)
+        #expect(Q3ObjectHierarchy_IsNameRegistered("Mesh") == kQ3True && Q3ObjectHierarchy_IsNameRegistered("Nope") == kQ3False)
+
+        var data = TQ3SubClassData()
+        #expect(Q3ObjectHierarchy_GetSubClassData(kQ3SharedTypeString, &data) == kQ3Success)
+        #expect(data.numClasses == 1 && data.classTypes?[0] == kQ3StringTypeCString)
+        #expect(Q3ObjectHierarchy_EmptySubClassData(&data) == kQ3Success)
+        #expect(data.numClasses == 0 && data.classTypes == nil)
+        #expect(Q3ObjectHierarchy_GetSubClassData(kQ3StringTypeCString, &data) == kQ3Success && data.numClasses == 0)
+    }
+
+    @Test func objectsAreWritableWhenAMetafileCanHoldThem() throws {
+        let file = try #require(Q3File_New()), string = try #require(Q3CString_New("Hi")), view = try #require(Q3View_New())
+        defer { _ = Q3Object_Dispose(file); _ = Q3Object_Dispose(string); _ = Q3Object_Dispose(view) }
+        #expect(Q3Object_IsWritable(string, file) == kQ3True)
+        #expect(Q3Object_IsWritable(view, file) == kQ3False)
     }
 
     // MARK: Math

@@ -73,7 +73,7 @@ private func types(in set: Q3Set) -> [TQ3ElementType] {
 }
 
 /// The type after `type` in the set, or none: none starts the walk, and a type the set no longer holds ends it.
-private func nextType(in set: Q3Set, after type: TQ3ElementType) -> TQ3ElementType {
+func nextType(in set: Q3Set, after type: TQ3ElementType) -> TQ3ElementType {
     let types = types(in: set), none = TQ3ElementType(kQ3ElementTypeNone.rawValue)
     if type == none { return types.first ?? none }
     guard let index = types.firstIndex(of: type), index + 1 < types.count else { return none }
@@ -141,7 +141,12 @@ public func Q3AttributeSet_New() -> TQ3AttributeSet? {
 public func Q3AttributeSet_Add(_ attributeSet: TQ3AttributeSet, _ theType: TQ3AttributeType,
                                _ data: UnsafeRawPointer) -> TQ3Status {
     attempt { () throws(Q3Error) in
-        try object(attributeSet, as: Q3AttributeSet.self).add(attribute(theType, data))
+        let set = try object(attributeSet, as: Q3AttributeSet.self)
+        if Q3AttributeType(qd3d: theType) == nil, cElementClass(theType) != nil {
+            try addElement(set, theType, data)
+        } else {
+            try set.add(attribute(theType, data))
+        }
     }
 }
 
@@ -155,6 +160,10 @@ public func Q3AttributeSet_Contains(_ attributeSet: TQ3AttributeSet, _ attribute
 public func Q3AttributeSet_Get(_ attributeSet: TQ3AttributeSet, _ theType: TQ3AttributeType,
                                _ data: UnsafeMutableRawPointer) -> TQ3Status {
     attempt { () throws(Q3Error) in
+        if Q3AttributeType(qd3d: theType) == nil, cElementClass(theType) != nil {
+            try getElement(object(attributeSet, as: Q3AttributeSet.self), theType, data)
+            return
+        }
         guard let type = Q3AttributeType(qd3d: theType) else { throw .attributeInvalidType }
         guard let value = try object(attributeSet, as: Q3AttributeSet.self)[type] else { throw .attributeNotContained }
         store(value, in: data)
@@ -192,7 +201,7 @@ public func Q3AttributeSet_Inherit(_ parent: TQ3AttributeSet, _ child: TQ3Attrib
         target.empty()
         for attribute in inherited.attributes { target.add(attribute) }
         for type in inherited.elementTypes {
-            if let element = inherited.element(ofType: type) { try target.add(element) }
+            if let element = inherited.element(ofType: type) { try target.add(element, ofType: type) }
         }
         inherited.dispose()
     }

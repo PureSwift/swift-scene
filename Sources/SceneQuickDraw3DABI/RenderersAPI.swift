@@ -51,24 +51,27 @@ public func Q3Renderer_ModalConfigure(_ renderer: TQ3RendererObject, _ dialogAnc
     }
 }
 
-/// Writes a size of zero and fails without posting an error, as Quesa does for a renderer with no configuration.
+/// The bytes the program last set, kept as they were given: with no buffer, only their size, and with one too small
+/// for them, a failure.
 @c @implementation
 public func Q3Renderer_GetConfigurationData(_ renderer: TQ3RendererObject, _ dataBuffer: UnsafeMutablePointer<UInt8>?,
                                             _ bufferSize: TQ3Uns32, _ actualDataSize: UnsafeMutablePointer<TQ3Uns32>) -> TQ3Status {
-    attempt(failing: kQ3Failure) { () throws(Q3Error) -> TQ3Status in
-        actualDataSize.pointee = 0
-        _ = try SceneQuickDraw3DABI.renderer(renderer)
-        return kQ3Failure
+    actualDataSize.pointee = 0
+    return attempt { () throws(Q3Error) in
+        let data = try SceneQuickDraw3DABI.renderer(renderer).configurationData
+        actualDataSize.pointee = TQ3Uns32(data.count)
+        guard let dataBuffer else { return }
+        guard Int(bufferSize) >= data.count else { throw .parameterOutOfRange }
+        data.withUnsafeBufferPointer { dataBuffer.update(from: $0.baseAddress!, count: $0.count) }
     }
 }
 
-/// Fails without posting an error, as Quesa does for a renderer with no configuration.
+/// Keeps a copy of the bytes, for `Q3Renderer_GetConfigurationData` to give back.
 @c @implementation
 public func Q3Renderer_SetConfigurationData(_ renderer: TQ3RendererObject, _ dataBuffer: UnsafeMutablePointer<UInt8>,
                                             _ bufferSize: TQ3Uns32) -> TQ3Status {
-    attempt(failing: kQ3Failure) { () throws(Q3Error) -> TQ3Status in
-        _ = try SceneQuickDraw3DABI.renderer(renderer)
-        return kQ3Failure
+    attempt { () throws(Q3Error) in
+        try SceneQuickDraw3DABI.renderer(renderer).configurationData = Array(UnsafeBufferPointer(start: dataBuffer, count: Int(bufferSize)))
     }
 }
 
@@ -146,5 +149,39 @@ public func Q3InteractiveRenderer_CountRAVEDrawContexts(_ renderer: TQ3RendererO
     attempt { () throws(Q3Error) in
         _ = try SceneQuickDraw3DABI.renderer(renderer)
         numRAVEContexts.pointee = 0
+    }
+}
+
+/// A renderer draws without RAVE, so it has no RAVE draw contexts: the lists are left as they are, and the destroy
+/// callback, which runs as a renderer's contexts go, is never called.
+@c @implementation
+public func Q3InteractiveRenderer_GetRAVEDrawContexts(_ renderer: TQ3RendererObject,
+                                                     _ raveDrawContextList: UnsafeMutablePointer<OpaquePointer>,
+                                                     _ raveDrawingEnginesList: UnsafeMutablePointer<OpaquePointer>,
+                                                     _ numRAVEContexts: UnsafeMutablePointer<TQ3Uns32>,
+                                                     _ raveDestroyCallback: TQ3RaveDestroyCallback) -> TQ3Status {
+    attempt { () throws(Q3Error) in
+        _ = try SceneQuickDraw3DABI.renderer(renderer)
+        numRAVEContexts.pointee = 0
+    }
+}
+
+// MARK: - Renderer classes
+
+/// The name a renderer class shows people, written into the caller's `TQ3ObjectClassNameString`.
+@c @implementation
+public func Q3RendererClass_GetNickNameString(_ rendererClassType: TQ3ObjectType,
+                                              _ rendererClassString: UnsafeMutablePointer<CChar>) -> TQ3Status {
+    rendererClassString.pointee = 0
+    return attempt { () throws(Q3Error) in
+        let name: String
+        switch Q3ObjectType(rendererClassType) {
+        case .genericRenderer: name = "Generic"
+        case .interactiveRenderer: name = "Interactive"
+        case .wireFrameRenderer: name = "WireFrame"
+        default: throw .invalidObjectType
+        }
+        for (index, byte) in name.utf8.enumerated() { rendererClassString[index] = CChar(bitPattern: byte) }
+        rendererClassString[name.utf8.count] = 0
     }
 }

@@ -53,7 +53,8 @@ import SceneFormats
         let hole = [Q3Point3D(1, 1, 0), Q3Point3D(1, 3, 0), Q3Point3D(3, 3, 0), Q3Point3D(3, 1, 0)].map { Q3Vertex3D($0, attributeSet: blue) }
         let general = Q3GeneralPolygon(Q3GeneralPolygonData(contours: [outer, hole], shapeHint: .concave))
         let mesh = Q3Mesh(Q3MeshData(vertices: outer + hole, faces: [.init(contours: [[0, 1, 2, 3], [4, 5, 6, 7]], attributeSet: blue)],
-                                     corners: [.init(vertex: 2, faces: [0], attributeSet: blue)]))
+                                     corners: [.init(vertex: 2, faces: [0], attributeSet: blue)],
+                                     edgeAttributeSets: [SIMD2(0, 1): blue, SIMD2(2, 3): blue]))
         let polyhedron = Q3Polyhedron(Q3PolyhedronData(
             vertices: [Q3Point3D(0, 0, 0), Q3Point3D(1, 0, 0), Q3Point3D(0, 1, 0)].map { Q3Vertex3D($0) },
             edges: [.init(vertexIndices: SIMD2(0, 1), triangleIndices: SIMD2(0, -1))],
@@ -74,6 +75,8 @@ import SceneFormats
         #expect(m.data.faces.first?.contours == [[0, 1, 2, 3], [4, 5, 6, 7]])
         #expect(m.data.faces.first?.attributeSet?.diffuseColor == Q3ColorRGB(0, 0, 1))
         #expect(m.data.corners.first?.vertex == 2 && m.data.corners.first?.faces == [0])
+        #expect(Set(m.data.edgeAttributeSets.keys) == [SIMD2(0, 1), SIMD2(2, 3)])
+        #expect(m.data.edgeAttributeSets[SIMD2(2, 3)]?.diffuseColor == Q3ColorRGB(0, 0, 1))
         let p = try #require(read[3] as? Q3Polyhedron)
         #expect(p.data.triangles.first?.edgeFlag == 5 && p.data.triangles.first?.attributeSet != nil)
         #expect(p.data.edges.first?.triangleIndices == SIMD2(0, -1))

@@ -44,10 +44,17 @@ public struct Q3ObjectType: RawRepresentable, Hashable, Sendable, CustomStringCo
     public static let file = Q3ObjectType("file")
     public static let endGroup = Q3ObjectType("endg")
     public static let viewHints = Q3ObjectType("vwhn")
+    public static let string = Q3ObjectType("strn")
+
+    // Strings
+    public static let cString = Q3ObjectType("strc")
 
     // Storage
     public static let memoryStorage = Q3ObjectType("mems")
     public static let pathStorage = Q3ObjectType("Qstp")
+    public static let handleStorage = Q3ObjectType("hndl")
+    public static let macintoshStorage = Q3ObjectType("macn")
+    public static let fsSpecStorage = Q3ObjectType("macp")
 
     // Renderers
     public static let genericRenderer = Q3ObjectType("gnrr")
@@ -165,14 +172,14 @@ open class Q3Object {
     /// The types from the root down to this object's own: `[shared, shape, geometry, triMesh]` for a TriMesh.
     open class var typeHierarchy: [Q3ObjectType] { [] }
 
-    /// `Q3Object_GetLeafType`.
-    public var leafType: Q3ObjectType { Self.typeHierarchy.last ?? .invalid }
+    /// `Q3Object_GetLeafType`. A class whose objects differ in type overrides it.
+    open var leafType: Q3ObjectType { Self.typeHierarchy.last ?? .invalid }
 
     /// `Q3Object_GetType`: the type one level below the root, as QuickDraw 3D answers it.
     public var type: Q3ObjectType { Self.typeHierarchy.first ?? .invalid }
 
     /// `Q3Object_IsType`.
-    public func isType(_ type: Q3ObjectType) -> Bool { Self.typeHierarchy.contains(type) }
+    open func isType(_ type: Q3ObjectType) -> Bool { Self.typeHierarchy.contains(type) }
 
     /// `Q3Object_IsDrawable`: whether a view draws it when submitted.
     open var isDrawable: Bool { false }
@@ -221,9 +228,19 @@ open class Q3SharedObject: Q3Object {
     /// `Q3Shared_IsReferenced`: whether something besides the caller holds a reference.
     public var isReferenced: Bool { referenceCount > 1 }
 
+    /// `Q3Shared_GetEditTrackingState`: whether the object has changed since `clearEditTracking()`, or since it
+    /// was made.
+    public private(set) var isEditTracked = false
+
     /// `Q3Shared_Edited`.
     public func edited() {
         editIndex &+= 1
+        isEditTracked = true
+    }
+
+    /// `Q3Shared_ClearEditTracking`.
+    public func clearEditTracking() {
+        isEditTracked = false
     }
 
     /// Releases the references this object holds, when its own count reaches zero.

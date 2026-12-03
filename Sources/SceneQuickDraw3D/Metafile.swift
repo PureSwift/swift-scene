@@ -72,6 +72,13 @@ public enum Q3Metafile {
     public static func write(_ objects: [Q3SharedObject], encoding: Metafile3D.Encoding = .binary(.bigEndian)) throws(SceneFormatError) -> [UInt8] {
         try metafile(objects, encoding: encoding).encoded()
     }
+
+    /// `Q3Object_IsWritable`: whether a metafile can hold the object, as one of QuickDraw 3D's own classes or a
+    /// custom class that writes itself.
+    public static func isWritable(_ object: Q3Object) -> Bool {
+        guard let object = object as? Q3SharedObject else { return false }
+        return ((try? Writer(encoding: .binary(.bigEndian)).object(object)) ?? nil) != nil
+    }
 }
 
 // MARK: - Types
@@ -144,6 +151,8 @@ struct Payload {
         case uint16(UInt16)
         case uint8(UInt8)
         case float(Float)
+        case uint64(UInt64)
+        case float64(Double)
         /// A number in binary, a name in text.
         case constant(UInt32, String?)
         case string(String)
@@ -195,6 +204,8 @@ struct Payload {
             case .uint16(let v): put(v)
             case .uint8(let v): bytes.append(v)
             case .float(let v): put(v.bitPattern)
+            case .uint64(let v): put(v)
+            case .float64(let v): put(v.bitPattern)
             case .string(let s):
                 bytes += Array(s.utf8) + [0]
                 pad()
@@ -214,6 +225,8 @@ struct Payload {
             case .uint16(let v): tokens.append(String(v))
             case .uint8(let v): tokens.append(String(v))
             case .float(let v): tokens.append(String(describing: v))
+            case .uint64(let v): tokens.append(String(v))
+            case .float64(let v): tokens.append(String(describing: v))
             case .constant(let v, let name): tokens.append(name ?? String(v))
             case .string(let s):
                 var quoted = "\""
@@ -245,6 +258,40 @@ struct Payload {
 
 // MARK: - Reading
 
+extension Q3MetafileReader {
+
+    /// `Q3File_GetNextObjectType` inside an object's reading: the type of the next object inside it, or `invalid`
+    /// when every one has been read. A custom class's is the type its name is registered under.
+    public var nextSubObjectType: Q3ObjectType {
+        guard subObjectIndex < subObjects.count else { return .invalid }
+        let next = subObjects[subObjectIndex].type
+        if case .custom(let name) = next { return Q3ObjectHierarchy.type(named: name) ?? .invalid }
+        return next.quickDraw3D ?? .invalid
+    }
+
+    /// Whether every object inside this one has been read.
+    public var isAtEndOfSubObjects: Bool { subObjectIndex >= subObjects.count }
+
+    /// `Q3File_ReadObject` inside an object's reading: the next object inside it, with a reference for the caller,
+    /// or nil for one that isn't made. Throws when there's none left.
+    public mutating func readSubObject() throws(Q3Error) -> Q3SharedObject? {
+        guard subObjectIndex < subObjects.count else { throw .endOfContainer }
+        let next = subObjects[subObjectIndex]
+        subObjectIndex += 1
+        do {
+            return try Reader.object(next)
+        } catch {
+            throw .invalidMetafileObject
+        }
+    }
+
+    /// `Q3File_SkipObject` inside an object's reading.
+    public mutating func skipSubObject() throws(Q3Error) {
+        guard subObjectIndex < subObjects.count else { throw .endOfContainer }
+        subObjectIndex += 1
+    }
+}
+
 private enum Reader {
 
     typealias Error = SceneFormatError
@@ -256,7 +303,7 @@ private enum Reader {
         guard ![.displayGroupState, .displayGroupBoundingBox, .cString, .nameElement].contains(child.type) else { return false }
         // A custom element belongs to the group's set.
         guard case .custom(let name) = child.type, let type = Q3ObjectHierarchy.type(named: name) else { return true }
-        return Q3ObjectHierarchy.classInfo(of: type)?.element == nil
+        return !(Q3ObjectHierarchy.classInfo(of: type)?.isElement ?? false)
     }
 
     /// An object of the file, or nil for one this doesn't make.
@@ -282,6 +329,9 @@ private enum Reader {
             shared = try texture(object)
         case .viewHints:
             shared = try viewHints(object)
+        case .cString:
+            var r = object.reader()
+            shared = Q3CString(try r.string())
         case .ambientLight, .directionalLight, .pointLight, .spotLight:
             shared = try light(object, type: type)
         case .orthographicCamera, .viewPlaneCamera, .viewAngleAspectCamera:
@@ -313,10 +363,18 @@ private enum Reader {
     /// An object of a custom class registered as `Q3MetafileCodable`, read by its name.
     static func customObject(_ object: MetafileObject) throws(Error) -> Q3SharedObject? {
         guard case .custom(let name) = object.type, let type = Q3ObjectHierarchy.type(named: name),
-              let codable = Q3ObjectHierarchy.classInfo(of: type)?.codable else { return nil }
-        var reader = Q3MetafileReader(base: object.reader())
+              let info = Q3ObjectHierarchy.classInfo(of: type) else { return nil }
+        let read: (inout Q3MetafileReader) throws(Q3Error) -> Q3SharedObject
+        if let codable = info.codable {
+            read = { reader throws(Q3Error) in try codable.read(from: &reader) }
+        } else if let readObject = info.readObject {
+            read = readObject
+        } else {
+            return nil
+        }
+        var reader = Q3MetafileReader(base: object.reader(), subObjects: object.children)
         do {
-            return try codable.read(from: &reader)
+            return try read(&reader)
         } catch {
             throw .malformed("\(name): \(error)", offset: nil)
         }
@@ -325,10 +383,10 @@ private enum Reader {
     /// An element of a registered custom element type, read by its name.
     static func customElement(_ object: MetafileObject) throws(Error) -> (Q3ObjectType, any Q3CustomElement)? {
         guard case .custom(let name) = object.type, let type = Q3ObjectHierarchy.type(named: name),
-              let element = Q3ObjectHierarchy.classInfo(of: type)?.element else { return nil }
-        var reader = Q3MetafileReader(base: object.reader())
+              let read = Q3ObjectHierarchy.classInfo(of: type)?.readElement else { return nil }
+        var reader = Q3MetafileReader(base: object.reader(), subObjects: object.children)
         do {
-            return (type, try element.init(from: &reader))
+            return (type, try read(&reader))
         } catch {
             throw .malformed("\(name): \(error)", offset: nil)
         }
@@ -424,7 +482,8 @@ private enum Reader {
     static func group(_ object: MetafileObject, type: Q3ObjectType) throws(Error) -> Q3Group {
         let group: Q3Group
         switch type {
-        case .displayGroup, .ioProxyDisplayGroup: group = Q3DisplayGroup()
+        case .displayGroup: group = Q3DisplayGroup()
+        case .ioProxyDisplayGroup: group = Q3IOProxyDisplayGroup()
         case .orderedDisplayGroup: group = Q3OrderedDisplayGroup()
         case .lightGroup: group = Q3LightGroup()
         case .infoGroup: group = Q3InfoGroup()
@@ -1048,7 +1107,9 @@ private enum Reader {
     }
 
     /// A Mesh: its vertices; counts of faces and of contours; each face's indices, a negative count marking a hole
-    /// of the face before it; then vertex and face attribute set lists and corners as children.
+    /// of the face before it; then vertex and face attribute set lists, corners and edges as children. Edges list
+    /// pairs of vertices, each with an attribute set following as a child, as corners have theirs; a list of
+    /// attribute sets in their place is read too.
     static func mesh(_ object: MetafileObject) throws(Error) -> Q3MeshData {
         var r = object.reader()
         let vertexCount = Int(try r.uint32())
@@ -1084,7 +1145,20 @@ private enum Reader {
                 corners.append(Q3MeshData.Corner(vertex: vertex, faces: cornerFaces, attributeSet: try attributeSet(sets[k])))
             }
         }
-        return Q3MeshData(vertices: try vertices(points, object), faces: faces, corners: corners)
+        var edgeSets: [SIMD2<Int>: Q3AttributeSet] = [:]
+        for list in object.children where list.type == .meshEdges {
+            var e = list.reader()
+            let count = Int(try e.uint32())
+            let sets = list.children.filter { $0.type == .attributeSet }
+            let listed = try attributeSetList(.geometryAttributeSetList, in: list, count: count)
+            for k in 0 ..< min(count, 1 << 20) {
+                let a = Int(try e.uint32()), b = Int(try e.uint32())
+                guard a < vertexCount, b < vertexCount else { throw .malformed("Edge \(a)-\(b) of \(vertexCount) vertices", offset: nil) }
+                let set = k < sets.count ? try attributeSet(sets[k]) : k < listed.count ? listed[k] : nil
+                if let set { edgeSets[Q3MeshData.edgeKey(SIMD2(a, b))] = set }
+            }
+        }
+        return Q3MeshData(vertices: try vertices(points, object), faces: faces, corners: corners, edgeAttributeSets: edgeSets)
     }
 
     /// A Polyhedron: its vertices, its edges (two vertices, two triangles), then its triangles (three vertices and
@@ -1174,7 +1248,9 @@ private struct Writer {
                 payload.string(name)
                 written?.children.append(make(MetafileObjectType.nameElement, payload))
             }
-            for (_, element) in shape.set?.customElements ?? [] { written?.children.append(try customElement(element)) }
+            for (type, element) in shape.set?.customElements ?? [] {
+                if let child = try customElement(element, ofType: type) { written?.children.append(child) }
+            }
         }
         return written
     }
@@ -1195,6 +1271,10 @@ private struct Writer {
         case let hints as Q3ViewHints: written = try viewHints(hints)
         case let unknown as Q3UnknownBinary: written = self.unknown(unknown)
         case let unknown as Q3UnknownText: written = self.unknown(unknown)
+        case let string as Q3CString:
+            var p = Payload()
+            p.string(string.string)
+            written = make(.cString, p)
         default: written = nil
         }
         return written
@@ -1212,19 +1292,19 @@ private struct Writer {
         } catch {
             throw .unsupported("\(info.name): \(error)")
         }
-        return MetafileObject(type: .custom(info.name), data: writer.payload.data(encoding))
+        return writer.object(.custom(info.name), encoding)
     }
 
     /// A custom element, by its name and the data it writes.
-    func customElement(_ element: any Q3CustomElement) throws(Error) -> MetafileObject {
-        let name = Swift.type(of: element).elementName
+    func customElement(_ element: any Q3CustomElement, ofType type: Q3ObjectType) throws(Error) -> MetafileObject? {
+        guard element.isWritten, let name = Q3ObjectHierarchy.name(of: type) else { return nil }
         var writer = Q3MetafileWriter()
         do {
             try element.write(to: &writer)
         } catch {
             throw .unsupported("\(name): \(error)")
         }
-        return MetafileObject(type: .custom(name), data: writer.payload.data(encoding))
+        return writer.object(.custom(name), encoding)
     }
 
     // MARK: View hints
@@ -1289,7 +1369,9 @@ private struct Writer {
             }
             elements.append(make(type, p))
         }
-        for (_, element) in set.customElements { elements.append(try customElement(element)) }
+        for (type, element) in set.customElements {
+            if let child = try customElement(element, ofType: type) { elements.append(child) }
+        }
         return make(.attributeSet, children: elements)
     }
 
@@ -1328,13 +1410,6 @@ private struct Writer {
                 p.vector(box.max)
                 p.boolean(box.isEmpty)
                 children.append(make(.displayGroupBoundingBox, p))
-            }
-        }
-        if let info = group as? Q3InfoGroup {
-            for string in info.strings {
-                var p = Payload()
-                p.string(string)
-                children.append(make(.cString, p))
             }
         }
         for member in group.objects {
@@ -1743,7 +1818,7 @@ private struct Writer {
         return children
     }
 
-    /// A Mesh's vertices, faces and their holes, and its vertex, face and corner sets.
+    /// A Mesh's vertices, faces and their holes, and its vertex, face, corner and edge sets.
     func mesh(_ data: Q3MeshData, into p: inout Payload) throws(Error) -> [MetafileObject] {
         p.count(data.vertices.count)
         for v in data.vertices { p.vector(v.point) }
@@ -1769,6 +1844,19 @@ private struct Writer {
                 if let set = corner.attributeSet { sets.append(try attributeSet(set)) }
             }
             children.append(make(.meshCorners, c, children: sets))
+        }
+        if !data.edgeAttributeSets.isEmpty {
+            // In a steady order, so a mesh writes the same way each time.
+            let edges = data.edgeAttributeSets.sorted { ($0.key.x, $0.key.y) < ($1.key.x, $1.key.y) }
+            var e = Payload()
+            var sets: [MetafileObject] = []
+            e.count(edges.count)
+            for (edge, set) in edges {
+                e.count(edge.x)
+                e.count(edge.y)
+                sets.append(try attributeSet(set))
+            }
+            children.append(make(.meshEdges, e, children: sets))
         }
         return children
     }

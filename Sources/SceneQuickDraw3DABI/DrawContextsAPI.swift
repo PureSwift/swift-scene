@@ -2,6 +2,7 @@
 
 import CQuickDraw3D
 import SceneQuickDraw3D
+import Synchronization
 
 extension TQ3Area {
     init(_ area: Q3Area) { self.init(min: TQ3Point2D(area.min), max: TQ3Point2D(area.max)) }
@@ -36,25 +37,44 @@ extension Q3PixmapBuffer {
 }
 
 extension Q3DrawContextData {
-    /// The engine's draw contexts have no mask, so one that's turned on is refused.
+    /// A copy of the mask's image is kept when the mask state is on; with it off, the mask is left out.
     init(_ data: TQ3DrawContextData) throws(Q3Error) {
-        guard !data.maskState.isTrue else { throw .unsupportedFunctionality }
         self.init(clearImageMethod: try enumValue(data.clearImageMethod.rawValue), clearImageColor: data.clearImageColor.q3,
                   isDoubleBuffered: data.doubleBufferState.isTrue)
         pane = data.pane.q3
         paneState = data.paneState.isTrue
+        maskState = data.maskState.isTrue
+        if maskState { mask = try Q3Bitmap(data.mask) }
     }
 }
 
 extension TQ3DrawContextData {
-    /// The context's data, with its whole target as the pane when its pane state is off, as Quesa gives it.
+    /// The context's data, with its whole target as the pane when its pane state is off, as Quesa gives it. The
+    /// mask's image is the context's own, as Quesa's is: the caller reads it and doesn't free it.
     init(_ context: Q3DrawContext) {
         let data = context.data
         self.init(clearImageMethod: TQ3DrawContextClearImageMethod(rawValue: data.clearImageMethod.rawValue),
                   clearImageColor: TQ3ColorARGB(data.clearImageColor), pane: TQ3Area(context.pane),
-                  paneState: TQ3Boolean(data.paneState), mask: TQ3Bitmap(), maskState: kQ3False,
+                  paneState: TQ3Boolean(data.paneState), mask: maskImage(of: context), maskState: TQ3Boolean(data.maskState),
                   doubleBufferState: TQ3Boolean(data.isDoubleBuffered))
     }
+}
+
+/// Each context's mask as `Q3DrawContext_GetData` gives it, its image allocated once for each mask it's had.
+private let maskImages = Mutex<[ObjectIdentifier: (mask: Q3Bitmap, address: UInt)]>([:])
+
+private func maskImage(of context: Q3DrawContext) -> TQ3Bitmap {
+    guard let mask = context.data.mask else { return TQ3Bitmap() }
+    let address = maskImages.withLock { images -> UInt in
+        if let kept = images[ObjectIdentifier(context)], kept.mask == mask { return kept.address }
+        if let old = images[ObjectIdentifier(context)] { UnsafeMutablePointer<UInt8>(bitPattern: old.address)?.deallocate() }
+        let made = TQ3Bitmap(mask)
+        images[ObjectIdentifier(context)] = (mask, UInt(bitPattern: made.image))
+        return UInt(bitPattern: made.image)
+    }
+    return TQ3Bitmap(image: UnsafeMutablePointer(bitPattern: address), width: TQ3Uns32(mask.width),
+                     height: TQ3Uns32(mask.height), rowBytes: TQ3Uns32(mask.rowBytes),
+                     bitOrder: TQ3Endian(rawValue: mask.bitOrder.rawValue))
 }
 
 private func drawContext(_ handle: TQ3DrawContextObject) throws(Q3Error) -> Q3DrawContext {
@@ -123,20 +143,33 @@ public func Q3DrawContext_GetClearImageMethod(_ context: TQ3DrawContextObject,
     }
 }
 
-/// The engine's draw contexts have no mask: turning it off succeeds, and turning it on is refused.
+/// Turns the mask on or off. Pixmap draw contexts clip what they draw to it; other targets keep it unused.
 @c @implementation
 public func Q3DrawContext_SetMaskState(_ context: TQ3DrawContextObject, _ state: TQ3Boolean) -> TQ3Status {
-    attempt { () throws(Q3Error) in
-        _ = try drawContext(context)
-        guard !state.isTrue else { throw .unsupportedFunctionality }
-    }
+    attempt { () throws(Q3Error) in try drawContext(context).data.maskState = state.isTrue }
 }
 
 @c @implementation
 public func Q3DrawContext_GetMaskState(_ context: TQ3DrawContextObject, _ state: UnsafeMutablePointer<TQ3Boolean>) -> TQ3Status {
+    attempt { () throws(Q3Error) in state.pointee = TQ3Boolean(try drawContext(context).data.maskState) }
+}
+
+/// Keeps a copy of the mask's image.
+@c @implementation
+public func Q3DrawContext_SetMask(_ context: TQ3DrawContextObject, _ mask: UnsafePointer<TQ3Bitmap>) -> TQ3Status {
+    attempt { () throws(Q3Error) in try drawContext(context).data.mask = try Q3Bitmap(mask.pointee) }
+}
+
+/// Writes a copy of the mask, which the caller frees with `Q3Bitmap_Empty`; a context with no mask gives an empty
+/// bitmap, its image NULL.
+@c @implementation
+public func Q3DrawContext_GetMask(_ context: TQ3DrawContextObject, _ mask: UnsafeMutablePointer<TQ3Bitmap>) -> TQ3Status {
     attempt { () throws(Q3Error) in
-        _ = try drawContext(context)
-        state.pointee = kQ3False
+        if let bitmap = try drawContext(context).data.mask {
+            mask.pointee = TQ3Bitmap(bitmap)
+        } else {
+            zero(mask)
+        }
     }
 }
 
@@ -168,4 +201,45 @@ public func Q3PixmapDrawContext_SetPixmap(_ drawContext: TQ3DrawContextObject, _
 @c @implementation
 public func Q3PixmapDrawContext_GetPixmap(_ drawContext: TQ3DrawContextObject, _ pixmap: UnsafeMutablePointer<TQ3Pixmap>) -> TQ3Status {
     attempt { () throws(Q3Error) in pixmap.pointee = try object(drawContext, as: PixmapDrawContext.self).source }
+}
+
+// MARK: - Validation
+
+/// Each draw context's edit index when its renderer last cleared its validation flags.
+private final class Validation: @unchecked Sendable {
+    weak var context: Q3DrawContext?
+    let editIndex: UInt32
+
+    init(_ context: Q3DrawContext) {
+        self.context = context
+        editIndex = context.editIndex
+    }
+}
+
+private let validations = Mutex<[ObjectIdentifier: Validation]>([:])
+
+/// Marks the draw context's state as what its renderer has seen.
+@c @implementation
+public func Q3XDrawContext_ClearValidationFlags(_ drawContext: TQ3DrawContextObject) -> TQ3Status {
+    attempt { () throws(Q3Error) in
+        let context = try SceneQuickDraw3DABI.drawContext(drawContext)
+        validations.withLock { validations in
+            validations = validations.filter { $0.value.context != nil }
+            validations[ObjectIdentifier(context)] = Validation(context)
+        }
+    }
+}
+
+/// `kQ3XDrawContextValidationAll` when the draw context has changed since its flags were last cleared, or never
+/// were; `kQ3XDrawContextValidationClearFlags` when it hasn't. The engine doesn't tell one part of its state from
+/// another, so a change marks all of it.
+@c @implementation
+public func Q3XDrawContext_GetValidationFlags(_ drawContext: TQ3DrawContextObject,
+                                              _ validationFlags: UnsafeMutablePointer<TQ3XDrawContextValidation>) -> TQ3Status {
+    attempt { () throws(Q3Error) in
+        let context = try SceneQuickDraw3DABI.drawContext(drawContext)
+        let seen = validations.withLock { $0[ObjectIdentifier(context)].flatMap { $0.context === context ? $0.editIndex : nil } }
+        validationFlags.pointee = seen == context.editIndex ? TQ3XDrawContextValidation(kQ3XDrawContextValidationClearFlags.rawValue)
+                                                            : TQ3XDrawContextValidation(kQ3XDrawContextValidationAll.rawValue)
+    }
 }

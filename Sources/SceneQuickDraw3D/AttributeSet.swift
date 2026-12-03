@@ -87,6 +87,12 @@ open class Q3Set: Q3SharedObject {
         edited()
     }
 
+    /// `Q3Set_Add`, by type: replaces any element of the type, which must be a registered element type.
+    public func add(_ element: any Q3CustomElement, ofType type: Q3ObjectType) throws(Q3Error) {
+        guard Q3ObjectHierarchy.isCustomElement(type) else { throw .unknownElementType }
+        set(element, ofType: type)
+    }
+
     /// `Q3Set_Get`.
     public func element<E: Q3CustomElement>(_ type: E.Type) -> E? {
         Q3ObjectHierarchy.elementType(E.self).flatMap { elements[$0] as? E }
@@ -127,13 +133,13 @@ open class Q3Set: Q3SharedObject {
     /// The copies of its custom attributes that pass down.
     var inheritedAttributes: [(type: Q3ObjectType, attribute: any Q3CustomAttribute)] {
         customElements.compactMap { type, element in
-            guard let attribute = element as? any Q3CustomAttribute, Swift.type(of: attribute).inherits else { return nil }
+            guard let attribute = element as? any Q3CustomAttribute, attribute.passesDown else { return nil }
             return (type, attribute.inheritedCopy())
         }
     }
 
     func copyElements(to set: Q3Set) {
-        set.elements = elements
+        set.elements = elements.mapValues { $0.duplicate() }
     }
 
     override open func duplicate() throws(Q3Error) -> Q3Object {

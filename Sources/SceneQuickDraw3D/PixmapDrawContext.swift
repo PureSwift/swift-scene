@@ -25,10 +25,10 @@ public struct Q3PixmapBuffer {
         self.byteOrder = byteOrder
     }
 
-    /// Writes an RGBA image with its top left at (x, y), clipped to the pixmap. With `over`, the image is laid
-    /// over what's there, its colours taken as already multiplied by their alpha, as a frame drawn over clear black
-    /// leaves them; without, it replaces it.
-    public func write(_ image: ImageBuffer, x: Int, y: Int, over: Bool) {
+    /// Writes an RGBA image with its top left at (x, y), clipped to the pixmap, and to the mask's set bits when
+    /// there is one, a pixmap pixel to a bit. With `over`, the image is laid over what's there, its colours taken as
+    /// already multiplied by their alpha, as a frame drawn over clear black leaves them; without, it replaces it.
+    public func write(_ image: ImageBuffer, x: Int, y: Int, over: Bool, mask: Q3Bitmap? = nil) {
         precondition(image.format == .rgba8, "an RGBA image")
         let size = pixelType.bytesPerPixel
         let columns = max(0, x)..<min(width, x + image.width)
@@ -41,6 +41,7 @@ public struct Q3PixmapBuffer {
                 let source = (row - y) * image.bytesPerRow + (column - x) * 4
                 var rgba = SIMD4<UInt32>(UInt32(image.pixels[source]), UInt32(image.pixels[source + 1]),
                                          UInt32(image.pixels[source + 2]), UInt32(image.pixels[source + 3]))
+                if let mask, !mask.contains(x: column, y: row) { continue }
                 let at = line + column * size
                 if over {
                     guard rgba.w > 0 else { continue }
@@ -169,6 +170,7 @@ open class Q3PixmapDrawContext: Q3DrawContext {
         guard let rasterize, frame.target.width > 0, frame.target.height > 0 else { return }
         let image = try rasterize(frame)
         let rect = paneRect
-        pixmap.write(image, x: rect.x, y: rect.y, over: data.clearImageMethod == .none)
+        pixmap.write(image, x: rect.x, y: rect.y, over: data.clearImageMethod == .none,
+                     mask: data.maskState ? data.mask : nil)
     }
 }

@@ -68,6 +68,8 @@ Not carried: surface tangents in attribute sets, custom elements of types not re
 levels past the first (Quesa reads only that one). Quesa neither reads nor writes polyhedra, so a polyhedron is
 `TQ3PolyhedronData`'s fields in order, with its vertex, triangle and edge sets as vertex, face and geometry attribute
 set lists. TriMesh attribute arrays are written without use arrays, their unused values written all the same.
+A mesh's edge attribute sets are a `MeshEdges` child, its vertex pairs with an attribute set after it for each, as
+`MeshCorners` carries corners; one whose sets come as a list is read too.
 
 ## Phase 3: views and the interactive renderer
 
@@ -191,6 +193,9 @@ modes.
   class name, its data and byte order) or `Q3UnknownText` (its class name and values), with the dirty flag, and is
   written back as it was read: a binary one to a binary file of its byte order, a text one to a text file. Inside
   groups, and through `Q3Metafile.read`, they're still left out.
+- **Strings.** `Q3CString`, a shared object of the `Q3String` class, as Apple's "String Objects" chapter gives it,
+  holding text read as UTF-8. An info group holds string objects and nothing else, as in 1.6; its `strings` are
+  theirs. A file's top-level `CString` is read as one, and one is written back as a `CString`.
 - **Writing.** `openWrite` and a view's writing loop, `startWriting` and `endWriting`: a shared object submitted is
   written whole, a group with its contents, and the loop's end writes every object written so far to the storage.
   Binary files are written in the machine's byte order, or the other with the swap mode, as Quesa writes them, or
@@ -204,7 +209,7 @@ modes.
 attribute set, each held by reference; the image's dimensions and a mask, each with a state saying whether it's
 given; and the clear image method and colour. Made with no view, it holds the interactive renderer and nothing
 else; made from a view, it takes the view's renderer, camera, lights and default attributes, and its draw context's
-clearing (draw contexts here have no mask). Nothing applies them to a view: an application reads them from a file
+clearing. Nothing applies them to a view: an application reads them from a file
 and uses what it likes.
 
 3DMF carries them as Quesa does: the camera, the lights (written loose, read loose or in a light group), the
@@ -226,7 +231,13 @@ interactive renderer.
   registers one, which gives it a type of its own below `Element`. `Q3Set`, the base of `Q3AttributeSet`, holds one
   element of each type (`Q3Set_Add`, `_Get`, `_Contains`, `_Clear`, `_Empty` and the types in order), and a shape
   holds them in its set (`Q3Shape_AddElement` and its kin), which it makes when it has none. Copies of sets and
-  shapes copy their elements; inheriting attributes keeps the child's elements that aren't attributes.
+  shapes copy their elements, each as it says (`duplicate()`); inheriting attributes keeps the child's elements
+  that aren't attributes, and an attribute passes down when it says so (`passesDown`). An element type can also be
+  registered by its name alone, for elements whose kind is known only when the program runs; a metafile leaves out
+  an element that says it isn't written. A class can be registered the same way, below a class in the tree, with a
+  closure that reads its objects; its objects answer its type as their leaf type. Custom data reads and writes
+  every width of number QuickDraw 3D's primitives have, and objects inside its own (`subObject`,
+  `readSubObject()`).
 - **3DMF.** A custom element is carried by its name, as a child of its attribute set, or of its shape for a shape's
   set, with the data it writes through `Q3MetafileWriter` and reads through `Q3MetafileReader` (`Q3Uns32_Write`,
   `Q3String_Read` and their kin). A custom class conforming to `Q3MetafileCodable` is read and written the same
@@ -276,21 +287,26 @@ rebuilt for Linux; then Perry, which calls it directly. Tools/quickdraw3d-abi ho
   stubbed both fails to link.
 - **Implemented.** `SceneQuickDraw3DABI`, one `@c @implementation` per function, which the compiler checks against
   its declaration in the header: the system functions (`Q3Initialize` counted, as Quesa counts it; version 1.6,
-  release `0x01608000`), the Error Manager's, and all 133 math functions; objects, shared objects, shapes' sets and
-  state operators; groups, display, ordered display, light and info groups, and every way of walking their
-  positions; storage and memory storage; file objects, opened, read object by object and closed; sets and
-  attribute sets, with every built-in attribute; geometries' attribute sets, and points, lines, polylines,
+  release `0x01608000`), the Error Manager's, and all 133 math functions; objects, the class tree and whether a
+  metafile can hold an object, shared objects and their edit tracking, shapes' sets and state operators; groups, display, ordered display, I/O proxy display, light and info groups, and every way of walking their
+  positions; storage and memory storage; file objects, opened, read object by object and closed, the unknown
+  objects and view hints they read, and C string objects; sets and
+  attribute sets, with every built-in attribute, and custom elements and attributes a C program registers, in sets
+  and shapes, with the attribute set access a renderer uses; geometries' attribute sets, and points, lines, polylines,
   triangles, polygons, ellipses, TriMeshes, boxes, disks, ellipsoids, cones, cylinders, tori, general polygons,
   polyhedra, trigrids, NURB curves and patches, bitmap markers with the bitmap functions, and pixmap markers,
   retained and immediate; meshes, edited a part at a time and walked with every iterator;
   every transform and every style 1.6 has;
-  shaders' UV transforms and boundaries, illumination and texture shaders; mipmap and pixmap textures; orthographic, view
-  plane and view angle cameras; ambient, directional, point and spot lights; draw contexts, pixmap draw contexts
-  and Mac draw contexts; renderers by type, with the interactive renderer's settings; views, their rendering, bounding and
+  the color utilities; shaders' UV transforms and boundaries, illumination and texture shaders; mipmap and pixmap textures; orthographic, view
+  plane and view angle cameras; ambient, directional, point and spot lights; draw contexts, pixmap draw
+  contexts and Mac draw contexts, and the validation flags a renderer reads of them; renderers by type and their nicknames, with the interactive renderer's settings; extensions' shared library
+  registration; and classes a C program registers, its objects' private data, and the primitives their read and
+  write methods read and write 3DMF with (`Q3Uns32_Read` and its kin), with the objects written inside them, an
+  idle method while a file is read, and the objects marked as external references; views, their rendering, bounding and
   picking loops, and the matrices and styles of their state; and window point, window rectangle and world ray
   picks, their hit lists and every detail 1.6 has, and shape and mesh parts. Each but the Error Manager's `_Get` and `_Post`
   starts by clearing what was last reported, and a function given an object of the wrong class posts
-  `kQ3ErrorInvalidObjectType` and fails. 901 functions in all; 185 are stubs.
+  `kQ3ErrorInvalidObjectType` and fails. 1049 functions in all; 37 are stubs, all Quesa's, which QuickDraw 3D 1.6 never had.
 - **Objects.** A handle is the engine object's address. It holds a Swift reference for each QuickDraw 3D reference
   the program holds: a function that hands out an object with a reference retains it, and `Q3Object_Dispose` gives
   up the engine's reference and the Swift one. A group position names its object's place, not its index, so it
@@ -301,6 +317,13 @@ rebuilt for Linux; then Perry, which calls it directly. Tools/quickdraw3d-abi ho
   that writes into it changes the texture, as Bugdom's terrain does. Pixmap textures and pixmap markers hold their
   storage the same way; one read from a file, with bytes of its own, gives out a memory storage over them the
   first time it's asked, and reads from that after. A copy holds a copy of the image, not the storage.
+- **Macintosh storage.** Away from the Mac OS there's no Memory Manager or File Manager, so 1.6's Mac storage
+  stands on what a port has instead. A handle storage, a memory storage below `kQ3MemoryStorageTypeHandle`, uses
+  the handle's block in place as a buffer of `validSize` bytes, which it can't grow; without a handle, or with an
+  empty one, it keeps a buffer of its own that grows, and gives it out in a handle of its own. A Macintosh storage
+  takes the file reference number for the descriptor of a file the program has open, and reads and writes it by
+  offset. An `FSSpec` storage leaves the volume and directory aside and takes the name for a path, a Mac OS
+  partial path's colons as slashes, opening the file itself as the file object opens it.
 - **Mesh parts.** A mesh's vertices, faces, contours, edges and components have handles that last while the mesh
   changes around them, as 1.6's do, where the engine names parts by index. Each mesh a program edits or walks keeps
   a table of the handles it has given out, an object for each part holding its index, renumbered with each edit; a
@@ -332,10 +355,12 @@ rebuilt for Linux; then Perry, which calls it directly. Tools/quickdraw3d-abi ho
   Toolbox's `drawn` method is told the pane after each frame, to put it on screen. Without those methods, or when
   they give no pixels, `Q3View_StartRendering` posts `kQ3ErrorBadDrawContext`. QuickDraw GX is refused as the 2D
   library, so there is never a GX view port to give back, and the graphics port is given back only while
-  QuickDraw is the library, though it's kept whatever the library. The engine's draw contexts have no mask,
-  so turning one on is refused. The interactive renderer's settings (CSG equation, RAVE vendor and engine, double
+  QuickDraw is the library, though it's kept whatever the library. A draw context keeps a mask, a copy of the program's bitmap, and a
+  pixmap or Mac draw context draws only the pixels whose bits are set while its mask state is on;
+  `Q3DrawContext_GetData` gives the mask's image as the context's own, as Quesa does. The interactive renderer's settings (CSG equation, RAVE vendor and engine, double
   buffer bypass, context hints and texture filter) are kept on every renderer, as Quesa keeps them, and change
-  nothing that's drawn; there are no RAVE draw contexts. The view's state, its matrices and styles, is read only
+  nothing that's drawn; a renderer's configuration data is kept as the program set it and given back, for its
+  settings to return the next time it runs; there are no RAVE draw contexts, so `Q3InteractiveRenderer_GetRAVEDrawContexts` gives none. The view's state, its matrices and styles, is read only
   while a model is submitted, and outside that fails without posting an error, as Quesa's does. A bounding sphere
   is the sphere around the bounding box, as Quesa's loop makes it. A hit's path is given with an allocated array
   of group positions, which `Q3HitPath_EmptyData` frees.
@@ -372,13 +397,10 @@ rebuilt for Linux; then Perry, which calls it directly. Tools/quickdraw3d-abi ho
   1.6.0, compatibility version 1.0.0), exporting the API and nothing else, Swift's symbols included, with its headers
   installed in `include/QuickDraw3D`. It links SceneSDL and SDL3 to draw pixmaps, so it needs `SCENE_BUILD_SDL`.
   `check-exports.sh` checks a built library's exports against `symbols.txt`.
-- **Not yet.** Draw context masks, renderer configuration, and a
-  mesh's edge attribute sets in 3DMF; then custom elements in sets and shapes
-  (`Q3Set_Add`, `Q3Shape_AddElement`), path and `FSSpec` storage, file idle
-  methods and external references, and the rest of shared objects' edit tracking. Every 1.6 function Bugdom 1.3.0
-  calls is implemented; what it calls beside them (`Q3SDLDrawContext_New`, the blending and z-write transparency
-  styles, `Q3Object_SetProperty`, `Q3Object_AddElement`) is Quesa's. Not planned:
-  the Controller and Tracker (`QD3DController.h`), the Viewer, QuickTime's compressed pixmap textures, Windows draw
+- **Not yet.** Nothing of 1.6's: every function it has is implemented, every one Bugdom 1.3.0 calls among them;
+  what Bugdom calls beside them (`Q3SDLDrawContext_New`, the blending and z-write transparency styles,
+  `Q3Object_SetProperty`, `Q3Object_AddElement`) is Quesa's. Not planned: Quesa's additions, path storage's
+  functions among them, which stay stubs; the Controller and Tracker (`QD3DController.h`), the Viewer, QuickTime's compressed pixmap textures, Windows draw
   contexts and storage, a renderer plug-in's `XDrawRegion`, and 1.5's `Q3ElementClass_Register` and
   `Q3AttributeClass_Register`. Quesa's nullability annotations are kept, but for the objects, positions and classes
   functions return, which are `_Nullable`: QuickDraw 3D returns `NULL` from any function that fails to make or find
