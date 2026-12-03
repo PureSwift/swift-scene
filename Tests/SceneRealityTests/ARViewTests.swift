@@ -1,0 +1,143 @@
+import Foundation
+import Testing
+@testable import SceneReality
+import SceneCore
+import SceneSDL
+import SDL3Swift
+
+@Suite("Drawing a view")
+@MainActor
+struct ARViewTests {
+
+    @Test("A frame sets the camera and lights, then draws opaque parts before translucent ones from the back")
+    func frame() throws {
+        let backend = HeadlessRenderBackend()
+        let view = ARView(frame: CGRect(x: 0, y: 0, width: 200, height: 100), backend: backend)
+        let anchor = AnchorEntity(world: SIMD3(0, 0, -5))
+        let camera = PerspectiveCamera()
+        camera.camera.fieldOfViewInDegrees = 45
+        camera.position = SIMD3(0, 0, 2)
+        let light = DirectionalLight()
+        let solid = ModelEntity(mesh: .generateSphere(radius: 1), materials: [SimpleMaterial(color: .red, isMetallic: false)])
+        var glass = PhysicallyBasedMaterial()
+        glass.blending = .transparent(opacity: 0.5)
+        let near = ModelEntity(mesh: .generateSphere(radius: 0.5), materials: [glass])
+        near.position = SIMD3(0, 0, 2)
+        let far = ModelEntity(mesh: .generateSphere(radius: 0.5), materials: [glass])
+        far.position = SIMD3(0, 0, -2)
+        let hidden = ModelEntity(mesh: .generateBox(size: 1))
+        hidden.isEnabled = false
+        let faded = ModelEntity(mesh: .generateSphere(radius: 0.5))
+        faded.components.set(OpacityComponent(opacity: 0.25))
+        faded.position = SIMD3(0, 0, -1)
+        anchor.addChild(near)
+        anchor.addChild(solid)
+        anchor.addChild(far)
+        anchor.addChild(hidden)
+        anchor.addChild(faded)
+        anchor.addChild(light)
+        let cameraAnchor = AnchorEntity()
+        cameraAnchor.addChild(camera)
+        view.scene.addAnchor(anchor)
+        view.scene.addAnchor(cameraAnchor)
+
+        view.renderFrame(atTime: 0)
+        let frame = try #require(backend.lastFrame)
+        #expect(frame.target.width == 200 && frame.target.height == 100)
+        guard case .setCamera(let uniforms) = frame.commands.first else {
+            Issue.record("The frame starts without a camera")
+            return
+        }
+        #expect(close(uniforms.position, SIMD3(0, 0, 2)))
+        guard case .setLights(let lights) = frame.commands[1] else {
+            Issue.record("The frame has no lights")
+            return
+        }
+        // The directional light, then the environment's stand-ins.
+        #expect(lights.first?.light.kind == .directional)
+        #expect(lights.count == 3)
+
+        let draws = frame.drawCalls
+        #expect(draws.count == 4)
+        #expect(draws[0].material.lightingModel == .physicallyBased && !draws[0].material.isTranslucent)
+        // Back to front: the far glass, the faded box, then the near glass.
+        #expect(close(draws[1].worldTransform.translation, SIMD3(0, 0, -7)))
+        #expect(close(draws[2].opacity, 0.25))
+        #expect(close(draws[3].worldTransform.translation, SIMD3(0, 0, -3)))
+        #expect(draws[1].meshKey != nil && draws[1].meshKey != draws[3].meshKey)
+    }
+
+    @Test("Without a camera entity the view looks from the origin down -z; without lights the environment lights it")
+    func defaults() throws {
+        let backend = HeadlessRenderBackend()
+        let view = ARView(frame: CGRect(x: 0, y: 0, width: 10, height: 10), backend: backend)
+        view.environment.background = .color(.white)
+        view.environment.lighting.intensityExponent = 1
+        let anchor = AnchorEntity()
+        anchor.addChild(ModelEntity(mesh: .generateBox(size: 1)))
+        view.scene.addAnchor(anchor)
+        view.renderFrame(atTime: 0)
+        let frame = try #require(backend.lastFrame)
+        #expect(frame.target.clearColor == SIMD4(1, 1, 1, 1))
+        guard case .setCamera(let uniforms) = frame.commands[0], case .setLights(let lights) = frame.commands[1] else {
+            Issue.record("The frame doesn't start with a camera and lights")
+            return
+        }
+        #expect(uniforms.viewMatrix == .identity)
+        #expect(lights.map(\.light.kind) == [.ambient, .directional])
+        #expect(close(lights[0].light.intensity, 800))
+        // A model with no materials draws in plain white.
+        #expect(frame.drawCalls.first?.material.diffuse.color == SIMD4(1, 1, 1, 1))
+    }
+
+    @Test("Lights take RealityKit's units: their defaults light as SceneKit's do")
+    func lightUnits() {
+        #expect(close(DirectionalLightComponent().descriptor.intensity, 1000, 1e-2))
+        // A point light's default, at a metre, lights as the default directional light.
+        #expect(close(PointLightComponent().descriptor.intensity, 1000, 1))
+        #expect(PointLightComponent().descriptor.attenuationEndDistance == 10)
+        #expect(SpotLightComponent().descriptor.spotOuterAngle == 120)
+    }
+}
+
+/// Whether a window can be opened here: not on a headless build machine. SDL's video starts on the main thread.
+@MainActor
+private func canOpenWindow() throws -> Bool {
+    do {
+        try SDL.initialize(subSystems: [.video])
+        return true
+    } catch {
+        if ProcessInfo.processInfo.environment["SCENE_REQUIRE_RENDER_TESTS"] == "1" { throw error }
+        return false
+    }
+}
+
+@Suite("Drawing a view with OpenGL", .serialized, .enabled("Needs a display") { try await canOpenWindow() })
+@MainActor
+struct ARViewRenderTests {
+
+    private func pixel(_ image: ImageBuffer, x: Int, y: Int) -> SIMD4<UInt8> {
+        let p = y * image.bytesPerRow + x * 4
+        return SIMD4(image.pixels[p], image.pixels[p + 1], image.pixels[p + 2], image.pixels[p + 3])
+    }
+
+    @Test("An unlit box in front of the camera fills the middle; the background shows around it")
+    func snapshot() throws {
+        let view = ARView(frame: CGRect(x: 0, y: 0, width: 64, height: 64),
+                          backend: try SDLOffscreenRenderBackend(profile: .core))
+        view.environment.background = .color(.blue)
+        let anchor = AnchorEntity(world: SIMD3(0, 0, -3))
+        anchor.addChild(ModelEntity(mesh: .generateBox(size: 1), materials: [UnlitMaterial(color: .red)]))
+        view.scene.addAnchor(anchor)
+        let image = try #require(view.renderFrame(atTime: 0))
+        #expect(image.width == 64 && image.height == 64)
+        let middle = pixel(image, x: 32, y: 32)
+        #expect(middle.x > 200 && middle.y < 40 && middle.z < 40)
+        let corner = pixel(image, x: 1, y: 1)
+        #expect(corner.z > 200 && corner.x < 40)
+
+        var snapshot: ImageBuffer?
+        view.snapshot(saveToHDR: false) { snapshot = $0 }
+        #expect(snapshot.map { pixel($0, x: 32, y: 32) } == middle)
+    }
+}
