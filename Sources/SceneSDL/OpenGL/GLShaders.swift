@@ -104,6 +104,10 @@ enum GLShaders {
             mat4 inverseModelViewProjectionTransform;
         };
         uniform SCNNodeBuffer scn_node;
+
+        // A material's own texture for its modifiers, as RealityKit's custom texture.
+        uniform sampler2D u_customTexture;
+        uniform mat4 u_customTransform;
         """
     }
 
