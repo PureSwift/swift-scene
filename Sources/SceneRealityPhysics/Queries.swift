@@ -1,0 +1,176 @@
+#if canImport(CBox3D)
+import CBox3D
+import Foundation
+import SceneCore
+@_spi(SceneRealityEngine) import SceneReality
+
+/// What a cast met, as Box3D gave it.
+private final class CastCollector {
+    struct Hit {
+        var shape: b3ShapeId
+        var point: SIMD3<Float>
+        var normal: SIMD3<Float>
+        var fraction: Float
+        var triangle: Int32
+    }
+
+    let query: CollisionCastQueryType
+    var hits: [Hit] = []
+
+    init(query: CollisionCastQueryType) {
+        self.query = query
+    }
+}
+
+/// Box3D's answer to each shape a cast meets: go on to the end for every shape, clip to it for the nearest, or stop.
+private func collectHit(_ shape: b3ShapeId, _ point: b3Vec3, _ normal: b3Vec3, _ fraction: Float, _ material: UInt64,
+                        _ triangle: Int32, _ child: Int32, _ context: UnsafeMutableRawPointer?) -> Float {
+    let collector = Unmanaged<CastCollector>.fromOpaque(context!).takeUnretainedValue()
+    collector.hits.append(.init(shape: shape, point: SIMD3(point), normal: SIMD3(normal), fraction: fraction,
+                                triangle: triangle))
+    switch collector.query {
+    case .all: return 1
+    case .nearest: return fraction
+    case .any: return 0
+    }
+}
+
+extension PhysicsSimulation {
+
+    /// A query filter that meets the shapes in a group of the mask.
+    static func queryFilter(mask: CollisionGroup) -> b3QueryFilter {
+        var filter = b3DefaultQueryFilter()
+        filter.categoryBits = .max
+        filter.maskBits = UInt64(mask.rawValue)
+        return filter
+    }
+
+    /// Casts a ray or a shape from a world position along a translation, and gives the hits nearest first.
+    func cast(from origin: SIMD3<Float>, translation: SIMD3<Float>, proxy: [SIMD3<Float>]? = nil, radius: Float = 0,
+              query: CollisionCastQueryType, mask: CollisionGroup) -> [CollisionCastHit] {
+        synchronize()
+        let collector = CastCollector(query: query)
+        let context = Unmanaged.passUnretained(collector).toOpaque()
+        let filter = Self.queryFilter(mask: mask)
+        if let proxy {
+            let points = proxy.map(b3Vec3.init)
+            points.withUnsafeBufferPointer { buffer in
+                var shape = b3ShapeProxy(points: buffer.baseAddress, count: Int32(buffer.count), radius: radius)
+                _ = b3World_CastShape(world, b3Vec3(origin), &shape, b3Vec3(translation), filter, collectHit, context)
+            }
+        } else {
+            _ = b3World_CastRay(world, b3Vec3(origin), b3Vec3(translation), filter, collectHit, context)
+        }
+        withExtendedLifetime(collector) {}
+        let length = (translation * translation).sum().squareRoot()
+        var hits: [CollisionCastHit] = collector.hits.compactMap { hit in
+            guard let owner = owner(of: hit.shape) else { return nil }
+            return CollisionCastHit(entity: owner.entity, position: hit.point, normal: hit.normal,
+                                    distance: hit.fraction * length,
+                                    triangleHit: hit.triangle >= 0 ? .init(faceIndex: Int(hit.triangle), uv: .zero) : nil,
+                                    shapeIndex: owner.index)
+        }
+        hits.sort { $0.distance < $1.distance }
+        switch query {
+        case .all: return hits
+        case .nearest, .any: return Array(hits.prefix(1))
+        }
+    }
+}
+
+extension ShapeResource.Part {
+
+    /// The part as Box3D casts it: points around a radius, in the shape's space.
+    var castProxy: (points: [SIMD3<Float>], radius: Float) {
+        switch geometry {
+        case .sphere(let r):
+            return ([translation], r)
+        case .capsule(let height, let r):
+            let half = max(height / 2 - r, 0)
+            return ([SIMD3(0, -half, 0), SIMD3(0, half, 0)].map { rotation.act($0) + translation }, r)
+        default:
+            return (Array(hullPoints.prefix(Int(B3_MAX_SHAPE_CAST_POINTS))), 0)
+        }
+    }
+}
+
+extension Scene {
+
+    /// The collision shapes a ray meets, as RealityKit's `raycast(origin:direction:length:query:mask:relativeTo:)`.
+    public func raycast(origin: SIMD3<Float>, direction: SIMD3<Float>, length: Float = 100,
+                        query: CollisionCastQueryType = .all, mask: CollisionGroup = .all,
+                        relativeTo referenceEntity: Entity? = nil) -> [CollisionCastHit] {
+        let length2 = (direction * direction).sum()
+        guard length2 > 0, length > 0 else { return [] }
+        let unit = direction / length2.squareRoot()
+        return raycast(from: origin, to: origin + unit * length, query: query, mask: mask, relativeTo: referenceEntity)
+    }
+
+    /// The collision shapes the segment between two points meets.
+    public func raycast(from startPosition: SIMD3<Float>, to endPosition: SIMD3<Float>,
+                        query: CollisionCastQueryType = .all, mask: CollisionGroup = .all,
+                        relativeTo referenceEntity: Entity? = nil) -> [CollisionCastHit] {
+        let start = referenceEntity?.convert(position: startPosition, to: nil) ?? startPosition
+        let end = referenceEntity?.convert(position: endPosition, to: nil) ?? endPosition
+        let hits = simulation(PhysicsSimulation.self).cast(from: start, translation: end - start, query: query,
+                                                            mask: mask)
+        return hits.map { Self.relative($0, from: start, to: referenceEntity) }
+    }
+
+    /// The collision shapes a convex shape meets as it's moved between two placements. Box3D casts without turning,
+    /// so the shape keeps its starting orientation.
+    public func convexCast(convexShape: ShapeResource, fromPosition: SIMD3<Float>, fromOrientation: Quaternion,
+                           toPosition: SIMD3<Float>, toOrientation: Quaternion,
+                           query: CollisionCastQueryType = .all, mask: CollisionGroup = .all,
+                           relativeTo referenceEntity: Entity? = nil) -> [CollisionCastHit] {
+        let start = referenceEntity?.convert(position: fromPosition, to: nil) ?? fromPosition
+        let end = referenceEntity?.convert(position: toPosition, to: nil) ?? toPosition
+        let turn = (referenceEntity?.orientation(relativeTo: nil) ?? .identity) * fromOrientation
+        let physics = simulation(PhysicsSimulation.self)
+        var hits: [CollisionCastHit] = []
+        for part in convexShape.parts {
+            let proxy = part.castProxy
+            hits += physics.cast(from: start, translation: end - start, proxy: proxy.points.map { turn.act($0) },
+                                 radius: proxy.radius, query: query, mask: mask)
+        }
+        hits.sort { $0.distance < $1.distance }
+        if query != .all { hits = Array(hits.prefix(1)) }
+        return hits.map { Self.relative($0, from: start, to: referenceEntity) }
+    }
+
+    /// A hit in a reference entity's space.
+    private static func relative(_ hit: CollisionCastHit, from start: SIMD3<Float>,
+                                 to referenceEntity: Entity?) -> CollisionCastHit {
+        guard let referenceEntity else { return hit }
+        var moved = hit
+        moved.position = referenceEntity.convert(position: hit.position, from: nil)
+        let normal = referenceEntity.convert(direction: hit.normal, from: nil)
+        let length = (normal * normal).sum().squareRoot()
+        moved.normal = length > 0 ? normal / length : normal
+        let delta = moved.position - referenceEntity.convert(position: start, from: nil)
+        moved.distance = (delta * delta).sum().squareRoot()
+        return moved
+    }
+}
+
+extension ARView {
+
+    /// The collision shapes under a point in the view, nearest first, as RealityKit's `hitTest(_:query:mask:)`.
+    public func hitTest(_ point: CGPoint, query: CollisionCastQueryType = .all,
+                        mask: CollisionGroup = .all) -> [CollisionCastHit] {
+        guard let ray = ray(through: point) else { return [] }
+        return scene.raycast(origin: ray.origin, direction: ray.direction, length: 1_000, query: query, mask: mask)
+    }
+
+    /// The nearest entity with a collision shape under a point in the view.
+    public func entity(at point: CGPoint) -> Entity? {
+        hitTest(point, query: .nearest).first?.entity
+    }
+
+    /// The entities with collision shapes under a point in the view, nearest first.
+    public func entities(at point: CGPoint) -> [Entity] {
+        var seen = Set<ObjectIdentifier>()
+        return hitTest(point).map(\.entity).filter { seen.insert(ObjectIdentifier($0)).inserted }
+    }
+}
+#endif

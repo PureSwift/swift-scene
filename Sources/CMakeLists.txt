@@ -3,15 +3,12 @@ scene_add_library(SceneCore)
 scene_add_library(SceneGraph)
 target_link_libraries(SceneGraph PUBLIC SceneCore)
 
-scene_add_library(SceneReality)
-target_link_libraries(SceneReality PUBLIC SceneCore)
-
 scene_add_library(SceneFormats)
 target_link_libraries(SceneFormats PUBLIC SceneCore SceneGraph PNG JPEG BinaryParsing)
 
 scene_add_library(SceneUSD)
 target_link_libraries(SceneUSD PUBLIC
-  SceneCore SceneGraph SceneReality SceneFormats BinaryParsing)
+  SceneCore SceneGraph SceneFormats BinaryParsing)
 
 scene_add_library(SceneUSDKit)
 target_link_libraries(SceneUSDKit PUBLIC SceneUSD)
@@ -37,6 +34,15 @@ if(NOT APPLE)
   target_link_libraries(SceneKit PUBLIC SceneSCN)
 endif()
 
+scene_add_library(SceneReality)
+target_link_libraries(SceneReality PUBLIC SceneCore SceneGraph SceneFormats SceneUSD)
+
+# RealityKit, re-exporting SceneReality, where Apple's framework isn't there to be hidden by it.
+if(NOT APPLE)
+  scene_add_library(RealityKit)
+  target_link_libraries(RealityKit PUBLIC SceneReality)
+endif()
+
 # ScenePhysics, over Box3D, whose installed CMake package gives its library and
 # headers; CBox3D's module map, which ScenePhysics imports, installs beside the
 # Swift modules.
@@ -54,6 +60,23 @@ if(SCENE_BUILD_PHYSICS)
   # SceneKit's physics API, over ScenePhysics.
   scene_add_library(SceneSCNPhysics)
   target_link_libraries(SceneSCNPhysics PUBLIC SceneCore SceneGraph SceneSCN ScenePhysics)
+
+  # RealityKit's collision and physics, which RealityKit re-exports where it's built.
+  scene_add_library(SceneRealityPhysics)
+  target_link_libraries(SceneRealityPhysics PUBLIC SceneReality ScenePhysics CBox3D)
+  if(NOT APPLE)
+    target_link_libraries(RealityKit PUBLIC SceneRealityPhysics)
+  endif()
+endif()
+
+# RealityKit's generated text, over the installed FreeTypeSwift and FontConfig
+# modules, which RealityKit re-exports where it's built.
+if(SCENE_BUILD_TEXT)
+  scene_add_library(SceneRealityText)
+  target_link_libraries(SceneRealityText PUBLIC SceneReality FreeTypeSwift FontConfig)
+  if(NOT APPLE)
+    target_link_libraries(RealityKit PUBLIC SceneRealityText)
+  endif()
 endif()
 
 if(SCENE_BUILD_SDL)
@@ -61,6 +84,8 @@ if(SCENE_BUILD_SDL)
   target_link_libraries(SceneSDL PUBLIC SceneCore SDL3Swift)
   # SCNView and SCNRenderer draw offscreen through it; without it they draw nothing.
   target_link_libraries(SceneSCN PUBLIC SceneSDL)
+  # ARView draws offscreen through it too.
+  target_link_libraries(SceneReality PUBLIC SceneSDL)
 endif()
 
 # libQuickDraw3D draws pixmap draw contexts with SceneSDL's offscreen OpenGL.

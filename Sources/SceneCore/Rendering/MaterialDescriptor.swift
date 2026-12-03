@@ -247,6 +247,9 @@ public struct MaterialDescriptor: Hashable, Sendable {
     public var shaderModifiers: [ShaderModifierEntryPoint: String] = [:]
     /// Values for the uniforms the shader modifiers declare under `#pragma arguments`, by name.
     public var shaderUniforms: [String: ShaderUniformValue] = [:]
+    /// A texture for shader modifiers to read, as `u_customTexture`, with its `u_customTransform`; it draws nothing
+    /// itself.
+    public var custom = MaterialProperty()
     /// Multipliers retained separately when the material property contains a texture.
     public var diffuseFactor = SIMD4<Float>(repeating: 1)
     public var emissionFactor = SIMD3<Float>(repeating: 1)

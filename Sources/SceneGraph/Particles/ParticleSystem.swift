@@ -143,6 +143,8 @@ public final class ParticleSystem {
     public var spreadingAngle: Float = 0
     /// Added to every particle's velocity each second, in world space (the emitter's when `isLocal`).
     public var acceleration = SIMD3<Float>(repeating: 0)
+    /// How quickly particles slow: each second their velocity falls by this fraction of itself, continuously.
+    public var dampingFactor: Float = 0
     /// Whether particles move with the emitter.
     public var isLocal = false
     /// Particles beyond this many are not born.
@@ -212,7 +214,8 @@ public final class ParticleSystem {
     // MARK: Simulation
 
     /// Moves an emitter's particles on by a time, and bears new ones; `emitter` is where it is in the world.
-    func advance(_ state: ParticleEmitterState, by seconds: Float, emitter: Matrix4x4) {
+    @_spi(SceneEngine)
+    public func advance(_ state: ParticleEmitterState, by seconds: Float, emitter: Matrix4x4) {
         guard seconds > 0 else { return }
         if !state.hasWarmedUp {
             state.hasWarmedUp = true
@@ -239,6 +242,7 @@ public final class ParticleSystem {
             particle.age += seconds
             guard particle.age < particle.lifeSpan else { continue }
             particle.velocity += acceleration * seconds
+            if dampingFactor > 0 { particle.velocity *= Elementary.pow(2.7182817, -dampingFactor * seconds) }
             particle.position += particle.velocity * seconds
             particle.angle += particle.angularVelocity * seconds
             kept.append(particle)
@@ -261,6 +265,15 @@ public final class ParticleSystem {
             particle.position += particle.velocity * head
             particle.angle += particle.angularVelocity * head
             if particle.age < particle.lifeSpan { state.particles.append(particle) }
+        }
+    }
+
+    /// Bears a number of particles at once, whatever the emission's timing, from where the emitter is.
+    @_spi(SceneEngine)
+    public func burst(_ state: ParticleEmitterState, count: Int, emitter: Matrix4x4) {
+        for _ in 0..<max(count, 0) where state.particles.count < maximumParticleCount {
+            let particle = bear(state, emitter: emitter)
+            if particle.lifeSpan > 0 { state.particles.append(particle) }
         }
     }
 
@@ -354,7 +367,8 @@ public final class ParticleSystem {
     // MARK: Drawing
 
     /// The particles as quads in world space, facing a camera, in the order they are drawn.
-    func mesh(of particles: [Particle], emitter: Matrix4x4, view: Matrix4x4) -> MeshBuffer? {
+    @_spi(SceneEngine)
+    public func mesh(of particles: [Particle], emitter: Matrix4x4, view: Matrix4x4) -> MeshBuffer? {
         guard !particles.isEmpty else { return nil }
         let eyeTransform = view.inverse ?? .identity
         let eye = eyeTransform.translation
@@ -471,8 +485,9 @@ public final class ParticleSystem {
 }
 
 /// An emitter's live particles: one for each node a system is added to.
-final class ParticleEmitterState {
-    var particles: [ParticleSystem.Particle] = []
+@_spi(SceneEngine)
+public final class ParticleEmitterState {
+    public internal(set) var particles: [ParticleSystem.Particle] = []
     /// Seconds since it started emitting.
     var clock: Float = 0
     var pendingBirths: Float = 0
@@ -481,7 +496,7 @@ final class ParticleEmitterState {
     /// The system's generation it was started in.
     let generation: Int
 
-    init(seed: UInt64?, generation: Int) {
+    public init(seed: UInt64?, generation: Int) {
         random = ParticleRandom(seed: seed ?? .random(in: 1 ... .max))
         self.generation = generation
     }

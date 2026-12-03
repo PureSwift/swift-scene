@@ -1,0 +1,241 @@
+import Foundation
+import Testing
+@testable import SceneReality
+import SceneCore
+
+@Suite("Animation")
+@MainActor
+struct AnimationTests {
+
+    /// A view with an anchor in its scene, and the entity on it.
+    private func stage() -> (ARView, Entity) {
+        let view = ARView(frame: CGRect(x: 0, y: 0, width: 16, height: 16), backend: HeadlessRenderBackend())
+        let anchor = AnchorEntity(world: SIMD3<Float>.zero)
+        let entity = ModelEntity(mesh: .generateBox(size: 1), materials: [SimpleMaterial()])
+        anchor.addChild(entity)
+        view.scene.addAnchor(anchor)
+        view.update(atTime: 0)
+        return (view, entity)
+    }
+
+    @Test("Outside a scene, an animation's controller isn't valid and nothing moves")
+    func outsideScene() {
+        let entity = Entity()
+        let controller = entity.move(to: Transform(translation: [1, 2, 3]), relativeTo: nil, duration: 0)
+        #expect(!controller.isValid)
+        #expect(!controller.isPlaying)
+        #expect(controller.duration == 0)
+        #expect(entity.position == .zero)
+    }
+
+    @Test("Moving over a time follows the timing function, then holds at the target")
+    func move() {
+        let (view, entity) = stage()
+        var events: [String] = []
+        let subscriptions = [
+            view.scene.subscribe(to: AnimationEvents.PlaybackStarted.self) { _ in events.append("started") },
+            view.scene.subscribe(to: AnimationEvents.PlaybackCompleted.self) { _ in events.append("completed") },
+        ]
+        let controller = entity.move(to: Transform(translation: [2, 0, 0]), relativeTo: nil, duration: 2,
+                                     timingFunction: .linear)
+        #expect(controller.isPlaying)
+        #expect(controller.duration == 2)
+        view.update(atTime: 0.5)
+        #expect(close(entity.position, SIMD3(0.5, 0, 0)))
+        view.update(atTime: 1)
+        #expect(close(entity.position, SIMD3(1, 0, 0)))
+        view.update(atTime: 3)
+        #expect(close(entity.position, SIMD3(2, 0, 0)))
+        #expect(controller.isComplete)
+        #expect(!controller.isValid)
+        #expect(events == ["started", "completed"])
+        view.update(atTime: 4)
+        #expect(close(entity.position, SIMD3(2, 0, 0)))
+        _ = subscriptions
+    }
+
+    @Test("Moving relative to another entity lands in that entity's space")
+    func moveRelative() {
+        let (view, entity) = stage()
+        let reference = Entity()
+        reference.position = SIMD3(0, 5, 0)
+        entity.move(to: Transform(translation: [1, 0, 0]), relativeTo: reference, duration: 0)
+        #expect(close(entity.position(relativeTo: nil), SIMD3(1, 5, 0)))
+        view.update(atTime: 1)
+        #expect(close(entity.position(relativeTo: nil), SIMD3(1, 5, 0)))
+    }
+
+    @Test("Timing functions ease as Core Animation's do")
+    func timing() {
+        #expect(close(AnimationTimingFunction.linear.progress(0.3), 0.3))
+        #expect(close(AnimationTimingFunction.easeInOut.progress(0.5), 0.5, 1e-3))
+        #expect(close(AnimationTimingFunction.default.progress(0.5), 0.8024, 1e-3))
+        #expect(AnimationTimingFunction.easeIn.progress(0.25) < 0.25)
+        #expect(AnimationTimingFunction.easeOut.progress(0.25) > 0.25)
+        #expect(AnimationTimingFunction.easeIn.progress(1) == 1)
+    }
+
+    @Test("Durations add up as RealityKit's do")
+    func durations() throws {
+        let a = FromToByAnimation<Float>(from: 0, to: 1, duration: 2, bindTarget: .opacity)
+        #expect(a.repeated(count: 3).duration == 2)
+        #expect(a.repeated(count: 3).trimDuration == 6)
+        #expect(a.repeated(count: 3).repeatMode == .repeat)
+        #expect(a.repeatingForever().trimDuration == .infinity)
+        let first = try AnimationResource.generate(with: a)
+        let second = try AnimationResource.generate(with: FromToByAnimation<Float>(from: 0, to: 1, duration: 3,
+                                                                                    bindTarget: .opacity))
+        let sequence = try AnimationResource.sequence(with: [first, second])
+        #expect(sequence.definition.duration == 5)
+        let view = try #require((sequence.definition as? AnimationGroup)?.group.last as? AnimationView)
+        #expect(view.delay == 2)
+        #expect(view.duration == 5)
+        #expect(try AnimationResource.group(with: [first, second]).definition.duration == 3)
+        #expect(first.repeat(count: 2).definition.duration == 4)
+        #expect(first.repeat().definition.duration == .infinity)
+        #expect(first.repeat(duration: 5).definition.duration == 5)
+        #expect(SampledAnimation<Float>(frames: [0, 1, 2, 3], frameInterval: 0.5).duration == 2)
+    }
+
+    @Test("Repeats loop, autoreverse and accumulate")
+    func repeats() throws {
+        let (view, entity) = stage()
+        var loops = 0
+        let subscription = view.scene.subscribe(to: AnimationEvents.PlaybackLooped.self, on: entity) { _ in loops += 1 }
+        let fade = FromToByAnimation<Float>(from: 0, to: 1, duration: 1, bindTarget: .opacity)
+        let controller = entity.playAnimation(try .generate(with: fade.repeated(count: 3)))
+        #expect(controller.duration == 3)
+        view.update(atTime: 1.25)
+        #expect(close(entity.components[OpacityComponent.self]?.opacity ?? -1, 0.25))
+        view.update(atTime: 2.5)
+        #expect(close(entity.components[OpacityComponent.self]?.opacity ?? -1, 0.5))
+        #expect(loops == 2)
+        view.update(atTime: 3.5)
+        #expect(controller.isComplete)
+        #expect(close(entity.components[OpacityComponent.self]?.opacity ?? -1, 1))
+        #expect(loops == 2)
+
+        var bounce = fade
+        bounce.repeatMode = .autoReverse
+        entity.playAnimation(try .generate(with: bounce.trimmed(duration: 2)))
+        view.update(atTime: 4.75)
+        #expect(close(entity.components[OpacityComponent.self]?.opacity ?? -1, 0.75))
+
+        let step = FromToByAnimation<Transform>(from: Transform(), to: Transform(translation: [1, 0, 0]), duration: 1,
+                                                repeatMode: .cumulative)
+        entity.playAnimation(try .generate(with: step.trimmed(duration: 3)))
+        view.update(atTime: 7)
+        #expect(close(entity.position, SIMD3(2.25, 0, 0)))
+        _ = subscription
+    }
+
+    @Test("Playing replaces what was playing, unless it composes; stopping terminates")
+    func handoff() throws {
+        let (view, entity) = stage()
+        var terminated = 0
+        let subscription = view.scene.subscribe(to: AnimationEvents.PlaybackTerminated.self) { _ in terminated += 1 }
+        let first = entity.move(to: Transform(translation: [1, 0, 0]), relativeTo: nil, duration: 1)
+        let second = entity.playAnimation(try .generate(with: FromToByAnimation<Float>(to: 0.5, bindTarget: .opacity)))
+        #expect(first.isStopped)
+        #expect(terminated == 1)
+        let third = entity.playAnimation(try .generate(with: FromToByAnimation<Float>(to: 0, bindTarget: .opacity)),
+                                         handoffType: .compose)
+        #expect(second.isPlaying)
+        third.stop()
+        #expect(terminated == 2)
+        entity.stopAllAnimations()
+        #expect(!second.isValid)
+        #expect(terminated == 3)
+        _ = (view, subscription)
+    }
+
+    @Test("A paused animation waits, and its time can be set")
+    func pause() throws {
+        let (view, entity) = stage()
+        let animation = FromToByAnimation<Float>(from: 0, to: 1, duration: 2, bindTarget: .opacity)
+        let controller = entity.playAnimation(try .generate(with: animation), startsPaused: true)
+        #expect(controller.isPaused)
+        #expect(controller.isValid)
+        view.update(atTime: 1)
+        #expect(close(entity.components[OpacityComponent.self]?.opacity ?? -1, 0))
+        controller.time = 1.5
+        #expect(close(entity.components[OpacityComponent.self]?.opacity ?? -1, 0.75))
+        controller.resume()
+        controller.speed = 2
+        view.update(atTime: 1.1)
+        #expect(abs(controller.time - 1.7) < 1e-9)
+        _ = view
+    }
+
+    @Test("Sampled, orbit and named entity targets animate")
+    func definitions() throws {
+        let (view, entity) = stage()
+        let child = Entity()
+        child.name = "child"
+        entity.addChild(child)
+        let samples = SampledAnimation<Float>(frames: [0, 1, 0.5], frameInterval: 1, bindTarget: .opacity)
+        entity.playAnimation(try .generate(with: samples))
+        view.update(atTime: 1.5)
+        #expect(close(entity.components[OpacityComponent.self]?.opacity ?? -1, 0.75))
+
+        let orbit = OrbitAnimation(duration: 4, axis: [0, 1, 0], startTransform: Transform(translation: [1, 0, 0]),
+                                   spinClockwise: false, bindTarget: BindTarget.entity("child").transform)
+        entity.playAnimation(try .generate(with: orbit))
+        view.update(atTime: 2.5)
+        // A quarter of the way round, counterclockwise about +y, +x goes to -z.
+        #expect(close(child.position, SIMD3(0, 0, -1)))
+    }
+
+    @Test("A USD stage's time samples play as the file's animation")
+    func usdAnimation() async throws {
+        let url = try #require(Bundle.module.url(forResource: "animated", withExtension: "usda", subdirectory: "Fixtures"))
+        let file = try await Entity(contentsOf: url)
+        #expect(file.availableAnimations.map(\.name) == ["default subtree animation"])
+        #expect(file.availableAnimations.first?.definition.duration == 1)
+        let (view, _) = stage()
+        view.scene.anchors[0].addChild(file)
+        let mover = try #require(file.findEntity(named: "Mover"))
+        let controller = file.playAnimation(named: "default subtree animation")
+        #expect(controller.isPlaying)
+        view.update(atTime: 0.5)
+        #expect(close(mover.position, SIMD3(1, 0, 0)))
+        view.update(atTime: 2)
+        #expect(close(mover.position, SIMD3(2, 0, 0)))
+        #expect(controller.isComplete)
+
+        // A clone plays it on its own entities.
+        let copy = file.clone(recursive: true)
+        view.scene.anchors[0].addChild(copy)
+        copy.playAnimation(copy.availableAnimations[0])
+        view.update(atTime: 2.25)
+        #expect(close(try #require(copy.findEntity(named: "Mover")).position, SIMD3(0.5, 0, 0)))
+        #expect(close(mover.position, SIMD3(2, 0, 0)))
+    }
+
+    @Test("A glTF animation plays by its name, moving nodes and morphing meshes")
+    func gltfAnimation() async throws {
+        let url = try #require(Bundle.module.url(forResource: "animated", withExtension: "gltf", subdirectory: "Fixtures"))
+        let file = try await Entity(contentsOf: url)
+        #expect(file.availableAnimations.map(\.name) == ["Slide"])
+        #expect(file.availableAnimations.first?.definition.duration == 1)
+        let (view, _) = stage()
+        view.scene.anchors[0].addChild(file)
+        let mover = try #require(file.findEntity(named: "Mover"))
+        var model: ModelEntity? = nil
+        mover.visit { if model == nil, let found = $0 as? ModelEntity { model = found } }
+        let triangle = try #require(model)
+        let before = try #require(triangle.model?.mesh)
+        file.playAnimation(named: "Slide")
+        view.update(atTime: 0.5)
+        #expect(close(mover.position, SIMD3(1, 0, 0)))
+        let morphed = try #require(triangle.model?.mesh)
+        #expect(morphed !== before)
+        #expect(close(morphed.mesh.positions[1], SIMD3(1, 0, 0.5)))
+        // The entity's own mesh changes in place as it plays on.
+        view.update(atTime: 0.75)
+        #expect(triangle.model?.mesh === morphed)
+        #expect(close(morphed.mesh.positions[1], SIMD3(1, 0, 0.75)))
+        // The mesh it started with, which others may share, stays as it was.
+        #expect(close(before.mesh.positions[1], SIMD3(1, 0, 0)))
+    }
+}

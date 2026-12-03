@@ -41,13 +41,17 @@ public struct RenderTargetDescriptor: Hashable, Sendable {
 
     public var colorSpace: ColorSpace
 
+    /// A pass run over the finished frame, by backends that can; others draw the frame without it.
+    public var postProcess: PostProcessPass?
+
     public init(width: Int, height: Int, clearColor: SIMD4<Float>? = SIMD4(0, 0, 0, 1), sampleCount: Int = 1,
-                colorSpace: ColorSpace = .linear) {
+                colorSpace: ColorSpace = .linear, postProcess: PostProcessPass? = nil) {
         self.width = width
         self.height = height
         self.clearColor = clearColor
         self.sampleCount = sampleCount
         self.colorSpace = colorSpace
+        self.postProcess = postProcess
     }
 
     public var aspectRatio: Float { height > 0 ? Float(width) / Float(height) : 1 }

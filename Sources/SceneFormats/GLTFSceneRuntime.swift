@@ -63,6 +63,11 @@ public final class GLTFSceneRuntime: SceneSystem {
         var weights: [Float]
     }
     private var clips: [[Track]] = []
+
+    /// Each clip's length in seconds: its last keyframe's time.
+    public var animationDurations: [Float] {
+        clips.map { tracks in tracks.compactMap { $0.times.last }.max() ?? 0 }
+    }
     private var initialTransforms: [(Node, LocalTransform)] = []
     private var previousAnimation: Int?
     private var deformations: [Deformation] = []

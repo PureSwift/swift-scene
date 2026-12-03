@@ -41,6 +41,13 @@ public final class OpenGLRenderer {
     /// has them are skipped; `prepareShaderModifiers(_:)` reports the same error when it's called first.
     public private(set) var shaderModifierErrors: [[ShaderModifierEntryPoint: String]: GLError] = [:]
 
+    /// Runs frames' post-process passes.
+    private lazy var postProcessor = GLPostProcessor(gl: gl, isES: isES)
+
+    /// Post-process passes that failed to compile or link, by their source, with the log. Their frames are drawn
+    /// without them.
+    public var postProcessErrors: [String: GLError] { postProcessor.errors }
+
     // The frame's camera, lights and gamma, sent again when a draw switches program.
     private var frameCamera = CameraUniforms(viewMatrix: .identity, projectionMatrix: .identity)
     private var frameLights: [LightInstance] = []
@@ -102,6 +109,7 @@ public final class OpenGLRenderer {
         for modified in modifiedPrograms.values { gl.deleteProgram(modified.name) }
         modifiedPrograms.removeAll()
         shaderModifierErrors.removeAll()
+        postProcessor.releaseResources()
     }
 
     /// Compiles and links the program for a set of shader modifiers now, rather than at its first draw, so a host can
@@ -213,6 +221,12 @@ public final class OpenGLRenderer {
             }
         }
         gl.bindVertexArray(0)
+        if let pass = target.postProcess {
+            postProcessor.run(pass, width: target.width, height: target.height, camera: frameCamera)
+            // The pass leaves its own program current.
+            program = standardProgram
+            gl.useProgram(standardProgram.name)
+        }
         evictUnused()
     }
 
@@ -314,6 +328,7 @@ public final class OpenGLRenderer {
         bind(material.normal, unit: 2, name: "Normal")
         bind(material.ambientOcclusion, unit: 3, name: "Occlusion")
         bind(material.emission, unit: 4, name: "Emission")
+        if !program.modifiers.isEmpty { bind(material.custom, unit: 5, name: "Custom") }
         gl.activeTexture(GLConstant.texture0)
         uniform("u_normalScale") { gl.uniform1f($0, material.normal.intensity) }
         uniform("u_occlusionStrength") { gl.uniform1f($0, material.ambientOcclusion.intensity) }
@@ -748,7 +763,7 @@ public final class OpenGLRenderer {
         return program
     }
 
-    private static func compile(_ gl: GLFunctions, _ type: GLenum, _ source: String) throws(GLError) -> GLuint {
+    static func compile(_ gl: GLFunctions, _ type: GLenum, _ source: String) throws(GLError) -> GLuint {
         let shader = gl.createShader(type)
         source.withCString { pointer in
             var string: UnsafePointer<CChar>? = pointer
@@ -765,7 +780,7 @@ public final class OpenGLRenderer {
         return shader
     }
 
-    private static func infoLog(
+    static func infoLog(
         length: (UnsafeMutablePointer<GLint>) -> Void,
         read: (GLsizei, UnsafeMutablePointer<CChar>) -> Void
     ) -> String {
