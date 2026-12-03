@@ -26,6 +26,9 @@ open class Entity: Identifiable, Hashable, HasHierarchy, HasTransform {
 
     var childList: [Entity] = []
 
+    /// The animations stored in it, which `availableAnimations` lists.
+    var storedAnimations: [AnimationResource] = []
+
     /// The scene it's in, through its anchor; nil while it isn't in one.
     public internal(set) weak var scene: Scene?
 
@@ -185,6 +188,7 @@ open class Entity: Identifiable, Hashable, HasHierarchy, HasTransform {
     /// Takes it and its descendants out of their scene.
     func leaveScene() {
         guard let scene else { return }
+        scene.endAnimations(below: self)
         visit { entity in
             scene.post(SceneEvents.WillRemoveEntity(entity: entity))
             entity.scene = nil
@@ -214,6 +218,7 @@ open class Entity: Identifiable, Hashable, HasHierarchy, HasTransform {
         let copy = Self.init()
         copy.name = name
         copy.isEnabled = isEnabled
+        copy.storedAnimations = storedAnimations
         for type in componentTypes {
             if let component = component(type) { copy.setComponent(component) }
         }
