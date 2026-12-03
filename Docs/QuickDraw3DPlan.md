@@ -356,7 +356,7 @@ rebuilt for Linux; then Perry, which calls it directly. Tools/quickdraw3d-abi ho
   they give no pixels, `Q3View_StartRendering` posts `kQ3ErrorBadDrawContext`. QuickDraw GX is refused as the 2D
   library, so there is never a GX view port to give back, and the graphics port is given back only while
   QuickDraw is the library, though it's kept whatever the library. A draw context keeps a mask, a copy of the program's bitmap, and a
-  pixmap draw context draws only the pixels whose bits are set while its mask state is on;
+  pixmap or Mac draw context draws only the pixels whose bits are set while its mask state is on;
   `Q3DrawContext_GetData` gives the mask's image as the context's own, as Quesa does. The interactive renderer's settings (CSG equation, RAVE vendor and engine, double
   buffer bypass, context hints and texture filter) are kept on every renderer, as Quesa keeps them, and change
   nothing that's drawn; a renderer's configuration data is kept as the program set it and given back, for its
