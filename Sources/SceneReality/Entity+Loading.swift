@@ -14,7 +14,12 @@ import UIKit
 ///
 /// The file becomes an entity named after it, with an entity for each node below: a `ModelEntity` where there's a
 /// mesh, with a light or camera component where there's one of those, named as the node (a USD prim's name). Its units
-/// and up axis are folded into the transforms of the top entities. Animations aren't read yet.
+/// and up axis are folded into the transforms of the top entities.
+///
+/// A USD stage's time samples and skinning become one animation, "default subtree animation", and each glTF animation
+/// one of its name, in the file entity's `availableAnimations`. They pose the file's nodes as SceneUSD and SceneFormats
+/// play them, then copy the poses onto the entities: their transforms, and their meshes where skinning or blend shapes
+/// change them.
 extension Entity {
 
     /// Reads a file into an entity and the entities below it.
@@ -99,6 +104,34 @@ extension Entity {
             }
             root.addChild(entity)
         }
+        let bindings = converter.converted.map { node, entity in
+            FileAnimation.Binding(node: node, path: entity.indexPath(below: root),
+                                  rootTransform: node.parent === loaded.rootNode ? rootTransform : nil)
+        }
+        for system in loaded.systems {
+            if let runtime = system as? USDSceneRuntime {
+                let duration = (runtime.endTimeCode - runtime.startTimeCode) / runtime.timeCodesPerSecond
+                guard duration > 0, duration.isFinite else { continue }
+                runtime.loops = false
+                let animation = FileAnimation(name: "default subtree animation", duration: duration, scene: loaded,
+                                              bindings: bindings) { time in
+                    runtime.time = time
+                    try? runtime.apply(at: runtime.timeCode)
+                }
+                AnimationResource(name: animation.name, definition: animation).store(in: root)
+            } else if let runtime = system as? GLTFSceneRuntime {
+                runtime.loops = false
+                for (index, (clip, length)) in zip(runtime.animationNames, runtime.animationDurations).enumerated() {
+                    let animation = FileAnimation(name: clip, duration: TimeInterval(length), scene: loaded,
+                                                  bindings: bindings) { time in
+                        runtime.animationIndex = index
+                        runtime.time = Float(time)
+                        runtime.update(loaded, by: .zero)
+                    }
+                    AnimationResource(name: clip, definition: animation).store(in: root)
+                }
+            }
+        }
     }
 
     /// A model entity holding every mesh at or below the entity, placed as they are relative to it.
@@ -146,11 +179,14 @@ struct NodeConverter {
 
     private var meshes: [ObjectIdentifier: (MeshResource, [any Material])] = [:]
 
+    /// Each node converted, with its entity.
+    private(set) var converted: [(Node, Entity)] = []
+
     mutating func entity(for node: Node) -> Entity {
         let entity: Entity = node.geometry == nil ? Entity() : ModelEntity()
+        converted.append((node, entity))
         entity.name = node.name ?? ""
-        let local = node.localTransform
-        entity.transform = local.pivot == nil ? local.transform : Transform(matrix: local.matrix)
+        entity.transform = Self.transform(of: node)
         entity.isEnabled = !node.isHidden
         if let geometry = node.geometry {
             let (mesh, materials) = model(for: geometry)
@@ -171,6 +207,12 @@ struct NodeConverter {
             entity.addChild(self.entity(for: child))
         }
         return entity
+    }
+
+    /// A node's transform, as an entity's.
+    static func transform(of node: Node) -> Transform {
+        let local = node.localTransform
+        return local.pivot == nil ? local.transform : Transform(matrix: local.matrix)
     }
 
     private mutating func model(for geometry: Geometry) -> (MeshResource, [any Material]) {
@@ -269,6 +311,106 @@ struct NodeConverter {
                                       outerAngleInDegrees: light.spotOuterAngle / 2,
                                       attenuationRadius: light.attenuationEndDistance > 0 ? light.attenuationEndDistance : 10)
         }
+    }
+}
+
+// MARK: - File animations
+
+/// An animation read from a file, as the definition of an `AnimationResource`: it poses the file's SceneGraph nodes,
+/// then copies their poses onto the entities made of them, found by their places below the entity it plays on.
+struct FileAnimation: PlayableAnimation {
+
+    struct Binding {
+        let node: Node
+        /// The entity's child indices from the file's entity.
+        let path: [Int]
+        /// The file's units and up axis, for the top nodes, whose entities have them folded in.
+        let rootTransform: Matrix4x4?
+    }
+
+    var name: String
+    var blendLayer: Int32 = 0
+    var fillMode: AnimationFillMode = []
+    var bindTarget: BindTarget = .implied
+    var trimStart: TimeInterval?
+    var trimEnd: TimeInterval?
+    var trimDuration: TimeInterval?
+    var offset: TimeInterval = 0
+    var delay: TimeInterval = 0
+    var speed: Float = 1
+    var repeatMode: AnimationRepeatMode = .none
+    var duration: TimeInterval
+
+    /// Keeps the file's scene, and with it the nodes the runtime poses.
+    let scene: SceneGraph.Scene
+    let bindings: [Binding]
+    let pose: (TimeInterval) -> Void
+
+    init(name: String, duration: TimeInterval, scene: SceneGraph.Scene, bindings: [Binding],
+         pose: @escaping (TimeInterval) -> Void) {
+        self.name = name
+        self.duration = duration
+        self.scene = scene
+        self.bindings = bindings
+        self.pose = pose
+    }
+
+    @MainActor
+    func makeSampler(on entity: Entity) -> ((TimeInterval, Int) -> Void)? {
+        let targets = bindings.compactMap { binding in entity.entity(atIndexPath: binding.path).map { (binding, $0) } }
+        guard !targets.isEmpty else { return nil }
+        let pose = pose
+        // The mesh revision each entity last drew, and the mesh resource it was given of its own once its mesh
+        // changed, so that entities sharing a mesh don't deform each other.
+        var revisions: [ObjectIdentifier: UInt64] = [:]
+        var ownMeshes: [ObjectIdentifier: MeshResource] = [:]
+        return { time, _ in
+            pose(time)
+            for (binding, target) in targets {
+                var transform = NodeConverter.transform(of: binding.node)
+                if let root = binding.rootTransform { transform = Transform(matrix: root * transform.matrix) }
+                target.transform = transform
+                guard let geometry = binding.node.geometry, var model = target.components[ModelComponent.self] else {
+                    continue
+                }
+                let key = ObjectIdentifier(target)
+                let revision = geometry.key.revision
+                guard revisions[key] != revision else { continue }
+                revisions[key] = revision
+                if let own = ownMeshes[key] {
+                    own.replace(with: geometry.mesh)
+                } else {
+                    let own = MeshResource(mesh: geometry.mesh)
+                    ownMeshes[key] = own
+                    model.mesh = own
+                    target.components.set(model)
+                }
+            }
+        }
+    }
+}
+
+extension Entity {
+
+    /// Its children's indices from an ancestor down to it.
+    func indexPath(below ancestor: Entity) -> [Int] {
+        var path: [Int] = []
+        var current = self
+        while current !== ancestor, let parent = current.parent {
+            path.insert(parent.childList.firstIndex { $0 === current } ?? 0, at: 0)
+            current = parent
+        }
+        return path
+    }
+
+    /// The entity at children's indices below it.
+    func entity(atIndexPath path: [Int]) -> Entity? {
+        var current = self
+        for index in path {
+            guard current.childList.indices.contains(index) else { return nil }
+            current = current.childList[index]
+        }
+        return current
     }
 }
 
