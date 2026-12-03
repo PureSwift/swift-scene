@@ -166,6 +166,18 @@ import SceneQuickDraw3DABI
             var count: TQ3Uns32 = 9
             #expect(Q3InteractiveRenderer_CountRAVEDrawContexts(renderer, &count) == kQ3Success && count == 0)
 
+            // Configuration data comes back as it was set.
+            var size: TQ3Uns32 = 9
+            #expect(Q3Renderer_GetConfigurationData(renderer, nil, 0, &size) == kQ3Success && size == 0)
+            var saved: [UInt8] = [1, 2, 3]
+            #expect(Q3Renderer_SetConfigurationData(renderer, &saved, 3) == kQ3Success)
+            #expect(Q3Renderer_GetConfigurationData(renderer, nil, 0, &size) == kQ3Success && size == 3)
+            var small = [UInt8](repeating: 0, count: 2), back = [UInt8](repeating: 0, count: 4)
+            #expect(Q3Renderer_GetConfigurationData(renderer, &small, 2, &size) == kQ3Failure)
+            #expect(Q3Error_Get(nil) == kQ3ErrorParameterOutOfRange)
+            #expect(Q3Renderer_GetConfigurationData(renderer, &back, 4, &size) == kQ3Success && size == 3)
+            #expect(back == [1, 2, 3, 0])
+
             let generic = try #require(Q3Renderer_NewFromType(kQ3RendererTypeGeneric))
             defer { _ = Q3Object_Dispose(generic) }
             #expect(Q3Renderer_IsInteractive(generic) == kQ3False)
