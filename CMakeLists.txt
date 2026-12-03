@@ -20,6 +20,7 @@ project(SwiftScene
 option(BUILD_SHARED_LIBS "Build shared libraries" ON)
 option(SCENE_BUILD_PHYSICS "Build ScenePhysics, over Box3D" ON)
 option(SCENE_BUILD_SDL "Build SceneSDL and scene-viewer, over SDL3Swift" ON)
+option(SCENE_BUILD_TEXT "Build SceneRealityText, over FreeTypeSwift and FontConfig" ON)
 option(SCENE_BUILD_TOOLS "Build scene-convert, and scene-viewer with SCENE_BUILD_SDL" ON)
 option(SCENE_BUILD_QUICKDRAW3D "Build libQuickDraw3D, QuickDraw 3D 1.6's C API" ON)
 
