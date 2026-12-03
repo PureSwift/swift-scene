@@ -5,8 +5,16 @@ import SceneGraph
 /// The shape a model draws, as RealityKit's `MeshResource`: a SceneCore mesh, with a part for each material index.
 public final class MeshResource: @unchecked Sendable {
 
+    private let lock = NSLock()
+    private var storedMesh: SceneCore.MeshBuffer
+    private var storedKey = ResourceKey.unique()
+
     /// The mesh the backends draw.
-    public let mesh: SceneCore.MeshBuffer
+    public var mesh: SceneCore.MeshBuffer {
+        lock.lock()
+        defer { lock.unlock() }
+        return storedMesh
+    }
 
     /// The mesh's bounds, in its own space.
     public var bounds: BoundingBox { mesh.bounds }
@@ -18,11 +26,23 @@ public final class MeshResource: @unchecked Sendable {
 
     /// A mesh resource for a SceneCore mesh.
     public init(mesh: SceneCore.MeshBuffer) {
-        self.mesh = mesh
+        self.storedMesh = mesh
     }
 
-    /// The key a backend keeps the mesh's buffers by.
-    let key = ResourceKey.unique()
+    /// The key a backend keeps the mesh's buffers by; its revision changes with the mesh.
+    var key: ResourceKey {
+        lock.lock()
+        defer { lock.unlock() }
+        return storedKey
+    }
+
+    /// Replaces the mesh everything using the resource draws, as a skinned or animated mesh changes.
+    func replace(with mesh: SceneCore.MeshBuffer) {
+        lock.lock()
+        defer { lock.unlock() }
+        storedMesh = mesh
+        storedKey.revision &+= 1
+    }
 
     /// A built-in shape, with every part using the first material.
     private static func primitive(_ primitive: Primitive, oneMaterial: Bool = true) -> MeshResource {
