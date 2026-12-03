@@ -128,4 +128,11 @@ struct MacintoshStorageFunctionTests {
         // Closed, it can't be given a file to use.
         #expect(Q3MacintoshStorage_Set(storage, 3) == kQ3Failure)
     }
+
+    /// Laid out as the Mac's, so a program's own Toolbox headers and the library agree on it.
+    @Test func anFSSpecIsLaidOutAsTheMacs() {
+        #expect(MemoryLayout<FSSpec>.size == 70)
+        #expect(MemoryLayout<FSSpec>.offset(of: \.parID) == 2)
+        #expect(MemoryLayout<FSSpec>.offset(of: \.name) == 6)
+    }
 }
