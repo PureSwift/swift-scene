@@ -10,7 +10,7 @@ import Testing
         return try JSONDecoder().decode([String: String].self, from: Data(contentsOf: url))
     }
 
-    @Test(arguments: ["transforms", "resources", "defaults", "animations", "physics"])
+    @Test(arguments: ["transforms", "resources", "defaults", "animations", "physics", "particles", "text"])
     func observesWhatAppleRealityKitObserves(_ name: String) throws {
         let expected = try Self.recorded(name)
         let observed = try #require(scenarios.first { $0.name == name }).run().dictionary
