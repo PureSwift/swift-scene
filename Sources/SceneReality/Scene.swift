@@ -101,12 +101,16 @@ public final class Scene: EventSource {
         }
     }
 
-    func post<E: Event>(_ event: E) {
+    /// Tells the subscribers to the event's type, and those subscribed on an entity it's about.
+    @_spi(SceneRealityEngine)
+    public func post<E: Event>(_ event: E) {
         let type = ObjectIdentifier(E.self)
-        let entity = (event as? any EntityEvent)?.eventEntity
+        let about = event as? any EntityEvent
+        let entity = about?.eventEntity
+        let other = about?.otherEventEntity
         for subscriber in subscribers where subscriber.type == type {
             if subscriber.isScoped {
-                guard let source = subscriber.source, let entity, source === entity else { continue }
+                guard let source = subscriber.source, source === entity || source === other else { continue }
             }
             subscriber.handler(event)
         }
@@ -131,9 +135,14 @@ public final class Scene: EventSource {
     /// The animations playing on its entities, in the order they started.
     var animationControllers: [AnimationPlaybackController] = []
 
-    /// Plays its animations on, runs its systems, then tells subscribers of `SceneEvents.Update`.
+    /// The simulations other modules run in it, such as physics.
+    var simulations: [any SceneSimulation] = []
+
+    /// Plays its animations on, steps its simulations, runs its systems, then tells subscribers of
+    /// `SceneEvents.Update`.
     func update(deltaTime: TimeInterval) {
         advanceAnimations(by: deltaTime)
+        updateSimulations(deltaTime: deltaTime)
         prepareSystems()
         let context = SceneUpdateContext(deltaTime: deltaTime, scene: self)
         for index in systems.indices {
