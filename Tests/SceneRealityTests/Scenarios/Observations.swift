@@ -53,4 +53,5 @@ let scenarios: [(name: String, run: @MainActor () -> Observations)] = [
     ("transforms", TransformScenarios.run),
     ("resources", ResourceScenarios.run),
     ("defaults", DefaultScenarios.run),
+    ("animations", AnimationScenarios.run),
 ]
