@@ -60,6 +60,13 @@ if(SCENE_BUILD_PHYSICS)
   # SceneKit's physics API, over ScenePhysics.
   scene_add_library(SceneSCNPhysics)
   target_link_libraries(SceneSCNPhysics PUBLIC SceneCore SceneGraph SceneSCN ScenePhysics)
+
+  # RealityKit's collision and physics, which RealityKit re-exports where it's built.
+  scene_add_library(SceneRealityPhysics)
+  target_link_libraries(SceneRealityPhysics PUBLIC SceneReality ScenePhysics CBox3D)
+  if(NOT APPLE)
+    target_link_libraries(RealityKit PUBLIC SceneRealityPhysics)
+  endif()
 endif()
 
 if(SCENE_BUILD_SDL)
