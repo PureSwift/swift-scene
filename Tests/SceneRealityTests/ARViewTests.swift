@@ -67,7 +67,7 @@ struct ARViewTests {
         #expect(draws[1].meshKey != nil && draws[1].meshKey != draws[3].meshKey)
     }
 
-    @Test("Without a camera entity the view looks from the origin down -z; without lights the environment lights it")
+    @Test("Without a camera entity the view looks down -z from 2 m back, as RealityKit's does; without lights the environment lights it")
     func defaults() throws {
         let backend = HeadlessRenderBackend()
         let view = ARView(frame: CGRect(x: 0, y: 0, width: 10, height: 10), backend: backend)
@@ -83,7 +83,8 @@ struct ARViewTests {
             Issue.record("The frame doesn't start with a camera and lights")
             return
         }
-        #expect(uniforms.viewMatrix == .identity)
+        #expect(uniforms.viewMatrix.columns.3 == SIMD4(0, 0, -2, 1))
+        #expect(view.cameraTransform.translation == SIMD3(0, 0, 2))
         #expect(lights.map(\.light.kind) == [.ambient, .directional])
         #expect(close(lights[0].light.intensity, 800))
         // A model with no materials draws in plain white.
