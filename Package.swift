@@ -35,7 +35,8 @@ let package = Package(
         .library(name: "SceneCore", targets: ["SceneCore"]),
         .library(name: "SceneGraph", targets: ["SceneGraph"]),
         .library(name: "SceneReality", targets: ["SceneReality"]),
-        .library(name: "RealityKit", targets: [buildsRealityKitModule ? "RealityKit" : "SceneReality"]),
+        .library(name: "SceneRealityPhysics", targets: ["SceneRealityPhysics"]),
+        .library(name: "RealityKit", targets: buildsRealityKitModule ? ["RealityKit"] : ["SceneReality", "SceneRealityPhysics"]),
         .library(name: "SceneFormats", targets: ["SceneFormats"]),
         .library(name: "SceneUSD", targets: ["SceneUSD"]),
         .library(name: "USDKit", targets: ["USDKit"]),
@@ -84,6 +85,17 @@ let package = Package(
             // SceneGraph's primitives give generated meshes; SceneFormats and SceneUSD read files into entities;
             // SceneSDL draws ARView offscreen.
             dependencies: ["SceneCore", "SceneGraph", "SceneFormats", "SceneUSD", "SceneSDL"],
+            swiftSettings: swiftSettings
+        ),
+        // RealityKit's collision and physics over Box3D, on Linux and macOS, so SceneReality needs no Box3D.
+        .target(
+            name: "SceneRealityPhysics",
+            dependencies: [
+                "SceneReality",
+                "SceneCore",
+                "ScenePhysics",
+                .target(name: "CBox3D", condition: .when(platforms: [.linux, .macOS])),
+            ],
             swiftSettings: swiftSettings
         ),
         // Asset codecs, XML scenes, animation, skinning, and shared resource loading: 3DMF, OBJ, glTF, Collada, SCN.
@@ -309,7 +321,7 @@ let package = Package(
         .testTarget(
             name: "SceneRealityTests",
             dependencies: [
-                "SceneReality", "SceneCore", "SceneGraph", "SceneUSD",
+                "SceneReality", "SceneRealityPhysics", "SceneCore", "SceneGraph", "SceneUSD",
                 // Draws RealityKit scenes through the OpenGL backend.
                 "SceneSDL",
                 .product(name: "SDL3Swift", package: "SDL"),
@@ -339,7 +351,11 @@ if buildsRealityKitModule {
     // RealityKit on platforms without Apple's framework: SceneReality, re-exported.
     package.targets.append(.target(
         name: "RealityKit",
-        dependencies: [.target(name: "SceneReality", condition: .when(platforms: [.linux, .windows, .android, .wasi, .openbsd]))],
+        dependencies: [
+            .target(name: "SceneReality", condition: .when(platforms: [.linux, .windows, .android, .wasi, .openbsd])),
+            // Physics, where there's Box3D.
+            .target(name: "SceneRealityPhysics", condition: .when(platforms: [.linux])),
+        ],
         swiftSettings: swiftSettings
     ))
 }
