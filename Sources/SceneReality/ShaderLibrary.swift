@@ -32,7 +32,10 @@ public struct ShaderLibrary: Hashable, Sendable {
 
     /// The `.glsl` files in a bundle as one library, as `makeDefaultLibrary()` gives an app's Metal functions.
     public static func makeDefaultLibrary(bundle: Bundle = .main) throws -> ShaderLibrary {
-        let urls = (bundle.urls(forResourcesWithExtension: "glsl", subdirectory: nil) ?? [])
+        // Paths, not URLs: swift-corelibs-foundation's urls(forResourcesWithExtension:subdirectory:) gives NSURLs,
+        // whose lastPathComponent is optional, where Apple's gives URLs.
+        let urls = bundle.paths(forResourcesOfType: "glsl", inDirectory: nil)
+            .map { URL(fileURLWithPath: $0) }
             .sorted { $0.lastPathComponent < $1.lastPathComponent }
         return ShaderLibrary(source: try urls.map { try String(contentsOf: $0, encoding: .utf8) }.joined(separator: "\n"))
     }
