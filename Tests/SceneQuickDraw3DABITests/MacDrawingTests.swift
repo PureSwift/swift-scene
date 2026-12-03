@@ -174,6 +174,31 @@ struct MacDrawingTests {
         #expect(area.min.x == 0 && area.min.y == 0 && area.max.x == 32 && area.max.y == 24)
     }
 
+    /// A mask on the context clips the frame as it's drawn into the window: its left half only, here.
+    @Test(.enabled("Needs a display") { try await canOpenWindow() })
+    func theMaskClipsWhatsDrawnIntoTheWindow() throws {
+        let host = HostWindow(width: 32, height: 24)
+        let context = try #require(newContext(library: kQ3Mac2DLibraryQuickDraw))
+        var image = [UInt8]((0..<24).flatMap { _ in [0xFF, 0xFF, 0x00, 0x00] as [UInt8] })
+        try image.withUnsafeMutableBufferPointer { image in
+            var mask = TQ3Bitmap(image: image.baseAddress, width: 32, height: 24, rowBytes: 4, bitOrder: kQ3EndianBig)
+            #expect(Q3DrawContext_SetMask(context, &mask) == kQ3Success)
+        }
+        #expect(Q3DrawContext_SetMaskState(context, kQ3True) == kQ3Success)
+        let view = try #require(newView(context, width: 32, height: 24))
+        defer { _ = Q3Object_Dispose(view) }
+
+        try host.whileRegistered {
+            #expect(Q3View_StartRendering(view) == kQ3Success)
+            #expect(Q3View_EndRendering(view) == kQ3ViewStatusDone)
+        }
+
+        // Cleared to blue on the left; the window's own pixels on the right.
+        let left = host.pixel(x: 0, y: 0), right = host.pixel(x: 31, y: 23)
+        #expect(left.r < 16 && left.b > 240, "\(left)")
+        #expect(right.r == 0xAB && right.g == 0xAB && right.b == 0xAB, "\(right)")
+    }
+
     // MARK: Helpers
 
     /// A Macintosh draw context over the window and port, cleared to blue.
