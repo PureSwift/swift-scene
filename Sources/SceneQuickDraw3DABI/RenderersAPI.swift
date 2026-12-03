@@ -51,24 +51,27 @@ public func Q3Renderer_ModalConfigure(_ renderer: TQ3RendererObject, _ dialogAnc
     }
 }
 
-/// Writes a size of zero and fails without posting an error, as Quesa does for a renderer with no configuration.
+/// The bytes the program last set, kept as they were given: with no buffer, only their size, and with one too small
+/// for them, a failure.
 @c @implementation
 public func Q3Renderer_GetConfigurationData(_ renderer: TQ3RendererObject, _ dataBuffer: UnsafeMutablePointer<UInt8>?,
                                             _ bufferSize: TQ3Uns32, _ actualDataSize: UnsafeMutablePointer<TQ3Uns32>) -> TQ3Status {
-    attempt(failing: kQ3Failure) { () throws(Q3Error) -> TQ3Status in
-        actualDataSize.pointee = 0
-        _ = try SceneQuickDraw3DABI.renderer(renderer)
-        return kQ3Failure
+    actualDataSize.pointee = 0
+    return attempt { () throws(Q3Error) in
+        let data = try SceneQuickDraw3DABI.renderer(renderer).configurationData
+        actualDataSize.pointee = TQ3Uns32(data.count)
+        guard let dataBuffer else { return }
+        guard Int(bufferSize) >= data.count else { throw .parameterOutOfRange }
+        data.withUnsafeBufferPointer { dataBuffer.update(from: $0.baseAddress!, count: $0.count) }
     }
 }
 
-/// Fails without posting an error, as Quesa does for a renderer with no configuration.
+/// Keeps a copy of the bytes, for `Q3Renderer_GetConfigurationData` to give back.
 @c @implementation
 public func Q3Renderer_SetConfigurationData(_ renderer: TQ3RendererObject, _ dataBuffer: UnsafeMutablePointer<UInt8>,
                                             _ bufferSize: TQ3Uns32) -> TQ3Status {
-    attempt(failing: kQ3Failure) { () throws(Q3Error) -> TQ3Status in
-        _ = try SceneQuickDraw3DABI.renderer(renderer)
-        return kQ3Failure
+    attempt { () throws(Q3Error) in
+        try SceneQuickDraw3DABI.renderer(renderer).configurationData = Array(UnsafeBufferPointer(start: dataBuffer, count: Int(bufferSize)))
     }
 }
 
