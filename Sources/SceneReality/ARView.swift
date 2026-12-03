@@ -202,6 +202,29 @@ open class ARView {
         )
     }
 
+    /// Where the view sees from: its camera entity's world transform, or the default camera's, 2 m back from the origin
+    /// along +z, looking down -z.
+    public var cameraTransform: Transform {
+        encoder.cameraPlacement
+    }
+
+    /// The ray from the camera through a point in the view, in points from its top left, in world space: nil for a
+    /// view with no area.
+    public func ray(through screenPoint: CGPoint) -> (origin: SIMD3<Float>, direction: SIMD3<Float>)? {
+        guard bounds.width > 0, bounds.height > 0 else { return nil }
+        let uniforms = encoder.cameraUniforms(aspectRatio: Float(bounds.width / bounds.height))
+        guard let inverse = (uniforms.projectionMatrix * uniforms.viewMatrix).inverse else { return nil }
+        let x = Float(screenPoint.x / bounds.width) * 2 - 1
+        let y = 1 - Float(screenPoint.y / bounds.height) * 2
+        let near = inverse * SIMD4<Float>(x, y, -1, 1)
+        let far = inverse * SIMD4<Float>(x, y, 1, 1)
+        guard near.w != 0, far.w != 0 else { return nil }
+        let origin = cameraTransform.translation
+        let through = SIMD3(far.x, far.y, far.z) / far.w
+        let direction = (through - origin).normalized
+        return (origin, direction)
+    }
+
     /// The frame's commands, as the backend is given them.
     var encoder: RealityFrameEncoder {
         RealityFrameEncoder(scene: scene, environment: environment, time: Float(sceneTime))
