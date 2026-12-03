@@ -117,6 +117,26 @@ open class ARView {
     /// Pixels per point.
     public var contentScaleFactor: CGFloat = 1
 
+    /// What runs around each frame's drawing. RealityKit's `postProcess` is a closure that encodes Metal work; here it
+    /// is a GLSL pass the OpenGL backends run over the finished frame.
+    public struct RenderCallbacks {
+        /// Kept, never called: there's no Metal device.
+        public var prepareWithDevice: ((Any) -> Void)?
+        /// A pass over each finished frame, reading its colour and depth; nil draws the frame as it is.
+        public var postProcess: PostProcessEffect?
+
+        public init(prepareWithDevice: ((Any) -> Void)? = nil, postProcess: PostProcessEffect? = nil) {
+            self.prepareWithDevice = prepareWithDevice
+            self.postProcess = postProcess
+        }
+    }
+
+    /// A GLSL pass over a finished frame: see `PostProcessPass` for what its source defines and reads.
+    public typealias PostProcessEffect = PostProcessPass
+
+    /// What runs around each frame's drawing; set it again to change a pass's uniforms between frames.
+    public var renderCallbacks = RenderCallbacks()
+
     /// Makes the drawer when it's first needed: an SDL backend needs SDL's video started first.
     private var makeDrawer: (() -> FrameDrawer)?
 
@@ -198,7 +218,8 @@ open class ARView {
         RenderTargetDescriptor(
             width: max(Int((frame.width * contentScaleFactor).rounded()), 1),
             height: max(Int((frame.height * contentScaleFactor).rounded()), 1),
-            clearColor: environment.background.clearColor
+            clearColor: environment.background.clearColor,
+            postProcess: renderCallbacks.postProcess
         )
     }
 
