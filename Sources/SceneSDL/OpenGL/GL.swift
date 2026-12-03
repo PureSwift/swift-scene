@@ -95,6 +95,8 @@ enum GLConstant {
     static let colorAttachment0: GLenum = 0x8CE0
     static let depthAttachment: GLenum = 0x8D00
     static let depthComponent24: GLenum = 0x81A6
+    static let depthComponent: GLenum = 0x1902
+    static let drawFramebufferBinding: GLenum = 0x8CA6
     static let framebufferComplete: GLenum = 0x8CD5
     static let maxSamples: GLenum = 0x8D57
 
@@ -179,6 +181,7 @@ struct GLFunctions {
     let deleteFramebuffers: @convention(c) (GLsizei, UnsafePointer<GLuint>?) -> Void
     let checkFramebufferStatus: @convention(c) (GLenum) -> GLenum
     let framebufferRenderbuffer: @convention(c) (GLenum, GLenum, GLenum, GLuint) -> Void
+    let framebufferTexture2D: @convention(c) (GLenum, GLenum, GLenum, GLuint, GLint) -> Void
     let blitFramebuffer: @convention(c) (GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLbitfield, GLenum) -> Void
     let genRenderbuffers: @convention(c) (GLsizei, UnsafeMutablePointer<GLuint>?) -> Void
     let bindRenderbuffer: @convention(c) (GLenum, GLuint) -> Void
@@ -254,6 +257,7 @@ struct GLFunctions {
         deleteFramebuffers = try load("glDeleteFramebuffers")
         checkFramebufferStatus = try load("glCheckFramebufferStatus")
         framebufferRenderbuffer = try load("glFramebufferRenderbuffer")
+        framebufferTexture2D = try load("glFramebufferTexture2D")
         blitFramebuffer = try load("glBlitFramebuffer")
         genRenderbuffers = try load("glGenRenderbuffers")
         bindRenderbuffer = try load("glBindRenderbuffer")
