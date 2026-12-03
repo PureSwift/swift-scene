@@ -19,9 +19,9 @@ public final class MeshResource: @unchecked Sendable {
     /// The mesh's bounds, in its own space.
     public var bounds: BoundingBox { mesh.bounds }
 
-    /// How many materials its parts use.
+    /// How many materials its parts use: none for a mesh without parts.
     public var expectedMaterialCount: Int {
-        (mesh.submeshes.map(\.materialIndex).max() ?? 0) + 1
+        mesh.submeshes.map { $0.materialIndex + 1 }.max() ?? 0
     }
 
     /// A mesh resource for a SceneCore mesh.
