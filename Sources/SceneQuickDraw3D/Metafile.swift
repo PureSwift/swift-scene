@@ -1107,7 +1107,9 @@ private enum Reader {
     }
 
     /// A Mesh: its vertices; counts of faces and of contours; each face's indices, a negative count marking a hole
-    /// of the face before it; then vertex and face attribute set lists and corners as children.
+    /// of the face before it; then vertex and face attribute set lists, corners and edges as children. Edges list
+    /// pairs of vertices, each with an attribute set following as a child, as corners have theirs; a list of
+    /// attribute sets in their place is read too.
     static func mesh(_ object: MetafileObject) throws(Error) -> Q3MeshData {
         var r = object.reader()
         let vertexCount = Int(try r.uint32())
@@ -1143,7 +1145,20 @@ private enum Reader {
                 corners.append(Q3MeshData.Corner(vertex: vertex, faces: cornerFaces, attributeSet: try attributeSet(sets[k])))
             }
         }
-        return Q3MeshData(vertices: try vertices(points, object), faces: faces, corners: corners)
+        var edgeSets: [SIMD2<Int>: Q3AttributeSet] = [:]
+        for list in object.children where list.type == .meshEdges {
+            var e = list.reader()
+            let count = Int(try e.uint32())
+            let sets = list.children.filter { $0.type == .attributeSet }
+            let listed = try attributeSetList(.geometryAttributeSetList, in: list, count: count)
+            for k in 0 ..< min(count, 1 << 20) {
+                let a = Int(try e.uint32()), b = Int(try e.uint32())
+                guard a < vertexCount, b < vertexCount else { throw .malformed("Edge \(a)-\(b) of \(vertexCount) vertices", offset: nil) }
+                let set = k < sets.count ? try attributeSet(sets[k]) : k < listed.count ? listed[k] : nil
+                if let set { edgeSets[Q3MeshData.edgeKey(SIMD2(a, b))] = set }
+            }
+        }
+        return Q3MeshData(vertices: try vertices(points, object), faces: faces, corners: corners, edgeAttributeSets: edgeSets)
     }
 
     /// A Polyhedron: its vertices, its edges (two vertices, two triangles), then its triangles (three vertices and
@@ -1803,7 +1818,7 @@ private struct Writer {
         return children
     }
 
-    /// A Mesh's vertices, faces and their holes, and its vertex, face and corner sets.
+    /// A Mesh's vertices, faces and their holes, and its vertex, face, corner and edge sets.
     func mesh(_ data: Q3MeshData, into p: inout Payload) throws(Error) -> [MetafileObject] {
         p.count(data.vertices.count)
         for v in data.vertices { p.vector(v.point) }
@@ -1829,6 +1844,19 @@ private struct Writer {
                 if let set = corner.attributeSet { sets.append(try attributeSet(set)) }
             }
             children.append(make(.meshCorners, c, children: sets))
+        }
+        if !data.edgeAttributeSets.isEmpty {
+            // In a steady order, so a mesh writes the same way each time.
+            let edges = data.edgeAttributeSets.sorted { ($0.key.x, $0.key.y) < ($1.key.x, $1.key.y) }
+            var e = Payload()
+            var sets: [MetafileObject] = []
+            e.count(edges.count)
+            for (edge, set) in edges {
+                e.count(edge.x)
+                e.count(edge.y)
+                sets.append(try attributeSet(set))
+            }
+            children.append(make(.meshEdges, e, children: sets))
         }
         return children
     }
