@@ -33,10 +33,11 @@ public protocol SCNSceneRenderer: AnyObject {
     /// The node seen from; the scene's first camera when nil.
     var pointOfView: SCNNode? { get set }
 
-    /// Seconds the scene has run. It can be moved forward, not back.
+    /// Seconds the scene has played. It can be moved forward, not back.
     var sceneTime: TimeInterval { get set }
 
-    /// Whether the scene moves on each frame: its animations, actions, constraints and particles.
+    /// Whether the scene time moves on each frame. As in SceneKit, actions, animation players, constraints,
+    /// particles and physics run either way; pausing the scene (`SCNScene.isPaused`) stops them.
     var isPlaying: Bool { get set }
 
     /// Kept, but scene time doesn't loop yet.

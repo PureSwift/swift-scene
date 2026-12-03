@@ -8,7 +8,8 @@ import SceneSDL
 /// Draws a scene where its owner says, as SceneKit's `SCNRenderer`: into a render backend's target, or into memory.
 ///
 /// Its frame loop is `SCNView`'s too. Each frame it calls the delegate to update, moves the scene on by the time
-/// since the last frame when `isPlaying`, and draws it. Use it from one thread, the main one when its backend is SDL's.
+/// since the last frame, and draws it. As in SceneKit, actions, animation players, constraints, particles and
+/// physics run whether or not the renderer is playing: `isPlaying` only moves `sceneTime` on. Use it from one thread, the main one when its backend is SDL's.
 open class SCNRenderer: NSObject, SCNSceneRenderer {
 
     /// Makes the drawer when it's first needed: an SDL backend needs SDL's video started first.
@@ -21,6 +22,9 @@ open class SCNRenderer: NSObject, SCNSceneRenderer {
 
     /// The last frame's time, which the next measures its step from.
     private var lastUpdateTime: TimeInterval?
+
+    /// The scene time: the time played, which moves on only while `isPlaying`, or where it was last set.
+    private var playedTime: TimeInterval = 0
 
     /// The size of the last frame drawn, which points on screen are on.
     var viewportSize = CGSize(width: 1, height: 1)
@@ -76,12 +80,14 @@ open class SCNRenderer: NSObject, SCNSceneRenderer {
 
     open var pointOfView: SCNNode?
 
+    /// Moves forward only; setting it moves the scene on by the difference.
     open var sceneTime: TimeInterval {
-        get { scene.map { Self.seconds($0.sceneGraphScene.time) } ?? 0 }
+        get { playedTime }
         set {
-            guard let scene else { return }
-            let step = newValue - Self.seconds(scene.sceneGraphScene.time)
-            if step > 0 { scene.sceneGraphScene.update(by: .seconds(step)) }
+            let step = newValue - playedTime
+            guard step > 0 else { return }
+            playedTime = newValue
+            scene?.sceneGraphScene.update(by: .seconds(step))
         }
     }
 
@@ -122,15 +128,16 @@ open class SCNRenderer: NSObject, SCNSceneRenderer {
 
     // MARK: Frames
 
-    /// Moves the scene on to a time: the delegate updates, then the scene moves by the time since the last update
-    /// when it's playing. The first update only sets where time starts.
+    /// Moves the scene on to a time: the delegate updates, then the scene moves by the time since the last update,
+    /// and the scene time with it when playing. The first update only sets where time starts.
     open func update(atTime time: TimeInterval) {
         let renderer = owner ?? self
         delegate?.renderer(renderer, updateAtTime: time)
         let step = lastUpdateTime.map { max(time - $0, 0) } ?? 0
         lastUpdateTime = time
-        if isPlaying, step > 0, let scene {
+        if step > 0, let scene {
             scene.sceneGraphScene.update(by: .seconds(step))
+            if isPlaying { playedTime += step }
         }
         delegate?.renderer(renderer, didApplyAnimationsAtTime: time)
         delegate?.renderer(renderer, didSimulatePhysicsAtTime: time)

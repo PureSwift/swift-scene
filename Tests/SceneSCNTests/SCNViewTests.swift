@@ -83,7 +83,7 @@ import SceneGraph
         #expect(backend.lastFrame?.drawCalls.first?.worldTransform.translation.x == 3)
     }
 
-    @Test func particlesEmitWhilePlaying() {
+    @Test func particlesEmitWithoutPlaying() {
         let (view, _) = headlessView()
         let node = SCNNode()
         let system = SCNParticleSystem()
@@ -91,11 +91,37 @@ import SceneGraph
         node.addParticleSystem(system)
         view.scene?.rootNode.addChildNode(node)
         _ = view.renderFrame(atTime: 0)
-        _ = view.renderFrame(atTime: 0.5)
         #expect(node.sceneGraphNode.particles(of: system.sceneGraphParticleSystem).isEmpty)
-        view.isPlaying = true
-        _ = view.renderFrame(atTime: 1)
+        _ = view.renderFrame(atTime: 0.5)
         #expect(!node.sceneGraphNode.particles(of: system.sceneGraphParticleSystem).isEmpty)
+    }
+
+    /// SceneKit runs actions whether or not the view plays: a game that never sets `isPlaying` still spins its
+    /// coins. Only the scene time waits for it.
+    @Test func actionsRunWithoutPlayingButSceneTimeWaits() {
+        let (view, _) = headlessView()
+        let node = SCNNode()
+        view.scene?.rootNode.addChildNode(node)
+        node.runAction(.moveBy(x: 2, y: 0, z: 0, duration: 1))
+        _ = view.renderFrame(atTime: 10)
+        _ = view.renderFrame(atTime: 10.5)
+        #expect(abs(node.simdPosition.x - 1) < 1e-4)
+        #expect(view.sceneTime == 0)
+        view.isPlaying = true
+        _ = view.renderFrame(atTime: 11)
+        #expect(abs(node.simdPosition.x - 2) < 1e-4)
+        #expect(abs(view.sceneTime - 0.5) < 1e-9)
+    }
+
+    @Test func pausedScenesHoldTheirActions() {
+        let (view, _) = headlessView()
+        let node = SCNNode()
+        view.scene?.rootNode.addChildNode(node)
+        view.scene?.isPaused = true
+        node.runAction(.moveBy(x: 2, y: 0, z: 0, duration: 1))
+        _ = view.renderFrame(atTime: 0)
+        _ = view.renderFrame(atTime: 0.5)
+        #expect(node.simdPosition.x == 0)
     }
 
     @Test func sceneTimeMovesForwardOnly() {
