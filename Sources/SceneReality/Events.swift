@@ -12,7 +12,7 @@ public protocol EventSource: AnyObject {}
 
 /// An event about one entity, which a subscription on that entity hears.
 protocol EntityEvent: Event {
-    @MainActor var eventEntity: Entity { get }
+    @MainActor var eventEntity: Entity? { get }
 }
 
 /// Events a scene sends, as RealityKit's `SceneEvents`.
@@ -28,20 +28,20 @@ public enum SceneEvents {
     /// Sent for each entity that joins the scene, the entity first, then those below it.
     public struct DidAddEntity: EntityEvent {
         public let entity: Entity
-        var eventEntity: Entity { entity }
+        var eventEntity: Entity? { entity }
     }
 
     /// Sent for each entity about to leave the scene.
     public struct WillRemoveEntity: EntityEvent {
         public let entity: Entity
-        var eventEntity: Entity { entity }
+        var eventEntity: Entity? { entity }
     }
 
     /// Sent when an anchor joins or leaves the scene, which here anchors it or lets it go.
     public struct AnchoredStateChanged: EntityEvent {
         public let anchor: any HasAnchoring
         public let isAnchored: Bool
-        var eventEntity: Entity { anchor as Entity }
+        var eventEntity: Entity? { anchor as Entity }
     }
 }
 
