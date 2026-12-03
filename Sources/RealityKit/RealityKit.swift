@@ -5,4 +5,7 @@
 #if !canImport(Darwin)
 @_exported import SceneReality
 @_exported import Foundation
+#if canImport(SceneRealityPhysics)
+@_exported import SceneRealityPhysics
+#endif
 #endif
