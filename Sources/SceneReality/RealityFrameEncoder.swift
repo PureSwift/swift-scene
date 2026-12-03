@@ -53,8 +53,8 @@ struct RealityFrameEncoder {
         return lights + environment.lighting.standInLights
     }
 
-    /// A draw for each part of each active model.
-    func drawCalls(from eye: SIMD3<Float>) -> [DrawCall] {
+    /// A draw for each part of each active model, then each emitter's particles as seen through a view matrix.
+    func drawCalls(from eye: SIMD3<Float>, view: Matrix4x4 = .identity) -> [DrawCall] {
         var opaque: [DrawCall] = []
         var translucent: [(DrawCall, Float)] = []
         func visit(_ entity: Entity, opacity inherited: Float) {
@@ -77,6 +77,13 @@ struct RealityFrameEncoder {
             for child in entity.childList { visit(child, opacity: opacity) }
         }
         for anchor in scene.anchorList { visit(anchor, opacity: 1) }
+        for runtime in scene.particleEmitters.values {
+            guard let entity = runtime.entity, entity.isActive, let mesh = runtime.mesh(view: view) else { continue }
+            // Particles are in world space; they sort with the other translucent parts by their emitter.
+            let call = DrawCall(meshKey: nil, mesh: mesh, submeshIndex: 0, material: runtime.material,
+                                worldTransform: .identity, opacity: 1)
+            translucent.append((call, (entity.worldMatrix.translation - eye).length))
+        }
         return opaque + translucent.sorted { $0.1 > $1.1 }.map(\.0)
     }
 
@@ -97,7 +104,7 @@ struct RealityFrameEncoder {
         let camera = cameraUniforms(aspectRatio: target.aspectRatio)
         buffer.setCamera(camera)
         buffer.setLights(lights())
-        for call in drawCalls(from: camera.position) {
+        for call in drawCalls(from: camera.position, view: camera.viewMatrix) {
             buffer.draw(call)
         }
     }
