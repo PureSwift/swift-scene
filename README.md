@@ -11,7 +11,7 @@ one data-oriented core, with asset codecs (3DMF, OBJ, glTF, Collada, SCN, USD), 
                 |              |                   |                      |
         +-------+------+-------+--------+----------+-----------+----------+
         |              |                |                      |
-    SceneSDL      SceneFormats       SceneUSD             ScenePhysics
+    SceneSDL      SceneFormats       SceneUSD             ScenePhysics, SceneRealityPhysics
    (SDL3, GL)      (3DMF, …)        (USD/USDZ)              (Box3D)
         |              |                |                      |
         |              +-------+--------+                      |
@@ -32,7 +32,8 @@ side by side; SceneReality reads files and makes its primitives through SceneGra
 | `SceneCore` | `Matrix4x4`, `Quaternion`, `Transform`, bounds, rays and frusta; polygon `Triangulation` with holes; the sparse-set `EntityStore`; `MeshBuffer`, `MaterialDescriptor`, light and camera descriptors; the `RenderBackend` and `FrameCommandBuffer` protocols |
 | `SceneGraph` | `Scene`, `Node`, `Geometry` and the built-in primitives, `QuadricSurface` (QuickDraw 3D's ellipsoids, cones, cylinders, disks and tori), `NURBSPatch` and `NURBSCurve`, `Material`, `Light`, `Camera`, `Action`, `Transaction`, `SceneRenderer`, `@NodeBuilder` |
 | `SceneReality` | RealityKit's API over the `EntityStore`: `Entity` and its components, `ModelEntity`, `AnchorEntity`, lights and cameras, `System`s and `EntityQuery`, scene events, `MeshResource` (generated or from `MeshDescriptor`s), `SimpleMaterial`, `UnlitMaterial` and `PhysicallyBasedMaterial`, `TextureResource`, animations and their playback controllers, loading entities and their animations from USD and the formats above, and `ARView` drawing through any backend; checked against Apple's framework |
-| `RealityKit` | `SceneReality`, re-exported, on platforms without Apple's RealityKit. Not built on a Mac, where `import RealityKit` is Apple's framework and the `RealityKit` product is `SceneReality` |
+| `SceneRealityPhysics` | RealityKit's physics over Box3D, in its own module so SceneReality needs no Box3D: `CollisionComponent` and `ShapeResource`, `PhysicsBodyComponent`, `PhysicsMotionComponent`, `PhysicsMaterialResource`, collision groups and filters, `CollisionEvents`, `Scene.raycast` and `convexCast`, `ARView.hitTest`, and the character controller; checked against Apple's framework |
+| `RealityKit` | `SceneReality` and `SceneRealityPhysics`, re-exported, on platforms without Apple's RealityKit. Not built on a Mac, where `import RealityKit` is Apple's framework and the `RealityKit` product is `SceneReality` and `SceneRealityPhysics` |
 | `SceneFormats` | `ThreeDMFDecoder`: QuickDraw 3D metafiles, binary (either byte order, parsed with [apple/swift-binary-parsing](https://github.com/apple/swift-binary-parsing)) and text, ported from Quesa — geometry, attributes, textures, lights, cameras, view hints and styles; `WavefrontOBJDecoder` and `MTLDecoder`: Wavefront OBJ and material libraries; `PNGDecoder` (over [PureSwift/swift-png](https://github.com/PureSwift/swift-png)) and `TextureImageLoader` for PNG/JPEG textures via [PureSwift/swift-jpeg](https://github.com/PureSwift/swift-jpeg); `GLTFDecoder` for glTF/GLB with animation and CPU skinning, `ColladaDecoder`, `SCNArchiveDecoder`, and `SceneAssetFile` for local resources and dependency tracking |
 | `SceneUSD` | Pure-Swift USDA and USDC (Crate) reading and writing, USDZ I/O, and composition of sublayers, inherits, variants, references, payloads and specializes, with instancing, layer offsets and value clips; scene import with time-sampled animation, UsdSkel skinning, every UsdLux light type and display colors; static triangle export |
 | `SceneModel` | *(in progress)* A Swift-first Model I/O: assets, meshes, materials, textures and animation with Model I/O's conventions, the engine under Perry's Model I/O provider. So far: the data model, mesh generators and operations, OBJ, PLY, STL and USD import and export, textures, skeletons and animation, baking, voxels, light probes and photometric lights, each checked against recorded Model I/O output. Like everything it links, it imports FoundationEssentials at most; see [the plan](Docs/ModelIOPlan.md) |
@@ -278,12 +279,44 @@ played by posing the file's nodes as SceneUSD and SceneFormats play them and cop
 `ARView` isn't a view class, as with `SCNView`: the UI toolkit hosting it calls `renderFrame(atTime:)` once per display
 refresh, which runs the scene's systems and draws. It draws offscreen with OpenGL through SceneSDL's
 `SDLOffscreenRenderBackend`, or `ARView(frame:backend:)` draws with any other backend. Without a camera entity it
-looks down -z from the origin. Translucent models draw after opaque ones, back to front.
+looks down -z from 2 m back along +z, as RealityKit's does. Translucent models draw after opaque ones, back to front.
+
+Physics comes with `SceneRealityPhysics`, which `import RealityKit` brings in: each active entity with a
+`CollisionComponent` or `PhysicsBodyComponent` gets a Box3D body when the scene next updates or is queried. Scenes
+step their physics after animations and before systems, at most 1/60 s a step. Dynamic bodies move their entities,
+and their `PhysicsMotionComponent`s if they have one; kinematic bodies, and entities with collision shapes and no
+body, follow their entities, pushing dynamic bodies aside; static ones stay put. Forces, torques and impulses wait
+for the next step. The scene posts `CollisionEvents.Began`, `Updated` and `Ended` for entities that touch, triggers
+included, with where they touch and how hard, and a subscription on either entity hears them. Touching materials mix
+their friction and restitution by their average:
+
+```swift
+let floor = ModelEntity(mesh: .generatePlane(width: 10, depth: 10))
+floor.components.set(CollisionComponent(shapes: [.generateBox(width: 10, height: 0.01, depth: 10)], isStatic: true))
+let ball = ModelEntity(mesh: .generateSphere(radius: 0.1), collisionShape: .generateSphere(radius: 0.1), mass: 1)
+ball.position.y = 2
+let ground = AnchorEntity(world: .zero)
+ground.addChild(floor)
+ground.addChild(ball)
+view.scene.addAnchor(ground)
+let subscription = view.scene.subscribe(to: CollisionEvents.Began.self, on: ball) { event in
+    print("landed at", event.position)
+}
+let hits = view.scene.raycast(origin: [0, 5, 0], direction: [0, -1, 0])
+let tapped = view.entity(at: CGPoint(x: 320, y: 240))
+```
+
+`Scene.raycast` and `convexCast` find collision shapes along a ray or a swept shape, all, the nearest or any one, in
+groups a mask picks. `ARView.hitTest`, `entity(at:)` and `entities(at:)` cast through a point in the view, measured
+from its top left. `moveCharacter(by:deltaTime:relativeTo:collisionHandler:)` slides a character controller's
+capsule along what it meets, telling which of its sides touched, and `CharacterControllerStateComponent` keeps its
+velocity and whether it's on the ground.
 
 `Tools/realitykit-oracle` runs the scenarios in `Tests/SceneRealityTests/Scenarios` against Apple's RealityKit on a
 Mac and records what they observe; the tests compare SceneReality with that on every platform. Covered: transforms
 and conversions between entities, `look(at:)`, generated mesh bounds, `visualBounds`, component and material
-defaults, and how animation definitions and resources time.
+defaults, how animation definitions and resources time, collision shapes' bounds and mass properties, physics
+defaults, raycasts, rays through a view and its hit tests.
 
 What differs from RealityKit, for now:
 - There's no AR. Only `.world` anchors place their entities; other targets are kept, and their entities stay at the
@@ -296,8 +329,17 @@ What differs from RealityKit, for now:
   layers and separate animated values are kept but not used. They write straight into components, so a value stays
   where an animation left it. They animate transforms and opacity; joint transforms, parameters, material values and
   blend shape weights are not animated, nor are skeletal poses outside loaded files.
-- Physics and collision, hit tests and raycasts, `CustomMaterial`, particles, text meshes and post-processing are not
-  there yet.
+- Box3D reports no touches between two bodies that don't move by the simulation (static, kinematic, or collision
+  shapes without a body), so `PhysicsSimulationComponent`'s collision options are kept but not used, as are its
+  solver iterations.
+- Bodies can't lock translation, nor rotation about single axes: rotation is held only when all three are locked.
+  Static and dynamic friction are one, the dynamic. Static mesh shapes collide only on static bodies.
+- `convexCast` sweeps its shape without turning it.
+- Characters don't climb steps, and aren't bodies: bodies don't collide with them. Collision shapes scale with
+  their entities only as near as a box, sphere or capsule can.
+- On a Mac, Apple's `ARView` measures points from its bottom left, as `NSView` does; SceneReality's measure from the
+  top left everywhere, as on iOS.
+- `CustomMaterial`, particles, text meshes and post-processing are not there yet.
 
 ## Standard asset readers
 
