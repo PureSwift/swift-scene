@@ -128,8 +128,12 @@ public final class Scene: EventSource {
         }
     }
 
-    /// Runs the scene's systems, then tells subscribers of `SceneEvents.Update`.
+    /// The animations playing on its entities, in the order they started.
+    var animationControllers: [AnimationPlaybackController] = []
+
+    /// Plays its animations on, runs its systems, then tells subscribers of `SceneEvents.Update`.
     func update(deltaTime: TimeInterval) {
+        advanceAnimations(by: deltaTime)
         prepareSystems()
         let context = SceneUpdateContext(deltaTime: deltaTime, scene: self)
         for index in systems.indices {
