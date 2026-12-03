@@ -186,7 +186,8 @@ draws into a framebuffer the size of the frame, multisampled as `antialiasingMod
 UIKit or AppKit, `SCNView` isn't a view class: it holds the view's frame, scale and SceneKit's settings, and the UI
 toolkit hosting it calls `renderFrame(atTime:)` once per display refresh while `needsFrame` is true. That call runs
 SceneKit's frame loop and returns the frame's pixels: the `SCNSceneRendererDelegate` updates, the scene moves on
-while `isPlaying`, then it draws. The host also handles gestures. `SCNRenderer(backend:)` draws with any other
+(its actions, animation players, constraints, particles and physics, as in SceneKit, and its scene time while
+`isPlaying`), then it draws. The host also handles gestures. `SCNRenderer(backend:)` draws with any other
 backend.
 
 `hitTest(_:options:)`, `projectPoint` and `unprojectPoint` work on a view's bounds, or on the last frame an
