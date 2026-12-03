@@ -6,6 +6,13 @@ import Synchronization
 /// Box3D keeps its worlds in a global table that two threads mustn't change at once.
 private let worldTable = Mutex(())
 
+/// Runs work that makes or destroys a Box3D world under the lock ScenePhysics takes for its own, for other modules
+/// that make worlds in the same process.
+@_spi(Box3D)
+public func withBox3DWorldTable(_ body: () -> Void) {
+    worldTable.withLock { _ in body() }
+}
+
 /// A simulated world of rigid bodies, over Box3D.
 ///
 /// The world owns its bodies: one stays in the simulation until it's removed, whether or not anything else holds
