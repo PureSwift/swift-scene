@@ -152,6 +152,9 @@ extension Entity {
             return
         }
         let isNew = !store.hasComponent(T.self, for: entityID)
+        if isNew, let simulated = T.self as? any SimulatedComponent.Type {
+            SimulationRegistry.register(simulated.simulation)
+        }
         store[T.self, entityID] = component
         if isNew { componentTypes.append(T.self) }
         componentDidChange(T.self)
