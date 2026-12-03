@@ -69,6 +69,16 @@ if(SCENE_BUILD_PHYSICS)
   endif()
 endif()
 
+# RealityKit's generated text, over the installed FreeTypeSwift and FontConfig
+# modules, which RealityKit re-exports where it's built.
+if(SCENE_BUILD_TEXT)
+  scene_add_library(SceneRealityText)
+  target_link_libraries(SceneRealityText PUBLIC SceneReality FreeTypeSwift FontConfig)
+  if(NOT APPLE)
+    target_link_libraries(RealityKit PUBLIC SceneRealityText)
+  endif()
+endif()
+
 if(SCENE_BUILD_SDL)
   scene_add_library(SceneSDL)
   target_link_libraries(SceneSDL PUBLIC SceneCore SDL3Swift)
