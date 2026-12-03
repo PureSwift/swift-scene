@@ -55,4 +55,6 @@ let scenarios: [(name: String, run: @MainActor () -> Observations)] = [
     ("defaults", DefaultScenarios.run),
     ("animations", AnimationScenarios.run),
     ("physics", PhysicsScenarios.run),
+    ("particles", ParticleScenarios.run),
+    ("text", TextScenarios.run),
 ]
