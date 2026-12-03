@@ -14,12 +14,20 @@ struct RealityFrameEncoder {
         scene.performQuery(EntityQuery(where: .has(PerspectiveCameraComponent.self))).first(where: \.isActive)
     }
 
-    /// Where the scene is seen from in a target of an aspect ratio. Without a camera entity, from the origin down -z.
-    func cameraUniforms(aspectRatio: Float) -> CameraUniforms {
-        let camera = cameraEntity
-        let lens = camera?.components[PerspectiveCameraComponent.self] ?? PerspectiveCameraComponent()
-        var place = camera.map { Transform(matrix: $0.worldMatrix) } ?? .identity
+    /// Where RealityKit's default camera is, without a camera entity: 2 m back along +z, looking down -z.
+    static let defaultCameraPlacement = Transform(translation: SIMD3(0, 0, 2))
+
+    /// Where the scene is seen from, unscaled.
+    var cameraPlacement: Transform {
+        var place = cameraEntity.map { Transform(matrix: $0.worldMatrix) } ?? Self.defaultCameraPlacement
         place.scale = SIMD3(repeating: 1)
+        return place
+    }
+
+    /// Where the scene is seen from in a target of an aspect ratio.
+    func cameraUniforms(aspectRatio: Float) -> CameraUniforms {
+        let lens = cameraEntity?.components[PerspectiveCameraComponent.self] ?? PerspectiveCameraComponent()
+        let place = cameraPlacement
         return CameraUniforms(
             viewMatrix: place.matrix.inverse ?? .identity,
             projectionMatrix: lens.descriptor.projectionMatrix(aspectRatio: aspectRatio),
