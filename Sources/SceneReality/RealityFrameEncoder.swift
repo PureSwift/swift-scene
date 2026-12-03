@@ -1,0 +1,96 @@
+import SceneCore
+
+/// Turns a scene's entities into a frame's commands: where it's seen from, its lights, and a draw for each part of
+/// each active model, opaque parts first, then translucent ones from the back.
+@MainActor
+struct RealityFrameEncoder {
+
+    let scene: Scene
+    let environment: ARView.Environment
+    let time: Float
+
+    /// The camera the scene is seen through: the first active entity with a perspective lens.
+    var cameraEntity: Entity? {
+        scene.performQuery(EntityQuery(where: .has(PerspectiveCameraComponent.self))).first(where: \.isActive)
+    }
+
+    /// Where the scene is seen from in a target of an aspect ratio. Without a camera entity, from the origin down -z.
+    func cameraUniforms(aspectRatio: Float) -> CameraUniforms {
+        let camera = cameraEntity
+        let lens = camera?.components[PerspectiveCameraComponent.self] ?? PerspectiveCameraComponent()
+        var place = camera.map { Transform(matrix: $0.worldMatrix) } ?? .identity
+        place.scale = SIMD3(repeating: 1)
+        return CameraUniforms(
+            viewMatrix: place.matrix.inverse ?? .identity,
+            projectionMatrix: lens.descriptor.projectionMatrix(aspectRatio: aspectRatio),
+            time: time
+        )
+    }
+
+    /// The scene's lights, and the environment's light standing in for image-based lighting.
+    func lights() -> [LightInstance] {
+        var lights: [LightInstance] = []
+        for entity in scene.performQuery(EntityQuery()) where entity.isActive {
+            let world = entity.worldMatrix
+            if let light = entity.components[DirectionalLightComponent.self] {
+                lights.append(LightInstance(light: light.descriptor, worldTransform: world))
+            }
+            if let light = entity.components[PointLightComponent.self] {
+                lights.append(LightInstance(light: light.descriptor, worldTransform: world))
+            }
+            if let light = entity.components[SpotLightComponent.self] {
+                lights.append(LightInstance(light: light.descriptor, worldTransform: world))
+            }
+        }
+        return lights + environment.lighting.standInLights
+    }
+
+    /// A draw for each part of each active model.
+    func drawCalls(from eye: SIMD3<Float>) -> [DrawCall] {
+        var opaque: [DrawCall] = []
+        var translucent: [(DrawCall, Float)] = []
+        func visit(_ entity: Entity, opacity inherited: Float) {
+            guard entity.isEnabled else { return }
+            let opacity = inherited * (entity.components[OpacityComponent.self]?.opacity ?? 1)
+            if let model = entity.components[ModelComponent.self] {
+                let world = entity.worldMatrix
+                let distance = (world.transformPoint(model.mesh.bounds.center) - eye).length
+                for (index, submesh) in model.mesh.mesh.submeshes.enumerated() {
+                    guard let material = Self.material(model.materials, submesh.materialIndex) else { continue }
+                    let call = DrawCall(meshKey: model.mesh.key, mesh: model.mesh.mesh, submeshIndex: index,
+                                        material: material, worldTransform: world, opacity: opacity)
+                    if material.isTranslucent || opacity < 1 {
+                        translucent.append((call, distance))
+                    } else {
+                        opaque.append(call)
+                    }
+                }
+            }
+            for child in entity.childList { visit(child, opacity: opacity) }
+        }
+        for anchor in scene.anchorList { visit(anchor, opacity: 1) }
+        return opaque + translucent.sorted { $0.1 > $1.1 }.map(\.0)
+    }
+
+    /// The material for a part: its index's, the last for an index past the end, the default for none, and nil for an
+    /// occlusion material, which isn't drawn yet.
+    static func material(_ materials: [any Material], _ index: Int) -> MaterialDescriptor? {
+        guard let material = materials.isEmpty ? nil : materials[min(max(index, 0), materials.count - 1)] else {
+            return defaultMaterial
+        }
+        if let described = material as? any DescribedMaterial { return described.descriptor }
+        return material is OcclusionMaterial ? nil : defaultMaterial
+    }
+
+    /// What a model without materials draws with: RealityKit's plain white.
+    static let defaultMaterial = SimpleMaterial().descriptor
+
+    func encode<Buffer: FrameCommandBuffer>(target: RenderTargetDescriptor, into buffer: inout Buffer) {
+        let camera = cameraUniforms(aspectRatio: target.aspectRatio)
+        buffer.setCamera(camera)
+        buffer.setLights(lights())
+        for call in drawCalls(from: camera.position) {
+            buffer.draw(call)
+        }
+    }
+}
