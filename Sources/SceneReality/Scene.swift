@@ -138,8 +138,11 @@ public final class Scene: EventSource {
     /// The simulations other modules run in it, such as physics.
     var simulations: [any SceneSimulation] = []
 
-    /// Plays its animations on, steps its simulations, runs its systems, then tells subscribers of
-    /// `SceneEvents.Update`.
+    /// Its entities' particle emitters, by entity.
+    var particleEmitters: [ObjectIdentifier: ParticleEmitterRuntime] = [:]
+
+    /// Plays its animations on, steps its simulations, runs its systems, moves its particles on from where their
+    /// emitters end up, then tells subscribers of `SceneEvents.Update`.
     func update(deltaTime: TimeInterval) {
         advanceAnimations(by: deltaTime)
         updateSimulations(deltaTime: deltaTime)
@@ -148,6 +151,7 @@ public final class Scene: EventSource {
         for index in systems.indices {
             systems[index].update(context: context)
         }
+        advanceParticles(by: Float(deltaTime))
         post(SceneEvents.Update(scene: self, deltaTime: deltaTime))
     }
 }
