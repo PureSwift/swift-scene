@@ -31,7 +31,7 @@ side by side; SceneReality reads files and makes its primitives through SceneGra
 | --- | --- |
 | `SceneCore` | `Matrix4x4`, `Quaternion`, `Transform`, bounds, rays and frusta; polygon `Triangulation` with holes; the sparse-set `EntityStore`; `MeshBuffer`, `MaterialDescriptor`, light and camera descriptors; the `RenderBackend` and `FrameCommandBuffer` protocols |
 | `SceneGraph` | `Scene`, `Node`, `Geometry` and the built-in primitives, `QuadricSurface` (QuickDraw 3D's ellipsoids, cones, cylinders, disks and tori), `NURBSPatch` and `NURBSCurve`, `Material`, `Light`, `Camera`, `Action`, `Transaction`, `SceneRenderer`, `@NodeBuilder` |
-| `SceneReality` | RealityKit's API over the `EntityStore`: `Entity` and its components, `ModelEntity`, `AnchorEntity`, lights and cameras, `System`s and `EntityQuery`, scene events, `MeshResource` (generated or from `MeshDescriptor`s), `SimpleMaterial`, `UnlitMaterial` and `PhysicallyBasedMaterial`, `TextureResource`, loading entities from USD and the formats above, and `ARView` drawing through any backend; checked against Apple's framework |
+| `SceneReality` | RealityKit's API over the `EntityStore`: `Entity` and its components, `ModelEntity`, `AnchorEntity`, lights and cameras, `System`s and `EntityQuery`, scene events, `MeshResource` (generated or from `MeshDescriptor`s), `SimpleMaterial`, `UnlitMaterial` and `PhysicallyBasedMaterial`, `TextureResource`, animations and their playback controllers, loading entities and their animations from USD and the formats above, and `ARView` drawing through any backend; checked against Apple's framework |
 | `RealityKit` | `SceneReality`, re-exported, on platforms without Apple's RealityKit. Not built on a Mac, where `import RealityKit` is Apple's framework and the `RealityKit` product is `SceneReality` |
 | `SceneFormats` | `ThreeDMFDecoder`: QuickDraw 3D metafiles, binary (either byte order, parsed with [apple/swift-binary-parsing](https://github.com/apple/swift-binary-parsing)) and text, ported from Quesa — geometry, attributes, textures, lights, cameras, view hints and styles; `WavefrontOBJDecoder` and `MTLDecoder`: Wavefront OBJ and material libraries; `PNGDecoder` (over [PureSwift/swift-png](https://github.com/PureSwift/swift-png)) and `TextureImageLoader` for PNG/JPEG textures via [PureSwift/swift-jpeg](https://github.com/PureSwift/swift-jpeg); `GLTFDecoder` for glTF/GLB with animation and CPU skinning, `ColladaDecoder`, `SCNArchiveDecoder`, and `SceneAssetFile` for local resources and dependency tracking |
 | `SceneUSD` | Pure-Swift USDA and USDC (Crate) reading and writing, USDZ I/O, and composition of sublayers, inherits, variants, references, payloads and specializes, with instancing, layer offsets and value clips; scene import with time-sampled animation, UsdSkel skinning, every UsdLux light type and display colors; static triangle export |
@@ -266,6 +266,15 @@ and `WillRemoveEntity` as they join and leave a scene, and `subscribe(to:on:)` c
 meshes become `ModelEntity`s with physically based or unlit materials, and lights and cameras become their
 components.
 
+Animations play on entities in a scene, which moves them on before its systems run: `move(to:relativeTo:duration:)`,
+and `playAnimation` with `FromToByAnimation`, `SampledAnimation`, `OrbitAnimation`, `AnimationGroup` and
+`AnimationView` definitions, or `AnimationResource.sequence`, `group` and `repeat`. They time as RealityKit's do, with
+delays, speeds, trims, repeats (plain, autoreversing and cumulative) and Core Animation's timing curves. They animate
+transforms and opacity, on the entity or on one a `BindTarget` path names. `AnimationPlaybackController` pauses,
+resumes, seeks and stops them, and the scene posts `AnimationEvents` as they start, loop, complete and are stopped. A
+USD stage's time samples and skinning, and each glTF animation, become `availableAnimations` of the file's entity,
+played by posing the file's nodes as SceneUSD and SceneFormats play them and copying the poses onto the entities.
+
 `ARView` isn't a view class, as with `SCNView`: the UI toolkit hosting it calls `renderFrame(atTime:)` once per display
 refresh, which runs the scene's systems and draws. It draws offscreen with OpenGL through SceneSDL's
 `SDLOffscreenRenderBackend`, or `ARView(frame:backend:)` draws with any other backend. Without a camera entity it
@@ -273,8 +282,8 @@ looks down -z from the origin. Translucent models draw after opaque ones, back t
 
 `Tools/realitykit-oracle` runs the scenarios in `Tests/SceneRealityTests/Scenarios` against Apple's RealityKit on a
 Mac and records what they observe; the tests compare SceneReality with that on every platform. Covered: transforms
-and conversions between entities, `look(at:)`, generated mesh bounds, `visualBounds`, and component and material
-defaults.
+and conversions between entities, `look(at:)`, generated mesh bounds, `visualBounds`, component and material
+defaults, and how animation definitions and resources time.
 
 What differs from RealityKit, for now:
 - There's no AR. Only `.world` anchors place their entities; other targets are kept, and their entities stay at the
@@ -283,8 +292,12 @@ What differs from RealityKit, for now:
   kept but not drawn.
 - Several things are kept but not drawn: box corner radii, clearcoat, and `OcclusionMaterial`.
 - An infinite far plane, the default, is drawn at 10 km.
-- Animation, physics and collision, hit tests and raycasts, `CustomMaterial`, particles, text meshes and
-  post-processing are not there yet.
+- Animations don't blend: a new one replaces the others at once, and transition and blend-out durations, blend
+  layers and separate animated values are kept but not used. They write straight into components, so a value stays
+  where an animation left it. They animate transforms and opacity; joint transforms, parameters, material values and
+  blend shape weights are not animated, nor are skeletal poses outside loaded files.
+- Physics and collision, hit tests and raycasts, `CustomMaterial`, particles, text meshes and post-processing are not
+  there yet.
 
 ## Standard asset readers
 
