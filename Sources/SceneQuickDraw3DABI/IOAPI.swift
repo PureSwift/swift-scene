@@ -288,7 +288,12 @@ public func Q3Int32_Write(_ data: TQ3Int32, _ theFile: TQ3FileObject) -> TQ3Stat
 public func Q3Uns64_Read(_ data: UnsafeMutablePointer<TQ3Uns64>, _ theFile: TQ3FileObject) -> TQ3Status {
     attempt { () throws(Q3Error) in
         let value = try reading(theFile) { (r: inout Q3MetafileReader) throws(Q3Error) in try r.uint64() }
-        data.pointee = TQ3Uns64(lo: TQ3Uns32(truncatingIfNeeded: value), hi: TQ3Uns32(truncatingIfNeeded: value >> 32))
+        // The fields by name: the header orders them hi, lo on big-endian machines, as Apple's did, so
+        // the memberwise initializer's labels change order with the machine.
+        var number = TQ3Uns64()
+        number.hi = TQ3Uns32(truncatingIfNeeded: value >> 32)
+        number.lo = TQ3Uns32(truncatingIfNeeded: value)
+        data.pointee = number
     }
 }
 
@@ -301,7 +306,10 @@ public func Q3Uns64_Write(_ data: TQ3Uns64, _ theFile: TQ3FileObject) -> TQ3Stat
 public func Q3Int64_Read(_ data: UnsafeMutablePointer<TQ3Int64>, _ theFile: TQ3FileObject) -> TQ3Status {
     attempt { () throws(Q3Error) in
         let value = try reading(theFile) { (r: inout Q3MetafileReader) throws(Q3Error) in try r.uint64() }
-        data.pointee = TQ3Int64(lo: TQ3Uns32(truncatingIfNeeded: value), hi: TQ3Int32(truncatingIfNeeded: value >> 32))
+        var number = TQ3Int64()
+        number.hi = TQ3Int32(truncatingIfNeeded: value >> 32)
+        number.lo = TQ3Uns32(truncatingIfNeeded: value)
+        data.pointee = number
     }
 }
 
