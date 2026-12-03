@@ -7,30 +7,32 @@ one data-oriented core, with asset codecs (3DMF, OBJ, glTF, Collada, SCN, USD), 
 ## Architecture
 
 ```
-                 scene-viewer     scene-convert
-                      |                 |
-        +-------------+--------+--------+---------+
-        |             |        |                  |
-    SceneSDL     SceneFormats  SceneUSD      ScenePhysics
-   (SDL3, GL)     (3DMF, …)   (USD/USDZ)       (Box3D)
-        |             |        |                  |
-        |         SceneGraph  SceneReality        |
-        |             |        |                  |
-        +-------------+--------+------------------+
+          scene-viewer   scene-convert     SceneSCN (SceneKit)   SceneReality (RealityKit)
+                |              |                   |                      |
+        +-------+------+-------+--------+----------+-----------+----------+
+        |              |                |                      |
+    SceneSDL      SceneFormats       SceneUSD             ScenePhysics
+   (SDL3, GL)      (3DMF, …)        (USD/USDZ)              (Box3D)
+        |              |                |                      |
+        |              +-------+--------+                      |
+        |                  SceneGraph                          |
+        |                      |                               |
+        +----------------------+-------------------------------+
                            SceneCore
 ```
 
 `SceneCore` is the shared foundation: math, the `EntityStore` both APIs keep their state in, mesh and material
 descriptors every renderer and codec reads, and the render backend protocols. `SceneGraph` (nodes, as SceneKit) and
 `SceneReality` (entities and systems, as RealityKit) are two surfaces over it, so they share assets and can render
-side by side. Codecs read files into scenes, physics moves `EntityStore` transforms, and backends draw
+side by side; SceneReality reads files and makes its primitives through SceneGraph. Codecs read files into scenes, physics moves `EntityStore` transforms, and backends draw
 `SceneCore` frames.
 
 | Module | Contents |
 | --- | --- |
 | `SceneCore` | `Matrix4x4`, `Quaternion`, `Transform`, bounds, rays and frusta; polygon `Triangulation` with holes; the sparse-set `EntityStore`; `MeshBuffer`, `MaterialDescriptor`, light and camera descriptors; the `RenderBackend` and `FrameCommandBuffer` protocols |
 | `SceneGraph` | `Scene`, `Node`, `Geometry` and the built-in primitives, `QuadricSurface` (QuickDraw 3D's ellipsoids, cones, cylinders, disks and tori), `NURBSPatch` and `NURBSCurve`, `Material`, `Light`, `Camera`, `Action`, `Transaction`, `SceneRenderer`, `@NodeBuilder` |
-| `SceneReality` | The ECS surface: `World`, `Entity`, `Component`, `System` *(planned)* |
+| `SceneReality` | RealityKit's API over the `EntityStore`: `Entity` and its components, `ModelEntity`, `AnchorEntity`, lights and cameras, `System`s and `EntityQuery`, scene events, `MeshResource` (generated or from `MeshDescriptor`s), `SimpleMaterial`, `UnlitMaterial` and `PhysicallyBasedMaterial`, `TextureResource`, loading entities from USD and the formats above, and `ARView` drawing through any backend; checked against Apple's framework |
+| `RealityKit` | `SceneReality`, re-exported, on platforms without Apple's RealityKit. Not built on a Mac, where `import RealityKit` is Apple's framework and the `RealityKit` product is `SceneReality` |
 | `SceneFormats` | `ThreeDMFDecoder`: QuickDraw 3D metafiles, binary (either byte order, parsed with [apple/swift-binary-parsing](https://github.com/apple/swift-binary-parsing)) and text, ported from Quesa — geometry, attributes, textures, lights, cameras, view hints and styles; `WavefrontOBJDecoder` and `MTLDecoder`: Wavefront OBJ and material libraries; `PNGDecoder` (over [PureSwift/swift-png](https://github.com/PureSwift/swift-png)) and `TextureImageLoader` for PNG/JPEG textures via [PureSwift/swift-jpeg](https://github.com/PureSwift/swift-jpeg); `GLTFDecoder` for glTF/GLB with animation and CPU skinning, `ColladaDecoder`, `SCNArchiveDecoder`, and `SceneAssetFile` for local resources and dependency tracking |
 | `SceneUSD` | Pure-Swift USDA and USDC (Crate) reading and writing, USDZ I/O, and composition of sublayers, inherits, variants, references, payloads and specializes, with instancing, layer offsets and value clips; scene import with time-sampled animation, UsdSkel skinning, every UsdLux light type and display colors; static triangle export |
 | `SceneModel` | *(in progress)* A Swift-first Model I/O: assets, meshes, materials, textures and animation with Model I/O's conventions, the engine under Perry's Model I/O provider. So far: the data model, mesh generators and operations, OBJ, PLY, STL and USD import and export, textures, skeletons and animation, baking, voxels, light probes and photometric lights, each checked against recorded Model I/O output. Like everything it links, it imports FoundationEssentials at most; see [the plan](Docs/ModelIOPlan.md) |
@@ -220,6 +222,69 @@ What draws differently from SceneKit, for now: `lightingEnvironment` lights as a
 `multiply` tints the diffuse colour before lighting; animations start and stop without blending; box chamfers, fog,
 shadows and reflections are kept but not drawn; scene time doesn't loop or go back. The replicator, slider, IK
 and avoid-occluder constraints are not there yet.
+
+## RealityKit
+
+`import RealityKit` builds RealityKit code on Linux, Windows and Android: the `RealityKit` module re-exports
+`SceneReality`, which keeps each entity's state in SceneCore's `EntityStore`. A detached entity has a store of its
+own, and adding it to a parent moves its subtree into the parent's. `Entity`, `Scene`, systems and `ARView` are
+`@MainActor`, as in Apple's current SDK:
+
+```swift
+import RealityKit
+
+struct SpinComponent: Component { var speed: Float }
+
+struct SpinSystem: System {
+    static let query = EntityQuery(where: .has(SpinComponent.self))
+    init(scene: Scene) {}
+    func update(context: SceneUpdateContext) {
+        for entity in context.entities(matching: Self.query, updatingSystemWhen: .rendering) {
+            let speed = entity.components[SpinComponent.self]!.speed
+            entity.orientation *= simd_quatf(angle: speed * Float(context.deltaTime), axis: [0, 1, 0])
+        }
+    }
+}
+
+SpinComponent.registerComponent()
+SpinSystem.registerSystem()
+let view = ARView(frame: CGRect(x: 0, y: 0, width: 640, height: 480))
+let box = ModelEntity(mesh: .generateBox(size: 0.2), materials: [SimpleMaterial(color: .blue, isMetallic: false)])
+box.components.set(SpinComponent(speed: 1))
+let anchor = AnchorEntity(world: .zero)
+anchor.addChild(box)
+view.scene.addAnchor(anchor)
+let pixels = view.renderFrame(atTime: 0)
+```
+
+Where there is no simd module, `simd_quatf` and `float4x4` are SceneCore's `Quaternion` and `Matrix4x4`. Where there
+is no AppKit or UIKit, `Material.Color` is a small RGBA type with the system's named colours.
+
+Systems run in their dependencies' order, then the scene posts `SceneEvents.Update`. Entities post `DidAddEntity`
+and `WillRemoveEntity` as they join and leave a scene, and `subscribe(to:on:)` can scope any event to one entity.
+`Entity(contentsOf:)` and `Entity(named:)` read USD and every format `SceneAssetFile` reads into named entities:
+meshes become `ModelEntity`s with physically based or unlit materials, and lights and cameras become their
+components.
+
+`ARView` isn't a view class, as with `SCNView`: the UI toolkit hosting it calls `renderFrame(atTime:)` once per display
+refresh, which runs the scene's systems and draws. It draws offscreen with OpenGL through SceneSDL's
+`SDLOffscreenRenderBackend`, or `ARView(frame:backend:)` draws with any other backend. Without a camera entity it
+looks down -z from the origin. Translucent models draw after opaque ones, back to front.
+
+`Tools/realitykit-oracle` runs the scenarios in `Tests/SceneRealityTests/Scenarios` against Apple's RealityKit on a
+Mac and records what they observe; the tests compare SceneReality with that on every platform. Covered: transforms
+and conversions between entities, `look(at:)`, generated mesh bounds, `visualBounds`, and component and material
+defaults.
+
+What differs from RealityKit, for now:
+- There's no AR. Only `.world` anchors place their entities; other targets are kept, and their entities stay at the
+  origin.
+- Image-based lighting lights as an ambient and a directional light, scaled by its intensity exponent. Skyboxes are
+  kept but not drawn.
+- Several things are kept but not drawn: box corner radii, clearcoat, and `OcclusionMaterial`.
+- An infinite far plane, the default, is drawn at 10 km.
+- Animation, physics and collision, hit tests and raycasts, `CustomMaterial`, particles, text meshes and
+  post-processing are not there yet.
 
 ## Standard asset readers
 
