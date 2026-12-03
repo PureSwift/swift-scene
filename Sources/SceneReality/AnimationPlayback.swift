@@ -157,22 +157,22 @@ public enum AnimationEvents {
 
     public struct PlaybackStarted: Event, EntityEvent {
         public let playbackController: AnimationPlaybackController
-        @MainActor var eventEntity: Entity? { playbackController.entity }
+        @MainActor public var eventEntity: Entity? { playbackController.entity }
     }
 
     public struct PlaybackCompleted: Event, EntityEvent {
         public let playbackController: AnimationPlaybackController
-        @MainActor var eventEntity: Entity? { playbackController.entity }
+        @MainActor public var eventEntity: Entity? { playbackController.entity }
     }
 
     public struct PlaybackLooped: Event, EntityEvent {
         public let playbackController: AnimationPlaybackController
-        @MainActor var eventEntity: Entity? { playbackController.entity }
+        @MainActor public var eventEntity: Entity? { playbackController.entity }
     }
 
     public struct PlaybackTerminated: Event, EntityEvent {
         public let playbackController: AnimationPlaybackController
-        @MainActor var eventEntity: Entity? { playbackController.entity }
+        @MainActor public var eventEntity: Entity? { playbackController.entity }
     }
 }
 
