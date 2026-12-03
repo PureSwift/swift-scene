@@ -233,6 +233,7 @@ public enum Q3ObjectHierarchy {
         add(.openGLRenderer, "OpenGLRenderer", .renderer)
         add(.attributeSet, "AttributeSet", .set)
         add(.pixmapDrawContext, "PixmapDrawContext", .drawContext)
+        add(.macintoshDrawContext, "MacDrawContext", .drawContext)
         add(.genericDrawContext, "GenericDrawContext", .drawContext)
         add(.pixmapTexture, "PixmapTexture", .texture)
         add(.mipmapTexture, "MipmapTexture", .texture)

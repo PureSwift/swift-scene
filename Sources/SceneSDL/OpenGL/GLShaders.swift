@@ -209,6 +209,8 @@ enum GLShaders {
         uniform float u_opacity;
         uniform int u_isDoubleSided;
         uniform vec3 u_cameraPosition;
+        // The eye in homogeneous world coordinates: w 0 for an orthographic camera, whose eye is a direction.
+        uniform vec4 u_eye;
         uniform float u_gamma;
         uniform int u_alphaMode;
         uniform float u_alphaCutoff;
@@ -331,7 +333,15 @@ enum GLShaders {
                     n = normalize(mat3(t, b, n) * sampleNormal);
                 }
             }
-            if (u_isDoubleSided != 0 && !gl_FrontFacing) n = -n;
+            if (u_isDoubleSided != 0) {
+                // A double-sided surface is lit on the side the eye sees. Which side that is comes from the
+                // triangle's plane, turned toward the eye, rather than gl_FrontFacing, which Mesa's virgl driver
+                // reports reversed when drawing into a framebuffer object.
+                vec3 plane = cross(dFdx(v_worldPosition), dFdy(v_worldPosition));
+                vec3 toEye = u_eye.xyz - v_worldPosition * u_eye.w;
+                if (dot(plane, toEye) < 0.0) plane = -plane;
+                if (dot(v_normal, plane) < 0.0) n = -n;
+            }
 
             SCNShaderSurface _surface;
             _surface.diffuse = base;

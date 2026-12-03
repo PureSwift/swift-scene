@@ -38,6 +38,9 @@ public final class SCNNode: NSObject, NSCopying {
     /// Properties a transaction is moving to values set inside it.
     var implicitAnimations: [SCNAnimatedProperty: SCNImplicitAnimation] = [:]
 
+    /// What modules built on SceneSCN keep on the node, by a key of their own: SceneSCNPhysics's body, say.
+    package var attachments: [String: AnyObject] = [:]
+
     public override convenience init() {
         self.init(wrapping: Node())
     }

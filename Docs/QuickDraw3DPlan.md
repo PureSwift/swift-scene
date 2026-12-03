@@ -277,9 +277,11 @@ rebuilt for Linux; then Perry, which calls it directly. Tools/quickdraw3d-abi ho
   12, where Quesa counts its own attributes too. Its Mac types are Apple's when their headers come first, `MacTypes.h`'s on
   Apple platforms, or declared; an includer that declares its own, as Perry does, defines `QD3D_HAS_MAC_TYPES`.
   Apple's 32-bit `long`s are `TQ3Int32` and `TQ3Uns32`. `TQ3MacOSDialogEventHandler`'s signature, which the
-  documentation doesn't give, is assumed to be `TQ3Boolean (*)(const EventRecord *)`. `check-headers.sh` compiles
-  them as GNU C89, C99, C++98 and C++17 with every warning an error.
-- **Every function exported.** All 1,085 functions the headers declare, from the start. `generate-abi.py` writes
+  documentation doesn't give, is assumed to be `TQ3Boolean (*)(const EventRecord *)`. One header isn't 1.6's:
+  `QD3DHost.h`, whose one function, `Q3Host_SetPortMethods`, is how a program's own Toolbox gives Mac draw contexts
+  its windows' and ports' pixels. `check-headers.sh` compiles them as GNU C89, C99, C++98 and C++17 with every
+  warning an error.
+- **Every function exported.** All 1,086 functions the headers declare, from the start. `generate-abi.py` writes
   `symbols.txt`, the Mach-O and ELF export lists, and a stub for each function `implemented.txt` doesn't list, which
   posts `kQ3ErrorUnimplemented` and returns zero: `kQ3Failure`, `kQ3False`, `NULL` or 0. A function listed and
   stubbed both fails to link.
@@ -296,15 +298,15 @@ rebuilt for Linux; then Perry, which calls it directly. Tools/quickdraw3d-abi ho
   retained and immediate; meshes, edited a part at a time and walked with every iterator;
   every transform and every style 1.6 has;
   the color utilities; shaders' UV transforms and boundaries, illumination and texture shaders; mipmap and pixmap textures; orthographic, view
-  plane and view angle cameras; ambient, directional, point and spot lights; draw contexts and pixmap draw
-  contexts, and the validation flags a renderer reads of them; renderers by type and their nicknames, with the interactive renderer's settings; extensions' shared library
+  plane and view angle cameras; ambient, directional, point and spot lights; draw contexts, pixmap draw
+  contexts and Mac draw contexts, and the validation flags a renderer reads of them; renderers by type and their nicknames, with the interactive renderer's settings; extensions' shared library
   registration; and classes a C program registers, its objects' private data, and the primitives their read and
   write methods read and write 3DMF with (`Q3Uns32_Read` and its kin), with the objects written inside them, an
   idle method while a file is read, and the objects marked as external references; views, their rendering, bounding and
   picking loops, and the matrices and styles of their state; and window point, window rectangle and world ray
   picks, their hit lists and every detail 1.6 has, and shape and mesh parts. Each but the Error Manager's `_Get` and `_Post`
   starts by clearing what was last reported, and a function given an object of the wrong class posts
-  `kQ3ErrorInvalidObjectType` and fails. 1039 functions in all; 46 are stubs: Quesa's 37, which QuickDraw 3D 1.6 never had, and 1.6's 9 Mac draw context functions.
+  `kQ3ErrorInvalidObjectType` and fails. 1049 functions in all; 37 are stubs, all Quesa's, which QuickDraw 3D 1.6 never had.
 - **Objects.** A handle is the engine object's address. It holds a Swift reference for each QuickDraw 3D reference
   the program holds: a function that hands out an object with a reference retains it, and `Q3Object_Dispose` gives
   up the engine's reference and the Swift one. A group position names its object's place, not its index, so it
@@ -347,9 +349,15 @@ rebuilt for Linux; then Perry, which calls it directly. Tools/quickdraw3d-abi ho
   pixel type and byte order; with no clear, it's laid over what was there. Its OpenGL context, in a hidden window,
   is made for the first frame, starting SDL's video if the program hasn't, and goes at the last `Q3Exit`; the
   program's own OpenGL context is made current again after each frame. With no display, `Q3View_EndRendering`
-  posts `kQ3ErrorBadDrawContext`. A pixel type 1.6 doesn't have is refused. A draw context keeps a mask, a copy of
-  the program's bitmap, and a pixmap draw context draws only the pixels whose bits are set while its mask state is
-  on; `Q3DrawContext_GetData` gives the mask's image as the context's own, as Quesa does. The interactive renderer's settings (CSG equation, RAVE vendor and engine, double
+  posts `kQ3ErrorBadDrawContext`. A pixel type 1.6 doesn't have is refused. A Mac draw context draws the same
+  way into its window's or port's pixels, which the program's Toolbox gives through the methods it registers with
+  `Q3Host_SetPortMethods`, asked for at each frame's start, so a window may move or resize between frames; the
+  Toolbox's `drawn` method is told the pane after each frame, to put it on screen. Without those methods, or when
+  they give no pixels, `Q3View_StartRendering` posts `kQ3ErrorBadDrawContext`. QuickDraw GX is refused as the 2D
+  library, so there is never a GX view port to give back, and the graphics port is given back only while
+  QuickDraw is the library, though it's kept whatever the library. A draw context keeps a mask, a copy of the program's bitmap, and a
+  pixmap draw context draws only the pixels whose bits are set while its mask state is on;
+  `Q3DrawContext_GetData` gives the mask's image as the context's own, as Quesa does. The interactive renderer's settings (CSG equation, RAVE vendor and engine, double
   buffer bypass, context hints and texture filter) are kept on every renderer, as Quesa keeps them, and change
   nothing that's drawn; a renderer's configuration data is kept as the program set it and given back, for its
   settings to return the next time it runs; there are no RAVE draw contexts, so `Q3InteractiveRenderer_GetRAVEDrawContexts` gives none. The view's state, its matrices and styles, is read only
@@ -389,8 +397,7 @@ rebuilt for Linux; then Perry, which calls it directly. Tools/quickdraw3d-abi ho
   1.6.0, compatibility version 1.0.0), exporting the API and nothing else, Swift's symbols included, with its headers
   installed in `include/QuickDraw3D`. It links SceneSDL and SDL3 to draw pixmaps, so it needs `SCENE_BUILD_SDL`.
   `check-exports.sh` checks a built library's exports against `symbols.txt`.
-- **Not yet.** Mac draw contexts over the program's window, and a mask applied to a window's draw context; and
-  path storage. Every 1.6 function Bugdom 1.3.0
+- **Not yet.** Path storage. Every 1.6 function Bugdom 1.3.0
   calls is implemented; what it calls beside them (`Q3SDLDrawContext_New`, the blending and z-write transparency
   styles, `Q3Object_SetProperty`, `Q3Object_AddElement`) is Quesa's. Not planned:
   the Controller and Tracker (`QD3DController.h`), the Viewer, QuickTime's compressed pixmap textures, Windows draw

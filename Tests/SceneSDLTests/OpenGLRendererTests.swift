@@ -274,6 +274,31 @@ struct OpenGLRendererTests {
         #expect(pixel(try backend.snapshot(commands), x: 16, y: 32) == SIMD4(255, 255, 0, 255))
     }
 
+    @Test func aDoubleSidedSurfaceIsLitOnTheSideTheEyeSees() throws {
+        let backend = try makeBackend()
+        var mesh = quad
+        mesh.streams.append(VertexStream(semantic: .normal, vectors: Array(repeating: SIMD3<Float>(0, 0, 1), count: 4)))
+        var material = MaterialDescriptor.lambert(diffuse: SIMD4(repeating: 1))
+        material.isDoubleSided = true
+        // The eye looks down -z; a directional light shines down -z from the eye's side, or up +z from behind.
+        func render(turned: Bool, lightBehind: Bool) throws -> UInt8 {
+            var commands = RecordedCommandBuffer(target: RenderTargetDescriptor(width: 64, height: 64))
+            commands.setCamera(CameraUniforms(viewMatrix: .identity, projectionMatrix: .identity))
+            let light = LightDescriptor(kind: .directional, intensity: 1000)
+            let lightTransform = Matrix4x4(rotation: Quaternion(angle: lightBehind ? .pi : 0, axis: SIMD3(0, 1, 0)))
+            commands.setLights([LightInstance(light: light, worldTransform: lightTransform)])
+            // Turned, the quad shows the eye its back: its winding and its normals face away.
+            let transform = Matrix4x4(rotation: Quaternion(angle: turned ? .pi : 0, axis: SIMD3(0, 1, 0)))
+            commands.drawImmediate(mesh, materials: [material], transform: transform)
+            return pixel(try backend.snapshot(commands), x: 32, y: 32).x
+        }
+        let front = try render(turned: false, lightBehind: false)
+        #expect(front > 200)
+        #expect(try render(turned: true, lightBehind: false) == front)
+        #expect(try render(turned: false, lightBehind: true) < 10)
+        #expect(try render(turned: true, lightBehind: true) < 10)
+    }
+
     @Test func punctualLightsUseInverseSquareFalloffAndRange() throws {
         let backend = try makeBackend()
         var mesh = quad

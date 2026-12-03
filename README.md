@@ -39,6 +39,7 @@ side by side. Codecs read files into scenes, physics moves `EntityStore` transfo
 | `USDKit` | `SceneUSDKit`, re-exported, on platforms without Apple's USDKit; empty on Apple platforms, where `import USDKit` is Apple's framework |
 | `ScenePhysics` | `PhysicsWorld`, `PhysicsBody`, `PhysicsShape` (spheres, capsules, boxes, convex hulls, triangle meshes) and joints (hinge, slider, ball and socket, distance, weld) over [Box3D](https://github.com/erincatto/box3d); `PhysicsBodyComponent` keeps `EntityStore` transforms in step, and `Scene.physicsWorld` and `Node.makePhysicsBody` give SceneGraph SceneKit's physics; on Linux and macOS |
 | `SceneSCN` | SceneKit's API on SceneGraph: `SCNScene` (including reading every format above), `SCNNode`, `SCNGeometry` with sources, elements and the built-in shapes, `SCNMaterial`, `SCNLight`, `SCNCamera`, `SCNAnimationPlayer`, SceneKit's vector and matrix types and functions, and simd's names where there is no simd module |
+| `SceneSCNPhysics` | SceneKit's physics (`SCNPhysicsBody`, `SCNPhysicsShape`, `SCNPhysicsWorld`, contacts, ray tests and joints) on `ScenePhysics`; empty where `ScenePhysics` is |
 | `SceneKit` | `SceneSCN`, re-exported, on platforms without Apple's SceneKit. Not built on a Mac, where `import SceneKit` is Apple's framework and the `SceneKit` product is `SceneSCN` |
 | `SceneQuickDraw3D` | A Swift-first QuickDraw 3D: Apple's object model (shared objects with reference counts and edit indices, shapes, every geometry type, attribute sets, transforms, styles, shaders, textures and groups), its row-vector math checked against QuickDraw 3D 1.6's own output, and views with Quesa's cameras, lights, state stack and submit loop, drawn by an interactive or wireframe renderer through any `RenderBackend`, and picked by window points, rectangles and world rays, down to a mesh's faces, edges and vertices; `Q3Metafile` reads and writes its objects as binary or text 3DMF, and `Q3File` reads them object by object from memory or path storage and writes a view's writing loop, view hints included. Its Error Manager keeps the errors, warnings and notices posted and tells registered handlers, and its class tree takes custom classes, elements and attributes, which 3DMF carries by name and attribute sets and views pass down. `libQuickDraw3D` exports QuickDraw 3D 1.6's C API over it; see [the plan](Docs/QuickDraw3DPlan.md) |
 | `SceneSDL` | `SDLRenderBackend`: an SDL3 window with an OpenGL 3.3 Core / ES 3.0 context, and `OpenGLRenderer`, which draws `SceneCore` frames in any current GL context |
@@ -204,10 +205,20 @@ animates it there linearly; the node reads back the value set, and the transacti
 animations end. An action's `timingFunction` and a transaction's `animationTimingFunction` are kept but not used, and
 transforms set as a matrix, materials, lights and cameras change at once.
 
+SceneKit's physics is in a module of its own, `SceneSCNPhysics`, so SceneKit's API doesn't need Box3D: with
+`import SceneSCNPhysics`, `SCNNode.physicsBody`, `SCNPhysicsShape` (from geometry, a node's tree, or shapes placed by
+transforms; boxes, spheres, capsules, floors, convex hulls and, for static bodies, concave meshes), `SCNPhysicsWorld`
+(gravity, speed, time step, contact delegate, ray tests by segment) and its hinge, slider and ball-socket joints run on
+`ScenePhysics`. A scene with a body gets its world at its first update. The world steps after actions and
+constraints: a kinematic body follows its node, pushing what it meets; a static or dynamic body whose node was moved
+jumps there; dynamic bodies move their nodes. Box3D filters collisions both ways, so two bodies collide only if each
+one's `collisionBitMask` takes the other's category, and contacts are reported only between bodies that collide.
+`didUpdate`, fields, rolling friction, charge, set moments of inertia, velocity factors and vehicles aren't there yet.
+
 What draws differently from SceneKit, for now: `lightingEnvironment` lights as an ambient light of its mean colour;
 `multiply` tints the diffuse colour before lighting; animations start and stop without blending; box chamfers, fog,
-shadows and reflections are kept but not drawn; scene time doesn't loop or go back. Physics, and the replicator,
-slider, IK and avoid-occluder constraints, are not there yet.
+shadows and reflections are kept but not drawn; scene time doesn't loop or go back. The replicator, slider, IK
+and avoid-occluder constraints are not there yet.
 
 ## Standard asset readers
 
@@ -440,7 +451,9 @@ storage and file functions are implemented, enough to read a 3DMF model's object
 geometry, transform, style, shader and texture functions, enough to build and change the shapes a game draws,
 and the camera, light, draw context, renderer, view and pick functions, enough to set up a view, render, measure
 and pick; the rest post `kQ3ErrorUnimplemented`. A view draws into a pixmap draw context's pixmap through SDL's
-OpenGL, offscreen, for the program to put on screen as it likes. CMake builds and installs it with its headers,
+OpenGL, offscreen, for the program to put on screen as it likes, and into a Mac draw context's window through
+`QD3DHost.h`'s `Q3Host_SetPortMethods`, with which the program's own Toolbox gives its windows' pixels and is told
+when each frame is drawn. CMake builds and installs it with its headers,
 which a program includes as it included Apple's:
 
 ```c

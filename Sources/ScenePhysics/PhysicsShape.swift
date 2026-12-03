@@ -105,6 +105,42 @@ public final class PhysicsShape {
         get { b3Shape_IsValid(id) ? b3Shape_GetDensity(id) : 0 }
         set { if b3Shape_IsValid(id) { b3Shape_SetDensity(id, newValue, true) } }
     }
+
+    /// Which shapes it collides with.
+    public var collisionFilter: PhysicsCollisionFilter {
+        get {
+            guard b3Shape_IsValid(id) else { return PhysicsCollisionFilter() }
+            let filter = b3Shape_GetFilter(id)
+            return PhysicsCollisionFilter(categoryBits: filter.categoryBits, maskBits: filter.maskBits, group: Int(filter.groupIndex))
+        }
+        set {
+            guard b3Shape_IsValid(id) else { return }
+            var filter = b3DefaultFilter()
+            filter.categoryBits = newValue.categoryBits
+            filter.maskBits = newValue.maskBits
+            filter.groupIndex = Int32(clamping: newValue.group)
+            b3Shape_SetFilter(id, filter, true)
+        }
+    }
+}
+
+/// Which shapes collide: two do when each one's category is in the other's mask, unless they share a group.
+public struct PhysicsCollisionFilter: Hashable, Sendable {
+
+    /// The categories the shape is in: usually one bit.
+    public var categoryBits: UInt64
+
+    /// The categories of shape it collides with.
+    public var maskBits: UInt64
+
+    /// Shapes in the same negative group never collide; in the same positive group, always. 0 is no group.
+    public var group: Int
+
+    public init(categoryBits: UInt64 = 1, maskBits: UInt64 = .max, group: Int = 0) {
+        self.categoryBits = categoryBits
+        self.maskBits = maskBits
+        self.group = group
+    }
 }
 
 /// A triangle mesh in Box3D's form, freed with the last shape that holds it.

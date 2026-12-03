@@ -291,6 +291,7 @@ _Q3HighlightStyle_New
 _Q3HighlightStyle_Set
 _Q3HighlightStyle_Submit
 _Q3HitPath_EmptyData
+_Q3Host_SetPortMethods
 _Q3IOProxyDisplayGroup_New
 _Q3IlluminationShader_GetType
 _Q3InfoGroup_New

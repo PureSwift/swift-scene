@@ -74,6 +74,20 @@ public struct CameraUniforms: Hashable, Sendable {
     /// The eye's position in world space.
     public var position: SIMD3<Float> { (viewMatrix.inverse ?? .identity).translation }
 
+    /// Where the eye is, in homogeneous world coordinates: its position with w 1 for a perspective projection, or,
+    /// for an orthographic one, whose eye is at infinity, the direction toward it (the camera's backward) with w 0.
+    /// The way to the eye from a point `p` is then `eye.xyz - p * eye.w`.
+    public var eye: SIMD4<Float> {
+        let world = viewMatrix.inverse ?? .identity
+        // A projection's bottom row makes w: an orthographic one keeps w 1 everywhere.
+        let row = SIMD4(projectionMatrix.columns.0.w, projectionMatrix.columns.1.w,
+                        projectionMatrix.columns.2.w, projectionMatrix.columns.3.w)
+        if row == SIMD4(0, 0, 0, 1) {
+            return SIMD4((world * SIMD4(0, 0, 1, 0)).xyz.normalized, 0)
+        }
+        return SIMD4(world.translation, 1)
+    }
+
     public var frustum: Frustum { Frustum(viewProjection: viewProjectionMatrix) }
 }
 

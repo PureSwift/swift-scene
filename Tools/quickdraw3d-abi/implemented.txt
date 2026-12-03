@@ -974,6 +974,15 @@ Q3XDrawContext_ClearValidationFlags
 Q3XDrawContext_GetValidationFlags
 Q3DrawContext_SetMask
 Q3DrawContext_GetMask
+Q3MacDrawContext_New
+Q3MacDrawContext_SetWindow
+Q3MacDrawContext_GetWindow
+Q3MacDrawContext_SetGXViewPort
+Q3MacDrawContext_GetGXViewPort
+Q3MacDrawContext_SetGrafPort
+Q3MacDrawContext_GetGrafPort
+Q3MacDrawContext_Set2DLibrary
+Q3MacDrawContext_Get2DLibrary
 
 # QD3DRenderer.h
 Q3Renderer_NewFromType
@@ -1079,3 +1088,6 @@ Q3MeshFacePart_GetFace
 Q3MeshEdgePart_GetEdge
 Q3MeshVertexPart_GetVertex
 Q3ShapePart_GetShape
+
+# QD3DHost.h
+Q3Host_SetPortMethods

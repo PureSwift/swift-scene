@@ -65,6 +65,7 @@ public struct Q3ObjectType: RawRepresentable, Hashable, Sendable, CustomStringCo
     // Sets, draw contexts, textures
     public static let attributeSet = Q3ObjectType("attr")
     public static let pixmapDrawContext = Q3ObjectType("dpxp")
+    public static let macintoshDrawContext = Q3ObjectType("dmac")
     public static let genericDrawContext = Q3ObjectType("dc__")
     public static let pixmapTexture = Q3ObjectType("txpm")
     public static let mipmapTexture = Q3ObjectType("txmm")
