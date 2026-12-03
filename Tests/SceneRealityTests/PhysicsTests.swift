@@ -1,0 +1,282 @@
+#if canImport(SceneRealityPhysics)
+import Foundation
+import Testing
+@testable import SceneReality
+import SceneRealityPhysics
+import SceneCore
+
+@Suite("Physics")
+@MainActor
+struct PhysicsTests {
+
+    /// A view whose scene has an anchor at the origin.
+    private func stage() -> (ARView, AnchorEntity) {
+        let view = ARView(frame: CGRect(x: 0, y: 0, width: 16, height: 16), backend: HeadlessRenderBackend())
+        let anchor = AnchorEntity(world: SIMD3<Float>.zero)
+        view.scene.addAnchor(anchor)
+        view.update(atTime: 0)
+        return (view, anchor)
+    }
+
+    /// A static floor, its top at y = 0, that nothing bounces on.
+    private func floor() -> ModelEntity {
+        let floor = ModelEntity(mesh: .generateBox(size: [10, 1, 10]))
+        floor.position = [0, -0.5, 0]
+        floor.collision = CollisionComponent(shapes: [.generateBox(size: [10, 1, 10])], isStatic: true)
+        floor.physicsBody = PhysicsBodyComponent(massProperties: .default,
+                                                 material: .generate(friction: 0.8, restitution: 0), mode: .static)
+        return floor
+    }
+
+    /// Steps a view at 60 frames a second, from its last time.
+    private func run(_ view: ARView, seconds: Double, from start: Double = 0) {
+        let frames = Int(seconds * 60)
+        for frame in 1...frames { view.update(atTime: start + Double(frame) / 60) }
+    }
+
+    @Test("Components, filters and resources start as RealityKit's do")
+    func defaults() {
+        #expect(CollisionGroup.default.rawValue == 1)
+        #expect(CollisionGroup.all.rawValue == 0xFFFF_FFFF)
+        #expect(CollisionFilter.default == CollisionFilter(group: .default, mask: .all))
+        #expect(CollisionFilter.sensor == CollisionFilter(group: .all, mask: .all))
+
+        let body = PhysicsBodyComponent()
+        #expect(body.mode == .dynamic)
+        #expect(body.massProperties.mass == 1)
+        #expect(body.massProperties.inertia == SIMD3(repeating: 0.1))
+        #expect(body.isAffectedByGravity)
+        #expect(body.linearDamping == 0.02)
+        #expect(body.angularDamping == 0.05)
+        #expect(body.material.__restitution == 0.8)
+
+        let collision = CollisionComponent(shapes: [.generateSphere(radius: 1)])
+        #expect(collision.mode == .default)
+        #expect(!collision.isStatic)
+        #expect(collision.filter == .default)
+
+        let controller = CharacterControllerComponent()
+        #expect(controller.radius == 0.25)
+        #expect(controller.height == 2)
+        #expect(controller.upVector == SIMD3(0, 1, 0))
+    }
+
+    @Test("Shapes have RealityKit's bounds and mass properties")
+    func shapes() {
+        let box = ShapeResource.generateBox(size: [1, 2, 3])
+        #expect(box.bounds.max == SIMD3(0.5, 1, 1.5))
+        #expect(ShapeResource.generateCapsule(height: 2, radius: 0.5).bounds.max == SIMD3(0.5, 1, 0.5))
+        let turned = box.offsetBy(rotation: Quaternion(angle: .pi / 2, axis: [0, 1, 0]), translation: [1, 0, 0])
+        #expect(abs(turned.bounds.max.x - 2.5) < 1e-5)
+        #expect(abs(turned.bounds.min.z + 0.5) < 1e-5)
+
+        let dense = PhysicsMassProperties(shape: box, density: 2)
+        #expect(dense.mass == 12)
+        #expect(dense.inertia == SIMD3(13, 10, 5))
+        let ball = PhysicsMassProperties(shape: .generateSphere(radius: 1), mass: 3)
+        #expect(abs(ball.inertia.x - 1.2) < 1e-5)
+    }
+
+    @Test("A dynamic body falls onto a static floor and rests there, telling of the collision")
+    func fallAndRest() {
+        let (view, anchor) = stage()
+        anchor.addChild(floor())
+        let box = ModelEntity(mesh: .generateBox(size: 1), collisionShape: .generateBox(size: [1, 1, 1]), mass: 1)
+        // RealityKit's default material bounces; this one doesn't.
+        box.physicsBody?.material = .generate(friction: 0.8, restitution: 0)
+        box.position = [0, 2, 0]
+        anchor.addChild(box)
+        var began = 0, updated = 0, ended = 0
+        var contact: SIMD3<Float>?
+        let subscriptions = [
+            view.scene.subscribe(to: CollisionEvents.Began.self, on: box) { event in
+                began += 1
+                contact = event.position
+            },
+            view.scene.subscribe(to: CollisionEvents.Updated.self, on: box) { _ in updated += 1 },
+            view.scene.subscribe(to: CollisionEvents.Ended.self, on: box) { _ in ended += 1 },
+        ]
+        run(view, seconds: 3)
+        #expect(abs(box.position.y - 0.5) < 0.05)
+        #expect(began == 1)
+        #expect(updated > 0)
+        #expect(ended == 0)
+        if let contact { #expect(abs(contact.y) < 0.1) }
+        #expect((box.physicsMotion?.linearVelocity ?? .zero) == .zero)
+
+        // Taking it out of the scene ends the touch.
+        box.removeFromParent()
+        view.update(atTime: 3 + 1.0 / 60)
+        #expect(ended == 1)
+        _ = subscriptions
+    }
+
+    @Test("An impulse moves a body by its mass, and its motion component follows it")
+    func impulse() {
+        let (view, anchor) = stage()
+        let ball = ModelEntity(mesh: .generateSphere(radius: 0.5), collisionShape: .generateSphere(radius: 0.5),
+                               mass: 2)
+        ball.physicsBody?.isAffectedByGravity = false
+        ball.physicsBody?.linearDamping = 0
+        ball.physicsMotion = PhysicsMotionComponent()
+        anchor.addChild(ball)
+        view.update(atTime: 1.0 / 60)
+        ball.applyLinearImpulse([4, 0, 0], relativeTo: nil)
+        run(view, seconds: 1, from: 1.0 / 60)
+        let velocity = ball.physicsMotion?.linearVelocity ?? .zero
+        #expect(abs(velocity.x - 2) < 1e-3)
+        #expect(abs(ball.position.x - 2) < 0.05)
+        #expect(abs(ball.position.y) < 1e-4)
+    }
+
+    @Test("Setting a motion component's velocity moves the body")
+    func motion() {
+        let (view, anchor) = stage()
+        let ball = ModelEntity(mesh: .generateSphere(radius: 0.5), collisionShape: .generateSphere(radius: 0.5),
+                               mass: 1)
+        ball.physicsBody?.isAffectedByGravity = false
+        ball.physicsBody?.linearDamping = 0
+        anchor.addChild(ball)
+        ball.physicsMotion = PhysicsMotionComponent(linearVelocity: [0, 0, -3])
+        run(view, seconds: 1)
+        #expect(abs(ball.position.z + 3) < 0.05)
+    }
+
+    @Test("A trigger tells of what passes through without stopping it")
+    func trigger() {
+        let (view, anchor) = stage()
+        let zone = Entity()
+        zone.components.set(CollisionComponent(shapes: [.generateBox(size: [4, 1, 4])], mode: .trigger))
+        zone.components.set(PhysicsBodyComponent(massProperties: .default, material: nil, mode: .static))
+        anchor.addChild(zone)
+        let ball = ModelEntity(mesh: .generateSphere(radius: 0.25), collisionShape: .generateSphere(radius: 0.25),
+                               mass: 1)
+        ball.position = [0, 2, 0]
+        anchor.addChild(ball)
+        var events: [String] = []
+        let subscriptions = [
+            view.scene.subscribe(to: CollisionEvents.Began.self, on: zone) { _ in events.append("began") },
+            view.scene.subscribe(to: CollisionEvents.Ended.self, on: zone) { _ in events.append("ended") },
+        ]
+        #expect(view.scene.raycast(origin: [0, 5, 0], direction: [0, -1, 0]).map(\.entity) == [ball, zone])
+        run(view, seconds: 1.5)
+        #expect(events == ["began", "ended"])
+        #expect(ball.position.y < -1)
+        _ = subscriptions
+    }
+
+    @Test("Filters keep bodies whose groups the other's mask leaves out from colliding")
+    func filters() {
+        let (view, anchor) = stage()
+        let ground = floor()
+        ground.collision?.filter = CollisionFilter(group: CollisionGroup(rawValue: 2), mask: .all)
+        anchor.addChild(ground)
+        let box = ModelEntity(mesh: .generateBox(size: 1), collisionShape: .generateBox(size: [1, 1, 1]), mass: 1)
+        box.collision?.filter = CollisionFilter(group: .default, mask: .default)
+        box.position = [0, 1, 0]
+        anchor.addChild(box)
+        run(view, seconds: 1)
+        #expect(box.position.y < -1)
+    }
+
+    @Test("A raycast finds a shape as soon as its entity is in the scene")
+    func raycast() {
+        let (view, anchor) = stage()
+        let box = ModelEntity(mesh: .generateBox(size: 1))
+        box.position = [0, 0, -5]
+        box.generateCollisionShapes(recursive: false)
+        anchor.addChild(box)
+
+        let hits = view.scene.raycast(origin: .zero, direction: [0, 0, -1])
+        #expect(hits.count == 1)
+        if let hit = hits.first {
+            #expect(hit.entity === box)
+            #expect(abs(hit.position.z + 4.5) < 1e-4)
+            #expect(abs(hit.normal.z - 1) < 1e-4)
+            #expect(abs(hit.distance - 4.5) < 1e-4)
+            #expect(hit.shapeIndex == 0)
+        }
+        let segment = view.scene.raycast(from: .zero, to: [0, 0, -10])
+        #expect(segment.count == 1)
+        #expect(abs((segment.first?.distance ?? 0) - 4.5) < 1e-4)
+        #expect(view.scene.raycast(origin: .zero, direction: [0, 0, -1], length: 4).isEmpty)
+        #expect(view.scene.raycast(origin: .zero, direction: [0, 0, -1], mask: CollisionGroup(rawValue: 2)).isEmpty)
+
+        // Relative to an entity, the hit is in its space.
+        let offset = Entity()
+        offset.position = [0, 0, -1]
+        anchor.addChild(offset)
+        let relative = view.scene.raycast(origin: .zero, direction: [0, 0, -1], relativeTo: offset)
+        #expect(abs((relative.first?.position.z ?? 0) + 3.5) < 1e-4)
+        #expect(abs((relative.first?.distance ?? 0) - 3.5) < 1e-4)
+    }
+
+    @Test("Several hits come nearest first, and a convex cast meets what a ray would miss")
+    func casts() {
+        let (view, anchor) = stage()
+        for z: Float in [-3, -6] {
+            let box = ModelEntity(mesh: .generateBox(size: 1))
+            box.position = [0, 0, z]
+            box.generateCollisionShapes(recursive: false)
+            anchor.addChild(box)
+        }
+        let hits = view.scene.raycast(origin: .zero, direction: [0, 0, -1])
+        #expect(hits.map(\.distance).map { ($0 * 10).rounded() / 10 } == [2.5, 5.5])
+        #expect(view.scene.raycast(origin: .zero, direction: [0, 0, -1], query: .nearest).count == 1)
+        #expect(view.scene.raycast(origin: .zero, direction: [0, 0, -1], query: .any).count == 1)
+
+        // A ray beside the boxes misses; a sphere that wide doesn't.
+        #expect(view.scene.raycast(origin: [0.8, 0, 0], direction: [0, 0, -1]).isEmpty)
+        let swept = view.scene.convexCast(convexShape: .generateSphere(radius: 0.5), fromPosition: [0.8, 0, 0],
+                                          fromOrientation: .identity, toPosition: [0.8, 0, -10],
+                                          toOrientation: .identity, query: .nearest)
+        #expect(swept.count == 1)
+    }
+
+    @Test("A view's hit test finds the entity under a point")
+    func hitTest() {
+        let (view, anchor) = stage()
+        let box = ModelEntity(mesh: .generateBox(size: 1))
+        box.generateCollisionShapes(recursive: false)
+        anchor.addChild(box)
+        let center = CGPoint(x: 8, y: 8)
+        let hits = view.hitTest(center)
+        #expect(hits.count == 1)
+        #expect(abs((hits.first?.distance ?? 0) - 1.5) < 1e-3, "the default camera is 2 m back")
+        #expect(view.entity(at: center) === box)
+        #expect(view.entities(at: center).count == 1)
+        #expect(view.entity(at: CGPoint(x: 0, y: 0)) == nil)
+    }
+
+    @Test("A character stands on the floor, and slides along a wall it walks into")
+    func character() {
+        let (view, anchor) = stage()
+        anchor.addChild(floor())
+        let wall = Entity()
+        wall.position = [2, 1, 0]
+        wall.components.set(CollisionComponent(shapes: [.generateBox(size: [1, 2, 10])], isStatic: true))
+        anchor.addChild(wall)
+        let character = Entity()
+        character.position = [0, 1.5, 0]
+        character.characterController = CharacterControllerComponent(radius: 0.5, height: 2)
+        anchor.addChild(character)
+
+        let landed = character.moveCharacter(by: [0, -2, 0], deltaTime: 1.0 / 60, relativeTo: nil)
+        #expect(landed.contains(.bottom))
+        #expect(abs(character.position.y - 1) < 0.05)
+        #expect(character.characterControllerState?.isOnGround == true)
+
+        var hit: Entity?
+        let walked = character.moveCharacter(by: [3, 0, 1], deltaTime: 1.0 / 60, relativeTo: nil) { collision in
+            if collision.hitEntity === wall { hit = collision.hitEntity }
+        }
+        #expect(walked.contains(.side))
+        #expect(hit === wall)
+        #expect(abs(character.position.x - 1) < 0.05, "it stops at the wall's face, less its radius")
+        #expect(abs(character.position.z - 1) < 0.05, "and slides along it")
+
+        character.teleportCharacter(to: [5, 5, 5], relativeTo: nil)
+        #expect(character.position == SIMD3(5, 5, 5))
+    }
+}
+#endif
