@@ -17,6 +17,10 @@ let buildsSceneKitModule = false
 let buildsSceneKitModule = true
 #endif
 
+/// Whether to build the `RealityKit` module, for the same reason: Apple ships RealityKit on a Mac, where the
+/// `RealityKit` product is SceneReality under its own name.
+let buildsRealityKitModule = buildsSceneKitModule
+
 let package = Package(
     name: "swift-scene",
     platforms: [
@@ -31,6 +35,7 @@ let package = Package(
         .library(name: "SceneCore", targets: ["SceneCore"]),
         .library(name: "SceneGraph", targets: ["SceneGraph"]),
         .library(name: "SceneReality", targets: ["SceneReality"]),
+        .library(name: "RealityKit", targets: [buildsRealityKitModule ? "RealityKit" : "SceneReality"]),
         .library(name: "SceneFormats", targets: ["SceneFormats"]),
         .library(name: "SceneUSD", targets: ["SceneUSD"]),
         .library(name: "USDKit", targets: ["USDKit"]),
@@ -71,10 +76,14 @@ let package = Package(
             dependencies: ["SceneCore"],
             swiftSettings: swiftSettings
         ),
-        // The RealityKit-style ECS surface.
+        // RealityKit's API (Entity, Component, System, Scene, ModelEntity, MeshResource, materials, ARView) over
+        // SceneCore's entity store, under its own module name so it builds on every platform, beside Apple's framework
+        // too.
         .target(
             name: "SceneReality",
-            dependencies: ["SceneCore"],
+            // SceneGraph's primitives give generated meshes; SceneFormats and SceneUSD read files into entities;
+            // SceneSDL draws ARView offscreen.
+            dependencies: ["SceneCore", "SceneGraph", "SceneFormats", "SceneUSD", "SceneSDL"],
             swiftSettings: swiftSettings
         ),
         // Asset codecs, XML scenes, animation, skinning, and shared resource loading: 3DMF, OBJ, glTF, Collada, SCN.
@@ -93,7 +102,7 @@ let package = Package(
         .target(
             name: "SceneUSD",
             dependencies: [
-                "SceneCore", "SceneGraph", "SceneReality", "SceneFormats",
+                "SceneCore", "SceneGraph", "SceneFormats",
                 .product(name: "BinaryParsing", package: "swift-binary-parsing"),
             ],
             swiftSettings: swiftSettings
@@ -298,6 +307,17 @@ let package = Package(
             swiftSettings: swiftSettings
         ),
         .testTarget(
+            name: "SceneRealityTests",
+            dependencies: [
+                "SceneReality", "SceneCore", "SceneGraph", "SceneUSD",
+                // Draws RealityKit scenes through the OpenGL backend.
+                "SceneSDL",
+                .product(name: "SDL3Swift", package: "SDL"),
+            ],
+            resources: [.copy("Fixtures")],
+            swiftSettings: swiftSettings
+        ),
+        .testTarget(
             name: "SceneGraphTests",
             dependencies: ["SceneCore", "SceneGraph"],
             swiftSettings: swiftSettings
@@ -311,6 +331,15 @@ if buildsSceneKitModule {
     package.targets.append(.target(
         name: "SceneKit",
         dependencies: [.target(name: "SceneSCN", condition: .when(platforms: [.linux, .windows, .android, .wasi, .openbsd]))],
+        swiftSettings: swiftSettings
+    ))
+}
+
+if buildsRealityKitModule {
+    // RealityKit on platforms without Apple's framework: SceneReality, re-exported.
+    package.targets.append(.target(
+        name: "RealityKit",
+        dependencies: [.target(name: "SceneReality", condition: .when(platforms: [.linux, .windows, .android, .wasi, .openbsd]))],
         swiftSettings: swiftSettings
     ))
 }
