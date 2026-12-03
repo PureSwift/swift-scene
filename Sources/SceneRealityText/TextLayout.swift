@@ -8,6 +8,17 @@ enum TextGlyphs {
     /// The FreeType library every face is opened with; nil when FreeType can't start.
     static let library: FreeTypeLibrary? = try? FreeTypeLibrary()
 
+    /// Held while FreeType's library or FontConfig's configuration is used: both are shared, and neither may be used
+    /// from two threads at once.
+    private static let lock = NSLock()
+
+    /// Runs `body` holding the lock, which isn't recursive.
+    static func locked<T>(_ body: () throws -> T) rethrows -> T {
+        lock.lock()
+        defer { lock.unlock() }
+        return try body()
+    }
+
     /// One glyph: how far it moves the pen, and its outline's closed contours, in font units, y up.
     struct Glyph {
         var index: UInt32
@@ -29,6 +40,11 @@ enum TextGlyphs {
 
     /// The font's glyphs for a string's characters, an ellipsis and a space, curves cut into `segments` lines each.
     static func load(_ file: FontFile, for string: String, segments: Int) -> Font? {
+        locked { read(file, for: string, segments: segments) }
+    }
+
+    /// `load`, with the lock held: the face is opened and closed inside it.
+    private static func read(_ file: FontFile, for string: String, segments: Int) -> Font? {
         guard let library, let face = try? library.face(path: file.path, index: file.index) else { return nil }
         let scalars = Set(string.unicodeScalars).union(["…", " "])
         var glyphs: [Unicode.Scalar: Glyph] = [:]
