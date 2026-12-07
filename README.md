@@ -280,7 +280,8 @@ USD stage's time samples and skinning, and each glTF animation, become `availabl
 played by posing the file's nodes as SceneUSD and SceneFormats play them and copying the poses onto the entities.
 
 `ARView` isn't a view class, as with `SCNView`: the UI toolkit hosting it calls `renderFrame(atTime:)` once per display
-refresh, which runs the scene's systems and draws. It draws offscreen with OpenGL through SceneSDL's
+refresh, which runs the scene's systems, draws and reads the frame back, or `drawFrame(atTime:)`, which draws into
+the backend's own target, such as an `SDLRenderBackend`'s window, without reading it back. It draws offscreen with OpenGL through SceneSDL's
 `SDLOffscreenRenderBackend`, or `ARView(frame:backend:)` draws with any other backend. Without a camera entity it
 looks down -z from 2 m back along +z, as RealityKit's does. Translucent models draw after opaque ones, back to front.
 
@@ -374,6 +375,17 @@ the font's kerning and the alignment) and extrudes them `extrusionDepth` deep ab
 walls. Without a frame the text's bottom left is at the origin; with one, its first line is at the frame's top. A
 font's size is in points taken as metres; `MeshResource.Font` is `NSFont` or `UIFont` where there's AppKit or UIKit,
 and elsewhere a FontConfig pattern and a size, with `systemFont(ofSize:)` as `sans-serif`.
+
+`reality-underwater` draws an underwater scene in the spirit of Apple's RealityKit underwater sample, with models
+made in code: sand lit by caustics, seaweed swaying in a geometry modifier, a school of fish in a flocking system, an
+octopus that flushes red and hides when clicked, drifting specks and bubbles, and depth fog with shafts of light as a
+post-process. Drag to look round, scroll to move nearer, click to startle the fish or the octopus, and press space to
+pause; `--snapshot <path>` draws one frame offscreen to a PNG. Its scene is the `UnderwaterScene` module, which the
+tests also draw:
+
+```bash
+swift run reality-underwater
+```
 
 `Tools/realitykit-oracle` runs the scenarios in `Tests/SceneRealityTests/Scenarios` against Apple's RealityKit on a
 Mac and records what they observe; the tests compare SceneReality with that on every platform. Covered: transforms

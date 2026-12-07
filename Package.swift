@@ -242,6 +242,27 @@ let package = Package(
             path: "Tools/scene-viewer",
             swiftSettings: swiftSettings
         ),
+        // An underwater scene built with SceneReality, shared by its window tool and the tests that draw it.
+        .target(
+            name: "UnderwaterScene",
+            dependencies: ["SceneCore", "SceneReality"],
+            path: "Tools/reality-underwater/UnderwaterScene",
+            swiftSettings: swiftSettings
+        ),
+        .executableTarget(
+            name: "reality-underwater",
+            dependencies: [
+                "SceneCore",
+                "SceneFormats",
+                "SceneReality",
+                "SceneSDL",
+                "UnderwaterScene",
+                .product(name: "SDL3Swift", package: "SDL"),
+                .product(name: "ArgumentParser", package: "swift-argument-parser"),
+            ],
+            path: "Tools/reality-underwater/App",
+            swiftSettings: swiftSettings
+        ),
         .testTarget(
             name: "SceneCoreTests",
             dependencies: ["SceneCore"],
@@ -339,6 +360,8 @@ let package = Package(
                 "SceneReality", "SceneRealityPhysics", "SceneRealityText", "SceneCore", "SceneGraph", "SceneUSD",
                 // Draws RealityKit scenes through the OpenGL backend.
                 "SceneSDL",
+                // The underwater demo's scene, drawn whole.
+                "UnderwaterScene",
                 .product(name: "SDL3Swift", package: "SDL"),
             ],
             resources: [.copy("Fixtures")],

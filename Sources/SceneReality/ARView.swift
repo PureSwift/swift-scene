@@ -207,6 +207,13 @@ open class ARView {
         return try? draw(read: true)
     }
 
+    /// Moves the scene on to a time and draws it into the backend's own target, such as a window, without reading its
+    /// pixels back.
+    public func drawFrame(atTime time: TimeInterval) throws(RenderError) {
+        update(atTime: time)
+        _ = try draw(read: false)
+    }
+
     /// The scene as it is drawn into memory, without moving it on; nil when the backend can't read frames back. RealityKit
     /// gives an `NSImage` or `UIImage`; here it's an `ImageBuffer`.
     public func snapshot(saveToHDR: Bool, completion: @escaping (ImageBuffer?) -> Void) {
