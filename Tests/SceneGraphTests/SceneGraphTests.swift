@@ -105,6 +105,7 @@ private func isClose(_ a: SIMD3<Float>, _ b: SIMD3<Float>, tolerance: Float = 1e
 
     @Test(arguments: [
         (Primitive.box(width: 1, height: 2, length: 3), 6),
+        (.box(width: 1, height: 2, length: 3, chamferRadius: 0.2), 6),
         (.sphere(radius: 1, segmentCount: 12), 1),
         (.plane(width: 1, height: 1), 1),
         (.floor(), 1),
@@ -126,6 +127,7 @@ private func isClose(_ a: SIMD3<Float>, _ b: SIMD3<Float>, tolerance: Float = 1e
 
     @Test(arguments: [
         Primitive.box(width: 1, height: 2, length: 3),
+        .box(width: 1, height: 2, length: 3, chamferRadius: 0.2, chamferSegmentCount: 3),
         .sphere(radius: 1, segmentCount: 16),
         .cylinder(radius: 1, height: 2, radialSegmentCount: 16),
         .pyramid(width: 1, height: 1, length: 1),
@@ -144,6 +146,32 @@ private func isClose(_ a: SIMD3<Float>, _ b: SIMD3<Float>, tolerance: Float = 1e
                 #expect(normal.dot((a + b + c) / 3 - center) > 0)
             }
         }
+    }
+
+    @Test("A chamfered box keeps its size, rounds its edges and corners by the radius, and its normals point out")
+    func roundedBox() throws {
+        let radius: Float = 0.25
+        let mesh = MeshBuffer.box(width: 1, height: 2, length: 3, chamferRadius: radius, chamferSegmentCount: 4)
+        #expect(isClose(mesh.bounds.min, SIMD3(-0.5, -1, -1.5)) && isClose(mesh.bounds.max, SIMD3(0.5, 1, 1.5)))
+        let core = SIMD3<Float>(0.5, 1, 1.5) - radius
+        let normals = try #require(mesh.stream(.normal))
+        for (index, p) in mesh.positions.enumerated() {
+            // Each point is the box's core, pushed out along its normal by the radius.
+            let n = SIMD3(normals.data[index * 3], normals.data[index * 3 + 1], normals.data[index * 3 + 2])
+            let inner = p.clamped(lowerBound: -core, upperBound: core)
+            #expect(abs(n.length - 1) < 1e-4)
+            #expect(isClose(inner + n * radius, p))
+        }
+        // A corner point lies on the sphere about the core's corner.
+        let corner = SIMD3<Float>(0.5, 1, 1.5)
+        let nearest = try #require(mesh.positions.min { ($0 - corner).length < ($1 - corner).length })
+        #expect(abs((nearest - core).length - radius) < 1e-4)
+        // More steps, more triangles; no radius, the square box.
+        #expect(MeshBuffer.box(width: 1, height: 1, length: 1, chamferRadius: 0.1, chamferSegmentCount: 8).vertexCount
+                > MeshBuffer.box(width: 1, height: 1, length: 1, chamferRadius: 0.1, chamferSegmentCount: 2).vertexCount)
+        #expect(MeshBuffer.box(width: 1, height: 1, length: 1, chamferRadius: 0).vertexCount == 36)
+        // A radius past half the smallest side is held to it.
+        #expect(isClose(MeshBuffer.box(width: 1, height: 1, length: 1, chamferRadius: 5).bounds.max, SIMD3(0.5, 0.5, 0.5)))
     }
 
     @Test func boxBounds() {
