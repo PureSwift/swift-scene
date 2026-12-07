@@ -291,18 +291,20 @@ public class SCNGeometry: NSObject, NSCopying {
 
 // MARK: - Built-in shapes
 
-/// A box, its faces' materials in SceneKit's order: front (+z), right, back, left, top, bottom. Its corners are
-/// square: `chamferRadius` is kept but not drawn.
+/// A box, its faces' materials in SceneKit's order: front (+z), right, back, left, top, bottom, its edges and corners
+/// rounded by `chamferRadius` in `chamferSegmentCount` steps.
 public final class SCNBox: SCNGeometry {
 
     public var width: CGFloat { didSet { update() } }
     public var height: CGFloat { didSet { update() } }
     public var length: CGFloat { didSet { update() } }
-    public var chamferRadius: CGFloat
+    public var chamferRadius: CGFloat { didSet { update() } }
+    public var chamferSegmentCount: Int = 5 { didSet { update() } }
 
     public init(width: CGFloat, height: CGFloat, length: CGFloat, chamferRadius: CGFloat) {
         (self.width, self.height, self.length, self.chamferRadius) = (width, height, length, chamferRadius)
-        super.init(wrapping: Geometry(.box(width: Float(width), height: Float(height), length: Float(length))), materials: [])
+        super.init(wrapping: Geometry(.box(width: Float(width), height: Float(height), length: Float(length),
+                                           chamferRadius: Float(chamferRadius))), materials: [])
     }
 
     public convenience init() {
@@ -310,7 +312,8 @@ public final class SCNBox: SCNGeometry {
     }
 
     private func update() {
-        reshape(.box(width: Float(width), height: Float(height), length: Float(length)))
+        reshape(.box(width: Float(width), height: Float(height), length: Float(length),
+                     chamferRadius: Float(chamferRadius), chamferSegmentCount: chamferSegmentCount))
     }
 }
 
