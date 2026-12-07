@@ -11,7 +11,11 @@ public enum Primitive: Hashable, Sendable {
     case box(width: Float, height: Float, length: Float, chamferRadius: Float = 0, chamferSegmentCount: Int = 5)
     case sphere(radius: Float, segmentCount: Int = 48)
     /// In the plane of x and y, facing +z.
-    case plane(width: Float, height: Float)
+    /// A rectangle in the plane of x and y, facing +z, its corners rounded by a radius in that many steps.
+    case plane(width: Float, height: Float, cornerRadius: Float = 0, cornerSegmentCount: Int = 10)
+    /// A rectangle in the plane of x and z, facing up, its texture laid out once across it, the image's top toward -z;
+    /// its corners rounded by a radius in that many steps.
+    case horizontalPlane(width: Float, length: Float, cornerRadius: Float = 0, cornerSegmentCount: Int = 10)
     /// The plane of x and z, facing up; a width or length of 0 reaches far.
     case floor(width: Float = 0, length: Float = 0)
     case cylinder(radius: Float, height: Float, radialSegmentCount: Int = 48)
@@ -28,7 +32,11 @@ public enum Primitive: Hashable, Sendable {
         case let .box(width, height, length, radius, segments):
             .box(width: width, height: height, length: length, chamferRadius: radius, chamferSegmentCount: segments)
         case let .sphere(radius, segments): .sphere(radius: radius, segmentCount: segments)
-        case let .plane(width, height): .plane(width: width, height: height)
+        case let .plane(width, height, radius, segments):
+            .plane(width: width, height: height, cornerRadius: radius, cornerSegmentCount: segments)
+        case let .horizontalPlane(width, length, radius, segments):
+            .rectangle(width: width, height: length, cornerRadius: radius, cornerSegmentCount: segments,
+                       u: SIMD3(1, 0, 0), v: SIMD3(0, 0, -1), n: SIMD3(0, 1, 0))
         case let .floor(width, length): .floor(width: width, length: length)
         case let .cylinder(radius, height, segments): .cylinder(radius: radius, height: height, radialSegmentCount: segments)
         case let .cone(top, bottom, height, segments): .cone(topRadius: top, bottomRadius: bottom, height: height, radialSegmentCount: segments)
@@ -118,14 +126,46 @@ public extension MeshBuffer {
         return mesh.build()
     }
 
-    static func plane(width: Float, height: Float) -> MeshBuffer {
+    static func plane(width: Float, height: Float, cornerRadius: Float = 0, cornerSegmentCount: Int = 10) -> MeshBuffer {
+        rectangle(width: width, height: height, cornerRadius: cornerRadius, cornerSegmentCount: cornerSegmentCount,
+                  u: SIMD3(1, 0, 0), v: SIMD3(0, 1, 0), n: SIMD3(0, 0, 1))
+    }
+
+    /// A rectangle about the origin, `width` along `u` and `height` along `v`, facing `n` (`u` × `v`), its texture laid
+    /// out once across it with the image's top toward +`v`. A corner radius, no more than half its smaller side, rounds
+    /// its corners in that many steps each.
+    static func rectangle(width: Float, height: Float, cornerRadius: Float, cornerSegmentCount: Int,
+                          u: SIMD3<Float>, v: SIMD3<Float>, n: SIMD3<Float>) -> MeshBuffer {
         var mesh = PrimitiveBuilder()
+        let w = width / 2, h = height / 2
+        let radius = min(max(cornerRadius, 0), min(w, h))
         mesh.element { mesh in
-            func corner(_ i: Float, _ j: Float) {
-                mesh.vertex(SIMD3(i * width / 2, j * height / 2, 0), SIMD3(0, 0, 1), (i + 1) / 2, (1 - j) / 2)
+            func point(_ x: Float, _ y: Float) {
+                mesh.vertex(u * x + v * y, n, w > 0 ? (x / w + 1) / 2 : 0.5, h > 0 ? (1 - y / h) / 2 : 0.5)
             }
-            corner(-1, -1); corner(1, -1); corner(1, 1)
-            corner(-1, -1); corner(1, 1); corner(-1, 1)
+            guard radius > 0 else {
+                point(-w, -h); point(w, -h); point(w, h)
+                point(-w, -h); point(w, h); point(-w, h)
+                return
+            }
+            // The outline, anticlockwise from the bottom right: each corner's quarter circle about a point a radius in
+            // from both sides.
+            let steps = max(cornerSegmentCount, 1)
+            let x = w - radius, y = h - radius
+            var outline: [SIMD2<Float>] = []
+            for (corner, center) in [SIMD2(x, -y), SIMD2(x, y), SIMD2(-x, y), SIMD2(-x, -y)].enumerated() {
+                let start = Float.pi / 2 * Float(corner - 1)
+                for k in 0...steps {
+                    let angle = start + Float.pi / 2 * Float(k) / Float(steps)
+                    outline.append(center + radius * SIMD2(Elementary.cos(angle), Elementary.sin(angle)))
+                }
+            }
+            // A fan from the middle, skipping where a corner's end meets the next's start.
+            for index in outline.indices {
+                let a = outline[index], b = outline[(index + 1) % outline.count]
+                guard a != b else { continue }
+                point(0, 0); point(a.x, a.y); point(b.x, b.y)
+            }
         }
         return mesh.build()
     }
