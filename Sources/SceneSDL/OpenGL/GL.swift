@@ -56,6 +56,7 @@ enum GLConstant {
     static let rgb8: GLenum = 0x8051
     static let r8: GLenum = 0x8229
     static let rgba32f: GLenum = 0x8814
+    static let rgba16f: GLenum = 0x881A
 
     static let texture2D: GLenum = 0x0DE1
     static let texture0: GLenum = 0x84C0
@@ -63,6 +64,8 @@ enum GLConstant {
     static let textureMinFilter: GLenum = 0x2801
     static let textureWrapS: GLenum = 0x2802
     static let textureWrapT: GLenum = 0x2803
+    static let textureBaseLevel: GLenum = 0x813C
+    static let textureMaxLevel: GLenum = 0x813D
     static let nearest: GLenum = 0x2600
     static let linear: GLenum = 0x2601
     static let nearestMipmapNearest: GLenum = 0x2700
