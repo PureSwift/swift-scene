@@ -114,8 +114,8 @@ public extension Geometry {
         Geometry(.sphere(radius: radius, segmentCount: segmentCount))
     }
 
-    static func plane(width: Float = 1, height: Float = 1) -> Geometry {
-        Geometry(.plane(width: width, height: height))
+    static func plane(width: Float = 1, height: Float = 1, cornerRadius: Float = 0) -> Geometry {
+        Geometry(.plane(width: width, height: height, cornerRadius: cornerRadius))
     }
 
     static func floor(width: Float = 0, length: Float = 0) -> Geometry {

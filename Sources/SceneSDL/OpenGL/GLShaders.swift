@@ -312,6 +312,8 @@ enum GLShaders {
             float roughness;
             float ambientOcclusion;
             vec2 diffuseTexcoord;
+            float clearCoat;
+            float clearCoatRoughness;
         };
 
         struct SCNShaderLight {
@@ -394,6 +396,8 @@ enum GLShaders {
             _surface.roughness = roughness;
             _surface.ambientOcclusion = occlusion;
             _surface.diffuseTexcoord = diffuseUV;
+            _surface.clearCoat = u_clearcoat;
+            _surface.clearCoatRoughness = u_clearcoatRoughness;
             \(block(modifiers.surface))
 
             float alpha = _surface.diffuse.a * u_opacity;
@@ -422,9 +426,9 @@ enum GLShaders {
                 _lightingContribution.diffuse = vec3(0.0);
                 _lightingContribution.specular = vec3(0.0);
                 // The clear layer's own highlights, white, by its roughness.
-                bool hasClearcoat = u_lightingModel == 0 && u_clearcoat > 0.0;
+                bool hasClearcoat = u_lightingModel == 0 && _surface.clearCoat > 0.0;
                 vec3 clearcoatLight = vec3(0.0);
-                float cr = clamp(u_clearcoatRoughness, 0.05, 1.0);
+                float cr = clamp(_surface.clearCoatRoughness, 0.05, 1.0);
                 float clearcoatExponent = clamp(2.0 / (cr * cr * cr * cr) - 2.0, 1.0, 2048.0);
                 for (int i = 0; i < MAX_LIGHTS; i++) {
                     if (i >= u_lightCount) break;
@@ -518,9 +522,9 @@ enum GLShaders {
                     vec3 coat = clearcoatLight;
                     if (u_hasEnvironment != 0) {
                         coat += textureLod(u_environment, environmentUV(reflect(-v, n), u_environmentRotation),
-                                           clamp(u_clearcoatRoughness, 0.0, 1.0) * u_environmentLevels).rgb * u_environmentIntensity;
+                                           clamp(_surface.clearCoatRoughness, 0.0, 1.0) * u_environmentLevels).rgb * u_environmentIntensity;
                     }
-                    float layer = clamp(u_clearcoat, 0.0, 1.0) * fresnel;
+                    float layer = clamp(_surface.clearCoat, 0.0, 1.0) * fresnel;
                     color = color * (1.0 - layer) + coat * layer;
                 }
             }

@@ -75,14 +75,15 @@ public final class MeshResource: @unchecked Sendable {
         primitive(.sphere(radius: radius))
     }
 
-    /// A rectangle in the plane of x and y, facing +z.
+    /// A rectangle in the plane of x and y, facing +z, its corners rounded by a corner radius.
     public static func generatePlane(width: Float, height: Float, cornerRadius: Float = 0) -> MeshResource {
-        primitive(.plane(width: width, height: height))
+        primitive(.plane(width: width, height: height, cornerRadius: cornerRadius))
     }
 
-    /// A rectangle in the plane of x and z, facing +y.
+    /// A rectangle in the plane of x and z, facing +y, its corners rounded by a corner radius; its texture covers it
+    /// once, the image's top toward -z.
     public static func generatePlane(width: Float, depth: Float, cornerRadius: Float = 0) -> MeshResource {
-        primitive(.floor(width: width, length: depth))
+        primitive(.horizontalPlane(width: width, length: depth, cornerRadius: cornerRadius))
     }
 
     /// A cylinder about the y axis, centred on the origin.
