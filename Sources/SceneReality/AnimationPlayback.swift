@@ -59,20 +59,28 @@ public final class AnimationResource {
 
 /// One playing of an animation on an entity, as RealityKit's `AnimationPlaybackController`. Its entity's scene moves
 /// it on as the scene updates.
+///
+/// Animations playing on the same values blend: each frame, those on lower blend layers go first, then, within a
+/// layer, those that started first, and each mixes its value over what's beneath by its weight: its `blendFactor`,
+/// times how far it is through the transition it started with, times what's left of the time it's blending out over.
 @MainActor
 public final class AnimationPlaybackController: Hashable {
 
     public private(set) weak var entity: Entity?
 
-    /// Seconds into the animation, at its speed.
+    /// Seconds into the animation, at its speed. Setting it poses what it animates there at once.
     public var time: TimeInterval {
-        didSet { if isPlaying || isPaused { player?.apply(at: time) } }
+        get { currentTime }
+        set {
+            currentTime = newValue
+            if isPlaying || isPaused { applyNow() }
+        }
     }
 
     /// How fast it plays: 1 is the animation's own pace.
     public var speed: Float = 1
 
-    /// Kept, not used: animations don't blend yet.
+    /// How much of its value it mixes over those beneath it, 0 to 1.
     public var blendFactor: Float = 1
 
     public private(set) var isPaused = false
@@ -92,13 +100,41 @@ public final class AnimationPlaybackController: Hashable {
 
     private let definition: (any AnimationDefinition)?
     private let player: (any AnimationPlayer)?
+    private var currentTime: TimeInterval = 0
     private var lastPass = 0
 
-    init(entity: Entity?, definition: (any AnimationDefinition)?, player: (any AnimationPlayer)?) {
+    /// Its blend layer: its definition's, offset as it was played.
+    let layer: Int
+    /// When it started among the scene's animations: later ones mix over earlier ones on the same layer.
+    let order: Int
+    private static var started = 0
+
+    /// Seconds of the scene's time since it started, whatever its speed.
+    private var elapsed: TimeInterval = 0
+    /// How long it blends in over.
+    private let transitionDuration: TimeInterval
+    /// How long it blends out over, and how much of that is left.
+    private var blendOut: (duration: TimeInterval, remaining: TimeInterval)?
+    /// When, in elapsed time, it stops: as another that replaces it finishes blending in.
+    private var stopsAt: TimeInterval?
+
+    init(entity: Entity?, definition: (any AnimationDefinition)?, player: (any AnimationPlayer)?,
+         layer: Int = 0, transitionDuration: TimeInterval = 0) {
         self.entity = entity
         self.definition = definition
         self.player = player
-        self.time = 0
+        self.layer = layer
+        self.transitionDuration = max(transitionDuration, 0)
+        Self.started += 1
+        order = Self.started
+    }
+
+    /// How much of its value it mixes over those beneath it now.
+    var weight: Float {
+        var weight = max(min(blendFactor, 1), 0)
+        if transitionDuration > 0 { weight *= Float(min(elapsed / transitionDuration, 1)) }
+        if let blendOut, blendOut.duration > 0 { weight *= Float(max(blendOut.remaining / blendOut.duration, 0)) }
+        return weight
     }
 
     public func pause() {
@@ -118,9 +154,18 @@ public final class AnimationPlaybackController: Hashable {
         entity?.scene?.post(AnimationEvents.PlaybackTerminated(playbackController: self))
     }
 
-    /// Stops it; animations don't blend out yet, so it stops at once.
+    /// Blends it out over a time, as it plays on, then stops it; at once for no time.
     public func stop(blendOutDuration: TimeInterval) {
-        stop()
+        guard isValid else { return }
+        guard blendOutDuration > 0 else { return stop() }
+        blendOut = (blendOutDuration, blendOutDuration)
+    }
+
+    /// Stops it once another that replaces it has blended in over a time; at once for no time.
+    func stop(after transition: TimeInterval) {
+        guard isValid else { return }
+        guard transition > 0 else { return stop() }
+        stopsAt = min(stopsAt ?? .infinity, elapsed + transition)
     }
 
     /// Ends it without telling anyone, as its entity leaves the scene.
@@ -128,19 +173,39 @@ public final class AnimationPlaybackController: Hashable {
         isStopped = true
     }
 
-    /// Plays on by a time step.
-    func advance(by deltaTime: TimeInterval) {
-        guard isPlaying, let definition, let player else { return }
-        time += deltaTime * TimeInterval(speed)
-        player.apply(at: time)
-        if let pass = definition.clipTime(at: time)?.pass, pass > lastPass {
+    /// Plays on by a time step, then gives its values at its weight to the mixer. A paused animation holds its pose.
+    func advance(by deltaTime: TimeInterval, into mixer: AnimationMixer) {
+        guard isValid, let definition, let player else { return }
+        elapsed += deltaTime
+        if let stopsAt, elapsed >= stopsAt { return stop() }
+        if var out = blendOut {
+            out.remaining -= deltaTime
+            blendOut = out
+            if out.remaining <= 0 { return stop() }
+        }
+        if !isPaused { currentTime += deltaTime * TimeInterval(speed) }
+        player.apply(at: currentTime, into: output(mixer))
+        guard !isPaused else { return }
+        if let pass = definition.clipTime(at: currentTime)?.pass, pass > lastPass {
             lastPass = pass
             entity?.scene?.post(AnimationEvents.PlaybackLooped(playbackController: self))
         }
-        if time >= definition.playingLength {
+        if currentTime >= definition.playingLength {
             isComplete = true
             entity?.scene?.post(AnimationEvents.PlaybackCompleted(playbackController: self))
         }
+    }
+
+    /// Poses what it animates now, at its weight over what's there.
+    func applyNow() {
+        guard let player else { return }
+        let mixer = AnimationMixer()
+        player.apply(at: currentTime, into: output(mixer))
+        mixer.resolve()
+    }
+
+    private func output(_ mixer: AnimationMixer) -> AnimationOutput {
+        AnimationOutput(mixer: mixer, weight: weight, layer: layer, order: order)
     }
 
     public nonisolated static func == (lhs: AnimationPlaybackController, rhs: AnimationPlaybackController) -> Bool {
@@ -184,9 +249,11 @@ extension Entity {
     public var availableAnimations: [AnimationResource] { storedAnimations }
 
     /// Plays an animation on it. It plays only in a scene: outside one the controller isn't valid and nothing moves.
-    /// The animation replaces those playing on it unless `handoffType` is `.compose`. Animations don't blend yet, so
-    /// `transitionDuration` and `blendLayerOffset` are kept but not used, and animated values go straight into its
-    /// components.
+    ///
+    /// It plays on its definition's blend layer plus `blendLayerOffset`, and blends in over `transitionDuration`.
+    /// The animations already playing on the entity stop as it finishes blending in: all of them, those on its layer
+    /// for `.replace(applyToAllLayers: false)`, or none for `.compose`. Animated values go into its components, where
+    /// they stay when the animations end; `separateAnimatedValue` is kept but not used.
     @discardableResult
     public func playAnimation(_ animation: AnimationResource, transitionDuration: TimeInterval = 0,
                               blendLayerOffset: Int = 0, separateAnimatedValue: Bool = false,
@@ -195,16 +262,21 @@ extension Entity {
         guard let scene else {
             return AnimationPlaybackController(entity: self, definition: nil, player: nil)
         }
-        if handoffType.kind != .compose {
-            for controller in scene.animationControllers where controller.entity === self && controller.isValid {
-                controller.stop()
+        let layer = Int(animation.definition.blendLayer) + blendLayerOffset
+        for controller in scene.animationControllers where controller.entity === self && controller.isValid {
+            switch handoffType.kind {
+            case .compose: continue
+            case .stop: controller.stop(after: transitionDuration)
+            case .replace(let allLayers, _):
+                if allLayers || controller.layer == layer { controller.stop(after: transitionDuration) }
             }
         }
         let player = animation.definition.makePlayer(on: self)
-        let controller = AnimationPlaybackController(entity: self, definition: animation.definition, player: player)
+        let controller = AnimationPlaybackController(entity: self, definition: animation.definition, player: player,
+                                                     layer: layer, transitionDuration: transitionDuration)
         scene.animationControllers.append(controller)
         if startsPaused { controller.pause() }
-        player.apply(at: 0)
+        controller.applyNow()
         scene.post(AnimationEvents.PlaybackStarted(playbackController: controller))
         return controller
     }
@@ -267,9 +339,12 @@ extension Entity {
 
 extension Scene {
 
-    /// Plays its animations on by a time step, dropping those that have ended.
+    /// Plays its animations on by a time step and blends their values into their entities, dropping those that have
+    /// ended.
     func advanceAnimations(by deltaTime: TimeInterval) {
-        for controller in animationControllers { controller.advance(by: deltaTime) }
+        let mixer = AnimationMixer()
+        for controller in animationControllers { controller.advance(by: deltaTime, into: mixer) }
+        mixer.resolve()
         animationControllers.removeAll { !$0.isValid && !$0.isPaused }
     }
 
@@ -285,28 +360,111 @@ extension Scene {
 
 // MARK: - Players
 
+/// Where an animation's values go, and how much of each mixes over what's beneath it.
+@MainActor
+struct AnimationOutput {
+    let mixer: AnimationMixer
+    let weight: Float
+    let layer: Int
+    let order: Int
+
+    func write<V: Interpolable>(_ value: V, to kind: ResolvedBindTarget, on target: Entity) {
+        mixer.contribute(value, to: kind, on: target, weight: weight, layer: layer, order: order)
+    }
+
+    /// Whether its pose is the one that shows where poses can't mix, as a deformed mesh can't: from half its weight.
+    var isDominant: Bool { weight >= 0.5 }
+}
+
+/// A frame's animated values: what each animation gives each value, mixed in layer and start order, then written.
+@MainActor
+final class AnimationMixer {
+
+    private struct Key: Hashable {
+        let entity: ObjectIdentifier
+        let kind: ResolvedBindTarget
+        let type: ObjectIdentifier
+    }
+
+    private var entries: [Key: any MixedValue] = [:]
+    private var keys: [Key] = []
+
+    func contribute<V: Interpolable>(_ value: V, to kind: ResolvedBindTarget, on target: Entity, weight: Float,
+                                     layer: Int, order: Int) {
+        let key = Key(entity: ObjectIdentifier(target), kind: kind, type: ObjectIdentifier(V.self))
+        let entry: MixedValueOf<V>
+        if let known = entries[key] as? MixedValueOf<V> {
+            entry = known
+        } else {
+            entry = MixedValueOf<V>(target: target, kind: kind)
+            entries[key] = entry
+            keys.append(key)
+        }
+        entry.contributions.append((layer, order, weight, value))
+    }
+
+    /// Mixes each value's contributions over what it holds, and writes it.
+    func resolve() {
+        for key in keys { entries[key]?.resolve() }
+        entries.removeAll()
+        keys.removeAll()
+    }
+}
+
+@MainActor
+private protocol MixedValue: AnyObject {
+    func resolve()
+}
+
+@MainActor
+private final class MixedValueOf<V: Interpolable>: MixedValue {
+    let target: Entity
+    let kind: ResolvedBindTarget
+    var contributions: [(layer: Int, order: Int, weight: Float, value: V)] = []
+
+    init(target: Entity, kind: ResolvedBindTarget) {
+        self.target = target
+        self.kind = kind
+    }
+
+    func resolve() {
+        let ordered = contributions.sorted { ($0.layer, $0.order) < ($1.layer, $1.order) }
+        var value = V.read(kind, on: target)
+        for contribution in ordered where contribution.weight > 0 {
+            if contribution.weight >= 1 || value == nil {
+                value = contribution.value
+            } else if let beneath = value {
+                value = V.mix(beneath, contribution.value, contribution.weight)
+            }
+        }
+        if let value { V.write(value, to: kind, on: target) }
+    }
+}
+
 /// Plays a definition on an entity: poses what it animates at a time in its parent's time.
 @MainActor
 protocol AnimationPlayer {
-    func apply(at time: TimeInterval)
+    func apply(at time: TimeInterval, into output: AnimationOutput)
 }
+
+/// Poses the bound values at a time in the clip, in a pass of it, into an output.
+typealias AnimationSampler = (TimeInterval, Int, AnimationOutput) -> Void
 
 /// A definition that makes its own player.
 protocol PlayableAnimation: AnimationDefinition {
-    /// Poses the bound values at a time in the clip, in a pass of it.
-    @MainActor func makeSampler(on entity: Entity) -> ((TimeInterval, Int) -> Void)?
+    @MainActor func makeSampler(on entity: Entity) -> AnimationSampler?
 }
 
 /// Applies a definition's timing, then its sampler or its children.
 struct DefinitionPlayer: AnimationPlayer {
     let definition: any AnimationDefinition
-    let sampler: ((TimeInterval, Int) -> Void)?
+    let sampler: AnimationSampler?
     let children: [any AnimationPlayer]
 
-    func apply(at time: TimeInterval) {
+    func apply(at time: TimeInterval, into output: AnimationOutput) {
         guard let (clip, pass, _) = definition.clipTime(at: time) else { return }
-        sampler?(clip, pass)
-        for child in children { child.apply(at: clip) }
+        sampler?(clip, pass, output)
+        for child in children { child.apply(at: clip, into: output) }
     }
 }
 
@@ -342,13 +500,13 @@ private func bind<Value: Interpolable>(_ type: Value.Type, _ bindTarget: BindTar
 extension FromToByAnimation: PlayableAnimation {
 
     @MainActor
-    func makeSampler(on entity: Entity) -> ((TimeInterval, Int) -> Void)? {
+    func makeSampler(on entity: Entity) -> AnimationSampler? {
         guard let interpolable = Value.self as? any Interpolable.Type else { return nil }
         return makeSampler(interpolable, on: entity)
     }
 
     @MainActor
-    private func makeSampler<V: Interpolable>(_ type: V.Type, on entity: Entity) -> ((TimeInterval, Int) -> Void)? {
+    private func makeSampler<V: Interpolable>(_ type: V.Type, on entity: Entity) -> AnimationSampler? {
         guard let (target, kind, base) = bind(V.self, bindTarget, on: entity) else { return nil }
         let from = (fromValue as? V) ?? base
         let to = (toValue as? V) ?? (byValue as? V).map { V.add(from, $0) } ?? base
@@ -357,12 +515,12 @@ extension FromToByAnimation: PlayableAnimation {
         let timing = timing
         let additive = isAdditive
         let cumulative = repeatMode == .cumulative
-        return { clip, pass in
+        return { clip, pass, output in
             let fraction = length > 0 ? Float(clip / length) : 1
             var value = V.mix(from, to, timing.progress(fraction))
             if cumulative { for _ in 0..<max(pass, 0) { value = V.add(value, change) } }
             if additive { value = V.add(base, value) }
-            V.write(value, to: kind, on: target)
+            output.write(value, to: kind, on: target)
         }
     }
 }
@@ -370,19 +528,19 @@ extension FromToByAnimation: PlayableAnimation {
 extension SampledAnimation: PlayableAnimation {
 
     @MainActor
-    func makeSampler(on entity: Entity) -> ((TimeInterval, Int) -> Void)? {
+    func makeSampler(on entity: Entity) -> AnimationSampler? {
         guard let interpolable = Value.self as? any Interpolable.Type else { return nil }
         return makeSampler(interpolable, on: entity)
     }
 
     @MainActor
-    private func makeSampler<V: Interpolable>(_ type: V.Type, on entity: Entity) -> ((TimeInterval, Int) -> Void)? {
+    private func makeSampler<V: Interpolable>(_ type: V.Type, on entity: Entity) -> AnimationSampler? {
         let frames = frames.compactMap { $0 as? V }
         guard !frames.isEmpty, let (target, kind, base) = bind(V.self, bindTarget, on: entity) else { return nil }
         let interval = TimeInterval(frameInterval)
         let linear = tweenMode == .linear
         let additive = isAdditive
-        return { clip, _ in
+        return { clip, _, output in
             let position = interval > 0 ? clip / interval : 0
             let index = min(max(Int(position.rounded(.down)), 0), frames.count - 1)
             var value = frames[index]
@@ -390,7 +548,7 @@ extension SampledAnimation: PlayableAnimation {
                 value = V.mix(frames[index], frames[index + 1], Float(position - TimeInterval(index)))
             }
             if additive { value = V.add(base, value) }
-            V.write(value, to: kind, on: target)
+            output.write(value, to: kind, on: target)
         }
     }
 }
@@ -398,14 +556,14 @@ extension SampledAnimation: PlayableAnimation {
 extension OrbitAnimation: PlayableAnimation {
 
     @MainActor
-    func makeSampler(on entity: Entity) -> ((TimeInterval, Int) -> Void)? {
+    func makeSampler(on entity: Entity) -> AnimationSampler? {
         guard let (target, kind, base) = bind(Transform.self, bindTarget, on: entity) else { return nil }
         let length = duration
         let additive = isAdditive
-        return { clip, _ in
+        return { clip, _, output in
             var value = transform(at: length > 0 ? Float(clip / length) : 1)
             if additive { value = Transform.add(base, value) }
-            Transform.write(value, to: kind, on: target)
+            output.write(value, to: kind, on: target)
         }
     }
 }
