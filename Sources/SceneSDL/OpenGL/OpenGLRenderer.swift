@@ -234,6 +234,8 @@ public final class OpenGLRenderer {
             }
         }
         gl.bindVertexArray(0)
+        // The next frame clears every channel.
+        gl.colorMask(GLConstant.true_, GLConstant.true_, GLConstant.true_, GLConstant.true_)
         if let pass = target.postProcess {
             postProcessor.run(pass, width: target.width, height: target.height, camera: frameCamera)
             // The pass leaves its own program current.
@@ -395,6 +397,10 @@ public final class OpenGLRenderer {
             gl.disable(GLConstant.depthTest)
         }
         gl.depthMask(material.writesToDepthBuffer ? GLConstant.true_ : GLConstant.false_)
+        let color = material.writesToColorBuffer ? GLConstant.true_ : GLConstant.false_
+        gl.colorMask(color, color, color, color)
+        uniform("u_clearcoat") { gl.uniform1f($0, material.lightingModel == .physicallyBased ? material.clearcoat : 0) }
+        uniform("u_clearcoatRoughness") { gl.uniform1f($0, material.clearcoatRoughness) }
         if material.isTranslucent || opacity < 1 || material.blendMode == .add || material.blendMode == .multiply {
             gl.enable(GLConstant.blend)
             // Colour blends by the mode; alpha composites over what's there, so a frame drawn over an opaque
