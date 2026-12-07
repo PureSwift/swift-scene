@@ -18,7 +18,7 @@ struct UnderwaterSceneTests {
     @Test("The scene builds: every custom material finds its functions, and the view gets the water pass")
     func builds() throws {
         let view = view()
-        let scene = try UnderwaterScene(in: view, fishCount: 12)
+        let scene = try UnderwaterScene(in: view, fishCount: 12, models: .procedural)
         #expect(scene.fish.count == 12)
         #expect(!scene.seaweed.isEmpty)
         #expect(view.renderCallbacks.postProcess != nil)
@@ -32,7 +32,7 @@ struct UnderwaterSceneTests {
     @Test("The fish swim, keep together and stay above the floor")
     func schooling() throws {
         let view = view()
-        let scene = try UnderwaterScene(in: view, fishCount: 20)
+        let scene = try UnderwaterScene(in: view, fishCount: 20, models: .procedural)
         let start = scene.fish.map { $0.position(relativeTo: nil) }
         for frame in 0...240 { view.update(atTime: Double(frame) / 30) }
         let end = scene.fish.map { $0.position(relativeTo: nil) }
@@ -50,7 +50,7 @@ struct UnderwaterSceneTests {
     @Test("Startled, the octopus flushes and moves to a hiding place, then calms")
     func startled() throws {
         let view = view()
-        let scene = try UnderwaterScene(in: view, fishCount: 8)
+        let scene = try UnderwaterScene(in: view, fishCount: 8, models: .procedural)
         view.update(atTime: 0)
         let home = scene.octopus.position(relativeTo: nil)
         scene.scare(at: home)
@@ -68,10 +68,44 @@ struct UnderwaterSceneTests {
         #expect(alarm() < 0.2)
     }
 
+    @Test("The bundled models load textured, turned and sized for the scene, with coral among the rocks")
+    func bundledModels() throws {
+        guard case .files = UnderwaterModels.bundled else {
+            Issue.record("The demo's models aren't in its bundle")
+            return
+        }
+        let view = view()
+        let scene = try UnderwaterScene(in: view, fishCount: 3, models: .bundled)
+        #expect(scene.corals.count == 6)
+
+        // A fish is about 0.28 m long along z, centred, its head (the wider end) toward -z.
+        let fishMesh = try #require(scene.fish.first?.components[ModelComponent.self]?.mesh)
+        let bounds = fishMesh.bounds
+        #expect(abs((bounds.max.z - bounds.min.z) - 0.28) < 0.01)
+        #expect(abs(bounds.min.z + bounds.max.z) < 0.01)
+        let positions = fishMesh.mesh.positions
+        let head = positions.filter { $0.z < -0.09 }.map { abs($0.x) }.max() ?? 0
+        let tail = positions.filter { $0.z > 0.09 }.map { abs($0.x) }.max() ?? 0
+        #expect(head > tail * 3)
+
+        // The octopus rests on its origin, about 1.3 m across.
+        let octopus = try #require(scene.octopus.components[ModelComponent.self])
+        #expect(abs(octopus.mesh.bounds.min.y) < 0.001)
+        let across = octopus.mesh.bounds.max - octopus.mesh.bounds.min
+        #expect(abs(max(across.x, across.z) - 1.3) < 0.01)
+
+        // Their materials keep the files' textures under the custom shaders.
+        for entity in [scene.fish[0], scene.octopus] {
+            let material = try #require(entity.components[ModelComponent.self]?.materials.first as? CustomMaterial)
+            #expect(material.baseColor.texture != nil)
+            #expect(material.geometryModifier != nil)
+        }
+    }
+
     @Test("A click on the octopus startles it; one in open water doesn't")
     func clicking() throws {
         let view = ARView(frame: CGRect(x: 0, y: 0, width: 640, height: 360), backend: HeadlessRenderBackend())
-        let scene = try UnderwaterScene(in: view, fishCount: 0)
+        let scene = try UnderwaterScene(in: view, fishCount: 0, models: .procedural)
         view.update(atTime: 0)
         scene.scare(through: CGPoint(x: 320, y: 20), in: view)
         view.update(atTime: 0.1)
@@ -107,7 +141,8 @@ struct UnderwaterSceneRenderTests {
     func draws() throws {
         let backend = try SDLOffscreenRenderBackend(profile: .core)
         let view = ARView(frame: CGRect(x: 0, y: 0, width: 160, height: 90), backend: backend)
-        let scene = try UnderwaterScene(in: view, fishCount: 12)
+        // The bundled models, as the demo draws by default: their textures under the custom shaders.
+        let scene = try UnderwaterScene(in: view, fishCount: 12, models: .bundled)
         _ = scene
         for frame in 0..<30 { view.update(atTime: Double(frame) / 30) }
         let image = try #require(view.renderFrame(atTime: 1))

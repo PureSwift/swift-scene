@@ -376,12 +376,15 @@ walls. Without a frame the text's bottom left is at the origin; with one, its fi
 font's size is in points taken as metres; `MeshResource.Font` is `NSFont` or `UIFont` where there's AppKit or UIKit,
 and elsewhere a FontConfig pattern and a size, with `systemFont(ofSize:)` as `sans-serif`.
 
-`reality-underwater` draws an underwater scene in the spirit of Apple's RealityKit underwater sample, with models
-made in code: sand lit by caustics, seaweed swaying in a geometry modifier, a school of fish in a flocking system, an
-octopus that flushes red and hides when clicked, drifting specks and bubbles, and depth fog with shafts of light as a
-post-process. Drag to look round, scroll to move nearer, click to startle the fish or the octopus, and press space to
-pause; `--snapshot <path>` draws one frame offscreen to a PNG. Its scene is the `UnderwaterScene` module, which the
-tests also draw:
+`reality-underwater` draws an underwater scene in the spirit of Apple's RealityKit underwater sample: sand lit by
+caustics, seaweed swaying in a geometry modifier, rocks and coral, a school of fish in a flocking system, an octopus
+that flushes red and hides when clicked, drifting specks and bubbles, and depth fog with shafts of light as a
+post-process. Its fish, octopus, rock and coral are USDZ models made with [Meshy](https://www.meshy.ai), read with
+`Entity.loadModel(contentsOf:)` and given custom materials over their own textures; `--procedural` draws meshes made in
+code instead, and `--models <folder>` reads other `Fish.usdz`, `Octopus.usdz`, `Rock.usdz` and `Coral.usdz` files.
+Drag to look round, scroll to move nearer, click to startle the fish or the octopus, and press space to pause;
+`--snapshot <path>` draws one frame offscreen to a PNG. Its scene is the `UnderwaterScene` module, which the tests also
+draw:
 
 ```bash
 swift run reality-underwater

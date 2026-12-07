@@ -247,6 +247,8 @@ let package = Package(
             name: "UnderwaterScene",
             dependencies: ["SceneCore", "SceneReality"],
             path: "Tools/reality-underwater/UnderwaterScene",
+            // The fish, octopus, rock and coral, made with Meshy.
+            resources: [.copy("Models")],
             swiftSettings: swiftSettings
         ),
         .executableTarget(

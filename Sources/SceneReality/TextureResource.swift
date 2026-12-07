@@ -39,6 +39,8 @@ public final class TextureResource: @unchecked Sendable {
 
     private let lock = NSLock()
     private var storedImage: ImageBuffer
+    /// Whether every pixel of the image is opaque, found once for each image: materials ask each frame.
+    private var storedIsOpaque: Bool?
     public let semantic: Semantic?
 
     /// The image its materials draw.
@@ -46,6 +48,16 @@ public final class TextureResource: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         return storedImage
+    }
+
+    /// Whether every pixel of the image is opaque, so materials drawing it needn't blend.
+    var isOpaque: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        if let storedIsOpaque { return storedIsOpaque }
+        let isOpaque = storedImage.isOpaque
+        storedIsOpaque = isOpaque
+        return isOpaque
     }
 
     public var width: Int { image.width }
@@ -93,6 +105,7 @@ public final class TextureResource: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         storedImage = image
+        storedIsOpaque = nil
     }
 }
 

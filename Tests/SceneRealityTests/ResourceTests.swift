@@ -115,4 +115,19 @@ struct ResourceTests {
         try texture.replace(withImage: green, options: .init(semantic: .color))
         #expect(material.descriptor.diffuse.contents == .texture(.image(green)))
     }
+
+    @Test("Whether a texture's image is opaque is found once, and again when the image is replaced")
+    func textureOpacity() throws {
+        let solid = ImageBuffer(width: 1, height: 1, format: .rgba8, pixels: [255, 0, 0, 255])
+        let texture = try TextureResource.generate(from: solid, options: .init(semantic: .color))
+        var material = PhysicallyBasedMaterial()
+        material.baseColor = .init(texture: .init(texture))
+        #expect(texture.isOpaque)
+        #expect(!material.descriptor.diffuse.hasTranslucentImage)
+
+        let faded = ImageBuffer(width: 1, height: 1, format: .rgba8, pixels: [255, 0, 0, 128])
+        try texture.replace(withImage: faded, options: .init(semantic: .color))
+        #expect(!texture.isOpaque)
+        #expect(material.descriptor.diffuse.hasTranslucentImage)
+    }
 }

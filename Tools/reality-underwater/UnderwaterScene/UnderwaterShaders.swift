@@ -86,36 +86,43 @@ enum UnderwaterShaders {
         params.surface.specular = 0.5;
     }
 
-    // The octopus breathes, and its arms curl in waves running out to their tips. uv0.x is how far along an arm a
-    // point is, 0 on the head; uv0.y which arm it's on.
+    // The octopus breathes, and its arms curl in waves running out to their tips. How far out a point is, and which
+    // way, say where it is on an arm, so this moves any octopus resting on its origin about 1.3 m across.
     void octopusMove(inout realitykit_geometry_parameters params) {
         vec3 p = params.geometry.model_position;
-        float along = params.geometry.uv0.x;
-        float arm = params.geometry.uv0.y * 6.2832;
+        float radius = length(p.xz);
+        float along = smoothstep(0.12, 0.65, radius);
+        float arm = atan(p.z, p.x);
         float time = params.uniforms.time;
         float alarm = params.uniforms.custom_parameter.w;
         float speed = 1.6 + alarm * 4.0;
-        float wave = sin(time * speed + arm * 2.0 - along * 7.0);
-        vec2 outward = length(p.xz) > 0.0001 ? normalize(p.xz) : vec2(0.0);
+        float wave = sin(time * speed + arm * 4.0 - along * 7.0);
+        vec2 outward = radius > 0.0001 ? p.xz / radius : vec2(0.0);
         params.geometry.model_position_offset.y = wave * 0.05 * along;
-        params.geometry.model_position_offset.xz = outward * cos(time * speed * 0.7 + arm - along * 5.0) * 0.06 * along;
-        float head = 1.0 - step(0.001, along);
-        params.geometry.model_position_offset += (p - vec3(0.0, 0.4, 0.04)) * sin(time * 1.4) * 0.05 * head;
+        params.geometry.model_position_offset.xz = outward * cos(time * speed * 0.7 + arm * 4.0 - along * 5.0) * 0.06 * along;
+        float mantle = (1.0 - along) * smoothstep(0.08, 0.2, p.y);
+        params.geometry.model_position_offset.xz += p.xz * sin(time * 1.4) * 0.06 * mantle;
     }
 
-    // Mottled like the sand when calm; when alarmed, red with pale spots, pulsing.
+    // Mottled in its own colours when calm; when alarmed, red with pale spots, pulsing.
     void octopusSurface(inout realitykit_surface_parameters params) {
         vec3 p = params.geometry.model_position;
         float alarm = params.uniforms.custom_parameter.w;
         float mottle = valueNoise(p.xz * 14.0 + p.y * 9.0) * 0.6 + valueNoise(p.xy * 31.0) * 0.4;
-        vec3 calm = mix(vec3(0.45, 0.28, 0.16), vec3(0.78, 0.58, 0.36), mottle);
+        vec3 calm = params.surface.base_color * (0.8 + 0.4 * mottle);
         float spots = smoothstep(0.62, 0.7, valueNoise(p.xz * 22.0 + p.y * 17.0));
         vec3 alarmed = mix(vec3(0.75, 0.08, 0.05), vec3(1.0, 0.85, 0.75), spots);
-        float underside = smoothstep(0.0, 0.6, params.geometry.uv0.x) * 0.25;
-        params.surface.base_color = mix(calm, alarmed, alarm) * (1.0 - underside * (1.0 - alarm));
+        params.surface.base_color = mix(calm, alarmed, alarm);
         float pulse = 0.5 + 0.5 * sin(params.uniforms.time * 10.0);
         params.surface.emissive_color = vec3(0.6, 0.05, 0.02) * alarm * pulse * 0.6;
         params.surface.roughness = 0.45;
+        params.surface.specular = 0.6;
+    }
+
+    // A textured fish in its own colours, tinted toward the custom value's colour so the school varies.
+    void fishTintedSurface(inout realitykit_surface_parameters params) {
+        params.surface.base_color *= mix(vec3(1.0), params.uniforms.custom_parameter.rgb, 0.5);
+        params.surface.roughness = 0.4;
         params.surface.specular = 0.6;
     }
     """)

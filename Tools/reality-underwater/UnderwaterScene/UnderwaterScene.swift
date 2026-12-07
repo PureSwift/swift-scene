@@ -2,9 +2,10 @@ import Foundation
 import SceneCore
 import SceneReality
 
-/// An underwater scene in the spirit of Apple's RealityKit underwater sample, written for SceneReality with models made
-/// in code: rippled sand lit by caustics, swaying seaweed, a school of fish, an octopus that hides when startled,
-/// drifting specks and rising bubbles, all under water-coloured fog.
+/// An underwater scene in the spirit of Apple's RealityKit underwater sample, written for SceneReality: rippled sand
+/// lit by caustics, swaying seaweed, rocks and coral, a school of fish, an octopus that hides when startled, drifting
+/// specks and rising bubbles, all under water-coloured fog. Its fish, octopus, rocks and coral are the demo's USDZ
+/// models, made with Meshy, or meshes made in code.
 ///
 /// It exercises custom materials (surface shaders and geometry modifiers), a post-process pass, particle emitters,
 /// systems and components, and animated moves together.
@@ -33,6 +34,7 @@ public final class UnderwaterScene {
     public let octopus: ModelEntity
     public private(set) var fish: [ModelEntity] = []
     public private(set) var seaweed: [ModelEntity] = []
+    public private(set) var corals: [ModelEntity] = []
     /// Moves on each frame the scene isn't being steered; set it to steer.
     public var orbit = Orbit() { didSet { placeCamera() } }
 
@@ -50,10 +52,15 @@ public final class UnderwaterScene {
     }
 
     /// Builds the scene in a view, with its water pass. The same seed places everything the same way.
-    public init(in view: ARView, fishCount: Int = 36, seed: UInt64 = 7) throws {
+    public init(in view: ARView, fishCount: Int = 36, seed: UInt64 = 7, models: UnderwaterModels = .bundled) throws {
         Self.register()
         var random = SeededRandom(seed: seed)
         let library = UnderwaterShaders.library
+        let files: UnderwaterModelFiles?
+        switch models {
+        case .procedural: files = nil
+        case .files(let folder): files = try UnderwaterModelFiles(folder: folder)
+        }
 
         view.environment.background = .color(Material.Color(red: 0.01, green: 0.08, blue: 0.17, alpha: 1))
         view.renderCallbacks.postProcess = UnderwaterShaders.waterPass
@@ -89,11 +96,38 @@ public final class UnderwaterScene {
             (SIMD3(3.0, 0, 1.2), 0.9), (SIMD3(-3.2, 0, 1.4), 1.2),
         ]
         for (index, (place, size)) in rockPlaces.enumerated() {
-            let rock = ModelEntity(mesh: try UnderwaterMeshes.rock(size: size, seed: Float(index) * 2.3),
+            let rock: ModelEntity
+            if let model = files?.rock {
+                var material = model.material
+                material.roughness = 0.9
+                rock = ModelEntity(mesh: model.mesh, materials: [material])
+                rock.scale = SIMD3(size, size * 0.8, size)
+            } else {
+                rock = ModelEntity(mesh: try UnderwaterMeshes.rock(size: size, seed: Float(index) * 2.3),
                                    materials: [rockMaterial])
-            rock.position = place + SIMD3(0, UnderwaterMeshes.sandHeight(x: place.x, z: place.z), 0)
+            }
+            // Bedded a little into the sand.
+            rock.position = place + SIMD3(0, UnderwaterMeshes.sandHeight(x: place.x, z: place.z) - 0.04 * size, 0)
             rock.orientation = Quaternion(angle: Float(index) * 1.1, axis: SIMD3(0, 1, 0))
             root.addChild(rock)
+        }
+
+        // Coral by the rocks, where there's a coral model.
+        if let model = files?.coral {
+            var material = model.material
+            material.roughness = 0.7
+            let corals: [(SIMD3<Float>, Float)] = [
+                (SIMD3(-0.7, 0, -1.9), 0.8), (SIMD3(1.3, 0, -1.4), 0.65), (SIMD3(2.9, 0, -0.2), 0.9),
+                (SIMD3(-2.6, 0, 0.3), 0.7), (SIMD3(0.4, 0, -3.6), 1.0), (SIMD3(-1.6, 0, 1.8), 0.55),
+            ]
+            for (place, size) in corals {
+                let coral = ModelEntity(mesh: model.mesh, materials: [material])
+                coral.position = place + SIMD3(0, UnderwaterMeshes.sandHeight(x: place.x, z: place.z) - 0.03, 0)
+                coral.orientation = Quaternion(angle: random.float(in: 0...(2 * .pi)), axis: SIMD3(0, 1, 0))
+                coral.scale = SIMD3(repeating: size)
+                root.addChild(coral)
+                self.corals.append(coral)
+            }
         }
 
         var weed = try CustomMaterial(surfaceShader: .init(named: "seaweedSurface", in: library),
@@ -122,10 +156,13 @@ public final class UnderwaterScene {
         }
 
         // The octopus, at home between the rocks.
-        var skin = try CustomMaterial(surfaceShader: .init(named: "octopusSurface", in: library),
-                                      geometryModifier: .init(named: "octopusMove", in: library), lightingModel: .lit)
+        var sandy = PhysicallyBasedMaterial()
+        sandy.baseColor = .init(tint: Material.Color(red: 0.62, green: 0.45, blue: 0.28, alpha: 1))
+        var skin = try CustomMaterial(from: files?.octopus.material ?? sandy,
+                                      surfaceShader: .init(named: "octopusSurface", in: library),
+                                      geometryModifier: .init(named: "octopusMove", in: library))
         skin.custom.value = SIMD4(1, 1, 1, 0)
-        octopus = ModelEntity(mesh: try UnderwaterMeshes.octopus(), materials: [skin])
+        octopus = ModelEntity(mesh: try files?.octopus.mesh ?? UnderwaterMeshes.octopus(), materials: [skin])
         octopus.position = SIMD3(0.4, UnderwaterMeshes.sandHeight(x: 0.4, z: -0.6), -0.6)
         octopus.scale = SIMD3(repeating: 1.5)
         octopus.components.set(OctopusComponent(hidingPlaces: [
@@ -136,11 +173,17 @@ public final class UnderwaterScene {
         ]))
         root.addChild(octopus)
 
-        // The school, in three colours.
-        let fishMesh = try UnderwaterMeshes.fish()
-        let scales = try CustomMaterial(surfaceShader: .init(named: "fishSurface", in: library),
-                                        geometryModifier: .init(named: "fishSwim", in: library), lightingModel: .lit)
-        let colours: [SIMD3<Float>] = [SIMD3(0.95, 0.55, 0.12), SIMD3(0.2, 0.45, 0.85), SIMD3(0.95, 0.85, 0.25)]
+        // The school, in three colours: painted on the made fish, tinting the fish model's own.
+        let fishMesh = try files?.fish.mesh ?? UnderwaterMeshes.fish()
+        let swim = CustomMaterial.GeometryModifier(named: "fishSwim", in: library)
+        let scales = try files.map { files in
+            try CustomMaterial(from: files.fish.material,
+                               surfaceShader: .init(named: "fishTintedSurface", in: library), geometryModifier: swim)
+        } ?? CustomMaterial(surfaceShader: .init(named: "fishSurface", in: library), geometryModifier: swim,
+                            lightingModel: .lit)
+        let colours: [SIMD3<Float>] = files == nil
+            ? [SIMD3(0.95, 0.55, 0.12), SIMD3(0.2, 0.45, 0.85), SIMD3(0.95, 0.85, 0.25)]
+            : [SIMD3(1, 1, 1), SIMD3(1, 0.7, 0.9), SIMD3(1, 1, 0.55)]
         for index in 0..<fishCount {
             var material = scales
             let colour = colours[index % colours.count] * random.float(in: 0.85...1.1)
