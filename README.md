@@ -346,9 +346,9 @@ seaweed.custom.value = [0.2, 0.8, 0.3, 1]
 
 | Parameters | Fields |
 | --- | --- |
-| `params.uniforms` | `time`, `custom_parameter`, `model_to_world`, `world_to_model`, `model_to_view`, `view_to_projection`, `projection_to_view` |
+| `params.uniforms` | `time`, `custom_parameter`, `model_to_world`, `world_to_model`, `model_to_view`, `view_to_projection`, `projection_to_view`, `uv0_transform`, `uv1_transform` (the material's texture coordinate transforms, as a `mat3` of `(u, v, 1)`) |
 | `params.geometry` | `model_position`, `model_position_offset` (what a geometry modifier moves a vertex by), `world_position`, `view_direction`, `normal`, `tangent`, `uv0`, `uv1`, `color` |
-| `params.surface` | `base_color`, `emissive_color`, `roughness`, `metallic`, `ambient_occlusion`, `specular`, `opacity`, `normal` (in tangent space), `clearcoat`, `clearcoat_roughness`, each starting at the material's own |
+| `params.surface` | `base_color`, `emissive_color`, `roughness`, `metallic`, `ambient_occlusion`, `specular`, `opacity`, `normal` (in tangent space), `clearcoat`, `clearcoat_roughness`, each starting at the material's own; the clear layer is drawn only with the `.clearcoat` lighting model |
 | `params.material_constants` | `base_color_tint`, `opacity_scale`, `roughness_scale`, `metallic_scale`, `emissive_color`, `specular_scale` |
 | `textures` | samplers: `base_color`, `metallic`, `normal`, `ambient_occlusion`, `emissive_color`, `custom` |
 
@@ -425,9 +425,8 @@ What differs from RealityKit, for now:
   for RealityKit's default lighting. Environments are read at run time, not compiled; OpenEXR images aren't read, and
   a blend of two image-based lights lights by the nearer of the two. Only the OpenGL backends draw skyboxes and light
   by environment.
-- Plane corner radii are kept but not drawn; box corner radii are. Only the OpenGL backends draw clearcoat and
-  `OcclusionMaterial`, which shows the view's background, not a camera feed, and keeps `receivesDynamicLighting`
-  without using it.
+- Only the OpenGL backends draw clearcoat and `OcclusionMaterial`, which shows the view's background, not a camera
+  feed, and keeps `receivesDynamicLighting` without using it.
 - An infinite far plane, the default, is drawn at 10 km.
 - Blended values are written into components, so a value stays where the animations left it, and separate animated
   values are kept but not used. Transitions and blend-outs are linear. A loaded file's skinned or morphed mesh doesn't
@@ -445,9 +444,7 @@ What differs from RealityKit, for now:
 - On a Mac, Apple's `ARView` measures points from its bottom left, as `NSView` does; SceneReality's measure from the
   top left everywhere, as on iOS.
 - Custom materials and post-processing are GLSL rather than Metal, and only the OpenGL backends run them.
-  `prepareWithDevice` is never called. A custom material's texture coordinate transforms are kept, not used. Its
-  clearcoat is drawn with the `.clearcoat` lighting model, but a surface shader's `clearcoat` and
-  `clearcoat_roughness` outputs are not.
+  `prepareWithDevice` is never called.
 - Particles' spawned emitters, mass, noise, attraction, vortex, image sequences, lighting and timing variations are
   kept but not simulated. A random colour varies each channel between its two, and the presets show a soft dot where
   Apple's show its images. Particles don't write depth, so a post-process reading depth sees what's behind them.
