@@ -279,6 +279,13 @@ resumes, seeks and stops them, and the scene posts `AnimationEvents` as they sta
 USD stage's time samples and skinning, and each glTF animation, become `availableAnimations` of the file's entity,
 played by posing the file's nodes as SceneUSD and SceneFormats play them and copying the poses onto the entities.
 
+Animations on the same value blend. Each frame, lower blend layers go first (a definition's `blendLayer` plus
+`playAnimation`'s `blendLayerOffset`), then, on a layer, the animations that started first, and each mixes its value
+over what's beneath by its weight: the controller's `blendFactor`, times how far it is through its
+`transitionDuration`, times what's left of a `stop(blendOutDuration:)`. An animation played with a transition blends
+in over what it replaces, which stops as it finishes; `.replace(applyToAllLayers: false)` replaces only those on its
+layer, and `.compose` none. A paused animation holds its pose under or over the others.
+
 `ARView` isn't a view class, as with `SCNView`: the UI toolkit hosting it calls `renderFrame(atTime:)` once per display
 refresh, which runs the scene's systems, draws and reads the frame back, or `drawFrame(atTime:)`, which draws into
 the backend's own target, such as an `SDLRenderBackend`'s window, without reading it back. It draws offscreen with OpenGL through SceneSDL's
@@ -420,10 +427,11 @@ What differs from RealityKit, for now:
   by environment.
 - Several things are kept but not drawn: box corner radii, clearcoat, and `OcclusionMaterial`.
 - An infinite far plane, the default, is drawn at 10 km.
-- Animations don't blend: a new one replaces the others at once, and transition and blend-out durations, blend
-  layers and separate animated values are kept but not used. They write straight into components, so a value stays
-  where an animation left it. They animate transforms and opacity; joint transforms, parameters, material values and
-  blend shape weights are not animated, nor are skeletal poses outside loaded files.
+- Blended values are written into components, so a value stays where the animations left it, and separate animated
+  values are kept but not used. Transitions and blend-outs are linear. A loaded file's skinned or morphed mesh doesn't
+  blend: the animation with at least half its weight shows its own. Animations animate transforms and opacity; joint
+  transforms, parameters, material values and blend shape weights are not animated, nor are skeletal poses outside
+  loaded files.
 - Box3D reports no touches between two bodies that don't move by the simulation (static, kinematic, or collision
   shapes without a body), so `PhysicsSimulationComponent`'s collision options are kept but not used, as are its
   solver iterations.
