@@ -230,7 +230,7 @@ public extension Node {
     }
 
     var actionKeys: [String] {
-        runningActions.compactMap(\.key)
+        runningActions.compactMap { $0.key }
     }
 
     var hasActions: Bool { !runningActions.isEmpty }
