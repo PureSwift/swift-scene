@@ -31,7 +31,7 @@ side by side; SceneReality reads files and makes its primitives through SceneGra
 | --- | --- |
 | `SceneCore` | `Matrix4x4`, `Quaternion`, `Transform`, bounds, rays and frusta; polygon `Triangulation` with holes; the sparse-set `EntityStore`; `MeshBuffer`, `MaterialDescriptor`, light and camera descriptors; the `RenderBackend` and `FrameCommandBuffer` protocols |
 | `SceneGraph` | `Scene`, `Node`, `Geometry` and the built-in primitives, `QuadricSurface` (QuickDraw 3D's ellipsoids, cones, cylinders, disks and tori), `NURBSPatch` and `NURBSCurve`, `Material`, `Light`, `Camera`, `Action`, `Transaction`, `SceneRenderer`, `@NodeBuilder` |
-| `SceneReality` | RealityKit's API over the `EntityStore`: `Entity` and its components, `ModelEntity`, `AnchorEntity`, lights and cameras, `System`s and `EntityQuery`, scene events, `MeshResource` (generated or from `MeshDescriptor`s), `SimpleMaterial`, `UnlitMaterial`, `PhysicallyBasedMaterial` and `CustomMaterial` (GLSL), `TextureResource`, animations and their playback controllers, `ParticleEmitterComponent`, loading entities and their animations from USD and the formats above, and `ARView` drawing through any backend, with GLSL post-processing; checked against Apple's framework |
+| `SceneReality` | RealityKit's API over the `EntityStore`: `Entity` and its components, `ModelEntity`, `AnchorEntity`, lights and cameras, `System`s and `EntityQuery`, scene events, `MeshResource` (generated or from `MeshDescriptor`s), `SimpleMaterial`, `UnlitMaterial`, `PhysicallyBasedMaterial` and `CustomMaterial` (GLSL), `TextureResource`, animations and their playback controllers, `ParticleEmitterComponent`, skyboxes and image-based lighting from `EnvironmentResource`s, loading entities and their animations from USD and the formats above, and `ARView` drawing through any backend, with GLSL post-processing; checked against Apple's framework |
 | `SceneRealityPhysics` | RealityKit's physics over Box3D, in its own module so SceneReality needs no Box3D: `CollisionComponent` and `ShapeResource`, `PhysicsBodyComponent`, `PhysicsMotionComponent`, `PhysicsMaterialResource`, collision groups and filters, `CollisionEvents`, `Scene.raycast` and `convexCast`, `ARView.hitTest`, and the character controller; checked against Apple's framework |
 | `SceneRealityText` | RealityKit's `MeshResource.generateText`, in its own module so SceneReality needs no font libraries: glyph outlines from FreeType (over [PureSwift/swift-freetype](https://github.com/PureSwift/swift-freetype)), fonts found by [PureSwift/FontConfig](https://github.com/PureSwift/FontConfig) or CoreText, set in lines and frames and extruded; checked against Apple's framework |
 | `RealityKit` | `SceneReality`, `SceneRealityPhysics` and `SceneRealityText`, re-exported, on platforms without Apple's RealityKit. Not built on a Mac, where `import RealityKit` is Apple's framework and the `RealityKit` product is those three |
@@ -369,6 +369,20 @@ from the emitter's shape at its rate and timing, then speed, slow, spin, grow or
 their lives, simulated by SceneGraph's `ParticleSystem` after the scene's systems run. They're drawn unlit, facing
 the camera, among the translucent parts.
 
+An `EnvironmentResource` is an equirectangular image: a `.skybox` folder's or an image file's, by name from a bundle,
+or one in memory. Radiance `.hdr` images keep light brighter than white; PNG and JPEG are read as sRGB. As the view's
+`.skybox` background, it's drawn behind the scene, and it lights the scene unless `environment.lighting.resource`
+names another environment. An `ImageBasedLightComponent` lights the entities whose `ImageBasedLightReceiverComponent`
+names its entity, and those below them. Each environment's light is filtered once, on the CPU, into spherical
+harmonics for diffuse light and six levels of blur by roughness for reflections, so physically based surfaces
+reflect it, sharply when smooth and blurred when rough:
+
+```swift
+let sky = try EnvironmentResource.load(named: "Sunset")    // Sunset.skybox/sunset.hdr in the main bundle
+view.environment.background = .skybox(sky)
+view.environment.lighting.intensityExponent = 0.5
+```
+
 `MeshResource.generateText` comes with `SceneRealityText`, which `import RealityKit` brings in. It reads the font's
 glyph outlines with FreeType, sets them in lines (at newlines, and by `lineBreakMode` within a container frame, with
 the font's kerning and the alignment) and extrudes them `extrusionDepth` deep about z = 0, as a front, a back and
@@ -400,8 +414,10 @@ text is laid out.
 What differs from RealityKit, for now:
 - There's no AR. Only `.world` anchors place their entities; other targets are kept, and their entities stay at the
   origin.
-- Image-based lighting lights as an ambient and a directional light, scaled by its intensity exponent. Skyboxes are
-  kept but not drawn.
+- Without an environment to light by, an ambient and a directional light, scaled by the intensity exponent, stand in
+  for RealityKit's default lighting. Environments are read at run time, not compiled; OpenEXR images aren't read, and
+  a blend of two image-based lights lights by the nearer of the two. Only the OpenGL backends draw skyboxes and light
+  by environment.
 - Several things are kept but not drawn: box corner radii, clearcoat, and `OcclusionMaterial`.
 - An infinite far plane, the default, is drawn at 10 km.
 - Animations don't blend: a new one replaces the others at once, and transition and blend-out durations, blend
@@ -454,7 +470,7 @@ The file loader resolves local file URLs only; decoder closures can implement ot
 The first glTF animation plays automatically. Retrieve `GLTFSceneRuntime` from `scene.systems` to select a clip via
 `animationIndex`, seek with `time`, change `speed`, or disable looping. Setting `animationIndex = nil` retains the
 pose while skinning continues; `scene.isPaused` pauses updates. CPU skinning prioritizes portability over large-rig
-throughput. The GL renderer uses approximate metallic-roughness lighting; environment IBL belongs to Phase 5.
+throughput. The GL renderer uses approximate metallic-roughness lighting, lit by environment maps where RealityKit asks for them.
 
 The readers are bounded implementations, not complete replacements for every vendor extension: required glTF
 extensions other than `KHR_materials_unlit`, `KHR_materials_emissive_strength`, `KHR_texture_transform` and `KHR_lights_punctual` (including compressed geometry), additional joint sets and texture channels beyond UV1 are rejected.

@@ -18,6 +18,25 @@ enum GLShaders {
     static let textureCoordinate1Location: GLuint = 4
     static let tangentLocation: GLuint = 5
 
+    /// Looking up an environment map: where a world direction meets its equirectangular image, as
+    /// `EnvironmentMap.coordinates(of:)` finds, after turning it by `rotation`; and the light a matte white surface
+    /// facing a normal gives off, from the map's spherical harmonics.
+    static let environmentFunctions = """
+        vec2 environmentUV(vec3 direction, mat4 rotation) {
+            vec3 d = normalize(mat3(rotation) * direction);
+            return vec2(0.5 + atan(d.x, -d.z) / 6.28318531, acos(clamp(d.y, -1.0, 1.0)) / 3.14159265);
+        }
+
+        vec3 environmentDiffuse(vec3 normal, vec3 harmonics[9], mat4 rotation) {
+            vec3 d = normalize(mat3(rotation) * normal);
+            return harmonics[0] * 0.282095
+                + harmonics[1] * (0.488603 * d.y) + harmonics[2] * (0.488603 * d.z) + harmonics[3] * (0.488603 * d.x)
+                + harmonics[4] * (1.092548 * d.x * d.y) + harmonics[5] * (1.092548 * d.y * d.z)
+                + harmonics[6] * (0.315392 * (3.0 * d.z * d.z - 1.0)) + harmonics[7] * (1.092548 * d.x * d.z)
+                + harmonics[8] * (0.546274 * (d.x * d.x - d.y * d.y));
+        }
+        """
+
     /// The version line and precision for the context's flavour of GLSL.
     static func header(isES: Bool) -> String {
         isES ? "#version 300 es\nprecision highp float;\nprecision highp int;\n" : "#version 330 core\n"
@@ -263,6 +282,17 @@ enum GLShaders {
         // The cosines of a spot's inner and outer half angles.
         uniform vec2 u_lightSpot[MAX_LIGHTS];
 
+        // An environment's light: nine spherical-harmonic coefficients of a matte white surface's, and its light
+        // blurred for each roughness, one mip level each, mirror first.
+        uniform int u_hasEnvironment;
+        uniform sampler2D u_environment;
+        uniform vec3 u_environmentHarmonics[9];
+        uniform float u_environmentIntensity;
+        uniform float u_environmentLevels;
+        uniform mat4 u_environmentRotation;
+
+        \(environmentFunctions)
+
         out vec4 o_color;
 
         struct SCNShaderSurface {
@@ -445,6 +475,23 @@ enum GLShaders {
                     _light.direction = l;
                     _light.intensity = u_lightColor[i] * attenuation;
         \(lighting)
+                }
+                if (u_hasEnvironment != 0) {
+                    vec3 n = normalize(_surface.normal);
+                    ambientLight += environmentDiffuse(n, u_environmentHarmonics, u_environmentRotation) * u_environmentIntensity;
+                    // A physically based surface reflects the environment, blurred by its roughness, by the split-sum
+                    // approximation: Karis's fit of the BRDF's scale and bias for the specular colour.
+                    if (u_lightingModel == 0) {
+                        vec3 v = normalize(_surface.view);
+                        float r = clamp(_surface.roughness, 0.0, 1.0);
+                        vec3 reflected = reflect(-v, n);
+                        vec3 light = textureLod(u_environment, environmentUV(reflected, u_environmentRotation), r * u_environmentLevels).rgb;
+                        float nv = max(dot(n, v), 0.0);
+                        vec4 q = r * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
+                        float a = min(q.x * q.x, exp2(-9.28 * nv)) * q.x + q.y;
+                        vec2 scaleBias = vec2(-1.04, 1.04) * a + q.zw;
+                        ambientReflection += light * u_environmentIntensity * (specularColor * scaleBias.x + scaleBias.y);
+                    }
                 }
                 color = (ambientLight * diffuseColor + ambientReflection) * _surface.ambientOcclusion
                     + _lightingContribution.diffuse * diffuseColor + _lightingContribution.specular * specularColor

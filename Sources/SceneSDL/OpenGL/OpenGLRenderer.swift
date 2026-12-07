@@ -43,6 +43,8 @@ public final class OpenGLRenderer {
 
     /// Runs frames' post-process passes.
     private lazy var postProcessor = GLPostProcessor(gl: gl, isES: isES)
+    private lazy var environments = GLEnvironment(gl: gl, isES: isES)
+    private var frameEnvironment: EnvironmentLighting?
 
     /// Post-process passes that failed to compile or link, by their source, with the log. Their frames are drawn
     /// without them.
@@ -110,6 +112,7 @@ public final class OpenGLRenderer {
         modifiedPrograms.removeAll()
         shaderModifierErrors.removeAll()
         postProcessor.releaseResources()
+        environments.releaseResources()
     }
 
     /// Compiles and links the program for a set of shader modifiers now, rather than at its first draw, so a host can
@@ -144,6 +147,7 @@ public final class OpenGLRenderer {
         setVector3("u_cameraPosition", [frameCamera.position])
         setVector4("u_eye", frameCamera.eye)
         setLights(frameLights)
+        setEnvironment(frameEnvironment)
         if !next.modifiers.isEmpty { setSceneKitFrame(frameCamera) }
     }
 
@@ -205,6 +209,8 @@ public final class OpenGLRenderer {
         frameCamera = CameraUniforms(viewMatrix: .identity, projectionMatrix: .identity)
         frameLights = []
         setLights([])
+        frameEnvironment = nil
+        setEnvironment(nil)
         for command in frame.commands {
             switch command {
             case .setCamera(let uniforms):
@@ -216,6 +222,13 @@ public final class OpenGLRenderer {
             case .setLights(let lights):
                 frameLights = lights
                 setLights(lights)
+            case .setEnvironment(let environment):
+                frameEnvironment = environment
+                setEnvironment(environment)
+            case .drawBackground(let environment):
+                environments.drawBackground(environment, camera: frameCamera, gamma: frameGamma, frame: frameNumber)
+                // The background leaves its own program current.
+                gl.useProgram(program.name)
             case .draw(let call):
                 draw(call, camera: frameCamera)
             }
@@ -399,6 +412,24 @@ public final class OpenGLRenderer {
         } else {
             gl.disable(GLConstant.blend)
         }
+    }
+
+    /// The environment lighting the draws: its filtered light on its own texture unit, and its harmonics.
+    private func setEnvironment(_ environment: EnvironmentLighting?) {
+        guard let environment else {
+            uniform("u_hasEnvironment") { gl.uniform1i($0, 0) }
+            return
+        }
+        let entry = environments.entry(for: environment.map, frame: frameNumber)
+        gl.activeTexture(GLConstant.texture0 + GLenum(GLEnvironment.unit))
+        gl.bindTexture(GLConstant.texture2D, entry.lighting)
+        gl.activeTexture(GLConstant.texture0)
+        uniform("u_hasEnvironment") { gl.uniform1i($0, 1) }
+        uniform("u_environment") { gl.uniform1i($0, GLEnvironment.unit) }
+        setVector3("u_environmentHarmonics", entry.harmonics)
+        uniform("u_environmentIntensity") { gl.uniform1f($0, environment.intensity) }
+        uniform("u_environmentLevels") { gl.uniform1f($0, Float(FilteredEnvironment.levelCount - 1)) }
+        setMatrix("u_environmentRotation", GLEnvironment.lookup(environment.rotation))
     }
 
     private func setLights(_ lights: [LightInstance]) {
@@ -709,6 +740,7 @@ public final class OpenGLRenderer {
             withUnsafePointer(to: texture.name) { gl.deleteTextures(1, $0) }
             textures[source] = nil
         }
+        environments.evict(olderThan: evictionAge, frame: frameNumber)
     }
 
     // MARK: Reading back

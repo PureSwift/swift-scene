@@ -35,7 +35,7 @@ struct RealityFrameEncoder {
         )
     }
 
-    /// The scene's lights, and the environment's light standing in for image-based lighting.
+    /// The scene's lights, and, without an environment to light by, the lights standing in for one.
     func lights() -> [LightInstance] {
         var lights: [LightInstance] = []
         for entity in scene.performQuery(EntityQuery()) where entity.isActive {
@@ -50,16 +50,28 @@ struct RealityFrameEncoder {
                 lights.append(LightInstance(light: light.descriptor, worldTransform: world))
             }
         }
-        return lights + environment.lighting.standInLights
+        return environment.sceneLighting == nil ? lights + environment.lighting.standInLights : lights
     }
 
     /// A draw for each part of each active model, then each emitter's particles as seen through a view matrix.
     func drawCalls(from eye: SIMD3<Float>, view: Matrix4x4 = .identity) -> [DrawCall] {
-        var opaque: [DrawCall] = []
-        var translucent: [(DrawCall, Float)] = []
-        func visit(_ entity: Entity, opacity inherited: Float) {
+        draws(from: eye, view: view).map(\.call)
+    }
+
+    /// The draws, each with the environment that lights it: its receiver's light, else the view's.
+    func draws(from eye: SIMD3<Float>, view: Matrix4x4 = .identity) -> [(call: DrawCall, environment: EnvironmentLighting?)] {
+        typealias Draw = (call: DrawCall, environment: EnvironmentLighting?)
+        var opaque: [Draw] = []
+        var translucent: [(Draw, Float)] = []
+        let sceneLighting = environment.sceneLighting
+        func visit(_ entity: Entity, opacity inherited: Float, lighting inheritedLighting: EnvironmentLighting?) {
             guard entity.isEnabled else { return }
             let opacity = inherited * (entity.components[OpacityComponent.self]?.opacity ?? 1)
+            var lighting = inheritedLighting
+            if let receiver = entity.components[ImageBasedLightReceiverComponent.self] {
+                let light = receiver.imageBasedLight
+                lighting = light.components[ImageBasedLightComponent.self]?.lighting(of: light) ?? sceneLighting
+            }
             if let model = entity.components[ModelComponent.self] {
                 let world = entity.worldMatrix
                 let distance = (world.transformPoint(model.mesh.bounds.center) - eye).length
@@ -68,21 +80,21 @@ struct RealityFrameEncoder {
                     let call = DrawCall(meshKey: model.mesh.key, mesh: model.mesh.mesh, submeshIndex: index,
                                         material: material, worldTransform: world, opacity: opacity)
                     if material.isTranslucent || opacity < 1 {
-                        translucent.append((call, distance))
+                        translucent.append(((call, lighting), distance))
                     } else {
-                        opaque.append(call)
+                        opaque.append((call, lighting))
                     }
                 }
             }
-            for child in entity.childList { visit(child, opacity: opacity) }
+            for child in entity.childList { visit(child, opacity: opacity, lighting: lighting) }
         }
-        for anchor in scene.anchorList { visit(anchor, opacity: 1) }
+        for anchor in scene.anchorList { visit(anchor, opacity: 1, lighting: sceneLighting) }
         for runtime in scene.particleEmitters.values {
             guard let entity = runtime.entity, entity.isActive, let mesh = runtime.mesh(view: view) else { continue }
             // Particles are in world space; they sort with the other translucent parts by their emitter.
             let call = DrawCall(meshKey: nil, mesh: mesh, submeshIndex: 0, material: runtime.material,
                                 worldTransform: .identity, opacity: 1)
-            translucent.append((call, (entity.worldMatrix.translation - eye).length))
+            translucent.append(((call, sceneLighting), (entity.worldMatrix.translation - eye).length))
         }
         return opaque + translucent.sorted { $0.1 > $1.1 }.map(\.0)
     }
@@ -104,8 +116,17 @@ struct RealityFrameEncoder {
         let camera = cameraUniforms(aspectRatio: target.aspectRatio)
         buffer.setCamera(camera)
         buffer.setLights(lights())
-        for call in drawCalls(from: camera.position, view: camera.viewMatrix) {
-            buffer.draw(call)
+        if let skybox = environment.background.skybox {
+            buffer.drawBackground(EnvironmentLighting(map: skybox.map))
+        }
+        // Each draw's environment, set when it changes; a frame starts with none.
+        var current: EnvironmentLighting?
+        for draw in draws(from: camera.position, view: camera.viewMatrix) {
+            if draw.environment != current {
+                buffer.setEnvironment(draw.environment)
+                current = draw.environment
+            }
+            buffer.draw(draw.call)
         }
     }
 }
