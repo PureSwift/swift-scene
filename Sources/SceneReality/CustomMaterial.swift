@@ -54,7 +54,9 @@ public struct CustomMaterial: DescribedMaterial {
         }
     }
 
-    /// Where textures are read: kept, not used.
+    /// Where textures are read: texture coordinates are scaled, then turned anticlockwise by the rotation in radians,
+    /// then offset. The primary transform places the material's own textures; a surface shader reads both as
+    /// `params.uniforms.uv0_transform` and `uv1_transform`.
     public struct TextureCoordinateTransform {
         public var offset: SIMD2<Float>
         public var scale: SIMD2<Float>
@@ -64,6 +66,13 @@ public struct CustomMaterial: DescribedMaterial {
             self.offset = offset
             self.scale = scale
             self.rotation = rotation
+        }
+
+        /// The transform of texture coordinates `(u, v, 0, 1)`.
+        var matrix: Matrix4x4 {
+            let c = Elementary.cos(rotation), s = Elementary.sin(rotation)
+            return Matrix4x4(SIMD4(c * scale.x, s * scale.x, 0, 0), SIMD4(-s * scale.y, c * scale.y, 0, 0),
+                             SIMD4(0, 0, 1, 0), SIMD4(offset.x, offset.y, 0, 1))
         }
     }
 
@@ -193,13 +202,18 @@ public struct CustomMaterial: DescribedMaterial {
         }
         var descriptor = pbr.descriptor
         if lightingModel == .unlit { descriptor.lightingModel = .unlit }
+        let placement = textureCoordinateTransform.matrix
+        for property in [\MaterialDescriptor.diffuse, \.metalness, \.roughness, \.normal, \.ambientOcclusion,
+                         \.emission] {
+            descriptor[keyPath: property].contentsTransform = placement
+        }
         if let geometryFunction {
             descriptor.shaderModifiers[.geometry] = RealityShaderSource.geometry(geometryFunction,
                                                                                 calling: geometryModifier!.name)
         }
         if let surfaceFunction {
-            descriptor.shaderModifiers[.surface] = RealityShaderSource.surface(surfaceFunction,
-                                                                              calling: surfaceShader!.name)
+            descriptor.shaderModifiers[.surface] = RealityShaderSource.surface(
+                surfaceFunction, calling: surfaceShader!.name, clearcoat: lightingModel == .clearcoat)
         }
         if !descriptor.shaderModifiers.isEmpty {
             // A modifier for each stage, so both stages declare the parameters.
@@ -214,6 +228,8 @@ public struct CustomMaterial: DescribedMaterial {
                 "realitykit_metallic_scale": .float(metallic.scale),
                 "realitykit_emissive_color": .vector3(emissiveColor.color.linearRGBA.xyz),
                 "realitykit_specular_scale": .float(specular.scale),
+                "realitykit_uv0_transform": .matrix4(placement),
+                "realitykit_uv1_transform": .matrix4(secondaryTextureCoordinateTransform.matrix),
                 "textures.base_color": .int(0),
                 "textures.metallic": .int(1),
                 "textures.normal": .int(2),
@@ -241,6 +257,8 @@ enum RealityShaderSource {
         mat4 model_to_view;
         mat4 view_to_projection;
         mat4 projection_to_view;
+        mat3 uv0_transform;
+        mat3 uv1_transform;
     };
 
     struct realitykit_material_constants {
@@ -309,6 +327,10 @@ enum RealityShaderSource {
         u.model_to_view = scn_node.modelViewTransform;
         u.view_to_projection = scn_frame.projectionTransform;
         u.projection_to_view = scn_frame.inverseProjectionTransform;
+        u.uv0_transform = mat3(realitykit_uv0_transform[0].xyz, realitykit_uv0_transform[1].xyz,
+                               vec3(realitykit_uv0_transform[3].xy, 1.0));
+        u.uv1_transform = mat3(realitykit_uv1_transform[0].xyz, realitykit_uv1_transform[1].xyz,
+                               vec3(realitykit_uv1_transform[3].xy, 1.0));
         return u;
     }
 
@@ -333,6 +355,8 @@ enum RealityShaderSource {
     float realitykit_metallic_scale;
     vec3 realitykit_emissive_color;
     float realitykit_specular_scale;
+    mat4 realitykit_uv0_transform;
+    mat4 realitykit_uv1_transform;
     """
 
     /// The declarations alone, for a stage without a function.
@@ -370,7 +394,8 @@ enum RealityShaderSource {
         """
     }
 
-    static func surface(_ function: String, calling name: String) -> String {
+    /// With `clearcoat`, the function's clear layer is drawn; otherwise it's read, not used, as RealityKit does.
+    static func surface(_ function: String, calling name: String, clearcoat: Bool) -> String {
         """
         \(arguments)
         #pragma declarations
@@ -409,14 +434,18 @@ enum RealityShaderSource {
         params.surface.specular = 0.5;
         params.surface.opacity = _surface.diffuse.a;
         params.surface.normal = vec3(0.0, 0.0, 1.0);
-        params.surface.clearcoat = 0.0;
-        params.surface.clearcoat_roughness = 0.0;
+        params.surface.clearcoat = _surface.clearCoat;
+        params.surface.clearcoat_roughness = _surface.clearCoatRoughness;
         \(name)(params);
         _surface.diffuse = vec4(params.surface.base_color, params.surface.opacity);
         _surface.emission = vec4(params.surface.emissive_color, 1.0);
         _surface.roughness = params.surface.roughness;
         _surface.metalness = params.surface.metallic;
         _surface.ambientOcclusion = params.surface.ambient_occlusion;
+        \(clearcoat ? """
+        _surface.clearCoat = params.surface.clearcoat;
+            _surface.clearCoatRoughness = params.surface.clearcoat_roughness;
+        """ : "")
         if (params.surface.normal != vec3(0.0, 0.0, 1.0)) {
             _surface.normal = realitykit_world_normal(normalize(params.surface.normal), _surface.normal,
                                                       _surface.position, params.geometry.uv0);
