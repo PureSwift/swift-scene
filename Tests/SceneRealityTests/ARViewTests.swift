@@ -91,6 +91,23 @@ struct ARViewTests {
         #expect(frame.drawCalls.first?.material.diffuse.color == SIMD4(1, 1, 1, 1))
     }
 
+    @Test("drawFrame moves the scene on and draws into the backend's target without reading it back; renderFrame reads it")
+    func drawFrame() throws {
+        let backend = CountingSnapshotBackend()
+        let view = ARView(frame: CGRect(x: 0, y: 0, width: 10, height: 10), backend: backend)
+        let anchor = AnchorEntity()
+        let box = ModelEntity(mesh: .generateBox(size: 1))
+        anchor.addChild(box)
+        view.scene.addAnchor(anchor)
+        box.move(to: Transform(translation: SIMD3(1, 0, 0)), relativeTo: anchor, duration: 1, timingFunction: .linear)
+        try view.drawFrame(atTime: 0)
+        try view.drawFrame(atTime: 0.5)
+        #expect(backend.shown == 2 && backend.read == 0)
+        #expect(close(box.position, SIMD3(0.5, 0, 0)))
+        #expect(view.renderFrame(atTime: 1) != nil)
+        #expect(backend.shown == 2 && backend.read == 1)
+    }
+
     @Test("Lights take RealityKit's units: their defaults light as SceneKit's do")
     func lightUnits() {
         #expect(close(DirectionalLightComponent().descriptor.intensity, 1000, 1e-2))
@@ -187,5 +204,24 @@ struct ARViewRenderTests {
         // The default camera is 2 m back, so the box's front face is 4.5 m away.
         #expect(abs(Int(middle.x) - 115) < 4 && middle.y == 0)
         #expect(corner.y == 255 && corner.x == 0)
+    }
+}
+
+/// A backend that counts the frames it shows and the frames read back from it.
+private final class CountingSnapshotBackend: SnapshotRenderBackend {
+    var shown = 0
+    var read = 0
+
+    func beginFrame(target: RenderTargetDescriptor) throws(RenderError) -> RecordedCommandBuffer {
+        RecordedCommandBuffer(target: target)
+    }
+
+    func endFrame(_ commands: consuming RecordedCommandBuffer) throws(RenderError) {
+        shown += 1
+    }
+
+    func snapshot(_ commands: RecordedCommandBuffer) throws(RenderError) -> ImageBuffer {
+        read += 1
+        return ImageBuffer(width: 1, height: 1, format: .rgba8, pixels: [0, 0, 0, 255])
     }
 }
