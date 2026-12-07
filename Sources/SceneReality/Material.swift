@@ -212,8 +212,8 @@ public struct UnlitMaterial: DescribedMaterial {
     }
 }
 
-/// A metallic-roughness material, as RealityKit's `PhysicallyBasedMaterial`. Clearcoat, sheen and anisotropy are kept,
-/// not drawn.
+/// A metallic-roughness material, as RealityKit's `PhysicallyBasedMaterial`, with its clear layer. Specular, sheen and
+/// anisotropy are kept, not drawn.
 public struct PhysicallyBasedMaterial: DescribedMaterial {
 
     public struct BaseColor {
@@ -326,9 +326,10 @@ public struct PhysicallyBasedMaterial: DescribedMaterial {
     public var opacityThreshold: Float?
     public var faceCulling: MaterialFaceCulling = .back
 
-    // Kept, not drawn.
+    /// A clear layer over the surface, 0 to 1, and how rough it is.
     public var clearcoat: Clearcoat = 0.0
     public var clearcoatRoughness: Clearcoat = 0.0
+    // Kept, not drawn.
     public var specular: Clearcoat = 0.0
     public var sheen: EmissiveColor?
 
@@ -352,18 +353,27 @@ public struct PhysicallyBasedMaterial: DescribedMaterial {
         if let texture = ambientOcclusion.texture {
             descriptor.ambientOcclusion = .texture(.image(texture.resource.image))
         }
+        descriptor.clearcoat = min(max(clearcoat.scale, 0), 1)
+        descriptor.clearcoatRoughness = min(max(clearcoatRoughness.scale, 0), 1)
         descriptor.apply(faceCulling: faceCulling, blending: blending, opacityThreshold: opacityThreshold)
         return descriptor
     }
 }
 
-/// A material that hides what's behind it and draws nothing, as RealityKit's `OcclusionMaterial`. Kept: swift-scene
-/// doesn't draw it yet, so what's behind shows.
-public struct OcclusionMaterial: Material {
+/// A material that draws nothing and hides what's behind it, as RealityKit's `OcclusionMaterial`: the view's
+/// background shows through it. It writes depth, not colour, before anything else is drawn. Without AR there are no
+/// shadows to receive, so `receivesDynamicLighting` is kept but not used.
+public struct OcclusionMaterial: DescribedMaterial {
 
     public var receivesDynamicLighting: Bool
 
     public init(receivesDynamicLighting: Bool = false) {
         self.receivesDynamicLighting = receivesDynamicLighting
+    }
+
+    var descriptor: MaterialDescriptor {
+        var descriptor = MaterialDescriptor.unlit(color: SIMD4(0, 0, 0, 1))
+        descriptor.writesToColorBuffer = false
+        return descriptor
     }
 }
