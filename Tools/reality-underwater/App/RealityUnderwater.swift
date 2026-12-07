@@ -16,7 +16,8 @@ import UnderwaterScene
 //   space       pause
 //   Esc         quit
 //
-// Usage: reality-underwater [--es] [--frames <n>] [--snapshot <path> [--time <seconds>] [--startle <seconds>]]
+// Usage: reality-underwater [--es] [--procedural | --models <folder>] [--frames <n>]
+//                           [--snapshot <path> [--time <seconds>] [--startle <seconds>]]
 
 @main
 struct RealityUnderwater: ParsableCommand {
@@ -47,14 +48,22 @@ struct RealityUnderwater: ParsableCommand {
     @Option(help: ArgumentHelp("With --snapshot, startle the octopus this many seconds in.", valueName: "seconds"))
     var startle: Double?
 
+    @Flag(help: "Draw the fish, octopus and rocks made in code instead of the USDZ models.")
+    var procedural = false
+
+    @Option(help: ArgumentHelp("Read Fish.usdz, Octopus.usdz, Rock.usdz and Coral.usdz from a folder.", valueName: "folder"))
+    var models: String?
+
     func run() throws {
         let profile: SDLRenderBackend.Profile = openGLES ? .es : .core
+        let models: UnderwaterModels = procedural ? .procedural
+            : self.models.map { .files(URL(fileURLWithPath: $0, isDirectory: true)) } ?? .bundled
         do {
             try MainActor.assumeIsolated {
                 if let snapshot {
-                    try drawSnapshot(to: snapshot, time: time, size: size, startle: startle, profile: profile)
+                    try drawSnapshot(to: snapshot, time: time, size: size, startle: startle, models: models, profile: profile)
                 } else {
-                    try runWindow(profile: profile, frameLimit: frames)
+                    try runWindow(profile: profile, models: models, frameLimit: frames)
                 }
             }
         } catch {
@@ -66,13 +75,14 @@ struct RealityUnderwater: ParsableCommand {
 
 /// Draws the scene offscreen at a time, stepping up to it a frame at a time so the fish have swum, and writes a PNG.
 @MainActor
-func drawSnapshot(to path: String, time: Double, size: Int, startle: Double?, profile: SDLRenderBackend.Profile) throws {
+func drawSnapshot(to path: String, time: Double, size: Int, startle: Double?, models: UnderwaterModels,
+                  profile: SDLRenderBackend.Profile) throws {
     try SDL.initialize(subSystems: [.video])
     defer { SDL.quit() }
     let backend = try SDLOffscreenRenderBackend(profile: profile)
     let height = size * 9 / 16
     let view = ARView(frame: CGRect(x: 0, y: 0, width: size, height: height), backend: backend)
-    let scene = try UnderwaterScene(in: view)
+    let scene = try UnderwaterScene(in: view, models: models)
     let steps = max(Int(time * 30), 1)
     var image: ImageBuffer?
     for step in 0...steps {
@@ -93,7 +103,7 @@ func drawSnapshot(to path: String, time: Double, size: Int, startle: Double?, pr
 
 /// Opens a window and draws the scene into it each frame until it's closed.
 @MainActor
-func runWindow(profile: SDLRenderBackend.Profile, frameLimit: Int?) throws {
+func runWindow(profile: SDLRenderBackend.Profile, models: UnderwaterModels, frameLimit: Int?) throws {
     try SDL.initialize(subSystems: [.video, .events])
     defer { SDL.quit() }
     let backend = try SDLRenderBackend(title: "Underwater - SceneReality", width: 1280, height: 720, profile: profile)
@@ -105,7 +115,7 @@ func runWindow(profile: SDLRenderBackend.Profile, frameLimit: Int?) throws {
         view.contentScaleFactor = points.width > 0 ? CGFloat(pixels.width) / CGFloat(points.width) : 1
     }
     fitView()
-    let scene = try UnderwaterScene(in: view)
+    let scene = try UnderwaterScene(in: view, models: models)
     var reportedErrors = false
     print("Drag: look round; wheel: nearer/further; click: startle; space: pause; Esc: quit")
 
