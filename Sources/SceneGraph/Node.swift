@@ -22,7 +22,18 @@ public final class Node {
 
     public var camera: Camera?
 
+    #if hasFeature(Embedded)
+    // Get-only, since an Embedded app copies the methods that set it, and they can't call a
+    // setter that isn't public.
+    public var parent: Node? { _parent.node }
+
+    private var _parent = NodeLink<Node>()
+
+    /// Marked when the node is freed, for the ``NodeLink``s that refer to it.
+    let lifetime = NodeLifetime()
+    #else
     public private(set) weak var parent: Node?
+    #endif
 
     public private(set) var children: [Node] = []
 
@@ -64,6 +75,9 @@ public final class Node {
     }
 
     deinit {
+        #if hasFeature(Embedded)
+        lifetime.isAlive = false
+        #endif
         store.destroy(entity)
     }
 
@@ -196,7 +210,11 @@ public final class Node {
         if child.store !== store {
             child.move(to: store)
         }
+        #if hasFeature(Embedded)
+        child._parent = NodeLink(self)
+        #else
         child.parent = self
+        #endif
         store[Parent.self, child.entity] = Parent(entity)
         children.insert(child, at: min(max(index, 0), children.count))
     }
@@ -205,7 +223,11 @@ public final class Node {
         guard let parent else { return }
         parent.children.removeAll { $0 === self }
         store.removeComponent(Parent.self, from: entity)
+        #if hasFeature(Embedded)
+        _parent = NodeLink()
+        #else
         self.parent = nil
+        #endif
     }
 
     public func replaceChild(_ old: Node, with new: Node) {
