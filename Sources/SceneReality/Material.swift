@@ -229,7 +229,7 @@ public struct PhysicallyBasedMaterial: DescribedMaterial {
         var property: MaterialProperty {
             guard let texture else { return .color(tint.linearRGBA) }
             var property = MaterialProperty.texture(.image(texture.resource.image))
-            property.hasTranslucentImage = !texture.resource.image.isOpaque
+            property.hasTranslucentImage = !texture.resource.isOpaque
             return property
         }
     }
