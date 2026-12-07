@@ -223,8 +223,8 @@ one's `collisionBitMask` takes the other's category, and contacts are reported o
 `didUpdate`, fields, rolling friction, charge, set moments of inertia, velocity factors and vehicles aren't there yet.
 
 What draws differently from SceneKit, for now: `lightingEnvironment` lights as an ambient light of its mean colour;
-`multiply` tints the diffuse colour before lighting; animations start and stop without blending; box chamfers, fog,
-shadows and reflections are kept but not drawn; scene time doesn't loop or go back. The replicator, slider, IK
+`multiply` tints the diffuse colour before lighting; animations start and stop without blending; fog, shadows and
+reflections are kept but not drawn; scene time doesn't loop or go back. The replicator, slider, IK
 and avoid-occluder constraints are not there yet.
 
 ## RealityKit
@@ -425,7 +425,9 @@ What differs from RealityKit, for now:
   for RealityKit's default lighting. Environments are read at run time, not compiled; OpenEXR images aren't read, and
   a blend of two image-based lights lights by the nearer of the two. Only the OpenGL backends draw skyboxes and light
   by environment.
-- Several things are kept but not drawn: box corner radii, clearcoat, and `OcclusionMaterial`.
+- Plane corner radii are kept but not drawn; box corner radii are. Only the OpenGL backends draw clearcoat and
+  `OcclusionMaterial`, which shows the view's background, not a camera feed, and keeps `receivesDynamicLighting`
+  without using it.
 - An infinite far plane, the default, is drawn at 10 km.
 - Blended values are written into components, so a value stays where the animations left it, and separate animated
   values are kept but not used. Transitions and blend-outs are linear. A loaded file's skinned or morphed mesh doesn't
@@ -443,8 +445,9 @@ What differs from RealityKit, for now:
 - On a Mac, Apple's `ARView` measures points from its bottom left, as `NSView` does; SceneReality's measure from the
   top left everywhere, as on iOS.
 - Custom materials and post-processing are GLSL rather than Metal, and only the OpenGL backends run them.
-  `prepareWithDevice` is never called. A custom material's texture coordinate transforms and clearcoat are kept, not
-  used.
+  `prepareWithDevice` is never called. A custom material's texture coordinate transforms are kept, not used. Its
+  clearcoat is drawn with the `.clearcoat` lighting model, but a surface shader's `clearcoat` and
+  `clearcoat_roughness` outputs are not.
 - Particles' spawned emitters, mass, noise, attraction, vortex, image sequences, lighting and timing variations are
   kept but not simulated. A random colour varies each channel between its two, and the presets show a soft dot where
   Apple's show its images. Particles don't write depth, so a post-process reading depth sees what's behind them.
