@@ -153,6 +153,11 @@ public struct DrawCall: Hashable, Sendable {
 public enum RenderCommand: Hashable, Sendable {
     case setCamera(CameraUniforms)
     case setLights([LightInstance])
+    /// The environment that lights the draws after it, until the next; nil for none. Backends that can't light by
+    /// environment ignore it.
+    case setEnvironment(EnvironmentLighting?)
+    /// Draws an environment behind everything, as seen from the camera: after `setCamera`, before the frame's draws.
+    case drawBackground(EnvironmentLighting)
     case draw(DrawCall)
 }
 
@@ -171,6 +176,14 @@ public extension FrameCommandBuffer {
 
     mutating func setLights(_ lights: [LightInstance]) {
         encode(.setLights(lights))
+    }
+
+    mutating func setEnvironment(_ environment: EnvironmentLighting?) {
+        encode(.setEnvironment(environment))
+    }
+
+    mutating func drawBackground(_ environment: EnvironmentLighting) {
+        encode(.drawBackground(environment))
     }
 
     mutating func draw(_ call: DrawCall) {
