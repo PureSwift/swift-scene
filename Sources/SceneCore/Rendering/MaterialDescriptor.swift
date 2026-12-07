@@ -294,6 +294,16 @@ public struct MaterialDescriptor: Hashable, Sendable {
 
     public var readsFromDepthBuffer: Bool
 
+    /// Whether it writes colour: a material that only writes depth hides what's drawn behind it after it, and shows
+    /// what was drawn before.
+    public var writesToColorBuffer = true
+
+    /// A clear layer over a physically based surface, 0 to 1: a second, sharper reflection, as car paint's lacquer.
+    public var clearcoat: Float = 0
+
+    /// How rough the clear layer is, 0 to 1.
+    public var clearcoatRoughness: Float = 0
+
     public init(
         name: String? = nil,
         lightingModel: LightingModel = .blinn,
