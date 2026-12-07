@@ -291,7 +291,8 @@ public final class ParticleSystem {
         var start = time
         let end = time + duration
         while start < end {
-            let phase = start.truncatingRemainder(dividingBy: cycle)
+            // fmod, the same exact remainder, rather than a call to fmodf, which an Embedded guest has no C library for.
+            let phase = Elementary.fmod(start, cycle)
             let cycleEnd = start - phase + cycle
             let segmentEnd = min(end, cycleEnd)
             if phase < emit { emitting += min(segmentEnd, start - phase + emit) - start }
