@@ -284,6 +284,10 @@ enum GLShaders {
 
         // An environment's light: nine spherical-harmonic coefficients of a matte white surface's, and its light
         // blurred for each roughness, one mip level each, mirror first.
+        // A clear layer over a physically based surface: how much, and how rough.
+        uniform float u_clearcoat;
+        uniform float u_clearcoatRoughness;
+
         uniform int u_hasEnvironment;
         uniform sampler2D u_environment;
         uniform vec3 u_environmentHarmonics[9];
@@ -417,6 +421,11 @@ enum GLShaders {
                 SCNShaderLightingContribution _lightingContribution;
                 _lightingContribution.diffuse = vec3(0.0);
                 _lightingContribution.specular = vec3(0.0);
+                // The clear layer's own highlights, white, by its roughness.
+                bool hasClearcoat = u_lightingModel == 0 && u_clearcoat > 0.0;
+                vec3 clearcoatLight = vec3(0.0);
+                float cr = clamp(u_clearcoatRoughness, 0.05, 1.0);
+                float clearcoatExponent = clamp(2.0 / (cr * cr * cr * cr) - 2.0, 1.0, 2048.0);
                 for (int i = 0; i < MAX_LIGHTS; i++) {
                     if (i >= u_lightCount) break;
                     int type = u_lightType[i];
@@ -475,6 +484,10 @@ enum GLShaders {
                     _light.direction = l;
                     _light.intensity = u_lightColor[i] * attenuation;
         \(lighting)
+                    if (hasClearcoat && dot(_surface.normal, _light.direction) > 0.0) {
+                        vec3 h = normalize(_light.direction + _surface.view);
+                        clearcoatLight += _light.intensity * pow(max(dot(_surface.normal, h), 0.0), clearcoatExponent);
+                    }
                 }
                 if (u_hasEnvironment != 0) {
                     vec3 n = normalize(_surface.normal);
@@ -496,6 +509,20 @@ enum GLShaders {
                 color = (ambientLight * diffuseColor + ambientReflection) * _surface.ambientOcclusion
                     + _lightingContribution.diffuse * diffuseColor + _lightingContribution.specular * specularColor
                     + _surface.emission.rgb;
+                // The clear layer reflects by Schlick's Fresnel term for a varnish (4% head on), and what's beneath
+                // shows through the rest.
+                if (hasClearcoat) {
+                    vec3 n = normalize(_surface.normal);
+                    vec3 v = normalize(_surface.view);
+                    float fresnel = 0.04 + 0.96 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
+                    vec3 coat = clearcoatLight;
+                    if (u_hasEnvironment != 0) {
+                        coat += textureLod(u_environment, environmentUV(reflect(-v, n), u_environmentRotation),
+                                           clamp(u_clearcoatRoughness, 0.0, 1.0) * u_environmentLevels).rgb * u_environmentIntensity;
+                    }
+                    float layer = clamp(u_clearcoat, 0.0, 1.0) * fresnel;
+                    color = color * (1.0 - layer) + coat * layer;
+                }
             }
 
             SCNShaderOutput _output;

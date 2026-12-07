@@ -39,7 +39,7 @@ public struct CustomMaterial: DescribedMaterial {
     public enum LightingModel: Hashable, Sendable {
         case lit
         case unlit
-        /// Lit; the clearcoat is kept, not drawn.
+        /// Lit, with the material's clear layer over it.
         case clearcoat
     }
 
@@ -187,6 +187,10 @@ public struct CustomMaterial: DescribedMaterial {
         pbr.blending = blending
         pbr.opacityThreshold = opacityThreshold
         pbr.faceCulling = faceCulling
+        if lightingModel == .clearcoat {
+            pbr.clearcoat = clearcoat
+            pbr.clearcoatRoughness = clearcoatRoughness
+        }
         var descriptor = pbr.descriptor
         if lightingModel == .unlit { descriptor.lightingModel = .unlit }
         if let geometryFunction {

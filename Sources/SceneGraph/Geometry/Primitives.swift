@@ -7,7 +7,8 @@ import SceneCore
 /// materials); cylinders and cones three (side, top, bottom); tubes four (outside, inside, top, bottom);
 /// pyramids five (front, right, back, left, bottom); spheres, planes, floors, toruses and capsules one.
 public enum Primitive: Hashable, Sendable {
-    case box(width: Float, height: Float, length: Float)
+    /// Its edges and corners rounded by a chamfer radius, in that many steps.
+    case box(width: Float, height: Float, length: Float, chamferRadius: Float = 0, chamferSegmentCount: Int = 5)
     case sphere(radius: Float, segmentCount: Int = 48)
     /// In the plane of x and y, facing +z.
     case plane(width: Float, height: Float)
@@ -24,7 +25,8 @@ public enum Primitive: Hashable, Sendable {
 
     public func makeMesh() -> MeshBuffer {
         switch self {
-        case let .box(width, height, length): .box(width: width, height: height, length: length)
+        case let .box(width, height, length, radius, segments):
+            .box(width: width, height: height, length: length, chamferRadius: radius, chamferSegmentCount: segments)
         case let .sphere(radius, segments): .sphere(radius: radius, segmentCount: segments)
         case let .plane(width, height): .plane(width: width, height: height)
         case let .floor(width, length): .floor(width: width, length: length)
@@ -42,7 +44,58 @@ public enum Primitive: Hashable, Sendable {
 
 public extension MeshBuffer {
 
-    static func box(width: Float, height: Float, length: Float) -> MeshBuffer {
+    /// A box about the origin. A chamfer radius rounds its edges and corners, no more than half its smallest side,
+    /// each face reaching half way round the rounded edges it meets, so the six faces stay six submeshes.
+    static func box(width: Float, height: Float, length: Float, chamferRadius: Float = 0,
+                    chamferSegmentCount: Int = 5) -> MeshBuffer {
+        let half = SIMD3(width, height, length) / 2
+        let radius = min(max(chamferRadius, 0), half.min())
+        guard radius > 0 else { return squareBox(half: half) }
+        return roundedBox(half: half, radius: radius, segments: max(chamferSegmentCount, 1))
+    }
+
+    private static func roundedBox(half: SIMD3<Float>, radius: Float, segments: Int) -> MeshBuffer {
+        var mesh = PrimitiveBuilder()
+        let faces: [(n: SIMD3<Float>, u: SIMD3<Float>, v: SIMD3<Float>)] = [
+            (SIMD3(0, 0, 1), SIMD3(1, 0, 0), SIMD3(0, 1, 0)), (SIMD3(1, 0, 0), SIMD3(0, 0, -1), SIMD3(0, 1, 0)),
+            (SIMD3(0, 0, -1), SIMD3(-1, 0, 0), SIMD3(0, 1, 0)), (SIMD3(-1, 0, 0), SIMD3(0, 0, 1), SIMD3(0, 1, 0)),
+            (SIMD3(0, 1, 0), SIMD3(1, 0, 0), SIMD3(0, 0, -1)), (SIMD3(0, -1, 0), SIMD3(1, 0, 0), SIMD3(0, 0, 1)),
+        ]
+        func extent(_ a: SIMD3<Float>) -> Float { abs(a.x) * half.x + abs(a.y) * half.y + abs(a.z) * half.z }
+        // Where the rounded box is flat, every point of it is the core, a box `radius` smaller, pushed out by `radius`.
+        let core = half - SIMD3(repeating: radius)
+        // Across a face: its flat middle, then the steps out round the edge, at even angles up to 45°, where the
+        // neighbouring face takes over.
+        func steps(_ extent: Float) -> [Float] {
+            let flat = extent - radius
+            let out = (1...segments).map { flat + radius * Elementary.tan(Float.pi / 4 * Float($0) / Float(segments)) }
+            let middle: [Float] = flat > 0 ? [-flat, flat] : [0]
+            return out.reversed().map { -$0 } + middle + out
+        }
+        for face in faces {
+            let eu = extent(face.u), ev = extent(face.v)
+            let us = steps(eu), vs = steps(ev)
+            let center = face.n * extent(face.n)
+            mesh.element { mesh in
+                func point(_ i: Int, _ j: Int) {
+                    let p = center + face.u * us[i] + face.v * vs[j]
+                    let inner = p.clamped(lowerBound: -core, upperBound: core)
+                    let out = p - inner
+                    let n = out.length > 0 ? out.normalized : face.n
+                    mesh.vertex(inner + n * radius, n, (us[i] / eu + 1) / 2, (1 - vs[j] / ev) / 2)
+                }
+                for i in 0..<(us.count - 1) {
+                    for j in 0..<(vs.count - 1) {
+                        point(i, j); point(i + 1, j); point(i + 1, j + 1)
+                        point(i, j); point(i + 1, j + 1); point(i, j + 1)
+                    }
+                }
+            }
+        }
+        return mesh.build()
+    }
+
+    private static func squareBox(half: SIMD3<Float>) -> MeshBuffer {
         var mesh = PrimitiveBuilder()
         // Normal, then the axes the texture's s and t run along.
         let faces: [(n: SIMD3<Float>, u: SIMD3<Float>, v: SIMD3<Float>)] = [
@@ -50,7 +103,6 @@ public extension MeshBuffer {
             (SIMD3(0, 0, -1), SIMD3(-1, 0, 0), SIMD3(0, 1, 0)), (SIMD3(-1, 0, 0), SIMD3(0, 0, 1), SIMD3(0, 1, 0)),
             (SIMD3(0, 1, 0), SIMD3(1, 0, 0), SIMD3(0, 0, -1)), (SIMD3(0, -1, 0), SIMD3(1, 0, 0), SIMD3(0, 0, 1)),
         ]
-        let half = SIMD3(width, height, length) / 2
         func extent(_ a: SIMD3<Float>) -> Float { abs(a.x) * half.x + abs(a.y) * half.y + abs(a.z) * half.z }
         for face in faces {
             mesh.element { mesh in

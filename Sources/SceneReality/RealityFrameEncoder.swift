@@ -61,6 +61,8 @@ struct RealityFrameEncoder {
     /// The draws, each with the environment that lights it: its receiver's light, else the view's.
     func draws(from eye: SIMD3<Float>, view: Matrix4x4 = .identity) -> [(call: DrawCall, environment: EnvironmentLighting?)] {
         typealias Draw = (call: DrawCall, environment: EnvironmentLighting?)
+        // Occluders first, so what's behind them, drawn after, fails the depth test.
+        var occluders: [Draw] = []
         var opaque: [Draw] = []
         var translucent: [(Draw, Float)] = []
         let sceneLighting = environment.sceneLighting
@@ -79,7 +81,9 @@ struct RealityFrameEncoder {
                     guard let material = Self.material(model.materials, submesh.materialIndex) else { continue }
                     let call = DrawCall(meshKey: model.mesh.key, mesh: model.mesh.mesh, submeshIndex: index,
                                         material: material, worldTransform: world, opacity: opacity)
-                    if material.isTranslucent || opacity < 1 {
+                    if !material.writesToColorBuffer {
+                        occluders.append((call, lighting))
+                    } else if material.isTranslucent || opacity < 1 {
                         translucent.append(((call, lighting), distance))
                     } else {
                         opaque.append((call, lighting))
@@ -96,17 +100,15 @@ struct RealityFrameEncoder {
                                 worldTransform: .identity, opacity: 1)
             translucent.append(((call, sceneLighting), (entity.worldMatrix.translation - eye).length))
         }
-        return opaque + translucent.sorted { $0.1 > $1.1 }.map(\.0)
+        return occluders + opaque + translucent.sorted { $0.1 > $1.1 }.map(\.0)
     }
 
-    /// The material for a part: its index's, the last for an index past the end, the default for none, and nil for an
-    /// occlusion material, which isn't drawn yet.
+    /// The material for a part: its index's, the last for an index past the end, and the default for none.
     static func material(_ materials: [any Material], _ index: Int) -> MaterialDescriptor? {
         guard let material = materials.isEmpty ? nil : materials[min(max(index, 0), materials.count - 1)] else {
             return defaultMaterial
         }
-        if let described = material as? any DescribedMaterial { return described.descriptor }
-        return material is OcclusionMaterial ? nil : defaultMaterial
+        return (material as? any DescribedMaterial)?.descriptor ?? defaultMaterial
     }
 
     /// What a model without materials draws with: RealityKit's plain white.

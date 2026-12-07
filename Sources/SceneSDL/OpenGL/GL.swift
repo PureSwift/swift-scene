@@ -120,6 +120,7 @@ struct GLFunctions {
     let enable: @convention(c) (GLenum) -> Void
     let disable: @convention(c) (GLenum) -> Void
     let depthMask: @convention(c) (GLboolean) -> Void
+    let colorMask: @convention(c) (GLboolean, GLboolean, GLboolean, GLboolean) -> Void
     let depthFunc: @convention(c) (GLenum) -> Void
     let cullFace: @convention(c) (GLenum) -> Void
     let frontFace: @convention(c) (GLenum) -> Void
@@ -202,6 +203,7 @@ struct GLFunctions {
         enable = try load("glEnable")
         disable = try load("glDisable")
         depthMask = try load("glDepthMask")
+        colorMask = try load("glColorMask")
         depthFunc = try load("glDepthFunc")
         cullFace = try load("glCullFace")
         frontFace = try load("glFrontFace")
