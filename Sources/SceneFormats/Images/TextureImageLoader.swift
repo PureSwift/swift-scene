@@ -1,7 +1,7 @@
 import SceneCore
 import JPEG
 
-/// Loads PNG and JPEG textures by their file signatures using pure Swift decoders.
+/// Loads PNG, JPEG and Radiance HDR textures by their file signatures using pure Swift decoders.
 public enum TextureImageLoader {
 
     public static func load(_ source: TextureSource) -> ImageBuffer? {
@@ -23,6 +23,7 @@ public enum TextureImageLoader {
 
     public static func decodeImage(_ bytes: [UInt8]) throws(SceneFormatError) -> ImageBuffer {
         if PNGDecoder.isPNG(bytes) { return try PNGDecoder.decode(bytes) }
+        if RadianceDecoder.isRadiance(bytes) { return try RadianceDecoder.decode(bytes) }
         guard bytes.starts(with: [0xff, 0xd8]) else { throw .unsupported("Unknown image format") }
         do {
             var stream = JPEGByteSource(bytes: bytes)
