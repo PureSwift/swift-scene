@@ -238,4 +238,85 @@ struct AnimationTests {
         // The mesh it started with, which others may share, stays as it was.
         #expect(close(before.mesh.positions[1], SIMD3(1, 0, 0)))
     }
+
+    // MARK: Blending
+
+    /// An animation holding the opacity at a value for ten seconds.
+    private func hold(_ value: Float, layer: Int32 = 0) throws -> AnimationResource {
+        try .generate(with: FromToByAnimation<Float>(from: value, to: value, duration: 10, bindTarget: .opacity,
+                                                     blendLayer: layer))
+    }
+
+    private func opacity(_ entity: Entity) -> Float { entity.components[OpacityComponent.self]?.opacity ?? -1 }
+
+    @Test("An animation played with a transition blends in over it, and the one it replaces stops as it finishes")
+    func transition() throws {
+        let (view, entity) = stage()
+        var terminated = 0
+        let subscription = view.scene.subscribe(to: AnimationEvents.PlaybackTerminated.self) { _ in terminated += 1 }
+        let first = entity.playAnimation(try hold(0.2))
+        view.update(atTime: 0.1)
+        #expect(close(opacity(entity), 0.2))
+        let second = entity.playAnimation(try hold(1), transitionDuration: 1)
+        #expect(close(opacity(entity), 0.2))
+        #expect(first.isPlaying)
+        view.update(atTime: 0.6)
+        #expect(close(opacity(entity), 0.6))
+        #expect(first.isPlaying && terminated == 0)
+        view.update(atTime: 1.1)
+        #expect(close(opacity(entity), 1))
+        #expect(first.isStopped && terminated == 1)
+        #expect(second.isPlaying)
+        _ = subscription
+    }
+
+    @Test("Animations mix by their blend factors, lower layers first, then in the order they started")
+    func layers() throws {
+        let (view, entity) = stage()
+        entity.playAnimation(try hold(0.2))
+        let over = entity.playAnimation(try hold(1), handoffType: .compose)
+        over.blendFactor = 0.25
+        view.update(atTime: 0.1)
+        #expect(close(opacity(entity), 0.4))
+
+        // Beneath, on a lower layer, it's covered by the full-weight animation above it.
+        let beneath = entity.playAnimation(try hold(0.9), blendLayerOffset: -1, handoffType: .compose)
+        view.update(atTime: 0.2)
+        #expect(close(opacity(entity), 0.4))
+        // On a higher layer, it covers them.
+        beneath.stop()
+        let above = entity.playAnimation(try hold(0.9, layer: 1), handoffType: .compose)
+        view.update(atTime: 0.3)
+        #expect(close(opacity(entity), 0.9))
+        #expect(above.layer == 1)
+    }
+
+    @Test("Stopping with a blend-out fades the animation away over the time, then terminates it")
+    func blendOut() throws {
+        let (view, entity) = stage()
+        entity.playAnimation(try hold(0.2))
+        let over = entity.playAnimation(try hold(1), handoffType: .compose)
+        view.update(atTime: 0.1)
+        #expect(close(opacity(entity), 1))
+        over.stop(blendOutDuration: 1)
+        #expect(over.isPlaying)
+        view.update(atTime: 0.6)
+        #expect(close(opacity(entity), 0.6))
+        view.update(atTime: 1.2)
+        #expect(over.isStopped)
+        #expect(close(opacity(entity), 0.2))
+    }
+
+    @Test("Replacing on one layer leaves other layers playing; replacing all, or the default, stops them all")
+    func replaceLayers() throws {
+        let (view, entity) = stage()
+        let base = entity.playAnimation(try hold(0.2))
+        let upper = entity.playAnimation(try hold(0.5), blendLayerOffset: 1, handoffType: .compose)
+        let next = entity.playAnimation(try hold(0.7), blendLayerOffset: 1,
+                                        handoffType: .replace(applyToAllLayers: false))
+        #expect(base.isPlaying && upper.isStopped && next.isPlaying)
+        entity.playAnimation(try hold(0.9), handoffType: .replace(applyToAllLayers: true))
+        #expect(base.isStopped && next.isStopped)
+        _ = view
+    }
 }

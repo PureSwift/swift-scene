@@ -356,7 +356,7 @@ struct FileAnimation: PlayableAnimation {
     }
 
     @MainActor
-    func makeSampler(on entity: Entity) -> ((TimeInterval, Int) -> Void)? {
+    func makeSampler(on entity: Entity) -> AnimationSampler? {
         let targets = bindings.compactMap { binding in entity.entity(atIndexPath: binding.path).map { (binding, $0) } }
         guard !targets.isEmpty else { return nil }
         let pose = pose
@@ -364,13 +364,14 @@ struct FileAnimation: PlayableAnimation {
         // changed, so that entities sharing a mesh don't deform each other.
         var revisions: [ObjectIdentifier: UInt64] = [:]
         var ownMeshes: [ObjectIdentifier: MeshResource] = [:]
-        return { time, _ in
+        return { time, _, output in
             pose(time)
             for (binding, target) in targets {
                 var transform = NodeConverter.transform(of: binding.node)
                 if let root = binding.rootTransform { transform = Transform(matrix: root * transform.matrix) }
-                target.transform = transform
-                guard let geometry = binding.node.geometry, var model = target.components[ModelComponent.self] else {
+                output.write(transform, to: .transform, on: target)
+                // A deformed mesh can't mix with another: the animation with the most weight shows its own.
+                guard output.isDominant, let geometry = binding.node.geometry, var model = target.components[ModelComponent.self] else {
                     continue
                 }
                 let key = ObjectIdentifier(target)
