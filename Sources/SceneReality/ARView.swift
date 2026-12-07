@@ -38,7 +38,8 @@ open class ARView {
 
             public static func color(_ color: Material.Color) -> Background { Background(kind: .color(color)) }
 
-            /// Kept, not drawn: the view clears to black.
+            /// The environment's image, drawn behind everything; it also lights the scene when `lighting` has no
+            /// resource of its own.
             public static func skybox(_ resource: EnvironmentResource) -> Background { Background(kind: .skybox(resource)) }
 
             /// There's no camera feed here: the view clears to black.
@@ -49,13 +50,26 @@ open class ARView {
                 if case .color(let color) = kind { return color.linearRGBA }
                 return SIMD4(0, 0, 0, 1)
             }
+
+            /// The skybox's environment, if it's one.
+            var skybox: EnvironmentResource? {
+                if case .skybox(let resource) = kind { return resource }
+                return nil
+            }
         }
 
-        /// The light the environment gives, as RealityKit's `ImageBasedLight`. Without image-based lighting, it's an
-        /// ambient light and a soft light from above, scaled by `2^intensityExponent`; a resource is kept, not used.
+        /// The light the environment gives, as RealityKit's `ImageBasedLight`: its resource's, or without one, a
+        /// skybox background's, scaled by `2^intensityExponent`. With neither, an ambient light and a soft light from
+        /// above, scaled the same, stand in for RealityKit's default environment.
         public struct ImageBasedLight {
             public var resource: EnvironmentResource?
             public var intensityExponent: Float = 0
+
+            /// The environment lighting the scene: the resource's, else the skybox's; nil for neither.
+            func lighting(skybox: EnvironmentResource?) -> EnvironmentLighting? {
+                guard let resource = resource ?? skybox else { return nil }
+                return EnvironmentLighting(map: resource.map, intensity: Elementary.pow(2, intensityExponent))
+            }
 
             var standInLights: [LightInstance] {
                 let scale = Float(pow(2, Double(intensityExponent)))
@@ -71,6 +85,9 @@ open class ARView {
 
         public var background: Background = .color(.black)
         public var lighting = ImageBasedLight()
+
+        /// The environment lighting entities that receive no image-based light of their own.
+        var sceneLighting: EnvironmentLighting? { lighting.lighting(skybox: background.skybox) }
 
         public init() {}
     }
@@ -266,22 +283,6 @@ open class ARView {
         }
         try drawer.draw(encoder, target)
         return nil
-    }
-}
-
-/// A skybox or light probe, as RealityKit's `EnvironmentResource`. Kept, not drawn: swift-scene doesn't light by
-/// images yet.
-public final class EnvironmentResource: @unchecked Sendable {
-
-    public let name: String
-
-    init(name: String) {
-        self.name = name
-    }
-
-    /// Kept by name; nothing is read.
-    public static func load(named name: String, in bundle: Bundle? = nil) throws -> EnvironmentResource {
-        EnvironmentResource(name: name)
     }
 }
 
