@@ -106,8 +106,8 @@ public final class Geometry {
 
 public extension Geometry {
 
-    static func box(width: Float = 1, height: Float = 1, length: Float = 1) -> Geometry {
-        Geometry(.box(width: width, height: height, length: length))
+    static func box(width: Float = 1, height: Float = 1, length: Float = 1, chamferRadius: Float = 0) -> Geometry {
+        Geometry(.box(width: width, height: height, length: length, chamferRadius: chamferRadius))
     }
 
     static func sphere(radius: Float = 0.5, segmentCount: Int = 48) -> Geometry {
