@@ -278,7 +278,7 @@ public enum BindTarget: Equatable, Sendable {
 }
 
 /// Which value of which entity a bind target comes to.
-enum ResolvedBindTarget: Equatable {
+enum ResolvedBindTarget: Hashable {
     case transform
     case opacity
     case implied
