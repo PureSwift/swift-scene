@@ -108,6 +108,8 @@ private func isClose(_ a: SIMD3<Float>, _ b: SIMD3<Float>, tolerance: Float = 1e
         (.box(width: 1, height: 2, length: 3, chamferRadius: 0.2), 6),
         (.sphere(radius: 1, segmentCount: 12), 1),
         (.plane(width: 1, height: 1), 1),
+        (.plane(width: 2, height: 1, cornerRadius: 0.3), 1),
+        (.horizontalPlane(width: 2, length: 1, cornerRadius: 0.3), 1),
         (.floor(), 1),
         (.cylinder(radius: 1, height: 1, radialSegmentCount: 8), 3),
         (.cone(topRadius: 0, bottomRadius: 1, height: 1, radialSegmentCount: 8), 3),
@@ -172,6 +174,48 @@ private func isClose(_ a: SIMD3<Float>, _ b: SIMD3<Float>, tolerance: Float = 1e
         #expect(MeshBuffer.box(width: 1, height: 1, length: 1, chamferRadius: 0).vertexCount == 36)
         // A radius past half the smallest side is held to it.
         #expect(isClose(MeshBuffer.box(width: 1, height: 1, length: 1, chamferRadius: 5).bounds.max, SIMD3(0.5, 0.5, 0.5)))
+    }
+
+    @Test("A plane's corner radius rounds its corners and keeps its size; its triangles face +z")
+    func roundedPlane() throws {
+        let radius: Float = 0.25
+        let mesh = MeshBuffer.plane(width: 2, height: 1, cornerRadius: radius, cornerSegmentCount: 4)
+        #expect(isClose(mesh.bounds.min, SIMD3(-1, -0.5, 0)) && isClose(mesh.bounds.max, SIMD3(1, 0.5, 0)))
+        // Past the flat sides, every point is within the radius of its corner's centre, and one is half way round.
+        let core = SIMD2<Float>(1, 0.5) - radius
+        for p in mesh.positions {
+            let out = SIMD2(abs(p.x), abs(p.y)) - core
+            if out.x > 0 && out.y > 0 { #expect((out.x * out.x + out.y * out.y).squareRoot() <= radius + 1e-4) }
+        }
+        let diagonal = core + radius * SIMD2(repeating: (0.5 as Float).squareRoot())
+        #expect(mesh.positions.contains { abs($0.x - diagonal.x) < 1e-4 && abs($0.y - diagonal.y) < 1e-4 })
+        let positions = mesh.positions
+        for t in mesh.triangles(in: try #require(mesh.submeshes.first)) {
+            let normal = (positions[t.y] - positions[t.x]).cross(positions[t.z] - positions[t.x])
+            #expect(normal.z > 0)
+        }
+        // No radius, the two triangles; a radius past half the smaller side is held to it.
+        #expect(MeshBuffer.plane(width: 2, height: 1).vertexCount == 6)
+        #expect(isClose(MeshBuffer.plane(width: 2, height: 1, cornerRadius: 5).bounds.max, SIMD3(1, 0.5, 0)))
+    }
+
+    @Test("A horizontal plane faces up, its texture once across it with the image's top toward -z")
+    func horizontalPlane() throws {
+        let mesh = Primitive.horizontalPlane(width: 2, length: 1, cornerRadius: 0.2).makeMesh()
+        #expect(isClose(mesh.bounds.min, SIMD3(-1, 0, -0.5)) && isClose(mesh.bounds.max, SIMD3(1, 0, 0.5)))
+        let positions = mesh.positions
+        for t in mesh.triangles(in: try #require(mesh.submeshes.first)) {
+            let normal = (positions[t.y] - positions[t.x]).cross(positions[t.z] - positions[t.x])
+            #expect(normal.y > 0)
+        }
+        let uv = try #require(mesh.stream(.textureCoordinate(0))).data
+        #expect(uv.min() == 0 && uv.max() == 1)
+        let square = Primitive.horizontalPlane(width: 2, length: 1).makeMesh()
+        let squareUV = try #require(square.stream(.textureCoordinate(0))).data
+        for (index, p) in square.positions.enumerated() {
+            #expect(abs(squareUV[index * 2] - (p.x / 2 + 0.5)) < 1e-5)
+            #expect(abs(squareUV[index * 2 + 1] - (p.z + 0.5)) < 1e-5)
+        }
     }
 
     @Test func boxBounds() {
