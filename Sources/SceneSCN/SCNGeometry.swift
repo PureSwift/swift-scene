@@ -382,6 +382,9 @@ public final class SCNPlane: SCNGeometry {
 
     public var width: CGFloat { didSet { update() } }
     public var height: CGFloat { didSet { update() } }
+    /// Rounds the corners, in `cornerSegmentCount` steps each.
+    public var cornerRadius: CGFloat = 0 { didSet { update() } }
+    public var cornerSegmentCount: Int = 10 { didSet { update() } }
 
     public init(width: CGFloat, height: CGFloat) {
         (self.width, self.height) = (width, height)
@@ -393,7 +396,8 @@ public final class SCNPlane: SCNGeometry {
     }
 
     private func update() {
-        reshape(.plane(width: Float(width), height: Float(height)))
+        reshape(.plane(width: Float(width), height: Float(height), cornerRadius: Float(cornerRadius),
+                       cornerSegmentCount: cornerSegmentCount))
     }
 }
 
