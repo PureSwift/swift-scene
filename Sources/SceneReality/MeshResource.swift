@@ -55,20 +55,20 @@ public final class MeshResource: @unchecked Sendable {
 
     // MARK: Generated shapes
 
-    /// A cube about the origin. A corner radius is kept but not drawn yet: the corners are square.
+    /// A cube about the origin, its edges and corners rounded by a corner radius.
     public static func generateBox(size: Float, cornerRadius: Float = 0) -> MeshResource {
         generateBox(size: SIMD3(repeating: size), cornerRadius: cornerRadius)
     }
 
     public static func generateBox(size: SIMD3<Float>, cornerRadius: Float = 0) -> MeshResource {
-        primitive(.box(width: size.x, height: size.y, length: size.z))
+        primitive(.box(width: size.x, height: size.y, length: size.z, chamferRadius: cornerRadius))
     }
 
-    /// A box about the origin; with `splitFaces`, each face takes its own material: front, right, back, left, top,
-    /// bottom.
+    /// A box about the origin, its edges and corners rounded by a corner radius; with `splitFaces`, each face takes its
+    /// own material: front, right, back, left, top, bottom.
     public static func generateBox(width: Float, height: Float, depth: Float, cornerRadius: Float = 0,
                                    splitFaces: Bool = false) -> MeshResource {
-        primitive(.box(width: width, height: height, length: depth), oneMaterial: !splitFaces)
+        primitive(.box(width: width, height: height, length: depth, chamferRadius: cornerRadius), oneMaterial: !splitFaces)
     }
 
     public static func generateSphere(radius: Float) -> MeshResource {
