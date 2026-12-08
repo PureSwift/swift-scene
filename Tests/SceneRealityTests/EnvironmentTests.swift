@@ -130,6 +130,22 @@ struct EnvironmentTests {
         #expect((turned - SIMD3(-1, 0, 0)).length < 1e-5)
     }
 
+    @Test("A blend of two image-based lights mixes them by its amount, held to 0 to 1; at either end, only that one")
+    func blend() throws {
+        let red = try EnvironmentResource(equirectangular: skyImage(sky: SIMD3(1, 0, 0), ground: SIMD3(1, 0, 0)))
+        let blue = try EnvironmentResource(equirectangular: skyImage(sky: SIMD3(0, 0, 1), ground: SIMD3(0, 0, 1)))
+        let lamp = Entity()
+        func lighting(_ amount: Float) -> EnvironmentLighting? {
+            ImageBasedLightComponent(source: .blend(red, blue, amount), intensityExponent: 1).lighting(of: lamp)
+        }
+        let mixed = try #require(lighting(0.25))
+        #expect(mixed.map == red.map && mixed.blendedMap == blue.map && mixed.blend == 0.25 && mixed.intensity == 2)
+        for (amount, map) in [(Float(0), red.map), (-1, red.map), (1, blue.map), (3, blue.map)] {
+            let end = try #require(lighting(amount))
+            #expect(end.map == map && end.blendedMap == nil && end.blend == 0)
+        }
+    }
+
     @Test("An environment loads from a bundle's .skybox folder, or an image file by name; a missing one throws")
     func loading() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("environments-\(UUID().uuidString)")
@@ -214,5 +230,36 @@ struct EnvironmentRenderTests {
         let matteImage = try #require(view.renderFrame(atTime: 1))
         let lit = pixel(matteImage, x: 32, y: 21), shaded = pixel(matteImage, x: 32, y: 43)
         #expect(lit.z > shaded.z)
+    }
+
+    @Test("A mirror ball lit by a blend of a red and a blue image-based light reflects their mix")
+    func blendedReflection() throws {
+        let view = ARView(frame: CGRect(x: 0, y: 0, width: 64, height: 64), backend: try SDLOffscreenRenderBackend(profile: .core))
+        view.environment.background = .color(.black)
+        let red = try EnvironmentResource(equirectangular: skyImage(sky: SIMD3(1, 0, 0), ground: SIMD3(1, 0, 0)))
+        let blue = try EnvironmentResource(equirectangular: skyImage(sky: SIMD3(0, 0, 1), ground: SIMD3(0, 0, 1)))
+        // A dark environment for the view, so no stand-in lights add their own.
+        view.environment.lighting.resource = try EnvironmentResource(equirectangular: skyImage(sky: .zero, ground: .zero))
+        let lamp = Entity()
+        var mirror = PhysicallyBasedMaterial()
+        mirror.baseColor = .init(tint: .white)
+        mirror.metallic = 1.0
+        mirror.roughness = 0.0
+        let ball = ModelEntity(mesh: .generateSphere(radius: 0.5), materials: [mirror])
+        ball.components.set(ImageBasedLightReceiverComponent(imageBasedLight: lamp))
+        let anchor = AnchorEntity()
+        anchor.addChild(lamp)
+        anchor.addChild(ball)
+        view.scene.addAnchor(anchor)
+        func middle(_ amount: Float, at time: TimeInterval) throws -> SIMD3<Int> {
+            lamp.components.set(ImageBasedLightComponent(source: .blend(red, blue, amount)))
+            return pixel(try #require(view.renderFrame(atTime: time)), x: 32, y: 32)
+        }
+        let first = try middle(0, at: 0), half = try middle(0.5, at: 1), second = try middle(1, at: 2)
+        #expect(first.x > 200 && first.z < 30)
+        #expect(second.z > 200 && second.x < 30)
+        // Half of each, written as sRGB: both well between.
+        #expect(half.x > 120 && half.x < 230 && half.z > 120 && half.z < 230)
+        #expect(abs(half.x - half.z) < 20)
     }
 }
