@@ -290,12 +290,24 @@ enum GLShaders {
 
         uniform int u_hasEnvironment;
         uniform sampler2D u_environment;
+        // A second environment's light, and how far it's mixed in.
+        uniform sampler2D u_environmentBlended;
+        uniform float u_environmentBlend;
         uniform vec3 u_environmentHarmonics[9];
         uniform float u_environmentIntensity;
         uniform float u_environmentLevels;
         uniform mat4 u_environmentRotation;
 
         \(environmentFunctions)
+
+        // The filtered light at a place in the map and a level of blur, mixed toward the blended map's.
+        vec3 environmentLight(vec2 uv, float level) {
+            vec3 light = textureLod(u_environment, uv, level).rgb;
+            if (u_environmentBlend > 0.0) {
+                light = mix(light, textureLod(u_environmentBlended, uv, level).rgb, u_environmentBlend);
+            }
+            return light;
+        }
 
         out vec4 o_color;
 
@@ -502,7 +514,7 @@ enum GLShaders {
                         vec3 v = normalize(_surface.view);
                         float r = clamp(_surface.roughness, 0.0, 1.0);
                         vec3 reflected = reflect(-v, n);
-                        vec3 light = textureLod(u_environment, environmentUV(reflected, u_environmentRotation), r * u_environmentLevels).rgb;
+                        vec3 light = environmentLight(environmentUV(reflected, u_environmentRotation), r * u_environmentLevels);
                         float nv = max(dot(n, v), 0.0);
                         vec4 q = r * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
                         float a = min(q.x * q.x, exp2(-9.28 * nv)) * q.x + q.y;
@@ -521,8 +533,9 @@ enum GLShaders {
                     float fresnel = 0.04 + 0.96 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
                     vec3 coat = clearcoatLight;
                     if (u_hasEnvironment != 0) {
-                        coat += textureLod(u_environment, environmentUV(reflect(-v, n), u_environmentRotation),
-                                           clamp(_surface.clearCoatRoughness, 0.0, 1.0) * u_environmentLevels).rgb * u_environmentIntensity;
+                        coat += environmentLight(environmentUV(reflect(-v, n), u_environmentRotation),
+                                                 clamp(_surface.clearCoatRoughness, 0.0, 1.0) * u_environmentLevels)
+                            * u_environmentIntensity;
                     }
                     float layer = clamp(_surface.clearCoat, 0.0, 1.0) * fresnel;
                     color = color * (1.0 - layer) + coat * layer;

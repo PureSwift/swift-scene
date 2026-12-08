@@ -422,9 +422,8 @@ What differs from RealityKit, for now:
 - There's no AR. Only `.world` anchors place their entities; other targets are kept, and their entities stay at the
   origin.
 - Without an environment to light by, an ambient and a directional light, scaled by the intensity exponent, stand in
-  for RealityKit's default lighting. Environments are read at run time, not compiled; OpenEXR images aren't read, and
-  a blend of two image-based lights lights by the nearer of the two. Only the OpenGL backends draw skyboxes and light
-  by environment.
+  for RealityKit's default lighting. Environments are read at run time, not compiled; OpenEXR images aren't read. Only
+  the OpenGL backends draw skyboxes and light by environment.
 - Only the OpenGL backends draw clearcoat and `OcclusionMaterial`, which shows the view's background, not a camera
   feed, and keeps `receivesDynamicLighting` without using it.
 - An infinite far plane, the default, is drawn at 10 km.

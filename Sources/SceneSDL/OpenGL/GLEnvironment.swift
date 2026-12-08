@@ -17,6 +17,9 @@ final class GLEnvironment {
     /// The texture unit the standard program reads the filtered light from.
     static let unit: GLint = 6
 
+    /// The unit it reads a second map's light from, mixed with the first's.
+    static let blendedUnit: GLint = 7
+
     private let gl: GLFunctions
     private let isES: Bool
     private var entries: [ResourceKey: Entry] = [:]
