@@ -2,9 +2,7 @@ import SceneCore
 
 /// An environment that lights the entities that receive it, as RealityKit's `ImageBasedLightComponent`: its
 /// entity is the light, and entities with an `ImageBasedLightReceiverComponent` naming it are lit by it, in place of
-/// the view's environment.
-///
-/// A blend of two environments lights by the nearer of the two: the first below a blend of 0.5, else the second.
+/// the view's environment. A blend of two environments mixes their light.
 public struct ImageBasedLightComponent: Component {
 
     public enum Source {
@@ -30,14 +28,21 @@ public struct ImageBasedLightComponent: Component {
     /// The environment it gives, turned as its entity is when it inherits rotation.
     @MainActor
     func lighting(of entity: Entity) -> EnvironmentLighting? {
-        let resource: EnvironmentResource
-        switch source {
-        case .none: return nil
-        case .single(let single): resource = single
-        case .blend(let first, let second, let blend): resource = blend < 0.5 ? first : second
-        }
         let rotation = inheritsRotation ? entity.orientation(relativeTo: nil) : .identity
-        return EnvironmentLighting(map: resource.map, intensity: Elementary.pow(2, intensityExponent), rotation: rotation)
+        let intensity = Elementary.pow(2, intensityExponent)
+        switch source {
+        case .none:
+            return nil
+        case .single(let single):
+            return EnvironmentLighting(map: single.map, intensity: intensity, rotation: rotation)
+        case .blend(let first, let second, let blend):
+            let blend = min(max(blend, 0), 1)
+            // At either end, only that map: nothing to mix.
+            if blend == 0 { return EnvironmentLighting(map: first.map, intensity: intensity, rotation: rotation) }
+            if blend == 1 { return EnvironmentLighting(map: second.map, intensity: intensity, rotation: rotation) }
+            return EnvironmentLighting(map: first.map, intensity: intensity, rotation: rotation,
+                                       blendedMap: second.map, blend: blend)
+        }
     }
 }
 
