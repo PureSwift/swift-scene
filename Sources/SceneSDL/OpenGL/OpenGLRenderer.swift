@@ -420,19 +420,28 @@ public final class OpenGLRenderer {
         }
     }
 
-    /// The environment lighting the draws: its filtered light on its own texture unit, and its harmonics.
+    /// The environment lighting the draws: its filtered light on its own texture unit, and its harmonics; blended, the
+    /// second map's light on the next unit, and the two maps' harmonics mixed.
     private func setEnvironment(_ environment: EnvironmentLighting?) {
         guard let environment else {
             uniform("u_hasEnvironment") { gl.uniform1i($0, 0) }
             return
         }
         let entry = environments.entry(for: environment.map, frame: frameNumber)
+        let blend = min(max(environment.blend, 0), 1)
+        let blended = environment.blendedMap.map { environments.entry(for: $0, frame: frameNumber) }
+        let weight = blended == nil ? 0 : blend
         gl.activeTexture(GLConstant.texture0 + GLenum(GLEnvironment.unit))
         gl.bindTexture(GLConstant.texture2D, entry.lighting)
+        gl.activeTexture(GLConstant.texture0 + GLenum(GLEnvironment.blendedUnit))
+        gl.bindTexture(GLConstant.texture2D, blended?.lighting ?? entry.lighting)
         gl.activeTexture(GLConstant.texture0)
         uniform("u_hasEnvironment") { gl.uniform1i($0, 1) }
         uniform("u_environment") { gl.uniform1i($0, GLEnvironment.unit) }
-        setVector3("u_environmentHarmonics", entry.harmonics)
+        uniform("u_environmentBlended") { gl.uniform1i($0, GLEnvironment.blendedUnit) }
+        uniform("u_environmentBlend") { gl.uniform1f($0, weight) }
+        let harmonics = zip(entry.harmonics, blended?.harmonics ?? entry.harmonics).map { $0 + ($1 - $0) * weight }
+        setVector3("u_environmentHarmonics", harmonics)
         uniform("u_environmentIntensity") { gl.uniform1f($0, environment.intensity) }
         uniform("u_environmentLevels") { gl.uniform1f($0, Float(FilteredEnvironment.levelCount - 1)) }
         setMatrix("u_environmentRotation", GLEnvironment.lookup(environment.rotation))
