@@ -262,9 +262,18 @@ public struct EnvironmentLighting: Hashable, Sendable {
     /// How the map is turned in the world: its −z, the image's middle, looks along `rotation.act([0, 0, -1])`.
     public var rotation: Quaternion
 
-    public init(map: EnvironmentMap, intensity: Float = 1, rotation: Quaternion = .identity) {
+    /// A second map the light is mixed toward, turned as the first is.
+    public var blendedMap: EnvironmentMap?
+
+    /// How far the light is mixed from `map` toward `blendedMap`, 0 to 1.
+    public var blend: Float
+
+    public init(map: EnvironmentMap, intensity: Float = 1, rotation: Quaternion = .identity,
+                blendedMap: EnvironmentMap? = nil, blend: Float = 0) {
         self.map = map
         self.intensity = intensity
         self.rotation = rotation
+        self.blendedMap = blendedMap
+        self.blend = blend
     }
 }
