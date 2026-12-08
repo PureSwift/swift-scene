@@ -1,4 +1,6 @@
-#if canImport(Darwin)
+#if hasFeature(Embedded)
+import SwiftMath
+#elseif canImport(Darwin)
 import Darwin
 #elseif canImport(Glibc)
 import Glibc
@@ -51,6 +53,22 @@ public extension SIMD4 where Scalar == Float {
     func dot(_ other: SIMD4<Float>) -> Float { (self * other).sum() }
 }
 
+#if hasFeature(Embedded)
+// SwiftMath's single precision functions, which need no C library, where
+// there's none: an Embedded build, such as a wasm guest.
+package enum Elementary {
+    package static func sin(_ x: Float) -> Float { Math.sin(x) }
+    package static func cos(_ x: Float) -> Float { Math.cos(x) }
+    package static func tan(_ x: Float) -> Float { Math.tan(x) }
+    package static func asin(_ x: Float) -> Float { Math.asin(x) }
+    package static func acos(_ x: Float) -> Float { Math.acos(x) }
+    package static func atan(_ x: Float) -> Float { Math.atan(x) }
+    package static func atan2(_ y: Float, _ x: Float) -> Float { Math.atan2(y, x) }
+    package static func pow(_ x: Float, _ y: Float) -> Float { Math.pow(x, y) }
+    package static func fmod(_ x: Float, _ y: Float) -> Float { Math.fmod(x, y) }
+    package static func hypot(_ x: Float, _ y: Float) -> Float { Math.hypot(x, y) }
+}
+#else
 // The C library's single precision functions, by name, so the rest of the
 // package needs no platform imports.
 package enum Elementary {
@@ -87,6 +105,7 @@ private func atan2Double(_ y: Double, _ x: Double) -> Double { atan2(y, x) }
 private func powDouble(_ x: Double, _ y: Double) -> Double { pow(x, y) }
 private func hypotDouble(_ x: Double, _ y: Double) -> Double { hypot(x, y) }
 private func log10Double(_ x: Double) -> Double { log10(x) }
+#endif
 
 /// Degrees as radians.
 @inlinable

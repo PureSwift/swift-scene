@@ -202,14 +202,15 @@ public struct FilteredEnvironment: Sendable {
 
     /// The direction through each texel's centre, and the solid angle it covers.
     private static func texels(width: Int, height: Int) -> [(direction: SIMD3<Float>, solidAngle: Float)] {
-        var result: [(SIMD3<Float>, Float)] = []
+        // Labeled as returned: converting an array of tuples to other labels is a dynamic cast, which Embedded Swift lacks.
+        var result: [(direction: SIMD3<Float>, solidAngle: Float)] = []
         result.reserveCapacity(width * height)
         let size = (2 * Float.pi / Float(width)) * (Float.pi / Float(height))
         for y in 0..<height {
             let v = (Float(y) + 0.5) / Float(height)
             let solidAngle = size * Elementary.sin(v * .pi)
             for x in 0..<width {
-                result.append((EnvironmentMap.direction(at: SIMD2((Float(x) + 0.5) / Float(width), v)), solidAngle))
+                result.append((direction: EnvironmentMap.direction(at: SIMD2((Float(x) + 0.5) / Float(width), v)), solidAngle: solidAngle))
             }
         }
         return result

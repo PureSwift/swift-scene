@@ -68,11 +68,14 @@ let package = Package(
         // Glyph outlines for generated text, and fonts found by name.
         .package(url: "https://github.com/PureSwift/swift-freetype.git", branch: "master"),
         .package(url: "https://github.com/PureSwift/FontConfig.git", branch: "master"),
+        // Elementary functions without the C library, for Embedded builds.
+        .package(url: "https://github.com/PureSwift/swift-math.git", branch: "master"),
     ],
     targets: [
         // Math, spatial primitives, ECS storage, mesh and material descriptors, and the renderer protocols.
         .target(
             name: "SceneCore",
+            dependencies: [.product(name: "SwiftMath", package: "swift-math")],
             swiftSettings: swiftSettings
         ),
         // The SceneKit-style retained scene graph.

@@ -113,8 +113,8 @@ public struct TriangleBVH: Sendable {
         self.triangles = triangles
         order = (0..<triangles.count).map(Int32.init)
         guard !triangles.isEmpty else { return }
-        let boxes = triangles.map(\.boundingBox)
-        let centroids = triangles.map(\.centroid)
+        let boxes = triangles.map { $0.boundingBox }
+        let centroids = triangles.map { $0.centroid }
         nodes.reserveCapacity(2 * triangles.count / Self.leafSize + 1)
         build(range: 0..<triangles.count, boxes: boxes, centroids: centroids)
     }
