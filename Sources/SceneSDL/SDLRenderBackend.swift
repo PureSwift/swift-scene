@@ -1,4 +1,5 @@
 import SceneCore
+import SceneGL
 import SDL3Swift
 import CSDL3
 
