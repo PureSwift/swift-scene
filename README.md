@@ -430,7 +430,6 @@ What differs from RealityKit, for now:
   skyboxes and light by environment.
 - Only the OpenGL backends draw clearcoat and `OcclusionMaterial`, which shows the view's background, not a camera
   feed, and keeps `receivesDynamicLighting` without using it.
-- An infinite far plane, the default, is drawn at 10 km.
 - Blended values are written into components, so a value stays where the animations left it, and separate animated
   values are kept but not used. Transitions and blend-outs are linear. A loaded file's skinned or morphed mesh doesn't
   blend: the animation with at least half its weight shows its own. Animations animate transforms and opacity; joint

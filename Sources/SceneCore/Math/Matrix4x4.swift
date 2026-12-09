@@ -235,14 +235,23 @@ public extension Matrix4x4 {
     }
 
     /// A perspective projection to OpenGL's clip space (z from -1 to 1), with a vertical field of view in radians.
+    ///
+    /// An infinite far plane maps distance to depth just short of 1, however far: a little is taken off, as Lengyel
+    /// does, so what's far away isn't rounded to 1, the depth a frame is cleared to, and lost.
     static func perspective(verticalFieldOfView fovy: Float, aspectRatio aspect: Float, near: Float, far: Float) -> Matrix4x4 {
         let f = 1 / Elementary.tan(fovy / 2)
         var m = Matrix4x4(diagonal: .zero)
         m[0, 0] = f / aspect
         m[1, 1] = f
-        m[2, 2] = far == .infinity ? -1 : (far + near) / (near - far)
         m[3, 2] = -1
-        m[2, 3] = far == .infinity ? -2 * near : 2 * far * near / (near - far)
+        if far == .infinity {
+            let epsilon: Float = 2.4e-7
+            m[2, 2] = epsilon - 1
+            m[2, 3] = (epsilon - 2) * near
+        } else {
+            m[2, 2] = (far + near) / (near - far)
+            m[2, 3] = 2 * far * near / (near - far)
+        }
         return m
     }
 
