@@ -46,7 +46,8 @@ side by side; SceneReality reads files and makes its primitives through SceneGra
 | `SceneSCNPhysics` | SceneKit's physics (`SCNPhysicsBody`, `SCNPhysicsShape`, `SCNPhysicsWorld`, contacts, ray tests and joints) on `ScenePhysics`; empty where `ScenePhysics` is |
 | `SceneKit` | `SceneSCN`, re-exported, on platforms without Apple's SceneKit. Not built on a Mac, where `import SceneKit` is Apple's framework and the `SceneKit` product is `SceneSCN` |
 | `SceneQuickDraw3D` | A Swift-first QuickDraw 3D: Apple's object model (shared objects with reference counts and edit indices, shapes, every geometry type, attribute sets, transforms, styles, shaders, textures and groups), its row-vector math checked against QuickDraw 3D 1.6's own output, and views with Quesa's cameras, lights, state stack and submit loop, drawn by an interactive or wireframe renderer through any `RenderBackend`, and picked by window points, rectangles and world rays, down to a mesh's faces, edges and vertices; `Q3Metafile` reads and writes its objects as binary or text 3DMF, and `Q3File` reads them object by object from memory or path storage and writes a view's writing loop, view hints included. Its Error Manager keeps the errors, warnings and notices posted and tells registered handlers, and its class tree takes custom classes, elements and attributes, which 3DMF carries by name and attribute sets and views pass down. `libQuickDraw3D` exports QuickDraw 3D 1.6's C API over it; see [the plan](Docs/QuickDraw3DPlan.md) |
-| `SceneGL` | `OpenGLRenderer`, which draws `SceneCore` frames in any current OpenGL 3.3 Core / ES 3.0 context, loading GL by name through the context's lookup, and `OpenGLFramebuffer` |
+| `SceneGL` | `OpenGLRenderer`, which draws `SceneCore` frames in any current OpenGL 3.3 Core, ES 3.0 or ES 2.0 context (`GLDialect`), loading GL by name through the context's lookup, and `OpenGLFramebuffer` |
+| `SceneArchive` | The baked form: `Scene.archive()` writes a scene's nodes, meshes, materials, cameras, lights and constraints as one binary file, and `Scene(archive:)` reads it back without Foundation or a format's decoder, checked with [PureSwift/swift-binary-parsing](https://github.com/PureSwift/swift-binary-parsing). Builds as Embedded Swift |
 | `SceneSDL` | `SDLRenderBackend`: an SDL3 window with an OpenGL 3.3 Core / ES 3.0 context, and `SDLOffscreenRenderBackend`, drawn with SceneGL's renderer, which it re-exports |
 
 ## Building
@@ -513,7 +514,14 @@ swift run scene-convert --geometry-only model.usdz model.glb
 swift run scene-convert --geometry-only model.3dmf model.usdz
 swift run scene-convert --geometry-only model.dae model.usda
 swift run scene-convert colored.obj colored.usdz
+swift run scene-convert --baked ship.glb ship.scene
 ```
+
+`--baked` writes swift-scene's own baked form, which `SceneArchive` reads: everything the decoded scene holds,
+for a program that reads it without the format's decoder, as Embedded Swift guests do. Textures are written beside
+it in `<name>_textures/`, PNG and JPEG files as they are and other images as PNG, and the materials name them by
+path relative to the archive. The form is swift-scene's alone and versioned: an archive written by a swift-scene of
+another format version is refused, to be baked again.
 
 GLB export captures the current visible pose, hierarchy (including pivots), names, mesh streams,
 submeshes, opacity and materials. PNG/JPEG textures are embedded as lossless PNG images using

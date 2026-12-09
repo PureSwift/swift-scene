@@ -28,6 +28,9 @@ struct SceneConvert: ParsableCommand {
         Exports the current visible pose. Animation, physics and backgrounds are not exported
         by GLB; legacy materials are approximated as nonmetallic PBR surfaces.
         Legacy lights map normalized strength to glTF intensity; distance falloff changes.
+        --baked writes the scene as swift-scene's baked form (.scene), which SceneArchive reads without a format's
+        decoder or Foundation: every node, mesh, material, camera, light and constraint the scene holds. Its textures are
+        written beside it in <name>_textures/, PNG and JPEG files as they are and other images as PNG.
         Use -- to end options, allowing paths beginning with a dash.
         """
     )
@@ -37,6 +40,9 @@ struct SceneConvert: ParsableCommand {
 
     @Flag(help: "Fail instead of approximating, and on texture files that can't be read.")
     var strict = false
+
+    @Flag(help: "Write swift-scene's baked form, for SceneArchive to read, whatever the output's extension.")
+    var baked = false
 
     @Flag(help: "Omit cameras/lights; discard unsupported USD materials, opacity and extra vertex streams.")
     var geometryOnly = false
@@ -61,13 +67,18 @@ struct SceneConvert: ParsableCommand {
             let output = URL(fileURLWithPath: self.output)
             let encoder = USDSceneEncoder(geometryOnly: geometryOnly, cameraAspectRatio: cameraAspectRatio, approximating: !strict)
             let textures = output.deletingPathExtension().lastPathComponent + "_textures"
+            var fileSetEncoders = encoder.fileSetEncoders(textureDirectory: textures)
+            if baked {
+                let baker = SceneBaker(textureDirectory: textures, strict: strict)
+                fileSetEncoders[output.pathExtension.lowercased()] = baker.bake
+            }
             try SceneAssetConverter.convert(from: URL(fileURLWithPath: input), to: output,
                                             overwrite: force, geometryOnly: geometryOnly, cameraAspectRatio: cameraAspectRatio,
                                             encoders: encoder.fileEncoders,
-                                            fileSetEncoders: encoder.fileSetEncoders(textureDirectory: textures),
+                                            fileSetEncoders: fileSetEncoders,
                                             resourceDecoders: USDSceneDecoder(geometryOnly: geometryOnly, strict: true).resourceFileDecoders,
                                             skipsMissingTextures: !strict)
-            print("Wrote \(self.output) (static scene export)")
+            print("Wrote \(self.output) (\(baked ? "baked scene" : "static scene export"))")
         } catch {
             FileHandle.standardError.write(Data(("scene-convert: \(error)\n").utf8))
             Foundation.exit(65)

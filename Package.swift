@@ -49,6 +49,7 @@ let package = Package(
         .library(name: "QuickDraw3D", type: .dynamic, targets: ["SceneQuickDraw3DABI"]),
         .library(name: "ScenePhysics", targets: ["ScenePhysics"]),
         .library(name: "SceneGL", targets: ["SceneGL"]),
+        .library(name: "SceneArchive", targets: ["SceneArchive"]),
         .library(name: "SceneSDL", targets: ["SceneSDL"]),
         .library(name: "SceneSCN", targets: ["SceneSCN"]),
         .library(name: "SceneSCNPhysics", targets: ["SceneSCNPhysics"]),
@@ -228,6 +229,11 @@ let package = Package(
             swiftSettings: swiftSettings
         ),
         .target(
+            name: "SceneArchive",
+            dependencies: ["SceneCore", "SceneGraph", .product(name: "BinaryParsing", package: "swift-binary-parsing")],
+            swiftSettings: swiftSettings
+        ),
+        .target(
             name: "SceneSDL",
             dependencies: [
                 "SceneCore",
@@ -238,7 +244,7 @@ let package = Package(
         ),
         .executableTarget(
             name: "scene-convert",
-            dependencies: ["SceneCore", "SceneGraph", "SceneFormats", "SceneUSD",
+            dependencies: ["SceneCore", "SceneGraph", "SceneFormats", "SceneUSD", "SceneArchive",
                            .product(name: "ArgumentParser", package: "swift-argument-parser")],
             path: "Tools/scene-convert",
             swiftSettings: swiftSettings
@@ -387,6 +393,11 @@ let package = Package(
         .testTarget(
             name: "SceneGraphTests",
             dependencies: ["SceneCore", "SceneGraph"],
+            swiftSettings: swiftSettings
+        ),
+        .testTarget(
+            name: "SceneArchiveTests",
+            dependencies: ["SceneCore", "SceneGraph", "SceneArchive", "SceneFormats"],
             swiftSettings: swiftSettings
         ),
     ],
