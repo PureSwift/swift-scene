@@ -96,9 +96,10 @@ public struct PhysicsBodyComponent: Component, Equatable {
     public var mode: PhysicsBodyMode
     public var massProperties: PhysicsMassProperties
     public var material: PhysicsMaterialResource
-    /// Kept: Box3D can lock rotation, not translation, so only all three rotation locks hold.
+    /// Holds a dynamic body where it is along the world's axes; setting its entity's position moves where.
     public var isTranslationLocked: (x: Bool, y: Bool, z: Bool) = (false, false, false)
-    /// Rotation is held when all three are locked; Box3D can't lock single axes.
+    /// Stops a dynamic body turning about the world's axes: all three, or two, leaving it to turn about the third. One
+    /// alone isn't held: Box3D can't lock a single axis.
     public var isRotationLocked: (x: Bool, y: Bool, z: Bool) = (false, false, false)
     public var isContinuousCollisionDetectionEnabled = false
     public var isAffectedByGravity = true
