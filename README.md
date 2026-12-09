@@ -12,7 +12,7 @@ one data-oriented core, with asset codecs (3DMF, OBJ, glTF, Collada, SCN, USD), 
         +-------+------+-------+--------+----------+-----------+----------+
         |              |                |                      |
     SceneSDL      SceneFormats       SceneUSD             ScenePhysics, SceneRealityPhysics
-   (SDL3, GL)      (3DMF, …)        (USD/USDZ)              (Box3D)
+   (SceneGL)       (3DMF, …)        (USD/USDZ)              (Box3D)
         |              |                |                      |
         |              +-------+--------+                      |
         |                  SceneGraph                          |
@@ -46,7 +46,8 @@ side by side; SceneReality reads files and makes its primitives through SceneGra
 | `SceneSCNPhysics` | SceneKit's physics (`SCNPhysicsBody`, `SCNPhysicsShape`, `SCNPhysicsWorld`, contacts, ray tests and joints) on `ScenePhysics`; empty where `ScenePhysics` is |
 | `SceneKit` | `SceneSCN`, re-exported, on platforms without Apple's SceneKit. Not built on a Mac, where `import SceneKit` is Apple's framework and the `SceneKit` product is `SceneSCN` |
 | `SceneQuickDraw3D` | A Swift-first QuickDraw 3D: Apple's object model (shared objects with reference counts and edit indices, shapes, every geometry type, attribute sets, transforms, styles, shaders, textures and groups), its row-vector math checked against QuickDraw 3D 1.6's own output, and views with Quesa's cameras, lights, state stack and submit loop, drawn by an interactive or wireframe renderer through any `RenderBackend`, and picked by window points, rectangles and world rays, down to a mesh's faces, edges and vertices; `Q3Metafile` reads and writes its objects as binary or text 3DMF, and `Q3File` reads them object by object from memory or path storage and writes a view's writing loop, view hints included. Its Error Manager keeps the errors, warnings and notices posted and tells registered handlers, and its class tree takes custom classes, elements and attributes, which 3DMF carries by name and attribute sets and views pass down. `libQuickDraw3D` exports QuickDraw 3D 1.6's C API over it; see [the plan](Docs/QuickDraw3DPlan.md) |
-| `SceneSDL` | `SDLRenderBackend`: an SDL3 window with an OpenGL 3.3 Core / ES 3.0 context, and `OpenGLRenderer`, which draws `SceneCore` frames in any current GL context |
+| `SceneGL` | `OpenGLRenderer`, which draws `SceneCore` frames in any current OpenGL 3.3 Core / ES 3.0 context, loading GL by name through the context's lookup, and `OpenGLFramebuffer` |
+| `SceneSDL` | `SDLRenderBackend`: an SDL3 window with an OpenGL 3.3 Core / ES 3.0 context, and `SDLOffscreenRenderBackend`, drawn with SceneGL's renderer, which it re-exports |
 
 ## Building
 

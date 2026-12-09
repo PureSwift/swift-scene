@@ -48,6 +48,7 @@ let package = Package(
         // QuickDraw 3D 1.6's C API, for programs written against Apple's headers. CMake builds the shipped library.
         .library(name: "QuickDraw3D", type: .dynamic, targets: ["SceneQuickDraw3DABI"]),
         .library(name: "ScenePhysics", targets: ["ScenePhysics"]),
+        .library(name: "SceneGL", targets: ["SceneGL"]),
         .library(name: "SceneSDL", targets: ["SceneSDL"]),
         .library(name: "SceneSCN", targets: ["SceneSCN"]),
         .library(name: "SceneSCNPhysics", targets: ["SceneSCNPhysics"]),
@@ -219,10 +220,18 @@ let package = Package(
             pkgConfig: "box3d"
         ),
         // The SDL3 host and OpenGL render backend, shared by the asset inspector.
+        // The OpenGL renderer: draws SceneCore's frames in any current GL context, loading GL by name through the
+        // context's own lookup.
+        .target(
+            name: "SceneGL",
+            dependencies: ["SceneCore"],
+            swiftSettings: swiftSettings
+        ),
         .target(
             name: "SceneSDL",
             dependencies: [
                 "SceneCore",
+                "SceneGL",
                 .product(name: "SDL3Swift", package: "SDL"),
             ],
             swiftSettings: swiftSettings

@@ -1,4 +1,5 @@
 import SceneCore
+import SceneGL
 import SDL3Swift
 
 /// An OpenGL context with no window of its own to show, as a `RenderBackend`: each frame is drawn into a framebuffer
