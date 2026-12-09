@@ -112,6 +112,8 @@ public final class ParticleSystem {
         public var angularVelocity: Float
         /// Its colour at birth, linear RGBA, before any curve.
         public var color: SIMD4<Float>
+        /// What the force fields' pull is divided by.
+        public var mass: Float = 1
 
         /// How far through its life it is, 0 to 1.
         public var lifeFraction: Float { lifeSpan > 0 ? min(age / lifeSpan, 1) : 1 }
@@ -147,6 +149,28 @@ public final class ParticleSystem {
     public var dampingFactor: Float = 0
     /// Whether particles move with the emitter.
     public var isLocal = false
+
+    // MARK: Force fields
+
+    /// Each particle's mass, which the fields' acceleration is divided by; gravity and `acceleration` aren't.
+    public var mass: Float = 1
+    public var massVariation: Float = 0
+    /// How hard particles are pulled toward `attractionCenter`, as acceleration per unit of distance from it:
+    /// negative pushes them away.
+    public var attractionStrength: Float = 0
+    /// In the emitter's space.
+    public var attractionCenter = SIMD3<Float>(repeating: 0)
+    /// How fast particles are turned about `vortexDirection`, through the emitter: acceleration per unit of
+    /// distance from the axis, counter-clockwise looking down it.
+    public var vortexStrength: Float = 0
+    /// In the emitter's space.
+    public var vortexDirection = SIMD3<Float>(0, 1, 0)
+    /// The largest acceleration a smooth, random field pushes particles with, a different way from place to place.
+    public var noiseStrength: Float = 0
+    /// The size of the noise field's features.
+    public var noiseScale: Float = 1
+    /// How fast the noise field drifts, in units of its features a second.
+    public var noiseAnimationSpeed: Float = 0
     /// Particles beyond this many are not born.
     public var maximumParticleCount = 10_000
 
@@ -238,10 +262,12 @@ public final class ParticleSystem {
     private func step(_ state: ParticleEmitterState, by seconds: Float, emitter: Matrix4x4) {
         var kept: [Particle] = []
         kept.reserveCapacity(state.particles.count)
+        let fields = ForceFields(self, emitter: emitter, time: state.clock)
         for var particle in state.particles {
             particle.age += seconds
             guard particle.age < particle.lifeSpan else { continue }
             particle.velocity += acceleration * seconds
+            if let fields { particle.velocity += fields.acceleration(of: particle) * seconds }
             if dampingFactor > 0 { particle.velocity *= Elementary.pow(2.7182817, -dampingFactor * seconds) }
             particle.position += particle.velocity * seconds
             particle.angle += particle.angularVelocity * seconds
@@ -328,8 +354,73 @@ public final class ParticleSystem {
             size: max(0, size + random.centred(sizeVariation)),
             angle: angle + random.centred(angleVariation),
             angularVelocity: angularVelocity + random.centred(angularVelocityVariation),
-            color: tint
+            color: tint,
+            mass: max(mass + random.centred(massVariation), 0.001)
         )
+    }
+
+    /// The attraction, vortex and noise, placed where particles are: in the world, or the emitter's space when local.
+    private struct ForceFields {
+        var attraction: Float
+        var center: SIMD3<Float>
+        var vortex: Float
+        var origin: SIMD3<Float>
+        var axis: SIMD3<Float>
+        var noise: Float
+        var noiseScale: Float
+        var noiseOffset: SIMD3<Float>
+
+        /// Nil when no field pulls.
+        init?(_ system: ParticleSystem, emitter: Matrix4x4, time: Float) {
+            guard system.attractionStrength != 0 || system.vortexStrength != 0 || system.noiseStrength != 0 else {
+                return nil
+            }
+            attraction = system.attractionStrength
+            vortex = system.vortexStrength
+            noise = system.noiseStrength
+            if system.isLocal {
+                center = system.attractionCenter
+                origin = .zero
+                axis = system.vortexDirection.normalizedOrZ
+            } else {
+                center = emitter.transformPoint(system.attractionCenter)
+                origin = emitter.translation
+                axis = emitter.transformDirection(system.vortexDirection).normalizedOrZ
+            }
+            noiseScale = max(system.noiseScale, 0.0001)
+            noiseOffset = SIMD3(repeating: time * system.noiseAnimationSpeed)
+        }
+
+        func acceleration(of particle: Particle) -> SIMD3<Float> {
+            let p = particle.position
+            var a = (center - p) * attraction
+            a += axis.cross(p - origin) * vortex
+            if noise != 0 { a += Self.noise(p / noiseScale + noiseOffset) * noise }
+            return a / particle.mass
+        }
+
+        /// A smooth field of vectors, each part between -1 and 1: random values at whole-numbered points, blended
+        /// between them.
+        static func noise(_ p: SIMD3<Float>) -> SIMD3<Float> {
+            let floor = SIMD3(p.x.rounded(.down), p.y.rounded(.down), p.z.rounded(.down))
+            let f = p - floor
+            let t = f * f * (SIMD3(repeating: 3) - 2 * f)
+            let cell = SIMD3<Int32>(Int32(truncatingIfNeeded: Int(floor.x)), Int32(truncatingIfNeeded: Int(floor.y)),
+                                    Int32(truncatingIfNeeded: Int(floor.z)))
+            func corner(_ x: Int32, _ y: Int32, _ z: Int32) -> SIMD3<Float> {
+                var h = UInt64(UInt32(bitPattern: cell.x &+ x)) &* 0x9E37_79B9_7F4A_7C15
+                h ^= UInt64(UInt32(bitPattern: cell.y &+ y)) &* 0xC2B2_AE3D_27D4_EB4F
+                h ^= UInt64(UInt32(bitPattern: cell.z &+ z)) &* 0x1656_67B1_9E37_79F9
+                var random = ParticleRandom(seed: h)
+                return SIMD3(random.unit(), random.unit(), random.unit()) * 2 - SIMD3(repeating: 1)
+            }
+            func mix(_ a: SIMD3<Float>, _ b: SIMD3<Float>, _ t: Float) -> SIMD3<Float> { a + (b - a) * t }
+            let x00 = mix(corner(0, 0, 0), corner(1, 0, 0), t.x)
+            let x10 = mix(corner(0, 1, 0), corner(1, 1, 0), t.x)
+            let x01 = mix(corner(0, 0, 1), corner(1, 0, 1), t.x)
+            let x11 = mix(corner(0, 1, 1), corner(1, 1, 1), t.x)
+            return mix(mix(x00, x10, t.y), mix(x01, x11, t.y), t.z)
+        }
     }
 
     private func birthPoint(_ random: inout ParticleRandom) -> (position: SIMD3<Float>, normal: SIMD3<Float>) {

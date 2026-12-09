@@ -6,8 +6,8 @@ import SceneCore
 /// particles are simulated by SceneGraph's `ParticleSystem` and drawn unlit, as camera-facing quads, after the
 /// scene's opaque parts.
 ///
-/// Kept, not simulated: the spawned emitter, mass, noise, attraction, vortex, image sequences, lighting, colour
-/// evolution's power, the field simulation space and a timing's variations.
+/// Kept, not simulated: the spawned emitter, image sequences, lighting, colour evolution's power, the field
+/// simulation space and a timing's variations.
 public struct ParticleEmitterComponent: Component {
 
     public enum EmitterShape: Hashable, Sendable {
@@ -578,6 +578,15 @@ final class ParticleEmitterRuntime {
         system.angularVelocity = emitter.angularSpeed * degrees
         system.angularVelocityVariation = emitter.angularSpeedVariation * 2 * degrees
         system.stretchFactor = emitter.stretchFactor
+        system.mass = emitter.mass
+        system.massVariation = emitter.massVariation * 2
+        system.attractionStrength = emitter.attractionStrength
+        system.attractionCenter = emitter.attractionCenter
+        system.vortexStrength = emitter.vortexStrength
+        system.vortexDirection = emitter.vortexDirection
+        system.noiseStrength = emitter.noiseStrength
+        system.noiseScale = emitter.noiseScale
+        system.noiseAnimationSpeed = emitter.noiseAnimationSpeed
         switch emitter.billboardMode {
         case .billboard: system.orientation = .billboardScreenAligned
         case .billboardYAligned: system.orientation = .billboardYAligned
