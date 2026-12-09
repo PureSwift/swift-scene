@@ -113,6 +113,25 @@ func isClose(_ a: Matrix4x4, _ b: Matrix4x4, tolerance: Float = 1e-4) -> Bool {
         #expect(isClose(p.projectPoint(SIMD3(0, 0, -1)).z, -1))
         #expect(isClose(p.projectPoint(SIMD3(0, 0, -10)).z, 1))
     }
+
+    @Test("An infinite far plane maps the near plane to -1 and any distance short of 1, nearer first")
+    func perspectiveWithoutFarPlane() throws {
+        let p = Matrix4x4.perspective(verticalFieldOfView: .pi / 2, aspectRatio: 1, near: 0.01, far: .infinity)
+        #expect(isClose(p.projectPoint(SIMD3(0, 0, -0.01)).z, -1))
+        var last: Float = -1
+        for distance: Float in [1, 100, 10_000, 1e6, 1e9, 1e20] {
+            let z = p.projectPoint(SIMD3(0, 0, -distance)).z
+            #expect(z < 1 && z >= last, "\(distance)")
+            last = z
+        }
+        // Still a 24-bit depth below the cleared 1.
+        #expect(last * 0.5 + 0.5 < 1 - 1 / Float(1 << 24))
+        // It can be undone, for rays through the view.
+        let point = SIMD3<Float>(3, -2, -500)
+        #expect(isClose(try #require(p.inverse).projectPoint(p.projectPoint(point)), point, tolerance: 0.5))
+        // Its frustum's far plane holds everything.
+        #expect(Frustum(viewProjection: p).contains(SIMD3(0, 0, -1e9)))
+    }
 }
 
 @Suite struct BoundsTests {
