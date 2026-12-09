@@ -63,6 +63,36 @@ struct ParticleTests {
         }
     }
 
+    @Test("The emitter's mass, attraction, vortex and noise reach its particles")
+    func forceFields() throws {
+        let (scene, entity) = emitting {
+            $0.emitterShape = .point
+            $0.speed = 0
+            $0.mainEmitter.lifeSpan = 10
+            $0.mainEmitter.mass = 2
+            $0.mainEmitter.massVariation = 0.5
+            $0.mainEmitter.attractionStrength = 3
+            $0.mainEmitter.attractionCenter = SIMD3(0, 1, 0)
+            $0.mainEmitter.vortexStrength = 0.5
+            $0.mainEmitter.vortexDirection = SIMD3(1, 0, 0)
+            $0.mainEmitter.noiseStrength = 0.25
+            $0.mainEmitter.noiseScale = 2
+            $0.mainEmitter.noiseAnimationSpeed = 4
+        }
+        for _ in 0..<30 { scene.update(deltaTime: 1.0 / 60) }
+        let runtime = try #require(scene.particleEmitters[ObjectIdentifier(entity)])
+        let system = runtime.system
+        #expect(system.mass == 2 && system.massVariation == 1)
+        #expect(system.attractionStrength == 3 && system.attractionCenter == SIMD3(0, 1, 0))
+        #expect(system.vortexStrength == 0.5 && system.vortexDirection == SIMD3(1, 0, 0))
+        #expect(system.noiseStrength == 0.25 && system.noiseScale == 2 && system.noiseAnimationSpeed == 4)
+        let particles = runtime.state.particles
+        #expect(!particles.isEmpty)
+        #expect(particles.allSatisfy { (1.5...2.5).contains($0.mass) })
+        // Born at rest, pulled up toward the centre.
+        #expect(particles.filter { $0.age > 0.25 }.allSatisfy { $0.position.y > 0 })
+    }
+
     @Test("Not emitting bears none; a burst bears its count at once; stopping clears them")
     func burstAndStop() {
         let (scene, entity) = emitting {
