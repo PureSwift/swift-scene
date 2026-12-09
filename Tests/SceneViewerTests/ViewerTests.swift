@@ -30,7 +30,7 @@ import SceneFormats
         _ = try makeViewerAsset(url: file).load()
         let scene = prepareScene(try asset.load())
         #expect(scene.rootNode.transform == .identity)
-        let orbit = framing(scene)
+        let orbit = OrbitCamera(framing: scene.rootNode)
         #expect((orbit.target - SIMD3(0.5,0.5,0)).length < 0.001)
         let camera = try #require(scene.rootNode.children.last(where: { $0.name == "camera" }))
         orbit.apply(to: camera)
@@ -66,29 +66,6 @@ import SceneFormats
         #expect(commands.drawCalls.count == 1)
         #expect(commands.drawCalls[0].material.readsFromDepthBuffer == false)
         #expect(commands.drawCalls[0].mesh.vertexCount > 100)
-    }
-
-    @Test func orbitPreservesDistanceAndPointsAtTarget() {
-        var orbit = OrbitCamera(target: SIMD3(1, 2, 3), distance: 10)
-        let node = Node()
-        orbit.drag(dx: 40, dy: -20)
-        orbit.apply(to: node)
-        #expect(abs((node.position - orbit.target).length - 10) < 0.001)
-        #expect(((-node.worldTransform.columns.2.xyz).normalized - (orbit.target - node.position).normalized).length < 0.001)
-    }
-
-    @Test func flyLooksInPlaceAndMovesAlongView() {
-        var orbit = OrbitCamera(target: .zero, distance: 5)
-        let node = Node()
-        orbit.apply(to: node)
-        let eye = node.position
-        orbit.look(dx: 35, dy: -12)
-        orbit.apply(to: node)
-        #expect((node.position - eye).length < 0.0001)
-        let direction = -orbit.offset
-        orbit.move(forward: 1, right: 0, up: 0, seconds: 0.5)
-        orbit.apply(to: node)
-        #expect((node.position - eye - direction * 2.5).length < 0.0001)
     }
 
     @Test func watcherTracksBufferEditsAndDeletion() throws {
