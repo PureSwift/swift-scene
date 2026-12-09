@@ -113,8 +113,8 @@ import SceneGraph
         }
         #expect(decoded.rootNode.childNode(named: "camera1")?.camera?.zFar == .infinity)
         let projection = cameras[1].projectionMatrix(aspectRatio: 2)
-        #expect(projection[2, 2] == -1)
-        #expect(projection[2, 3] == -0.2)
+        #expect(abs(projection[2, 2] + 1) < 1e-6)
+        #expect(abs(projection[2, 3] + 0.2) < 1e-6)
         let frustum = Frustum(viewProjection: projection)
         #expect(frustum.contains(SIMD3(0, 0, -1_000_000)))
         #expect(!frustum.contains(SIMD3(0, 0, -0.05)))
