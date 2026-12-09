@@ -79,9 +79,13 @@ if(SCENE_BUILD_TEXT)
   endif()
 endif()
 
+# The OpenGL renderer, which needs nothing but a GL context's procedure lookup.
+scene_add_library(SceneGL)
+target_link_libraries(SceneGL PUBLIC SceneCore)
+
 if(SCENE_BUILD_SDL)
   scene_add_library(SceneSDL)
-  target_link_libraries(SceneSDL PUBLIC SceneCore SDL3Swift)
+  target_link_libraries(SceneSDL PUBLIC SceneCore SceneGL SDL3Swift)
   # SCNView and SCNRenderer draw offscreen through it; without it they draw nothing.
   target_link_libraries(SceneSCN PUBLIC SceneSDL)
   # ARView draws offscreen through it too.
