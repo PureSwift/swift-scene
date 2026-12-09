@@ -59,6 +59,8 @@ let package = Package(
         .package(url: "https://github.com/PureSwift/SDL.git", branch: "master"),
         // The Swift API is newer than the last tag.
         .package(url: "https://github.com/PureSwift/swift-png.git", branch: "master"),
+        // Inflating OpenEXR's ZIP chunks; swift-png reads PNGs with it too.
+        .package(url: "https://github.com/PureSwift/swift-zlib.git", from: "1.0.8"),
         // Pin before the Span API so the package retains its macOS 15 deployment target.
         .package(url: "https://github.com/PureSwift/swift-jpeg.git", revision: "902863baa351bc20907c70d6fc076d6954d51edc"),
         // PureSwift's fork, which builds with swift-syntax 604, as swift-pef uses; it has
@@ -123,6 +125,7 @@ let package = Package(
                 "SceneCore",
                 "SceneGraph",
                 .product(name: "PNG", package: "swift-png"),
+                .product(name: "Zlib", package: "swift-zlib"),
                 .product(name: "JPEG", package: "swift-jpeg"),
                 .product(name: "BinaryParsing", package: "swift-binary-parsing"),
             ],
