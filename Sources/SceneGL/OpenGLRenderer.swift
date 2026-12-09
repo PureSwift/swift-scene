@@ -483,9 +483,9 @@ public final class OpenGLRenderer {
         uniform("u_lightSpotCurve") { location in
             curves.withUnsafeBufferPointer { gl.uniform1iv(location, GLsizei(curves.count), $0.baseAddress) }
         }
-        setVector3("u_lightColor", lights.map(\.light.radiance))
-        setVector3("u_lightPosition", lights.map(\.position))
-        setVector3("u_lightDirection", lights.map(\.direction))
+        setVector3("u_lightColor", lights.map { $0.light.radiance })
+        setVector3("u_lightPosition", lights.map { $0.position })
+        setVector3("u_lightDirection", lights.map { $0.direction })
         setVector3("u_lightAttenuation", lights.map {
             if case .reciprocal(let constant, let linear, let quadratic, _) = $0.light.falloffModel {
                 return SIMD3(constant, linear, quadratic)
