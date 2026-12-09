@@ -117,7 +117,7 @@ public final class OpenGLFramebuffer {
 public extension OpenGLRenderer {
 
     /// A framebuffer of a size, to draw into without a window; the context must be current.
-    func makeFramebuffer(width: Int, height: Int, sampleCount: Int = 1) throws(GLError) -> OpenGLFramebuffer {
+    public func makeFramebuffer(width: Int, height: Int, sampleCount: Int = 1) throws(GLError) -> OpenGLFramebuffer {
         try OpenGLFramebuffer(gl: gl, width: width, height: height, sampleCount: sampleCount)
     }
 
