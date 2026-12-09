@@ -5,11 +5,14 @@ import Testing
 import SceneCore
 
 /// Whether a font can be read here: FontConfig finds one, or the platform's own.
+@MainActor
 private func hasFont() -> Bool {
     !MeshResource.generateText("I", font: .systemFont(ofSize: 0.1)).mesh.submeshes.isEmpty
 }
 
-@Suite("Generated text", .enabled("Needs a font") { hasFont() })
+/// On the main actor, as RealityKit generates text: off it, AppKit may give Helvetica at 12 points for a system font.
+@Suite("Generated text", .enabled("Needs a font") { await hasFont() })
+@MainActor
 struct TextTests {
 
     let font = MeshResource.Font.systemFont(ofSize: 0.1)
