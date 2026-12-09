@@ -316,16 +316,72 @@ struct PhysicsTests {
         #expect(character.characterControllerState?.isOnGround == true)
 
         var hit: Entity?
+        var hitPosition: SIMD3<Float>?
         let walked = character.moveCharacter(by: [3, 0, 1], deltaTime: 1.0 / 60, relativeTo: nil) { collision in
-            if collision.hitEntity === wall { hit = collision.hitEntity }
+            if collision.hitEntity === wall {
+                hit = collision.hitEntity
+                hitPosition = collision.hitPosition
+            }
         }
         #expect(walked.contains(.side))
         #expect(hit === wall)
+        #expect(abs((hitPosition?.x ?? 0) - 1.5) < 0.05, "on the wall's face, in the world")
         #expect(abs(character.position.x - 1) < 0.05, "it stops at the wall's face, less its radius")
         #expect(abs(character.position.z - 1) < 0.05, "and slides along it")
 
         character.teleportCharacter(to: [5, 5, 5], relativeTo: nil)
         #expect(character.position == SIMD3(5, 5, 5))
+    }
+
+    /// A character on the floor walking 2 m along x, falling as it goes, toward a step from x = 1 to 4, or a ramp from
+    /// x = 1 rising at `ramp` radians; where it ends.
+    private func walk(toStep height: Float, ramp: Float? = nil,
+                      stepLimit: Float = CharacterControllerComponent.defaultStepLimit) -> SIMD3<Float> {
+        let (view, anchor) = stage()
+        anchor.addChild(floor())
+        let step = Entity()
+        if let ramp {
+            // A slab 4 m long, 0.1 m thick, its bottom face's near edge at x = 1 on the floor.
+            let along = SIMD3<Float>(cos(ramp), sin(ramp), 0), normal = SIMD3<Float>(-sin(ramp), cos(ramp), 0)
+            step.position = SIMD3(1, 0, 0) + along * 2 + normal * 0.05
+            step.orientation = Quaternion(angle: ramp, axis: [0, 0, 1])
+            step.components.set(CollisionComponent(shapes: [.generateBox(size: [4, 0.1, 10])], isStatic: true))
+        } else {
+            step.position = [2.5, height / 2, 0]
+            step.components.set(CollisionComponent(shapes: [.generateBox(size: [3, height, 10])], isStatic: true))
+        }
+        anchor.addChild(step)
+        let character = Entity()
+        character.position = [0, 0.9, 0]
+        character.characterController = CharacterControllerComponent(radius: 0.25, height: 1.8, stepLimit: stepLimit)
+        anchor.addChild(character)
+        view.update(atTime: 1.0 / 60)
+        for _ in 0..<80 { character.moveCharacter(by: [0.025, -0.05, 0], deltaTime: 1.0 / 60, relativeTo: nil) }
+        #expect(character.characterControllerState?.isOnGround == true)
+        return character.position
+    }
+
+    @Test("A character climbs a step no higher than its step limit, and stands on it")
+    func climbsSteps() {
+        let low = walk(toStep: 0.15)
+        #expect(abs(low.x - 2) < 0.01)
+        #expect(abs(low.y - (0.9 + 0.15)) < 0.02)
+
+        let high = walk(toStep: 0.4, stepLimit: 0.5)
+        #expect(abs(high.x - 2) < 0.01)
+        #expect(abs(high.y - (0.9 + 0.4)) < 0.02)
+    }
+
+    @Test("A character stops at a step higher than its limit, or one whose top is steeper than its slope limit")
+    func stopsAtSteps() {
+        let high = walk(toStep: 0.4)
+        #expect(abs(high.x - 0.75) < 0.02, "it stops at the step's face, less its radius")
+        #expect(abs(high.y - 0.9) < 0.02)
+
+        // A ramp rising at 60°, steeper than the 45° slope limit, isn't stepped up however high the step limit.
+        let steep = walk(toStep: 0, ramp: .pi / 3, stepLimit: 3)
+        #expect(steep.x < 1)
+        #expect(steep.y < 1.1)
     }
 }
 #endif
