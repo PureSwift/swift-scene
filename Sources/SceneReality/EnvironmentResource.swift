@@ -7,7 +7,7 @@ import SceneFormats
 /// `ARView.Environment.lighting` or an `ImageBasedLightComponent`.
 ///
 /// RealityKit compiles a `.skybox` folder's image into the app; here the folder is read at run time. Images are
-/// Radiance `.hdr`, for light brighter than white, or PNG or JPEG, read as sRGB. OpenEXR isn't read. Where RealityKit
+/// Radiance `.hdr` or OpenEXR `.exr`, for light brighter than white, or PNG or JPEG, read as sRGB. Where RealityKit
 /// takes a `CGImage`, this takes an `ImageBuffer`.
 public final class EnvironmentResource: @unchecked Sendable {
 
@@ -21,7 +21,7 @@ public final class EnvironmentResource: @unchecked Sendable {
     }
 
     /// The image extensions read, in the order a name without one tries them.
-    static let imageExtensions = ["hdr", "png", "jpg", "jpeg"]
+    static let imageExtensions = ["exr", "hdr", "png", "jpg", "jpeg"]
 
     /// An environment from a bundle: a `name.skybox` folder's image, or an image file `name`, with or without its
     /// extension.

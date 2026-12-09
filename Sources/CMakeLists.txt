@@ -4,7 +4,7 @@ scene_add_library(SceneGraph)
 target_link_libraries(SceneGraph PUBLIC SceneCore)
 
 scene_add_library(SceneFormats)
-target_link_libraries(SceneFormats PUBLIC SceneCore SceneGraph PNG JPEG BinaryParsing)
+target_link_libraries(SceneFormats PUBLIC SceneCore SceneGraph PNG Zlib JPEG BinaryParsing)
 
 scene_add_library(SceneUSD)
 target_link_libraries(SceneUSD PUBLIC

@@ -377,7 +377,10 @@ their lives, simulated by SceneGraph's `ParticleSystem` after the scene's system
 the camera, among the translucent parts.
 
 An `EnvironmentResource` is an equirectangular image: a `.skybox` folder's or an image file's, by name from a bundle,
-or one in memory. Radiance `.hdr` images keep light brighter than white; PNG and JPEG are read as sRGB. As the view's
+or one in memory. Radiance `.hdr` and OpenEXR `.exr` images keep light brighter than white; PNG and JPEG are read as
+sRGB. OpenEXR files are read when they're single-part scanline or tiled images (a tiled one's full-size level),
+uncompressed or RLE, ZIPS or ZIP compressed; deep and multi-part files and the PIZ, PXR24, B44 and DWA compressions
+are refused. As the view's
 `.skybox` background, it's drawn behind the scene, and it lights the scene unless `environment.lighting.resource`
 names another environment. An `ImageBasedLightComponent` lights the entities whose `ImageBasedLightReceiverComponent`
 names its entity, and those below them. Each environment's light is filtered once, on the CPU, into spherical
@@ -422,8 +425,8 @@ What differs from RealityKit, for now:
 - There's no AR. Only `.world` anchors place their entities; other targets are kept, and their entities stay at the
   origin.
 - Without an environment to light by, an ambient and a directional light, scaled by the intensity exponent, stand in
-  for RealityKit's default lighting. Environments are read at run time, not compiled; OpenEXR images aren't read. Only
-  the OpenGL backends draw skyboxes and light by environment.
+  for RealityKit's default lighting. Environments are read at run time, not compiled, and only the OpenGL backends draw
+  skyboxes and light by environment.
 - Only the OpenGL backends draw clearcoat and `OcclusionMaterial`, which shows the view's background, not a camera
   feed, and keeps `receivesDynamicLighting` without using it.
 - An infinite far plane, the default, is drawn at 10 km.
