@@ -1,5 +1,20 @@
-// OpenGL 3.3 Core / OpenGL ES 3.0, loaded by name at run time through a context's procedure lookup
+// OpenGL 3.3 Core, OpenGL ES 3.0 or OpenGL ES 2.0, loaded by name at run time through a context's procedure lookup
 // (`SDL_GL_GetProcAddress`), so nothing links against a platform's GL library or includes its headers.
+
+/// Which OpenGL a context is, and so which GLSL the renderer's shaders are written in.
+public enum GLDialect: Hashable, Sendable {
+    /// OpenGL 3.3 Core, with GLSL 3.30: desktop Linux, Windows and macOS.
+    case openGL33
+    /// OpenGL ES 3.0, with GLSL ES 3.00: embedded Linux, Android.
+    case openGLES30
+    /// OpenGL ES 2.0, with GLSL ES 1.00, under WebGL 1's rules: what every AppRuntime host has. Without vertex array
+    /// objects, multisampling or float textures, frames draw without post-processing, environment reflections and
+    /// backgrounds, or shader modifiers; an environment still lights surfaces through its spherical harmonics.
+    case openGLES20
+
+    /// Whether it's OpenGL ES.
+    public var isES: Bool { self != .openGL33 }
+}
 
 typealias GLenum = UInt32
 typealias GLuint = UInt32
@@ -50,6 +65,7 @@ enum GLConstant {
     static let fill: GLenum = 0x1B02
 
     static let red: GLenum = 0x1903
+    static let luminance: GLenum = 0x1909
     static let rgb: GLenum = 0x1907
     static let rgba: GLenum = 0x1908
     static let rgba8: GLenum = 0x8058
@@ -98,6 +114,7 @@ enum GLConstant {
     static let colorAttachment0: GLenum = 0x8CE0
     static let depthAttachment: GLenum = 0x8D00
     static let depthComponent24: GLenum = 0x81A6
+    static let depthComponent16: GLenum = 0x81A5
     static let depthComponent: GLenum = 0x1902
     static let drawFramebufferBinding: GLenum = 0x8CA6
     static let framebufferComplete: GLenum = 0x8CD5
@@ -106,6 +123,7 @@ enum GLConstant {
     static let vendor: GLenum = 0x1F00
     static let renderer: GLenum = 0x1F01
     static let version: GLenum = 0x1F02
+    static let extensions: GLenum = 0x1F03
 }
 
 /// Looks up a GL function by name; nil when the context has none by that name.
@@ -133,9 +151,10 @@ struct GLFunctions {
     let pixelStorei: @convention(c) (GLenum, GLint) -> Void
     let readPixels: @convention(c) (GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, UnsafeMutableRawPointer?) -> Void
 
-    let genVertexArrays: @convention(c) (GLsizei, UnsafeMutablePointer<GLuint>?) -> Void
-    let bindVertexArray: @convention(c) (GLuint) -> Void
-    let deleteVertexArrays: @convention(c) (GLsizei, UnsafePointer<GLuint>?) -> Void
+    /// Not in OpenGL ES 2.0.
+    let genVertexArrays: (@convention(c) (GLsizei, UnsafeMutablePointer<GLuint>?) -> Void)?
+    let bindVertexArray: (@convention(c) (GLuint) -> Void)?
+    let deleteVertexArrays: (@convention(c) (GLsizei, UnsafePointer<GLuint>?) -> Void)?
     let genBuffers: @convention(c) (GLsizei, UnsafeMutablePointer<GLuint>?) -> Void
     let bindBuffer: @convention(c) (GLenum, GLuint) -> Void
     let bufferData: @convention(c) (GLenum, GLsizeiptr, UnsafeRawPointer?, GLenum) -> Void
@@ -186,16 +205,24 @@ struct GLFunctions {
     let checkFramebufferStatus: @convention(c) (GLenum) -> GLenum
     let framebufferRenderbuffer: @convention(c) (GLenum, GLenum, GLenum, GLuint) -> Void
     let framebufferTexture2D: @convention(c) (GLenum, GLenum, GLenum, GLuint, GLint) -> Void
-    let blitFramebuffer: @convention(c) (GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLbitfield, GLenum) -> Void
+    /// Not in OpenGL ES 2.0.
+    let blitFramebuffer: (@convention(c) (GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLbitfield, GLenum) -> Void)?
     let genRenderbuffers: @convention(c) (GLsizei, UnsafeMutablePointer<GLuint>?) -> Void
     let bindRenderbuffer: @convention(c) (GLenum, GLuint) -> Void
     let deleteRenderbuffers: @convention(c) (GLsizei, UnsafePointer<GLuint>?) -> Void
-    let renderbufferStorageMultisample: @convention(c) (GLenum, GLsizei, GLenum, GLsizei, GLsizei) -> Void
+    let renderbufferStorage: @convention(c) (GLenum, GLenum, GLsizei, GLsizei) -> Void
+    /// Not in OpenGL ES 2.0.
+    let renderbufferStorageMultisample: (@convention(c) (GLenum, GLsizei, GLenum, GLsizei, GLsizei) -> Void)?
 
-    init(loader: GLProcedureLoader) throws(GLError) {
+    init(loader: GLProcedureLoader, dialect: GLDialect) throws(GLError) {
         func load<T>(_ name: String) throws(GLError) -> T {
             guard let pointer = loader(name) else { throw .missingFunction(name) }
             return unsafeBitCast(pointer, to: T.self)
+        }
+        // A function OpenGL ES 2.0 lacks: required elsewhere, and not looked up there, since a context's lookup may
+        // answer for a name it doesn't implement.
+        func loadAfterES2<T>(_ name: String) throws(GLError) -> T? {
+            dialect == .openGLES20 ? nil : try load(name) as T
         }
         viewport = try load("glViewport")
         clearColor = try load("glClearColor")
@@ -209,14 +236,14 @@ struct GLFunctions {
         frontFace = try load("glFrontFace")
         blendFunc = try load("glBlendFunc")
         blendFuncSeparate = try load("glBlendFuncSeparate")
-        polygonMode = loader("glPolygonMode").map { unsafeBitCast($0, to: (@convention(c) (GLenum, GLenum) -> Void).self) }
+        polygonMode = dialect == .openGLES20 ? nil : loader("glPolygonMode").map { unsafeBitCast($0, to: (@convention(c) (GLenum, GLenum) -> Void).self) }
         getError = try load("glGetError")
         getString = try load("glGetString")
         pixelStorei = try load("glPixelStorei")
         readPixels = try load("glReadPixels")
-        genVertexArrays = try load("glGenVertexArrays")
-        bindVertexArray = try load("glBindVertexArray")
-        deleteVertexArrays = try load("glDeleteVertexArrays")
+        genVertexArrays = try loadAfterES2("glGenVertexArrays")
+        bindVertexArray = try loadAfterES2("glBindVertexArray")
+        deleteVertexArrays = try loadAfterES2("glDeleteVertexArrays")
         genBuffers = try load("glGenBuffers")
         bindBuffer = try load("glBindBuffer")
         bufferData = try load("glBufferData")
@@ -263,11 +290,12 @@ struct GLFunctions {
         checkFramebufferStatus = try load("glCheckFramebufferStatus")
         framebufferRenderbuffer = try load("glFramebufferRenderbuffer")
         framebufferTexture2D = try load("glFramebufferTexture2D")
-        blitFramebuffer = try load("glBlitFramebuffer")
+        blitFramebuffer = try loadAfterES2("glBlitFramebuffer")
         genRenderbuffers = try load("glGenRenderbuffers")
         bindRenderbuffer = try load("glBindRenderbuffer")
         deleteRenderbuffers = try load("glDeleteRenderbuffers")
-        renderbufferStorageMultisample = try load("glRenderbufferStorageMultisample")
+        renderbufferStorage = try load("glRenderbufferStorage")
+        renderbufferStorageMultisample = try loadAfterES2("glRenderbufferStorageMultisample")
     }
 
     func string(_ name: GLenum) -> String? {
