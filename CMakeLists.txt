@@ -3,7 +3,7 @@
 # programs link them like the system's own libraries.
 #
 # SwiftPM (Package.swift) stays the way to develop and test SwiftScene.
-# swift-png, swift-jpeg, swift-binary-parsing, SDL3Swift, swift-argument-parser and
+# swift-png, swift-zlib, swift-jpeg, swift-binary-parsing, SDL3Swift, swift-argument-parser and
 # box3d are the installed ones, found where the compiler finds its own modules,
 # in search paths given in CMAKE_Swift_FLAGS, or (box3d) by find_package.
 
