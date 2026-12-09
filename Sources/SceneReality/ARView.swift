@@ -258,16 +258,16 @@ open class ARView {
     public func ray(through screenPoint: CGPoint) -> (origin: SIMD3<Float>, direction: SIMD3<Float>)? {
         guard bounds.width > 0, bounds.height > 0 else { return nil }
         let uniforms = encoder.cameraUniforms(aspectRatio: Float(bounds.width / bounds.height))
-        guard let inverse = (uniforms.projectionMatrix * uniforms.viewMatrix).inverse else { return nil }
+        guard let unproject = uniforms.projectionMatrix.inverse,
+              let cameraToWorld = uniforms.viewMatrix.inverse else { return nil }
         let x = Float(screenPoint.x / bounds.width) * 2 - 1
         let y = 1 - Float(screenPoint.y / bounds.height) * 2
-        let near = inverse * SIMD4<Float>(x, y, -1, 1)
-        let far = inverse * SIMD4<Float>(x, y, 1, 1)
-        guard near.w != 0, far.w != 0 else { return nil }
-        let origin = cameraTransform.translation
-        let through = SIMD3(far.x, far.y, far.z) / far.w
-        let direction = (through - origin).normalized
-        return (origin, direction)
+        // The point on the near plane, in the camera's space, where the camera is the origin: so it's the direction,
+        // with no far plane, which may be infinite, to unproject.
+        let near = unproject * SIMD4<Float>(x, y, -1, 1)
+        guard near.w != 0 else { return nil }
+        let direction = cameraToWorld.transformDirection(SIMD3(near.x, near.y, near.z) / near.w).normalized
+        return (cameraToWorld.transformPoint(.zero), direction)
     }
 
     /// The frame's commands, as the backend is given them.
