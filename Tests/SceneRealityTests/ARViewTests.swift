@@ -159,6 +159,18 @@ struct ARViewRenderTests {
         #expect(snapshot.map { pixel($0, x: 32, y: 32) } == middle)
     }
 
+    @Test("With the default, infinite, far plane, a box 20 km away is drawn")
+    func farAway() throws {
+        let view = ARView(frame: CGRect(x: 0, y: 0, width: 64, height: 64),
+                          backend: try SDLOffscreenRenderBackend(profile: .core))
+        view.environment.background = .color(.blue)
+        let anchor = AnchorEntity(world: SIMD3(0, 0, -20_000))
+        anchor.addChild(ModelEntity(mesh: .generateBox(size: 4_000), materials: [UnlitMaterial(color: .red)]))
+        view.scene.addAnchor(anchor)
+        let middle = pixel(try #require(view.renderFrame(atTime: 0)), x: 32, y: 32)
+        #expect(middle.x > 200 && middle.z < 40)
+    }
+
     private func boxView() throws -> ARView {
         let view = ARView(frame: CGRect(x: 0, y: 0, width: 64, height: 64),
                           backend: try SDLOffscreenRenderBackend(profile: .core))
