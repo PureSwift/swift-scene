@@ -15,6 +15,17 @@ public final class SDLRenderBackend: SnapshotRenderBackend {
         case core
         /// OpenGL ES 3.0: embedded Linux, Raspberry Pi, Android.
         case es
+        /// OpenGL ES 2.0, as WebGL 1 and every AppRuntime host give: it draws less (``GLDialect/openGLES20``).
+        case es2
+
+        /// The OpenGL the renderer writes for.
+        public var dialect: GLDialect {
+            switch self {
+            case .core: .openGL33
+            case .es: .openGLES30
+            case .es2: .openGLES20
+            }
+        }
     }
 
     public let window: SDLWindow
@@ -45,6 +56,10 @@ public final class SDLRenderBackend: SnapshotRenderBackend {
                 try SDL.glSetAttribute(.contextProfileMask, GLAttribute.Profile.es.rawValue)
                 try SDL.glSetAttribute(.contextMajorVersion, 3)
                 try SDL.glSetAttribute(.contextMinorVersion, 0)
+            case .es2:
+                try SDL.glSetAttribute(.contextProfileMask, GLAttribute.Profile.es.rawValue)
+                try SDL.glSetAttribute(.contextMajorVersion, 2)
+                try SDL.glSetAttribute(.contextMinorVersion, 0)
             }
             try SDL.glSetAttribute(.depthSize, 24)
             if sampleCount > 1 {
@@ -68,7 +83,7 @@ public final class SDLRenderBackend: SnapshotRenderBackend {
         do {
             self.renderer = try OpenGLRenderer(loader: { name in
                 SDL.glProcAddress(name).map { unsafeBitCast($0, to: UnsafeRawPointer.self) }
-            }, isES: profile == .es)
+            }, dialect: profile.dialect)
         } catch {
             throw .gl(error)
         }

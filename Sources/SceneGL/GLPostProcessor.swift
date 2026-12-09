@@ -30,6 +30,8 @@ final class GLPostProcessor {
 
     /// Runs the pass into the framebuffer bound for drawing; the context must be current.
     func run(_ pass: PostProcessPass, width: Int, height: Int, camera: CameraUniforms) {
+        // OpenGL ES 2.0 can't copy the frame.
+        guard let blitFramebuffer = gl.blitFramebuffer else { return }
         guard width > 0, height > 0, var program = program(for: pass.source) else { return }
         var bound: GLint = 0
         gl.getIntegerv(GLConstant.drawFramebufferBinding, &bound)
@@ -40,8 +42,8 @@ final class GLPostProcessor {
         gl.bindFramebuffer(GLConstant.readFramebuffer, target)
         gl.bindFramebuffer(GLConstant.drawFramebuffer, framebuffer)
         let w = GLint(width), h = GLint(height)
-        gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, GLConstant.colorBufferBit, GLConstant.nearest)
-        gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, GLConstant.depthBufferBit, GLConstant.nearest)
+        blitFramebuffer(0, 0, w, h, 0, 0, w, h, GLConstant.colorBufferBit, GLConstant.nearest)
+        blitFramebuffer(0, 0, w, h, 0, 0, w, h, GLConstant.depthBufferBit, GLConstant.nearest)
         _ = gl.getError()
         gl.bindFramebuffer(GLConstant.framebuffer, target)
 
@@ -100,10 +102,10 @@ final class GLPostProcessor {
         }
         programs[pass.source] = program
 
-        if vertexArray == 0 { gl.genVertexArrays(1, &vertexArray) }
-        gl.bindVertexArray(vertexArray)
+        if vertexArray == 0 { gl.genVertexArrays?(1, &vertexArray) }
+        gl.bindVertexArray?(vertexArray)
         gl.drawArrays(GLConstant.triangles, 0, 3)
-        gl.bindVertexArray(0)
+        gl.bindVertexArray?(0)
         gl.depthMask(GLConstant.true_)
         gl.enable(GLConstant.depthTest)
     }
@@ -222,7 +224,7 @@ final class GLPostProcessor {
         for program in programs.values { gl.deleteProgram(program.name) }
         programs.removeAll()
         errors.removeAll()
-        if vertexArray != 0 { gl.deleteVertexArrays(1, &vertexArray) }
+        if vertexArray != 0 { gl.deleteVertexArrays?(1, &vertexArray) }
         vertexArray = 0
     }
 }

@@ -1,10 +1,16 @@
 import SceneCore
 
-/// Draws recorded frames with OpenGL 3.3 Core or OpenGL ES 3.0 in whatever context is current.
+/// Draws recorded frames with OpenGL 3.3 Core, OpenGL ES 3.0 or OpenGL ES 2.0 in whatever context is current.
 ///
 /// Meshes with a key are kept in vertex arrays and buffers until their revision changes or they go unused for a
 /// while; immediate meshes are uploaded into a scratch buffer each time they are drawn. The renderer knows nothing
 /// of windows: any host that makes a context current and can look up its functions can use it.
+///
+/// OpenGL ES 2.0 draws what its GLSL ES 1.00 can (``GLDialect/openGLES20``): without vertex array objects, attributes
+/// are set at each draw; 32-bit indices need OES_element_index_uint, or are made 16-bit, or drawn without indices;
+/// textures whose sides aren't powers of two have no mipmaps and clamp at their edges, without OES_texture_npot; float
+/// textures are made 8-bit. Post-processing, environment reflections and backgrounds, and shader modifiers are left
+/// out.
 public final class OpenGLRenderer {
 
     /// Draws polygons as outlines, with an indexed-line fallback on OpenGL ES.
@@ -18,10 +24,19 @@ public final class OpenGLRenderer {
     public let renderer: String
     public let version: String
 
+    /// Which OpenGL the context is.
+    public let dialect: GLDialect
+
     /// Whether the context is OpenGL ES.
-    public let isES: Bool
+    public var isES: Bool { dialect.isES }
 
     let gl: GLFunctions
+
+    /// What an OpenGL ES 2.0 context has beyond its core: `dFdx` and `dFdy` in fragment shaders, 32-bit indices, and
+    /// mipmaps and repeating for textures of any size. Each is part of OpenGL 3.3 and OpenGL ES 3.0.
+    private let hasDerivatives: Bool
+    private let hasElementIndexUint: Bool
+    private let hasNonPowerOfTwoTextures: Bool
 
     /// A linked program and its uniform locations: the one without shader modifiers, or one per distinct set.
     private final class Program {
@@ -43,7 +58,7 @@ public final class OpenGLRenderer {
 
     /// Runs frames' post-process passes.
     private lazy var postProcessor = GLPostProcessor(gl: gl, isES: isES)
-    private lazy var environments = GLEnvironment(gl: gl, isES: isES)
+    private lazy var environments = GLEnvironment(gl: gl, dialect: dialect)
     private var frameEnvironment: EnvironmentLighting?
 
     /// Post-process passes that failed to compile or link, by their source, with the log. Their frames are drawn
@@ -68,21 +83,42 @@ public final class OpenGLRenderer {
     /// How many frames a mesh or texture may go undrawn before its GPU memory is freed.
     private let evictionAge = 120
 
-    public init(loader: GLProcedureLoader, isES: Bool) throws(GLError) {
-        let gl = try GLFunctions(loader: loader)
+    /// A renderer for the current context, OpenGL 3.3 Core or OpenGL ES 3.0.
+    public convenience init(loader: GLProcedureLoader, isES: Bool) throws(GLError) {
+        try self.init(loader: loader, dialect: isES ? .openGLES30 : .openGL33)
+    }
+
+    /// A renderer for the current context, of the dialect given.
+    public init(loader: GLProcedureLoader, dialect: GLDialect) throws(GLError) {
+        let gl = try GLFunctions(loader: loader, dialect: dialect)
         self.gl = gl
-        self.isES = isES
+        self.dialect = dialect
         self.vendor = gl.string(GLConstant.vendor) ?? ""
         self.renderer = gl.string(GLConstant.renderer) ?? ""
         self.version = gl.string(GLConstant.version) ?? ""
+        if dialect == .openGLES20 {
+            // Named with GL_ natively and without it under WebGL.
+            let extensions = Set((gl.string(GLConstant.extensions) ?? "").split(separator: " ").map {
+                $0.hasPrefix("GL_") ? String($0.dropFirst(3)) : String($0)
+            })
+            hasDerivatives = extensions.contains("OES_standard_derivatives")
+            hasElementIndexUint = extensions.contains("OES_element_index_uint")
+            hasNonPowerOfTwoTextures = extensions.contains("OES_texture_npot")
+        } else {
+            hasDerivatives = true
+            hasElementIndexUint = true
+            hasNonPowerOfTwoTextures = true
+        }
         let standard = GLShaders.Modifiers([:])
-        self.standardProgram = Program(name: try Self.makeProgram(gl, isES: isES, modifiers: standard), modifiers: standard)
+        self.standardProgram = Program(
+            name: try Self.makeProgram(gl, dialect: dialect, derivatives: hasDerivatives, modifiers: standard), modifiers: standard)
         self.program = standardProgram
         gl.genTextures(1, &whiteTexture)
         gl.bindTexture(GLConstant.texture2D, whiteTexture)
         let white: [UInt8] = [255, 255, 255, 255]
         white.withUnsafeBytes {
-            gl.texImage2D(GLConstant.texture2D, 0, GLint(bitPattern: GLConstant.rgba8), 1, 1, 0, GLConstant.rgba, GLConstant.unsignedByte, $0.baseAddress)
+            gl.texImage2D(GLConstant.texture2D, 0, GLint(bitPattern: dialect == .openGLES20 ? GLConstant.rgba : GLConstant.rgba8),
+                          1, 1, 0, GLConstant.rgba, GLConstant.unsignedByte, $0.baseAddress)
         }
         gl.texParameteri(GLConstant.texture2D, GLConstant.textureMinFilter, GLint(bitPattern: GLConstant.nearest))
         gl.texParameteri(GLConstant.texture2D, GLConstant.textureMagFilter, GLint(bitPattern: GLConstant.nearest))
@@ -116,18 +152,19 @@ public final class OpenGLRenderer {
     }
 
     /// Compiles and links the program for a set of shader modifiers now, rather than at its first draw, so a host can
-    /// report a snippet's compiler errors. The context must be current.
+    /// report a snippet's compiler errors. The context must be current. OpenGL ES 2.0 draws without shader modifiers,
+    /// so there this compiles nothing.
     public func prepareShaderModifiers(_ modifiers: [ShaderModifierEntryPoint: String]) throws(GLError) {
         _ = try programResult(for: modifiers).get()
     }
 
     private func programResult(for modifiers: [ShaderModifierEntryPoint: String]) -> Result<Program, GLError> {
-        if modifiers.isEmpty { return .success(standardProgram) }
+        if modifiers.isEmpty || dialect == .openGLES20 { return .success(standardProgram) }
         if let known = modifiedPrograms[modifiers] { return .success(known) }
         if let error = shaderModifierErrors[modifiers] { return .failure(error) }
         let parsed = GLShaders.Modifiers(modifiers)
         do {
-            let made = Program(name: try Self.makeProgram(gl, isES: isES, modifiers: parsed), modifiers: parsed)
+            let made = Program(name: try Self.makeProgram(gl, dialect: dialect, derivatives: hasDerivatives, modifiers: parsed), modifiers: parsed)
             modifiedPrograms[modifiers] = made
             return .success(made)
         } catch {
@@ -226,6 +263,8 @@ public final class OpenGLRenderer {
                 frameEnvironment = environment
                 setEnvironment(environment)
             case .drawBackground(let environment):
+                // OpenGL ES 2.0 has no float textures to draw it from.
+                guard dialect != .openGLES20 else { continue }
                 environments.drawBackground(environment, camera: frameCamera, gamma: frameGamma, frame: frameNumber)
                 // The background leaves its own program current.
                 gl.useProgram(program.name)
@@ -233,10 +272,11 @@ public final class OpenGLRenderer {
                 draw(call, camera: frameCamera)
             }
         }
-        gl.bindVertexArray(0)
+        gl.bindVertexArray?(0)
         // The next frame clears every channel.
         gl.colorMask(GLConstant.true_, GLConstant.true_, GLConstant.true_, GLConstant.true_)
-        if let pass = target.postProcess {
+        // OpenGL ES 2.0 can't copy the frame to read it from.
+        if let pass = target.postProcess, dialect != .openGLES20 {
             postProcessor.run(pass, width: target.width, height: target.height, camera: frameCamera)
             // The pass leaves its own program current.
             program = standardProgram
@@ -262,7 +302,7 @@ public final class OpenGLRenderer {
             call.meshKey = nil
         }
         let resource = meshResource(for: call)
-        gl.bindVertexArray(resource.vertexArray)
+        bind(resource)
         // Streams the mesh lacks read as constants, which aren't part of a vertex array's state.
         if !resource.hasNormals { gl.vertexAttrib4f(GLShaders.normalLocation, 0, 0, 1, 0) }
         if !resource.hasTextureCoordinates { gl.vertexAttrib4f(GLShaders.textureCoordinateLocation, 0, 0, 0, 0) }
@@ -535,6 +575,9 @@ public final class OpenGLRenderer {
         var vertexBuffer: GLuint = 0
         var indexBuffer: GLuint = 0
         var indexType: GLenum?
+        /// Where each stream is in a vertex, for a context without vertex arrays to set at each draw.
+        var attributes: [(location: GLuint, componentCount: GLint, offset: Int)] = []
+        var stride: GLsizei = 0
         var hasNormals = false
         var hasTextureCoordinates = false
         var hasColors = false
@@ -565,19 +608,46 @@ public final class OpenGLRenderer {
 
     private func makeMeshResource() -> MeshResource {
         let resource = MeshResource()
-        gl.genVertexArrays(1, &resource.vertexArray)
+        gl.genVertexArrays?(1, &resource.vertexArray)
         gl.genBuffers(1, &resource.vertexBuffer)
         gl.genBuffers(1, &resource.indexBuffer)
         return resource
     }
 
+    /// The vertex locations the standard program reads.
+    private static let locations = [
+        GLShaders.positionLocation, GLShaders.normalLocation, GLShaders.textureCoordinateLocation, GLShaders.colorLocation,
+        GLShaders.textureCoordinate1Location, GLShaders.tangentLocation,
+    ]
+
     private func upload(_ mesh: MeshBuffer, into resource: MeshResource, usage: GLenum) {
         let vertices = mesh.interleaved()
-        gl.bindVertexArray(resource.vertexArray)
+        var data = vertices.data
+        var indices = mesh.indices
+        // 32-bit indices, where there are none: 16-bit ones if they fit, or else each index's vertex in turn, drawn
+        // without indices, so a submesh's range of indices is its range of vertices.
+        if case .uint32(let wide)? = indices, !hasElementIndexUint {
+            if wide.allSatisfy({ $0 <= UInt32(UInt16.max) }) {
+                indices = .uint16(wide.map { UInt16($0) })
+            } else {
+                let stride = vertices.stride
+                var unindexed = [Float]()
+                unindexed.reserveCapacity(wide.count * stride)
+                for index in wide {
+                    let start = Int(index) * stride
+                    unindexed.append(contentsOf: data[start ..< start + stride])
+                }
+                data = unindexed
+                indices = nil
+            }
+        }
+        gl.bindVertexArray?(resource.vertexArray)
         gl.bindBuffer(GLConstant.arrayBuffer, resource.vertexBuffer)
-        vertices.data.withUnsafeBytes { gl.bufferData(GLConstant.arrayBuffer, $0.count, $0.baseAddress, usage) }
+        data.withUnsafeBytes { gl.bufferData(GLConstant.arrayBuffer, $0.count, $0.baseAddress, usage) }
 
         let stride = GLsizei(vertices.stride * MemoryLayout<Float>.size)
+        resource.stride = stride
+        resource.attributes = []
         var enabled: Set<GLuint> = []
         for attribute in vertices.attributes {
             let location: GLuint
@@ -590,15 +660,11 @@ public final class OpenGLRenderer {
             case .textureCoordinate(1): location = GLShaders.textureCoordinate1Location
             default: continue
             }
-            gl.enableVertexAttribArray(location)
-            let offset = UnsafeRawPointer(bitPattern: attribute.offset * MemoryLayout<Float>.size)
-            gl.vertexAttribPointer(location, GLint(attribute.componentCount), GLConstant.float, GLConstant.false_, stride, offset)
+            resource.attributes.append((location, GLint(attribute.componentCount), attribute.offset * MemoryLayout<Float>.size))
             enabled.insert(location)
         }
-        for location in [GLShaders.positionLocation, GLShaders.normalLocation, GLShaders.textureCoordinateLocation, GLShaders.colorLocation, GLShaders.textureCoordinate1Location, GLShaders.tangentLocation]
-        where !enabled.contains(location) {
-            gl.disableVertexAttribArray(location)
-        }
+        // A vertex array keeps the streams; without one, they're set at each draw.
+        if gl.bindVertexArray != nil { setAttributes(of: resource) }
         resource.hasNormals = enabled.contains(GLShaders.normalLocation)
         resource.hasTextureCoordinates = enabled.contains(GLShaders.textureCoordinateLocation)
         resource.hasTangents = enabled.contains(GLShaders.tangentLocation)
@@ -606,7 +672,7 @@ public final class OpenGLRenderer {
         resource.hasTextureCoordinates1 = enabled.contains(GLShaders.textureCoordinate1Location)
 
         gl.bindBuffer(GLConstant.elementArrayBuffer, resource.indexBuffer)
-        switch mesh.indices {
+        switch indices {
         case .uint16(let indices)?:
             indices.withUnsafeBytes { gl.bufferData(GLConstant.elementArrayBuffer, $0.count, $0.baseAddress, usage) }
             resource.indexType = GLConstant.unsignedShort
@@ -619,8 +685,33 @@ public final class OpenGLRenderer {
         }
     }
 
+    /// Points the vertex streams at the mesh's buffer, and turns off those it lacks, which then read as constants.
+    private func setAttributes(of resource: MeshResource) {
+        var enabled: Set<GLuint> = []
+        for attribute in resource.attributes {
+            gl.enableVertexAttribArray(attribute.location)
+            gl.vertexAttribPointer(attribute.location, attribute.componentCount, GLConstant.float, GLConstant.false_, resource.stride,
+                                   UnsafeRawPointer(bitPattern: attribute.offset))
+            enabled.insert(attribute.location)
+        }
+        for location in Self.locations where !enabled.contains(location) {
+            gl.disableVertexAttribArray(location)
+        }
+    }
+
+    /// Makes the mesh's buffers the ones drawn: its vertex array, or without one, its buffers and streams.
+    private func bind(_ resource: MeshResource) {
+        if let bindVertexArray = gl.bindVertexArray {
+            bindVertexArray(resource.vertexArray)
+            return
+        }
+        gl.bindBuffer(GLConstant.arrayBuffer, resource.vertexBuffer)
+        setAttributes(of: resource)
+        gl.bindBuffer(GLConstant.elementArrayBuffer, resource.indexBuffer)
+    }
+
     private func delete(_ resource: MeshResource) {
-        gl.deleteVertexArrays(1, &resource.vertexArray)
+        gl.deleteVertexArrays?(1, &resource.vertexArray)
         gl.deleteBuffers(1, &resource.vertexBuffer)
         gl.deleteBuffers(1, &resource.indexBuffer)
     }
@@ -631,6 +722,8 @@ public final class OpenGLRenderer {
         var name: GLuint
         var sampler: TextureSampler
         var lastUsed: Int
+        /// Whether it has mipmaps: not one whose sides aren't powers of two, without OES_texture_npot.
+        var hasMipmaps = true
     }
 
     private func textureResource(for source: TextureSource, sampler: TextureSampler) -> TextureResource? {
@@ -638,7 +731,7 @@ public final class OpenGLRenderer {
         if var known = textures[key] {
             if known.sampler != sampler {
                 gl.bindTexture(GLConstant.texture2D, known.name)
-                applySampler(sampler, hasMipmaps: true)
+                applySampler(sampler, hasMipmaps: known.hasMipmaps)
                 known.sampler = sampler
             }
             known.lastUsed = frameNumber
@@ -657,19 +750,24 @@ public final class OpenGLRenderer {
         gl.genTextures(1, &name)
         gl.bindTexture(GLConstant.texture2D, name)
         gl.pixelStorei(GLConstant.unpackAlignment, 1)
-        let (internalFormat, format, type, pixels) = Self.uploadFormat(image)
+        let (internalFormat, format, type, pixels) = Self.uploadFormat(image, dialect: dialect)
         pixels.withUnsafeBytes {
             gl.texImage2D(GLConstant.texture2D, 0, GLint(bitPattern: internalFormat), GLsizei(image.width), GLsizei(image.height), 0, format, type, $0.baseAddress)
         }
-        gl.generateMipmap(GLConstant.texture2D)
-        applySampler(sampler, hasMipmaps: true)
-        let resource = TextureResource(name: name, sampler: sampler, lastUsed: frameNumber)
+        func isPowerOfTwo(_ n: Int) -> Bool { n > 0 && n & (n - 1) == 0 }
+        let hasMipmaps = hasNonPowerOfTwoTextures || (isPowerOfTwo(image.width) && isPowerOfTwo(image.height))
+        if hasMipmaps { gl.generateMipmap(GLConstant.texture2D) }
+        var resource = TextureResource(name: name, sampler: sampler, lastUsed: frameNumber)
+        resource.hasMipmaps = hasMipmaps
+        applySampler(sampler, hasMipmaps: hasMipmaps)
         textures[key] = resource
         return resource
     }
 
     private func applySampler(_ sampler: TextureSampler, hasMipmaps: Bool) {
         func wrap(_ mode: TextureWrapMode) -> GLint {
+            // A texture without mipmaps here is one OpenGL ES 2.0 only samples clamped to its edges.
+            if !hasMipmaps { return GLint(bitPattern: GLConstant.clampToEdge) }
             let value: GLenum = switch mode {
             case .clamp: GLConstant.clampToEdge
             // ES 3.0 has no border colour; clamping to the edge is the nearest.
@@ -693,7 +791,28 @@ public final class OpenGLRenderer {
     }
 
     /// The image's pixels as GL takes them: tightly packed rows, from the top, which texture coordinates
-    /// with 0, 0 at the top left then read the right way up.
+    /// with 0, 0 at the top left then read the right way up. OpenGL ES 2.0 names each internal format as its format,
+    /// has luminance for one channel, and float textures only by an extension, so floats are made bytes there.
+    private static func uploadFormat(_ image: ImageBuffer, dialect: GLDialect) -> (internal: GLenum, format: GLenum, type: GLenum, pixels: [UInt8]) {
+        let upload = uploadFormat(image)
+        guard dialect == .openGLES20 else { return upload }
+        switch upload.format {
+        case GLConstant.red:
+            return (GLConstant.luminance, GLConstant.luminance, upload.type, upload.pixels)
+        case _ where upload.type == GLConstant.float:
+            var bytes = [UInt8]()
+            bytes.reserveCapacity(upload.pixels.count / 4)
+            upload.pixels.withUnsafeBytes { raw in
+                for value in raw.bindMemory(to: Float.self) {
+                    bytes.append(UInt8(min(max(value, 0), 1) * 255 + 0.5))
+                }
+            }
+            return (GLConstant.rgba, GLConstant.rgba, GLConstant.unsignedByte, bytes)
+        default:
+            return (upload.format, upload.format, upload.type, upload.pixels)
+        }
+    }
+
     private static func uploadFormat(_ image: ImageBuffer) -> (internal: GLenum, format: GLenum, type: GLenum, pixels: [UInt8]) {
         let width = image.width, height = image.height
         let bpp = image.format.bytesPerPixel
@@ -778,12 +897,14 @@ public final class OpenGLRenderer {
 
     // MARK: Program
 
-    private static func makeProgram(_ gl: GLFunctions, isES: Bool, modifiers: GLShaders.Modifiers) throws(GLError) -> GLuint {
-        let header = GLShaders.header(isES: isES)
-        let vertex = try compile(gl, GLConstant.vertexShader, header + GLShaders.vertex(modifiers))
+    private static func makeProgram(
+        _ gl: GLFunctions, dialect: GLDialect, derivatives: Bool, modifiers: GLShaders.Modifiers
+    ) throws(GLError) -> GLuint {
+        let vertex = try compile(gl, GLConstant.vertexShader, GLShaders.header(dialect, stage: .vertex) + GLShaders.vertex(modifiers))
         let fragment: GLuint
         do {
-            fragment = try compile(gl, GLConstant.fragmentShader, header + GLShaders.fragment(modifiers))
+            fragment = try compile(gl, GLConstant.fragmentShader,
+                                   GLShaders.header(dialect, stage: .fragment, derivatives: derivatives) + GLShaders.fragment(modifiers))
         } catch {
             gl.deleteShader(vertex)
             throw error

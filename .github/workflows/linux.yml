@@ -41,7 +41,8 @@ jobs:
             libc6-dev libgcc-14-dev libstdc++-14-dev libcurl4-openssl-dev libedit2 libpython3-dev \
             libsqlite3-0 libxml2-dev libncurses-dev libz3-dev zlib1g-dev \
             binutils-gold libicu-dev libedit-dev libsqlite3-dev zip \
-            libsdl3-dev libfreetype-dev libfontconfig-dev fonts-dejavu-core python3
+            libsdl3-dev libfreetype-dev libfontconfig-dev fonts-dejavu-core python3 \
+            xvfb xauth libgl1-mesa-dri libegl-mesa0 libgles2
 
       - uses: actions/checkout@v4
 
@@ -127,3 +128,11 @@ jobs:
           export USD_WG_ASSETS="$HOME/usd-wg-assets" SCENE_REQUIRE_USD_WG_ASSETS=1
           export QUICKDRAW3D_ASSETS="$HOME/quickdraw3d-assets" SCENE_REQUIRE_QUICKDRAW3D_ASSETS=1
           swift test --skip-build
+
+      # The renderer on Mesa: OpenGL 3.3, and OpenGL ES 2.0 against it. SDL makes both through EGL, which can't share a
+      # process with GLX windows, and its video wants one suite at a time.
+      - name: Test rendering under Mesa
+        run: |
+          export SCENE_REQUIRE_RENDER_TESTS=1 SCENE_REQUIRE_GLES2_TESTS=1 SDL_VIDEO_FORCE_EGL=1
+          xvfb-run -a -s "-screen 0 1280x1024x24" swift test --skip-build --no-parallel \
+            --filter "GLES2RendererTests|OpenGLRendererTests|ShaderModifierRenderTests"

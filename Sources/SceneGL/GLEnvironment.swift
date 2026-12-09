@@ -1,7 +1,8 @@
 import SceneCore
 
 /// Environment maps on the GPU: each map's filtered light, as a half-float texture whose mip levels are its levels of
-/// blur, and its image at full size, to draw behind a frame. Both are made once per map and kept by its key.
+/// blur, and its image at full size, to draw behind a frame. Both are made once per map and kept by its key. OpenGL ES
+/// 2.0 has no float textures, so there a map is only its harmonics.
 final class GLEnvironment {
 
     /// What a map was made into.
@@ -21,16 +22,17 @@ final class GLEnvironment {
     static let blendedUnit: GLint = 7
 
     private let gl: GLFunctions
-    private let isES: Bool
+    private let dialect: GLDialect
+    private var isES: Bool { dialect.isES }
     private var entries: [ResourceKey: Entry] = [:]
     private var backgroundProgram: GLuint = 0
     private var backgroundLocations: [String: GLint] = [:]
     private var vertexArray: GLuint = 0
     private(set) var backgroundError: GLError?
 
-    init(gl: GLFunctions, isES: Bool) {
+    init(gl: GLFunctions, dialect: GLDialect) {
         self.gl = gl
-        self.isES = isES
+        self.dialect = dialect
     }
 
     /// The map's light on the GPU, made at its first use.
@@ -41,6 +43,11 @@ final class GLEnvironment {
             return known
         }
         let filtered = map.filtered()
+        guard dialect != .openGLES20 else {
+            let entry = Entry(lighting: 0, harmonics: filtered.harmonics, lastUsed: frame)
+            entries[map.key] = entry
+            return entry
+        }
         var name: GLuint = 0
         gl.genTextures(1, &name)
         gl.bindTexture(GLConstant.texture2D, name)
@@ -119,10 +126,10 @@ final class GLEnvironment {
         gl.disable(GLConstant.blend)
         gl.disable(GLConstant.cullFace)
         gl.depthMask(GLConstant.false_)
-        if vertexArray == 0 { gl.genVertexArrays(1, &vertexArray) }
-        gl.bindVertexArray(vertexArray)
+        if vertexArray == 0 { gl.genVertexArrays?(1, &vertexArray) }
+        gl.bindVertexArray?(vertexArray)
         gl.drawArrays(GLConstant.triangles, 0, 3)
-        gl.bindVertexArray(0)
+        gl.bindVertexArray?(0)
         gl.depthMask(GLConstant.true_)
         gl.enable(GLConstant.depthTest)
     }
@@ -203,7 +210,7 @@ final class GLEnvironment {
     }
 
     private func delete(_ entry: Entry) {
-        withUnsafePointer(to: entry.lighting) { gl.deleteTextures(1, $0) }
+        if entry.lighting != 0 { withUnsafePointer(to: entry.lighting) { gl.deleteTextures(1, $0) } }
         if entry.background != 0 { withUnsafePointer(to: entry.background) { gl.deleteTextures(1, $0) } }
     }
 
@@ -215,7 +222,7 @@ final class GLEnvironment {
         backgroundProgram = 0
         backgroundLocations.removeAll()
         backgroundError = nil
-        if vertexArray != 0 { gl.deleteVertexArrays(1, &vertexArray) }
+        if vertexArray != 0 { gl.deleteVertexArrays?(1, &vertexArray) }
         vertexArray = 0
     }
 }

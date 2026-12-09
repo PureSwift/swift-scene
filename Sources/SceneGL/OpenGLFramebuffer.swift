@@ -3,7 +3,8 @@ import SceneCore
 /// A framebuffer to draw into without a window, such as a view's frame for a UI toolkit to composite.
 ///
 /// Colour and depth are renderbuffers, multisampled when more than one sample is asked for; a multisampled frame is
-/// resolved into a single-sampled colour renderbuffer before it is read back. Make and use it while the context it was
+/// resolved into a single-sampled colour renderbuffer before it is read back. OpenGL ES 2.0 has no multisampled
+/// renderbuffers, so there it has one sample, and 16-bit depth. Make and use it while the context it was
 /// made in is current, and call `releaseResources()` before letting it go: its GL objects aren't freed otherwise.
 public final class OpenGLFramebuffer {
 
@@ -31,7 +32,7 @@ public final class OpenGLFramebuffer {
         self.width = max(width, 1)
         self.height = max(height, 1)
         var maxSamples: GLint = 1
-        gl.getIntegerv(GLConstant.maxSamples, &maxSamples)
+        if gl.renderbufferStorageMultisample != nil { gl.getIntegerv(GLConstant.maxSamples, &maxSamples) }
         let samples = min(max(requested, 1), Int(max(maxSamples, 1)))
         self.sampleCount = samples
         // 0 samples makes ordinary single-sampled storage.
@@ -47,16 +48,26 @@ public final class OpenGLFramebuffer {
         var framebuffer: GLuint = 0
         var color: GLuint = 0
         var depth: GLuint = 0
+        func storage(_ samples: GLsizei, _ format: GLenum) {
+            if let multisample = gl.renderbufferStorageMultisample {
+                multisample(GLConstant.renderbuffer, samples, format, GLsizei(width), GLsizei(height))
+            } else {
+                // OpenGL ES 2.0's colour and depth formats: RGBA4 is its only four-channel one, but OES_rgb8_rgba8,
+                // which every host has, takes RGBA8; depth is 16-bit.
+                gl.renderbufferStorage(GLConstant.renderbuffer, format == GLConstant.depthComponent24 ? GLConstant.depthComponent16 : format,
+                                       GLsizei(width), GLsizei(height))
+            }
+        }
         gl.genFramebuffers(1, &framebuffer)
         gl.bindFramebuffer(GLConstant.framebuffer, framebuffer)
         gl.genRenderbuffers(1, &color)
         gl.bindRenderbuffer(GLConstant.renderbuffer, color)
-        gl.renderbufferStorageMultisample(GLConstant.renderbuffer, samples, GLConstant.rgba8, GLsizei(width), GLsizei(height))
+        storage(samples, GLConstant.rgba8)
         gl.framebufferRenderbuffer(GLConstant.framebuffer, GLConstant.colorAttachment0, GLConstant.renderbuffer, color)
         if withDepth {
             gl.genRenderbuffers(1, &depth)
             gl.bindRenderbuffer(GLConstant.renderbuffer, depth)
-            gl.renderbufferStorageMultisample(GLConstant.renderbuffer, samples, GLConstant.depthComponent24, GLsizei(width), GLsizei(height))
+            storage(samples, GLConstant.depthComponent24)
             gl.framebufferRenderbuffer(GLConstant.framebuffer, GLConstant.depthAttachment, GLConstant.renderbuffer, depth)
         }
         gl.bindRenderbuffer(GLConstant.renderbuffer, 0)
@@ -85,10 +96,10 @@ public final class OpenGLFramebuffer {
 
     /// Resolves a multisampled frame, and makes the finished frame the one read from.
     public func resolve() {
-        if resolveFramebuffer != 0 {
+        if resolveFramebuffer != 0, let blitFramebuffer = gl.blitFramebuffer {
             gl.bindFramebuffer(GLConstant.readFramebuffer, framebuffer)
             gl.bindFramebuffer(GLConstant.drawFramebuffer, resolveFramebuffer)
-            gl.blitFramebuffer(
+            blitFramebuffer(
                 0, 0, GLint(width), GLint(height),
                 0, 0, GLint(width), GLint(height),
                 GLConstant.colorBufferBit, GLConstant.nearest

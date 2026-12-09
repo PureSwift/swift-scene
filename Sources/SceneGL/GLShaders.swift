@@ -5,6 +5,12 @@ import SceneCore
 // and the result is written as sRGB, through `u_gamma`, 2.2; a frame in the display color space sets it to 1, and
 // colours and textures are drawn as they are. Shader modifiers, as SceneKit's, splice GLSL in at four entry points;
 // a material without them uses the program generated with none.
+//
+// One source serves GLSL 3.30, GLSL ES 3.00 and GLSL ES 1.00: each stage's header defines what the version lacks
+// (`attribute` and `varying` for `in` and `out`, `texture2D` for `texture`, `gl_FragColor` for the output) and macros
+// for what can't be had there. GLSL ES 1.00 has no `textureLod` in a fragment shader, so `ENVIRONMENT_DIFFUSE_ONLY`
+// leaves out an environment's reflections; and `dFdx` and `dFdy` only with OES_standard_derivatives, which
+// `HAS_DERIVATIVES` says is there.
 
 enum GLShaders {
 
@@ -21,14 +27,14 @@ enum GLShaders {
     /// Looking up an environment map: where a world direction meets its equirectangular image, as
     /// `EnvironmentMap.coordinates(of:)` finds, after turning it by `rotation`; and the light a matte white surface
     /// facing a normal gives off, from the map's spherical harmonics.
-    static let environmentFunctions = """
+    static let environmentFunctions = matrixFunctions + """
         vec2 environmentUV(vec3 direction, mat4 rotation) {
-            vec3 d = normalize(mat3(rotation) * direction);
+            vec3 d = normalize(upper3(rotation) * direction);
             return vec2(0.5 + atan(d.x, -d.z) / 6.28318531, acos(clamp(d.y, -1.0, 1.0)) / 3.14159265);
         }
 
         vec3 environmentDiffuse(vec3 normal, vec3 harmonics[9], mat4 rotation) {
-            vec3 d = normalize(mat3(rotation) * normal);
+            vec3 d = normalize(upper3(rotation) * normal);
             return harmonics[0] * 0.282095
                 + harmonics[1] * (0.488603 * d.y) + harmonics[2] * (0.488603 * d.z) + harmonics[3] * (0.488603 * d.x)
                 + harmonics[4] * (1.092548 * d.x * d.y) + harmonics[5] * (1.092548 * d.y * d.z)
@@ -37,9 +43,66 @@ enum GLShaders {
         }
         """
 
+    /// What GLSL ES 1.00 builds no `mat3` from a `mat4` and has no `determinant` for: a matrix's upper left 3 × 3, and
+    /// a 3 × 3's determinant.
+    static let matrixFunctions = """
+        mat3 upper3(mat4 m) {
+            return mat3(m[0].xyz, m[1].xyz, m[2].xyz);
+        }
+
+        float determinant3(mat3 m) {
+            return dot(m[0], cross(m[1], m[2]));
+        }
+
+        """
+
     /// The version line and precision for the context's flavour of GLSL.
     static func header(isES: Bool) -> String {
         isES ? "#version 300 es\nprecision highp float;\nprecision highp int;\n" : "#version 330 core\n"
+    }
+
+    /// A shader stage.
+    enum Stage {
+        case vertex
+        case fragment
+    }
+
+    /// The version line, precision and compatibility macros for the standard program's stage, in a dialect: GLSL ES
+    /// 1.00's with `derivatives` when the context has OES_standard_derivatives.
+    static func header(_ dialect: GLDialect, stage: Stage, derivatives: Bool = false) -> String {
+        switch dialect {
+        case .openGL33, .openGLES30:
+            return header(isES: dialect.isES) + "#define HAS_DERIVATIVES\n"
+        case .openGLES20:
+            switch stage {
+            case .vertex:
+                return """
+                    #version 100
+                    precision highp float;
+                    precision highp int;
+                    #define in attribute
+                    #define out varying
+
+                    """
+            case .fragment:
+                return """
+                    #version 100
+                    \(derivatives ? "#extension GL_OES_standard_derivatives : enable\n#define HAS_DERIVATIVES" : "")
+                    #ifdef GL_FRAGMENT_PRECISION_HIGH
+                    precision highp float;
+                    precision highp int;
+                    #else
+                    precision mediump float;
+                    precision mediump int;
+                    #endif
+                    #define in varying
+                    #define texture texture2D
+                    #define o_color gl_FragColor
+                    #define ENVIRONMENT_DIFFUSE_ONLY
+
+                    """
+            }
+        }
     }
 
     /// The parsed snippets of a material's shader modifiers.
@@ -156,6 +219,8 @@ enum GLShaders {
         out vec4 v_color;
         out vec4 v_tangent;
 
+        \(matrixFunctions)
+
         struct SCNShaderGeometry {
             vec4 position;
             vec3 normal;
@@ -179,11 +244,11 @@ enum GLShaders {
             \(block(modifiers.geometry))
             vec4 world = u_model * _geometry.position;
             v_worldPosition = world.xyz;
-            v_normal = mat3(u_normalMatrix) * _geometry.normal;
+            v_normal = upper3(u_normalMatrix) * _geometry.normal;
             v_textureCoordinate = _geometry.texcoords[0];
             v_textureCoordinate1 = _geometry.texcoords[1];
             v_color = _geometry.color;
-            v_tangent = vec4(mat3(u_model) * _geometry.tangent.xyz, _geometry.tangent.w * sign(determinant(mat3(u_model))));
+            v_tangent = vec4(upper3(u_model) * _geometry.tangent.xyz, _geometry.tangent.w * sign(determinant3(upper3(u_model))));
             gl_Position = u_viewProjection * world;
         }
         """
@@ -300,6 +365,7 @@ enum GLShaders {
 
         \(environmentFunctions)
 
+        #ifndef ENVIRONMENT_DIFFUSE_ONLY
         // The filtered light at a place in the map and a level of blur, mixed toward the blended map's.
         vec3 environmentLight(vec2 uv, float level) {
             vec3 light = textureLod(u_environment, uv, level).rgb;
@@ -308,8 +374,11 @@ enum GLShaders {
             }
             return light;
         }
+        #endif
 
+        #if __VERSION__ > 100
         out vec4 o_color;
+        #endif
 
         struct SCNShaderSurface {
             vec4 diffuse;
@@ -367,6 +436,7 @@ enum GLShaders {
 
             vec3 n = normalize(v_normal);
             if (u_hasNormalTexture != 0) {
+                #ifdef HAS_DERIVATIVES
                 // Texture placement does not change the mesh's tangent frame. Use the
                 // original UVs for both supplied and derivative-based tangent spaces.
                 vec2 st = uv(u_normalChannel);
@@ -384,8 +454,19 @@ enum GLShaders {
                     sampleNormal.xy *= u_normalScale;
                     n = normalize(mat3(t, b, n) * sampleNormal);
                 }
+                #else
+                // Without derivatives, only a mesh's own tangents give a tangent frame.
+                if (dot(v_tangent.xyz, v_tangent.xyz) > 1e-8) {
+                    vec3 t = normalize(v_tangent.xyz - n * dot(n, v_tangent.xyz));
+                    vec3 b = normalize(cross(n, t)) * v_tangent.w;
+                    vec3 sampleNormal = texture(u_normalTexture, transformedUV(u_normalChannel, u_normalTransform)).xyz * 2.0 - 1.0;
+                    sampleNormal.xy *= u_normalScale;
+                    n = normalize(mat3(t, b, n) * sampleNormal);
+                }
+                #endif
             }
             if (u_isDoubleSided != 0) {
+                #ifdef HAS_DERIVATIVES
                 // A double-sided surface is lit on the side the eye sees. Which side that is comes from the
                 // triangle's plane, turned toward the eye, rather than gl_FrontFacing, which Mesa's virgl driver
                 // reports reversed when drawing into a framebuffer object.
@@ -393,6 +474,9 @@ enum GLShaders {
                 vec3 toEye = u_eye.xyz - v_worldPosition * u_eye.w;
                 if (dot(plane, toEye) < 0.0) plane = -plane;
                 if (dot(v_normal, plane) < 0.0) n = -n;
+                #else
+                if (!gl_FrontFacing) n = -n;
+                #endif
             }
 
             SCNShaderSurface _surface;
@@ -508,6 +592,7 @@ enum GLShaders {
                 if (u_hasEnvironment != 0) {
                     vec3 n = normalize(_surface.normal);
                     ambientLight += environmentDiffuse(n, u_environmentHarmonics, u_environmentRotation) * u_environmentIntensity;
+                    #ifndef ENVIRONMENT_DIFFUSE_ONLY
                     // A physically based surface reflects the environment, blurred by its roughness, by the split-sum
                     // approximation: Karis's fit of the BRDF's scale and bias for the specular colour.
                     if (u_lightingModel == 0) {
@@ -521,6 +606,7 @@ enum GLShaders {
                         vec2 scaleBias = vec2(-1.04, 1.04) * a + q.zw;
                         ambientReflection += light * u_environmentIntensity * (specularColor * scaleBias.x + scaleBias.y);
                     }
+                    #endif
                 }
                 color = (ambientLight * diffuseColor + ambientReflection) * _surface.ambientOcclusion
                     + _lightingContribution.diffuse * diffuseColor + _lightingContribution.specular * specularColor
@@ -532,11 +618,13 @@ enum GLShaders {
                     vec3 v = normalize(_surface.view);
                     float fresnel = 0.04 + 0.96 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
                     vec3 coat = clearcoatLight;
+                    #ifndef ENVIRONMENT_DIFFUSE_ONLY
                     if (u_hasEnvironment != 0) {
                         coat += environmentLight(environmentUV(reflect(-v, n), u_environmentRotation),
                                                  clamp(_surface.clearCoatRoughness, 0.0, 1.0) * u_environmentLevels)
                             * u_environmentIntensity;
                     }
+                    #endif
                     float layer = clamp(_surface.clearCoat, 0.0, 1.0) * fresnel;
                     color = color * (1.0 - layer) + coat * layer;
                 }
