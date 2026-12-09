@@ -6,6 +6,9 @@ import SceneCore
 /// A dynamic body moves its entity; a kinematic or static one follows its entity. Bodies live in world space, and
 /// entities in their parents': the two are converted through the parent's world transform, so a body may be on an
 /// entity anywhere in a hierarchy. An entity's own scale is its own: bodies don't scale.
+///
+/// Exported, as SceneCore's components are, so it has one identity in Embedded Swift: see `LocalTransform`.
+@export(interface)
 public struct PhysicsBodyComponent {
 
     public let body: PhysicsBody
