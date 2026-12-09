@@ -61,6 +61,17 @@ for target in "${targets[@]}"; do
         fi
         built+=("$out/$module.o")
     done
+    # Each component type's metadata, which EntityStore keys components by, must be exported by the module that
+    # declares it: a local copy there gives the type a second identity, and its components go missing elsewhere.
+    # (ScenePhysics' PhysicsBodyComponent is exported too, but is only built with Box3D, which this script doesn't.)
+    exported=$(llvm-nm --defined-only --extern-only --format=just-symbols "$out/SceneCore.o")
+    for component in 14LocalTransform 6Parent 10Visibility; do
+        symbol="\$e9SceneCore${component}VMf"
+        if ! grep -qxF "$symbol" <<< "$exported"; then
+            echo "error: SceneCore doesn't export $symbol for $target" >&2
+            status=1
+        fi
+    done
     # The symbols the modules need from outside themselves, together.
     defined=$(llvm-nm --defined-only --format=just-symbols "${built[@]}" 2>/dev/null | sort -u)
     undefined=$(llvm-nm --undefined-only --format=just-symbols "${built[@]}" 2>/dev/null | sort -u \
