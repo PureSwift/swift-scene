@@ -62,6 +62,76 @@ import SceneCore
         }
     }
 
+    @Test("Attraction pulls particles toward its centre, in the emitter's space, as a spring, slower for more mass",
+          arguments: [Float(1), 4])
+    func attractionPullsBySpringOverMass(_ mass: Float) {
+        let (scene, node, system) = emitting {
+            $0.birthRate = 20
+            $0.lifeSpan = 100
+            $0.mass = mass
+            $0.attractionStrength = 1
+            $0.attractionCenter = SIMD3(0, 2, 0)
+        }
+        node.position = SIMD3(3, 0, 0)
+        run(scene, seconds: 2)
+        let particles = node.particles(of: system)
+        #expect(particles.count > 30)
+        // Released at rest 2 below the centre: y = 2 (1 - cos(ω t)), ω = √(strength / mass).
+        let omega = (1 / mass).squareRoot()
+        for particle in particles {
+            let expected = 2 * (1 - Elementary.cos(omega * particle.age))
+            #expect(abs(particle.position.y - expected) < 0.05, "\(particle.age)")
+            #expect(abs(particle.position.x - 3) < 1e-4 && abs(particle.position.z) < 1e-4)
+            #expect(particle.mass == mass)
+        }
+    }
+
+    @Test("A vortex turns particles about its axis, through the emitter, counter-clockwise looking down it")
+    func vortexTurnsAboutItsAxis() {
+        let (scene, node, system) = emitting {
+            $0.birthRate = 20
+            $0.lifeSpan = 100
+            $0.emittingDirection = SIMD3(1, 0, 0)
+            $0.velocity = 1
+            $0.vortexStrength = 2
+            $0.vortexDirection = SIMD3(0, 1, 0)
+        }
+        node.position = SIMD3(0, 5, 0)
+        run(scene, seconds: 1)
+        let old = node.particles(of: system).filter { $0.age > 0.5 }
+        #expect(!old.isEmpty)
+        for particle in old {
+            // Out along x, turned toward -z, and never off the plane through the emitter.
+            #expect(particle.position.x > 0 && particle.position.z < -0.01)
+            #expect(abs(particle.position.y - 5) < 1e-4)
+        }
+    }
+
+    @Test("Noise pushes resting particles different ways, the same way for the same seed, by no more than its strength")
+    func noisePushesParticles() {
+        let shape = Primitive.box(width: 4, height: 4, length: 4).makeMesh()
+        func velocities() -> [SIMD3<Float>] {
+            let (scene, node, system) = emitting {
+                $0.birthRate = 40
+                $0.lifeSpan = 100
+                $0.emitterShape = shape
+                $0.birthLocation = .volume
+                $0.noiseStrength = 2
+                $0.noiseScale = 0.5
+                $0.noiseAnimationSpeed = 1
+            }
+            run(scene, seconds: 1)
+            return node.particles(of: system).map(\.velocity)
+        }
+        let first = velocities()
+        #expect(first == velocities())
+        #expect(first.count > 30)
+        // Pushed from rest by at most 2 on each axis, for a second at most.
+        #expect(first.allSatisfy { max(abs($0.x), abs($0.y), abs($0.z)) <= 2.0001 })
+        #expect(first.contains { $0.x > 0.05 } && first.contains { $0.x < -0.05 })
+        #expect(first.contains { $0.y > 0.05 } && first.contains { $0.y < -0.05 })
+    }
+
     @Test func worldSpaceParticlesStayBehindAMovingEmitter() {
         let (scene, node, system) = emitting {
             $0.birthRate = 10
