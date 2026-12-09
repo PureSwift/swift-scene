@@ -1,7 +1,8 @@
 #!/bin/bash
-# Builds SceneCore, SceneGraph, SceneGL and ScenePhysics as Embedded Swift for each target, over SwiftMath, and lists the
-# outside symbols each needs: Linux on this machine's architecture (the toolchain has Embedded's hosted standard
-# library only for its own), x86_64 bare metal, and wasm32, which AppRuntime's guests are built for.
+# Builds SceneCore, SceneGraph, SceneGL, ScenePhysics and SceneArchive as Embedded Swift for each target, over SwiftMath
+# and BinaryParsing, and lists the outside symbols each needs: Linux on this machine's architecture (the toolchain has
+# Embedded's hosted standard library only for its own), x86_64 bare metal, and wasm32, which AppRuntime's guests are
+# built for.
 #
 #   Tools/build-embedded.sh
 #
@@ -9,7 +10,8 @@
 #
 #   docker run --rm -v "$PWD:/src" -w /src swift:6.4.2 Tools/build-embedded.sh
 #
-# SwiftMath comes from the package's own checkout, resolved if need be, or from SWIFT_MATH_DIR.
+# SwiftMath and BinaryParsing come from the package's own checkouts, resolved if need be, or from SWIFT_MATH_DIR and
+# BINARY_PARSING_DIR.
 
 set -euo pipefail
 
@@ -17,8 +19,9 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 targets=(${EMBEDDED_TARGETS:-$(uname -m)-unknown-linux-gnu x86_64-unknown-none-elf wasm32-unknown-none-wasm})
 build="${EMBEDDED_BUILD_DIR:-$root/.build/embedded}"
 math="${SWIFT_MATH_DIR:-$root/.build/checkouts/swift-math}"
+parsing="${BINARY_PARSING_DIR:-$root/.build/checkouts/swift-binary-parsing}"
 
-if [ ! -d "$math/Sources/SwiftMath" ]; then
+if [ ! -d "$math/Sources/SwiftMath" ] || [ ! -d "$parsing/Sources/BinaryParsing" ]; then
     (cd "$root" && swift package resolve)
 fi
 
@@ -34,10 +37,14 @@ for target in "${targets[@]}"; do
     out="$build/$target"
     mkdir -p "$out"
     built=()
-    for module in SwiftMath SceneCore SceneGraph SceneGL ScenePhysics; do
+    for module in SwiftMath BinaryParsing SceneCore SceneGraph SceneGL ScenePhysics SceneArchive; do
         if [ "$module" = SwiftMath ]; then
             directory="$math/Sources/SwiftMath"
             package=()
+        elif [ "$module" = BinaryParsing ]; then
+            directory="$parsing/Sources/BinaryParsing"
+            # Its macros are declared, not used, so no plugin is needed to build it.
+            package=(-package-name swift_binary_parsing -enable-experimental-feature Lifetimes)
         else
             directory="$root/Sources/$module"
             package=(-package-name SwiftScene)
