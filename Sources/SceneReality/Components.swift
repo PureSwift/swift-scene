@@ -144,8 +144,8 @@ public struct PerspectiveCameraComponent: Component {
     }
 
     var descriptor: CameraDescriptor {
-        // RealityKit's far plane is infinite by default; the backends' projection needs one, so it's drawn far away.
-        CameraDescriptor(fieldOfView: fieldOfViewInDegrees, zNear: near, zFar: far.isFinite ? far : 10_000)
+        // RealityKit's far plane is infinite by default, and drawn so: nothing is cut off however far away.
+        CameraDescriptor(fieldOfView: fieldOfViewInDegrees, zNear: near, zFar: far)
     }
 }
 
