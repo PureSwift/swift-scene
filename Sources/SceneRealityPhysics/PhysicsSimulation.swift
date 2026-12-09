@@ -56,6 +56,8 @@ final class PhysicsSimulation: SceneSimulation {
         var orientation: Quaternion
         /// The velocities last pushed to the body or written back.
         var motion: PhysicsMotionComponent?
+        /// What holds a dynamic body's locked axes, to the world.
+        var lock: b3JointId?
 
         init(entity: Entity, body: b3BodyId, config: Config, position: SIMD3<Float>, orientation: Quaternion) {
             self.entity = entity
@@ -160,6 +162,13 @@ final class PhysicsSimulation: SceneSimulation {
         withBox3DWorldTable { b3DestroyWorld(world) }
     }
 
+    /// A body at the origin that never moves, which locked bodies are held to.
+    private lazy var ground: b3BodyId = {
+        var def = b3DefaultBodyDef()
+        def.type = b3_staticBody
+        return b3CreateBody(world, &def)
+    }()
+
     // MARK: Following the scene
 
     /// Brings the world up to the scene: bodies for entities that joined, rebuilt for those whose shapes or bodies
@@ -214,7 +223,37 @@ final class PhysicsSimulation: SceneSimulation {
         makeShapes(record)
         if record.isDynamic, let body = config.body { setMass(record, body.massProperties) }
         if let motion = entity.components[PhysicsMotionComponent.self] { push(motion, to: record) }
+        lock(record)
         return record
+    }
+
+    /// Holds a dynamic body's locked axes where it is now, with a motion lock joint to the ground: translation along
+    /// any of the world's axes, and rotation about two of them, the joint turned so its free axis, z, is the third.
+    /// All three rotations are held by the body's fixed rotation instead; one alone can't be.
+    private func lock(_ record: Record) {
+        if let joint = record.lock, b3Joint_IsValid(joint) { b3DestroyJoint(joint, false) }
+        record.lock = nil
+        guard record.isDynamic, let body = record.config.body else { return }
+        let translation = [body.isTranslationLocked.x, body.isTranslationLocked.y, body.isTranslationLocked.z]
+        let rotation = [body.isRotationLocked.x, body.isRotationLocked.y, body.isRotationLocked.z]
+        let locksRotation = rotation.filter { $0 }.count == 2
+        guard translation.contains(true) || locksRotation else { return }
+        // The joint's axes as world axes: x, y and z, or turned a third or two thirds of the way about (1, 1, 1),
+        // so z is the free rotation's axis.
+        let free = locksRotation ? rotation.firstIndex(of: false)! : 2
+        let axes = [[0, 1, 2], [1, 2, 0], [2, 0, 1]][(free + 1) % 3]
+        let frame = free == 2 ? Quaternion.identity
+            : Quaternion(angle: (free == 0 ? 2 : 4) * Float.pi / 3, axis: SIMD3(1, 1, 1))
+        var def = b3DefaultMotionLockJointDef()
+        def.base.bodyIdA = ground
+        def.base.bodyIdB = record.body
+        def.base.localFrameA = b3Transform(p: b3Vec3(record.position), q: b3Quat(frame))
+        def.base.localFrameB = b3Transform(p: b3Vec3(.zero), q: b3Quat(record.orientation.inverse * frame))
+        def.lockLinearX = translation[axes[0]]
+        def.lockLinearY = translation[axes[1]]
+        def.lockLinearZ = translation[axes[2]]
+        def.lockAngularXY = locksRotation
+        record.lock = b3CreateMotionLockJoint(world, &def)
     }
 
     private func makeShapes(_ record: Record) {
@@ -311,6 +350,8 @@ final class PhysicsSimulation: SceneSimulation {
         if record.config.type != b3_staticBody { b3Body_SetAwake(record.body, true) }
         record.position = position
         record.orientation = orientation
+        // Locked where it was put.
+        if record.lock != nil { lock(record) }
     }
 
     private func push(_ motion: PhysicsMotionComponent, to record: Record) {
@@ -344,8 +385,10 @@ final class PhysicsSimulation: SceneSimulation {
                 }
             }
         }
+        // Its joint goes with it.
         if b3Body_IsValid(record.body) { b3DestroyBody(record.body) }
         record.shapes = []
+        record.lock = nil
     }
 
     static func same(_ p: SIMD3<Float>, _ q: Quaternion, _ p2: SIMD3<Float>, _ q2: Quaternion) -> Bool {
