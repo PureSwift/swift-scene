@@ -3,6 +3,10 @@ scene_add_library(SceneCore)
 scene_add_library(SceneGraph)
 target_link_libraries(SceneGraph PUBLIC SceneCore)
 
+# The baked scene form, which a program reads without a format's decoder.
+scene_add_library(SceneArchive)
+target_link_libraries(SceneArchive PUBLIC SceneCore SceneGraph BinaryParsing)
+
 scene_add_library(SceneFormats)
 target_link_libraries(SceneFormats PUBLIC SceneCore SceneGraph PNG Zlib JPEG BinaryParsing)
 
