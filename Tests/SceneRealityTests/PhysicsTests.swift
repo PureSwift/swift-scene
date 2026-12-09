@@ -142,6 +142,55 @@ struct PhysicsTests {
         #expect(abs(ball.position.z + 3) < 0.05)
     }
 
+    @Test("Locked translation holds a body on its axes: it neither falls nor drifts along them, and holds where it's put")
+    func translationLocks() {
+        let (view, anchor) = stage()
+        // Locked in height: thrown sideways under gravity, it slides without falling.
+        let floater = ModelEntity(mesh: .generateBox(size: 0.5), collisionShape: .generateBox(size: [0.5, 0.5, 0.5]), mass: 1)
+        floater.position = [0, 2, 0]
+        floater.physicsBody?.linearDamping = 0
+        floater.physicsBody?.isTranslationLocked = (false, true, false)
+        floater.physicsMotion = PhysicsMotionComponent(linearVelocity: [1, 0, 2])
+        // Locked across: thrown sideways, it falls straight down.
+        let plumb = ModelEntity(mesh: .generateBox(size: 0.5), collisionShape: .generateBox(size: [0.5, 0.5, 0.5]), mass: 1)
+        plumb.position = [5, 2, 5]
+        plumb.physicsBody?.linearDamping = 0
+        plumb.physicsBody?.isTranslationLocked = (true, false, true)
+        plumb.physicsMotion = PhysicsMotionComponent(linearVelocity: [3, 0, -3])
+        anchor.addChild(floater)
+        anchor.addChild(plumb)
+        run(view, seconds: 1)
+        #expect(abs(floater.position.y - 2) < 0.01)
+        #expect(abs(floater.position.x - 1) < 0.05 && abs(floater.position.z - 2) < 0.05)
+        #expect(abs(plumb.position.x - 5) < 0.01 && abs(plumb.position.z - 5) < 0.01)
+        #expect(plumb.position.y < -2)
+
+        // Put higher, it's held at its new height.
+        floater.position = [0, 4, 0]
+        run(view, seconds: 0.5, from: 1)
+        #expect(abs(floater.position.y - 4) < 0.01)
+    }
+
+    @Test("Rotation locked about two axes leaves a body turning about the third alone", arguments: [0, 1, 2])
+    func rotationLocks(_ free: Int) {
+        let (view, anchor) = stage()
+        let box = ModelEntity(mesh: .generateBox(size: 0.5), collisionShape: .generateBox(size: [0.5, 0.5, 0.5]), mass: 1)
+        box.physicsBody?.isAffectedByGravity = false
+        box.physicsBody?.angularDamping = 0
+        box.physicsBody?.isRotationLocked = (free != 0, free != 1, free != 2)
+        box.physicsMotion = PhysicsMotionComponent(angularVelocity: [2, 3, 4])
+        anchor.addChild(box)
+        run(view, seconds: 1)
+        var axis = SIMD3<Float>.zero
+        axis[free] = 1
+        var across = SIMD3<Float>.zero
+        across[(free + 1) % 3] = 1
+        // The free axis stays put; the others turn about it.
+        #expect((box.orientation.act(axis) - axis).length < 0.01)
+        #expect((box.orientation.act(across) - across).length > 0.5)
+        #expect(abs(box.position.length) < 0.01)
+    }
+
     @Test("A trigger tells of what passes through without stopping it")
     func trigger() {
         let (view, anchor) = stage()
