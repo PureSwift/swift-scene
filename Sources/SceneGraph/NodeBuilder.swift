@@ -39,6 +39,24 @@ public extension Node {
         }
     }
 
+    /// Adds children built with ``NodeBuilder`` to a node that already exists, and returns it for chaining.
+    ///
+    /// ```swift
+    /// scene.rootNode.addChildren {
+    ///     Node(name: "floor", geometry: .plane(width: 10, height: 10))
+    ///     for x in 0..<3 {
+    ///         Node(geometry: .box()).positioned(at: [Float(x) * 2, 1, 0])
+    ///     }
+    /// }
+    /// ```
+    @discardableResult
+    func addChildren(@NodeBuilder _ children: () -> [Node]) -> Self {
+        for child in children() {
+            addChild(child)
+        }
+        return self
+    }
+
     // Modifiers, each changing the node and giving it back, for building trees in one expression.
 
     @discardableResult

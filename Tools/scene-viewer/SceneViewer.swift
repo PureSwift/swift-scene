@@ -171,14 +171,6 @@ func prepareScene(_ scene: Scene) -> Scene {
     return scene
 }
 
-/// An orbit framing the scene's geometry.
-func framing(_ scene: Scene) -> OrbitCamera {
-    let bounds = scene.rootNode.hierarchyBoundingBox
-    guard !bounds.isEmpty else { return OrbitCamera() }
-    let sphere = bounds.boundingSphere
-    return OrbitCamera(target: sphere.center, yaw: 0, pitch: 0.2, distance: max(sphere.radius, 0.01) * 2.8)
-}
-
 func runViewer(_ options: Options) throws {
     try SDL.initialize(subSystems: [.video, .events])
     defer { SDL.quit() }
@@ -212,7 +204,7 @@ func runViewer(_ options: Options) throws {
     // The viewer's own camera, which the orbit moves, rather than any a file brings.
     guard var cameraNode = scene.rootNode.children.last(where: { $0.name == "camera" }) else { return }
     renderer.pointOfView = cameraNode
-    var initialOrbit = options.file == nil ? OrbitCamera(target: [0.6, 0.4, 0]) : framing(scene)
+    var initialOrbit = options.file == nil ? OrbitCamera(target: [0.6, 0.4, 0]) : OrbitCamera(framing: scene.rootNode)
     var orbit = initialOrbit
     if let view = options.view {
         orbit.yaw = radians(degrees: view.yaw)
@@ -321,7 +313,7 @@ func runViewer(_ options: Options) throws {
                 orbit.apply(to: cameraNode)
                 renderer.scene = scene
                 renderer.pointOfView = cameraNode
-                initialOrbit = framing(scene)
+                initialOrbit = OrbitCamera(framing: scene.rootNode)
                 inspector.rebuild(scene)
                 backend.renderer.invalidateTextures()
                 watcher.synchronize(asset)
