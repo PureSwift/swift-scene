@@ -1,5 +1,10 @@
 /// An entity's transform within its parent's space, and a pivot: the point and axes, in the entity's own
 /// space, that it is placed, turned and scaled about.
+///
+/// Exported, as every component type is: `EntityStore` keeps components by their type's identity, and Embedded Swift
+/// otherwise gives a type one identity in the module that declares it and another everywhere else, so a node's
+/// transform set in one module would read back as the default in the other.
+@export(interface)
 public struct LocalTransform: Hashable, Sendable {
 
     public var transform: Transform
@@ -20,7 +25,8 @@ public struct LocalTransform: Hashable, Sendable {
     }
 }
 
-/// The entity an entity's transform is relative to.
+/// The entity an entity's transform is relative to. Exported, as ``LocalTransform`` is.
+@export(interface)
 public struct Parent: Hashable, Sendable {
 
     public var entity: EntityID
@@ -30,7 +36,8 @@ public struct Parent: Hashable, Sendable {
     }
 }
 
-/// Whether an entity is drawn, and how opaque, which its descendants inherit.
+/// Whether an entity is drawn, and how opaque, which its descendants inherit. Exported, as ``LocalTransform`` is.
+@export(interface)
 public struct Visibility: Hashable, Sendable {
 
     public var isHidden: Bool
