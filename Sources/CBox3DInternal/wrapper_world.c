@@ -273,3 +273,16 @@ float b3x_TOIRigidSeparationLimit( void )
 {
 	return B3_TOI_RIGID_SEPARATION_LIMIT;
 }
+
+// MARK: SIMD width
+
+int b3GetSIMDWidth( void );
+void b3SetSIMDWidth( int width );
+
+// Physics3D's wide code is 4 wide everywhere, as Box3D's is on arm64. On x86-64 Box3D picks 8 when
+// the CPU has AVX2, which changes each world's simdWidth and the hull SAT it runs. Pin Box3D's
+// width to 4 when the tests load, before any world is made.
+__attribute__( ( constructor ) ) static void b3x_PinSIMDWidth( void )
+{
+	b3SetSIMDWidth( 4 );
+}
