@@ -14,8 +14,8 @@
 //
 //  Elsewhere: `b3OverlapHull`, `b3ShapeCastHull` and `b3CollideMoverAndHull`,
 //  which call distance.c, are in HullQueries.swift. The hull map's hash and
-//  compare are in Compound.swift, over HashMap.swift's verstable port.
-//  `b3HullMapByteCount` isn't ported.
+//  compare are in Compound.swift, over HashMap.swift's verstable port, with
+//  `b3HullMap` and `b3HullMapByteCount`.
 //
 
 /// Big enough to handle AVX2.
