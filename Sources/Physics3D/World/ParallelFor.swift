@@ -16,9 +16,12 @@
 //  context )` is `b3RunParallelFor` with the world's worker count and its
 //  step context's `parallelFor`.
 //
-//  Not here: `b3ResetTaskBatch`, `b3AddTask`, `b3StageDeferredTask` and
-//  `b3RunStepTask`, which fill the step context's task batch for the
-//  scheduler (scheduler.c, not ported).
+//  The step's task batch (parallel_for.c lines 15-89 and 119-174) is here
+//  too: `b3ResetTaskBatch`, `b3AddTask`, `b3StageDeferredTask`,
+//  `b3RunStepTask` and the staging `b3StageParallelFor`, which fill the step
+//  context's `tasks` for the step driver to run (through the world's
+//  enqueue function, which runs a task inline). The solver's stages add
+//  their tasks this way, as Box3D's do.
 //
 //  `b3ParallelForCallback` is a `@convention(c)` function pointer, as
 //  Types.swift's callbacks whose arguments C can represent are: one word,
@@ -150,5 +153,139 @@ func b3RunParallelFor(
     // The tasks, inline, in the order they were added.
     for i in 0 ..< taskCount {
         b3ParallelForTrampoline(UnsafeMutableRawPointer(tasks + Int(i)))
+    }
+}
+
+// MARK: The step's task batch
+
+/// A step task: `taskContext` is its `b3StepTask`. Runs the task, then
+/// counts it done.
+private func b3RunStepTask(_ taskContext: UnsafeMutableRawPointer?) {
+    let task = taskContext!.assumingMemoryBound(to: b3StepTask.self)
+    let stepContext = task.pointee.stepContext!
+
+    task.pointee.fcn!(task.pointee.context)
+
+    let index = task - b3StepTasks(stepContext)
+    if b3StepContextTasks(stepContext)[index].deferred {
+        if b3AtomicFetchAddInt(&stepContext.pointee.treePending, -1) == 1 && stepContext.pointee.signalSemaphores {
+            b3SignalSemaphore(stepContext.pointee.treeSemaphore)
+        }
+    } else {
+        if b3AtomicFetchAddInt(&stepContext.pointee.pendingCount, -1) == 1 && stepContext.pointee.signalSemaphores {
+            b3SignalSemaphore(stepContext.pointee.batchSemaphore)
+        }
+    }
+}
+
+/// C's `stepContext->tasks`, as a pointer.
+@inline(__always)
+func b3StepContextTasks(_ stepContext: UnsafeMutablePointer<b3StepContext>) -> UnsafeMutablePointer<b3Task> {
+    UnsafeMutableRawPointer(b3Address(of: &stepContext.pointee.tasks.storage)).assumingMemoryBound(to: b3Task.self)
+}
+
+/// C's `stepContext->stepTasks`, as a pointer.
+@inline(__always)
+private func b3StepTasks(_ stepContext: UnsafeMutablePointer<b3StepContext>) -> UnsafeMutablePointer<b3StepTask> {
+    UnsafeMutableRawPointer(b3Address(of: &stepContext.pointee.stepTasks.storage)).assumingMemoryBound(to: b3StepTask.self)
+}
+
+func b3ResetTaskBatch(_ stepContext: UnsafeMutablePointer<b3StepContext>) {
+    stepContext.pointee.batchTaskBase = 1
+    stepContext.pointee.batchTaskCount = 0
+    stepContext.pointee.joinTree = false
+}
+
+func b3AddTask(
+    _ stepContext: UnsafeMutablePointer<b3StepContext>, _ type: b3TaskType, _ fcn: b3TaskCallback, _ context: UnsafeMutableRawPointer?
+) {
+    let index = stepContext.pointee.batchTaskBase + stepContext.pointee.batchTaskCount
+    B3_ASSERT(1 <= index && index < B3_STEP_TASK_CAPACITY)
+
+    let stepTask = b3StepTasks(stepContext) + Int(index)
+    stepTask.pointee.fcn = fcn
+    stepTask.pointee.context = context
+    stepTask.pointee.stepContext = stepContext
+
+    b3StepContextTasks(stepContext)[Int(index)] = b3Task(
+        fcn: b3RunStepTask, context: UnsafeMutableRawPointer(stepTask), type: type, deferred: false
+    )
+
+    stepContext.pointee.batchTaskCount += 1
+    stepContext.pointee.taskCount += 1
+}
+
+func b3StageDeferredTask(
+    _ stepContext: UnsafeMutablePointer<b3StepContext>, _ type: b3TaskType, _ fcn: b3TaskCallback, _ context: UnsafeMutableRawPointer?
+) {
+    B3_ASSERT(stepContext.pointee.treeStaged == false)
+
+    let stepTask = b3StepTasks(stepContext) + 0
+    stepTask.pointee.fcn = fcn
+    stepTask.pointee.context = context
+    stepTask.pointee.stepContext = stepContext
+
+    b3StepContextTasks(stepContext)[0] = b3Task(fcn: b3RunStepTask, context: UnsafeMutableRawPointer(stepTask), type: type, deferred: true)
+
+    stepContext.pointee.treeStaged = true
+    stepContext.pointee.taskCount += 1
+    b3AtomicStoreInt(&stepContext.pointee.treePending, 1)
+}
+
+/// Divide [0, itemCount) into blocks and add up to world->workerCount tasks to the current
+/// batch. Each task loops, atomically claiming the next unclaimed block until the range is
+/// drained. minRange is the minimum block size. Block size grows once itemCount exceeds
+/// 32 * workerCount * minRange so block count stays bounded.
+func b3StageParallelFor(
+    _ world: UnsafeMutablePointer<b3World>, _ type: b3TaskType, _ callback: b3ParallelForCallback, _ itemCount: Int32,
+    _ minRange: Int32, _ context: UnsafeMutableRawPointer?
+) {
+    if itemCount <= 0 {
+        return
+    }
+
+    B3_ASSERT(minRange > 0)
+
+    let workerCount = world.pointee.workerCount
+    B3_ASSERT(0 < workerCount && workerCount <= B3_MAX_WORKERS)
+
+    // Target multiple blocks per worker to reduce thread stalls.
+    // block size grows once items exceed maxBlockCount * minRange
+    // so the block count stays bounded and per-block sync overhead stays low.
+    // Benchmarking shows 32 is optimal for the convex pile benchmark and others.
+    let blocksPerWorker: Int32 = 32
+    let maxBlockCount = blocksPerWorker * workerCount
+
+    let blockSize: Int32
+    let blockCount: Int32
+    if itemCount <= minRange * maxBlockCount {
+        blockSize = minRange
+        blockCount = (itemCount + blockSize - 1) / blockSize
+    } else {
+        blockSize = (itemCount + maxBlockCount - 1) / maxBlockCount
+        blockCount = (itemCount + blockSize - 1) / blockSize
+    }
+    B3_ASSERT(blockCount >= 1)
+    B3_ASSERT(blockSize * blockCount >= itemCount)
+
+    // No point enqueueing more tasks than blocks.
+    let taskCount = workerCount < blockCount ? workerCount : blockCount
+
+    let stepContext = world.pointee.stepContext!
+    let shared = b3Address(of: &stepContext.pointee.parallelFor)
+    shared.pointee.blockCount = blockCount
+    shared.pointee.blockSize = blockSize
+    shared.pointee.itemCount = itemCount
+    shared.pointee.callback = callback
+    shared.pointee.context = context
+    b3AtomicStoreInt(&shared.pointee.nextBlock, 0)
+
+    let tasks = UnsafeMutableRawPointer(b3Address(of: &stepContext.pointee.parallelForTasks.storage))
+        .assumingMemoryBound(to: b3ParallelForTask.self)
+    for i in 0 ..< taskCount {
+        let task = tasks + Int(i)
+        task.pointee.shared = shared
+        task.pointee.workerIndex = i
+        b3AddTask(stepContext, type, b3ParallelForTrampoline, UnsafeMutableRawPointer(task))
     }
 }
