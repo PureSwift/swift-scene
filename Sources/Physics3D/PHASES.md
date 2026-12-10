@@ -91,10 +91,7 @@ the graph, bit sets, id pools, the stack) is `inout`, as in swift-sprite's Physi
 
 Left out:
 
-- Stepping, for phase 4: `b3World_Step`, `b3World_BeginStep`, `b3World_ContinueStep` and the step machinery of
-  `physics_world.c` (`b3CollideTask`, `b3BeginCollide`, `b3EndCollide`, the task batches), with `solver.c` and
-  `contact_solver.c`. Phase 3's code that a step calls (`b3UpdateContact`, `b3BeginPairs`/`b3EndPairs`,
-  `b3BeginSensors`/`b3EndSensors`, `b3SplitIsland`, `b3TrySleepIsland`) is ported and tested.
+- Stepping, which phase 4 ports (below).
 - The per-type joint code, for phase 5: `b3PrepareJoint`, `b3WarmStartJoint`, `b3SolveJoint` and their overflow
   versions, the constraint force and torque getters, `b3DrawJoint` and `b3World_Draw`, and every `*_joint.c`.
   `JointPhase5Stubs.swift` stands in for `b3GetJointSimTorque` until then.
@@ -115,12 +112,47 @@ A Swift 6.4.2 compiler bug: making a `@convention(thin)` function that takes a s
 crashes the compiler (`LoadableByAddress`). So the debug draw callbacks that take a `b3WorldTransform` or `b3AABB`
 take a pointer to it instead.
 
+## Phase 4: the step and the solver
+
+Ported, file for file, into `World/`:
+
+- `physics_world.c`'s step: `PhysicsWorld+Step.swift`, with `b3World_Step`, `b3World_BeginStep` and
+  `b3World_ContinueStep`, the narrow phase (`b3CollideTask`, `b3BeginCollide`, `b3EndCollide`), and the step driver
+  that runs each phase's task batch.
+- `solver.c`: `Solver.swift`, with the integrators, the joint tasks, continuous collision, finalization, the solver's
+  stages and blocks, `b3SolverTask`, and the phases `b3BeginSolve`, `b3BeginFinalize`, `b3BeginBullets` and
+  `b3EndBullets`. `parallel_for.c`'s task batch (`b3AddTask`, `b3StageParallelFor`), which the phases stage their work
+  in: `ParallelFor.swift`.
+- `contact_solver.c`: `ContactSolver.swift`, the overflow contacts and the dispatch into the wide solver.
+- `contact_solver_wide.inl`, as `wide4.c` builds it: `ContactSolverWide.swift`, the 4-wide solver of convex and mesh
+  contacts.
+- `joint.c`'s `b3PrepareJoints_Overflow`, `b3WarmStartJoints_Overflow` and `b3SolveJoints_Overflow`, which a step calls
+  in any world: `Joint+Overflow.swift`. The per-joint functions they and the joint tasks call trap until phase 5
+  (`JointPhase5Stubs.swift`); a world without joints never reaches them.
+
+As in Box3D, each phase stages its work in a task batch and the step runs it through the world's enqueue function,
+which runs each task inline on one worker. The solver task claims the orchestrator and runs every stage itself; the
+worker branch, which waits on the other workers, is ported but never runs.
+
+Left out:
+
+- The 8-wide (AVX2) paths: Physics3D is 4 wide everywhere, as Box3D is on arm64. The tests pin Box3D's width to 4.
+- Timers and profiling, Tracy zones and recording.
+- The task counts: the pair search, the sensors and the narrow phase run inline, as in phase 3, so the step context
+  counts fewer tasks than Box3D does. Nothing but the counters reads them.
+
 ## Tests
 
 `Physics3DTests` checks each function against Box3D's C library over thousands of seeded cases, bit for bit apart
 from which NaN an operation passes on. `Sources/CBox3DInternal` declares the library's internal functions for it, and
 copies the static ones it needs (compiled with contraction off, as Box3D is). The tests pass on macOS and Linux,
-arm64, with Box3D built by clang and gcc; the oracle there is Box3D's NEON path.
+arm64, with Box3D built by clang and gcc; the oracle there is Box3D's NEON path. On x86-64 the tests pin Box3D's SIMD
+width to 4, so its SSE2 path is the oracle.
+
+The solver tests run each contact-solver stage, the integrators and the solve phases on a Box3D world's own step state
+with both libraries' code, and compare every byte they write. The step tests step the same seeded worlds in both
+libraries, with every shape kind, sleeping, bullets, sensors, events, explosions and changes between steps, and compare
+every body, event and internal record after each step.
 
 The world tests build the same worlds through both libraries' APIs, or copy a C world into Physics3D's memory, and
 compare every getter, query result and event, and the worlds' internal records field by field. Both libraries keep
