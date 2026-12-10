@@ -6,7 +6,13 @@
 
 #pragma once
 
-#include "box3d/types.h"
+// Swift imports Box3D's headers through the CBox3D module, so that module alone
+// owns their types and enums; the C wrappers include them as text, with NDEBUG.
+#ifdef __swift__
+#include "../../CBox3D/shim.h"
+#else
+#include <box3d/box3d.h>
+#endif
 
 // Ray cast an AABB. This is a custom function used by height fields.
 bool b3RayCastAABB( b3AABB a, b3Vec3 p1, b3Vec3 p2, float* minFraction, float* maxFraction );

@@ -4,19 +4,19 @@
 //
 //  Box3D's mesh_contact.c, continued: `b3CollideMeshTriangles`, which
 //  collides a convex shape with a mesh's or height field's triangles and
-//  clusters the manifolds, and the testing entry points
+//  clusters the manifolds, `b3ComputeMeshManifolds`, which turns the
+//  clusters into a world contact's manifolds, and the testing entry points
 //  `b3CollideMeshAndHull` and `b3CollideMeshAndSphere`.
 //  SPDX-FileCopyrightText: 2025 Erin Catto
 //  SPDX-License-Identifier: MIT
 //
 
-// C's `b3TaskContext* context` parameter is left out: it only feeds the
-// statistics counters `satCallCount` and `satCacheHitCount`. Phase 3 (the
-// world) adds it back for `b3ComputeMeshManifolds`.
+// C's `b3TaskContext* context` only feeds the statistics counters
+// `satCallCount` and `satCacheHitCount`; the testing entry points pass nil.
 func b3CollideMeshTriangles(
     _ clustersOut: inout UnsafeMutablePointer<b3Cluster>?, _ shapeA: b3Shape, _ shapeB: b3Shape, _ transformAtoB: b3Transform,
     _ triangleCaches: UnsafeMutablePointer<b3TriangleCache>?, _ triangleCount: Int32, _ enableSpeculative: Bool, _ handleGhosts: Bool,
-    _ isFast: Bool, _ manifoldCapacity: Int32, _ arena: inout b3Arena
+    _ isFast: Bool, _ manifoldCapacity: Int32, _ context: UnsafeMutablePointer<b3TaskContext>?, _ arena: inout b3Arena
 ) -> Int32 {
     clustersOut = nil
 
@@ -221,7 +221,10 @@ func b3CollideMeshTriangles(
             b3CollideTriangleAndHull(
                 &manifold.pointee, pointCapacity, vertices[0], vertices[1], vertices[2], hullB!, &cache.pointee.cache.satCache, enableSpeculative
             )
-            // C: context->satCallCount and context->satCacheHitCount, when given a task context.
+            if let context {
+                context.pointee.satCallCount += 1
+                context.pointee.satCacheHitCount += Int32(cache.pointee.cache.satCache.hit)
+            }
 
         case b3_sphereShape:
             b3CollideTriangleAndSphere(&manifold.pointee, pointCapacity, vertices, shapeB.sphere)
@@ -575,6 +578,221 @@ func b3CollideMeshTriangles(
     return clusterCount
 }
 
+func b3ComputeMeshManifolds(
+    _ world: UnsafeMutablePointer<b3World>, _ workerIndex: Int32, _ contact: UnsafeMutablePointer<b3Contact>,
+    _ shapeA: UnsafePointer<b3Shape>, _ materialMap: UnsafePointer<UInt16>?, _ xfA: b3WorldTransform, _ shapeB: UnsafePointer<b3Shape>,
+    _ xfB: b3WorldTransform, _ isFast: Bool, _ arena: b3Arena
+) -> Bool {
+    var arena = arena
+
+    B3_ASSERT(shapeA.pointee.type == b3_meshShape || shapeA.pointee.type == b3_heightShape)
+    let context = b3Array_Get(world.pointee.taskContexts, workerIndex)
+
+    b3RefreshCache(contact, shapeA, xfA, shapeB.pointee.aabb, arena)
+
+    let meshContact = contact.meshContact
+    let transformAtoB = b3InvMulWorldTransforms(xfB, xfA)
+    let enableSpeculative = (contact.pointee.flags & b3_enableSpeculativePoints) != 0
+    let handleGhosts = B3_FORCE_GHOST_COLLISIONS == 0
+
+    var clusters: UnsafeMutablePointer<b3Cluster>? = nil
+    let clusterCount = b3CollideMeshTriangles(
+        &clusters, shapeA.pointee, shapeB.pointee, transformAtoB, meshContact.pointee.triangleCache.data,
+        meshContact.pointee.triangleCache.count, enableSpeculative, handleGhosts, isFast, B3_MAX_MANIFOLDS, context, &arena
+    )
+
+    if clusterCount == 0 {
+        if contact.pointee.manifoldCount > 0 {
+            b3FreeManifolds(world, contact.pointee.manifolds, contact.pointee.manifoldCount)
+            contact.pointee.manifolds = nil
+            contact.pointee.manifoldCount = 0
+        }
+        return false
+    }
+
+    let restOffset = B3_MESH_REST_OFFSET
+
+    // Make a temporary copy of previous manifolds
+    let oldManifoldCount = contact.pointee.manifoldCount
+    B3_ASSERT(oldManifoldCount <= B3_MAX_MANIFOLDS)
+    var oldManifoldStorage = FixedArray8(repeating: b3Manifold())
+    let oldManifolds = UnsafeMutableRawPointer(b3Address(of: &oldManifoldStorage.storage)).assumingMemoryBound(to: b3Manifold.self)
+    if oldManifoldCount > 0 {
+        oldManifolds.update(from: contact.pointee.manifolds!, count: Int(oldManifoldCount))
+    }
+
+    // Resize manifolds if needed
+    if oldManifoldCount != clusterCount {
+        b3FreeManifolds(world, contact.pointee.manifolds, contact.pointee.manifoldCount)
+        contact.pointee.manifolds = b3AllocateManifolds(world, clusterCount)
+        contact.pointee.manifoldCount = Int32(UInt16(truncatingIfNeeded: clusterCount))
+    } else {
+        // Mem zero manifolds
+        UnsafeMutableRawPointer(contact.pointee.manifolds!).initializeMemory(
+            as: UInt8.self, repeating: 0, count: Int(contact.pointee.manifoldCount) * MemoryLayout<b3Manifold>.stride
+        )
+    }
+
+    var consumed = FixedArray8(repeating: false)
+
+    let matrixB = b3MakeMatrixFromQuat(xfB.q)
+    let offsetA = b3SubPos(xfB.p, xfA.p)
+
+    let normalMatchTolerance: Float = 0.995
+    for i in 0 ..< Int(clusterCount) {
+        let cm = clusters! + i
+        let pointCount = cm.pointee.pointCount
+        B3_ASSERT(0 < pointCount && pointCount <= B3_MAX_MANIFOLD_POINTS)
+
+        let manifold = contact.pointee.manifolds! + i
+        manifold.pointee.pointCount = pointCount
+        manifold.pointee.normal = b3MulMV(matrixB, cm.pointee.manifoldNormal)
+
+        let clusterNormal = b3MulMV(matrixB, cm.pointee.manifoldNormal)
+        var bestDot = normalMatchTolerance
+        var bestIndex = B3_NULL_INDEX
+
+        for j in 0 ..< Int(oldManifoldCount) {
+            if consumed[j] == true {
+                continue
+            }
+
+            let dot = b3Dot(oldManifolds[j].normal, clusterNormal)
+            if dot > bestDot {
+                bestIndex = Int32(j)
+                bestDot = dot
+            }
+        }
+
+        var matchedManifold: UnsafeMutablePointer<b3Manifold>? = nil
+        if bestIndex != B3_NULL_INDEX {
+            let matched = oldManifolds + Int(bestIndex)
+            matchedManifold = matched
+            manifold.pointee.frictionImpulse = matched.pointee.frictionImpulse
+            manifold.pointee.rollingImpulse = matched.pointee.rollingImpulse
+            manifold.pointee.twistImpulse = matched.pointee.twistImpulse
+            consumed[Int(bestIndex)] = true
+        }
+
+        let targets = UnsafeMutableRawPointer(b3Address(of: &manifold.pointee.points.storage)).assumingMemoryBound(to: b3ManifoldPoint.self)
+        for j in 0 ..< Int(pointCount) {
+            let source = cm.pointee.points! + j
+            let target = targets + j
+
+            // Contact points are computed in frame B
+            target.pointee.anchorB = b3MulMV(matrixB, source.pointee.point)
+            target.pointee.anchorA = b3Add(target.pointee.anchorB, offsetA)
+            target.pointee.separation = source.pointee.separation - restOffset
+            target.pointee.featureId = b3MakeFeatureId(source.pointee.pair)
+            target.pointee.triangleIndex = source.pointee.triangleIndex
+            target.pointee.triangleFeature = source.pointee.triangleFeature
+            target.pointee.meshFlags = source.pointee.meshFlags
+
+            // Preserve normal impulse if possible
+            if let matchedManifold {
+                let oldPointCount = matchedManifold.pointee.pointCount
+                for k in 0 ..< Int(oldPointCount) {
+                    let oldPt = matchedManifold.pointee.points[k]
+
+                    if target.pointee.featureId == oldPt.featureId && target.pointee.triangleIndex == oldPt.triangleIndex {
+                        target.pointee.normalImpulse = oldPt.normalImpulse
+                        target.pointee.persisted = true
+
+                        // claimed
+                        matchedManifold.pointee.points[k].triangleIndex = B3_NULL_INDEX
+                        break
+                    }
+                }
+            }
+        }
+    }
+
+    let materialsA = b3GetShapeMaterials(shapeA)
+    let materialB = b3GetShapeMaterials(shapeB)
+    var tangentVelocityA = b3Vec3_zero
+
+    // Update friction and restitution if the mesh has per triangle material
+    if shapeA.pointee.materialCount > 0 {
+        var friction: Float = 0.0
+        var restitution: Float = 0.0
+        var sampleCount: Float = 0.0
+
+        let materialIndices: UnsafePointer<UInt8>
+        if shapeA.pointee.type == b3_meshShape {
+            materialIndices = b3GetMeshMaterialIndices(shapeA.pointee.mesh.data!)!
+        } else {
+            materialIndices = b3GetHeightFieldMaterialIndices(shapeA.pointee.heightField!)!
+        }
+
+        for i in 0 ..< Int(clusterCount) {
+            let manifold = contact.pointee.manifolds! + i
+            let pointCount = manifold.pointee.pointCount
+            for j in 0 ..< Int(pointCount) {
+                let triangleIndex = manifold.pointee.points[j].triangleIndex
+                var materialIndex: Int32
+                if shapeA.pointee.type == b3_meshShape {
+                    materialIndex = Int32(materialIndices[Int(triangleIndex)])
+
+                    if let materialMap {
+                        materialIndex = Int32(materialMap[Int(materialIndex)])
+                    }
+                } else {
+                    materialIndex = Int32(materialIndices[Int(triangleIndex >> 1)])
+                }
+
+                materialIndex = b3ClampInt(materialIndex, 0, shapeA.pointee.materialCount - 1)
+                let material = materialsA[Int(materialIndex)]
+                friction += world.pointee.frictionCallback!(
+                    material.friction, material.userMaterialId, materialB.pointee.friction, materialB.pointee.userMaterialId
+                )
+                restitution += world.pointee.restitutionCallback!(
+                    material.restitution, material.userMaterialId, materialB.pointee.restitution, materialB.pointee.userMaterialId
+                )
+
+                tangentVelocityA = b3Add(tangentVelocityA, material.tangentVelocity)
+
+                sampleCount += 1.0
+            }
+        }
+
+        if sampleCount > 0.0 {
+            let invCount = 1.0 / sampleCount
+            contact.pointee.friction = invCount * friction
+            contact.pointee.restitution = invCount * restitution
+            tangentVelocityA = b3MulSV(invCount, tangentVelocityA)
+        }
+
+        B3_ASSERT(b3IsValidFloat(contact.pointee.friction) && contact.pointee.friction >= 0.0)
+        B3_ASSERT(b3IsValidFloat(contact.pointee.restitution) && contact.pointee.restitution >= 0.0)
+    } else {
+        // Keep these updated in case the values on the shapes are modified
+        contact.pointee.friction = world.pointee.frictionCallback!(
+            materialsA[0].friction, materialsA[0].userMaterialId, materialB.pointee.friction, materialB.pointee.userMaterialId
+        )
+        contact.pointee.restitution = world.pointee.restitutionCallback!(
+            materialsA[0].restitution, materialsA[0].userMaterialId, materialB.pointee.restitution, materialB.pointee.userMaterialId
+        )
+        tangentVelocityA = materialsA[0].tangentVelocity
+    }
+
+    tangentVelocityA = b3RotateVector(xfA.q, tangentVelocityA)
+
+    var radiusB: Float = 0.0
+    if shapeB.pointee.type == b3_sphereShape {
+        radiusB = shapeB.pointee.sphere.radius
+    } else if shapeB.pointee.type == b3_capsuleShape {
+        radiusB = shapeB.pointee.capsule.radius
+    } else if shapeB.pointee.type == b3_hullShape {
+        radiusB = shapeB.pointee.hull!.pointee.innerRadius
+    }
+
+    contact.pointee.rollingResistance = materialB.pointee.rollingResistance * radiusB
+
+    let tangentVelocityB = b3RotateVector(xfB.q, materialB.pointee.tangentVelocity)
+    contact.pointee.tangentVelocity = b3Sub(tangentVelocityA, tangentVelocityB)
+    return true
+}
+
 // Mesh collision testing interface.
 func b3CollideMeshAndShape(
     _ manifolds: UnsafeMutablePointer<b3Manifold>, _ capacity: Int32, _ mesh: b3Mesh, _ shapeB: b3Shape, _ localBounds: b3AABB,
@@ -615,7 +833,7 @@ func b3CollideMeshAndShape(
     let manifoldCapacity = b3MinInt(capacity, B3_MAX_MANIFOLDS)
     let clusterCount = b3CollideMeshTriangles(
         &clusters, meshShape, shapeB, transformAtoB, triangleCaches, triangleCount, enableSpeculative, handleGhosts, false,
-        manifoldCapacity, &arena
+        manifoldCapacity, nil, &arena
     )
 
     let count = b3MinInt(clusterCount, capacity)

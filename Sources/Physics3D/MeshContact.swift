@@ -7,14 +7,10 @@
 //  clustering and point reduction. SPDX-FileCopyrightText: 2025 Erin Catto
 //  SPDX-License-Identifier: MIT
 //
-//  Not ported yet: `b3RefreshCache` and `b3ComputeMeshManifolds`, which need
-//  the world's contacts (`b3Contact`), `b3World` and its task contexts. They
-//  come with the world. `B3_ENABLE_VALIDATION`'s `b3IsSorted` is compiled out,
-//  as in Box3D's default build.
-//
-//  `b3CollideMeshTriangles` takes no `b3TaskContext*`: C's only feeds the
-//  statistics counters `satCallCount` and `satCacheHitCount`, and the testing
-//  entry points pass NULL. The world's caller adds it back.
+//  `b3RefreshCache`, which keeps a world contact's triangle caches, is here;
+//  `b3ComputeMeshManifolds` is in MeshContactCollide.swift.
+//  `B3_ENABLE_VALIDATION`'s `b3IsSorted` is compiled out, as in Box3D's
+//  default build (`B3_VALIDATE` doesn't evaluate its argument).
 //
 //  B3_MAX_MANIFOLD_POINTS is 4, so the culling path (`b3CullPoints`,
 //  `b3DropInteriorPoints`) is the one ported, not the 2D hull one.
@@ -52,6 +48,96 @@ func b3CollectTriangleIndicesCallback(_ triangleIndex: Int32, _ arena: inout b3A
     triangleContext.indices![Int(triangleContext.count)] = triangleIndex
     triangleContext.count += 1
     return true
+}
+
+func b3RefreshCache(
+    _ contact: UnsafeMutablePointer<b3Contact>, _ shapeA: UnsafePointer<b3Shape>, _ xfA: b3WorldTransform, _ bounds: b3AABB,
+    _ arena: b3Arena
+) {
+    var arena = arena
+
+    B3_ASSERT(shapeA.pointee.type == b3_meshShape || shapeA.pointee.type == b3_heightShape)
+
+    let meshContact = contact.meshContact
+
+    // If the dynamic body didn't move out of the cached query bounds we are done!
+    if b3AABB_Contains(meshContact.pointee.queryBounds, bounds) {
+        if shapeA.pointee.type == b3_meshShape {
+            for i in 0 ..< Int(meshContact.pointee.triangleCache.count) {
+                B3_ASSERT(
+                    0 <= meshContact.pointee.triangleCache.data![i].triangleIndex
+                        && meshContact.pointee.triangleCache.data![i].triangleIndex < shapeA.pointee.mesh.data!.pointee.triangleCount
+                )
+            }
+        }
+
+        return
+    }
+
+    // Enlarge to the query bounds to absorb small movement
+    let radius = B3_MAX_AABB_MARGIN + B3_SPECULATIVE_DISTANCE
+    let `extension` = b3Vec3(x: radius, y: radius, z: radius)
+    meshContact.pointee.queryBounds.lowerBound = b3Sub(bounds.lowerBound, `extension`)
+    meshContact.pointee.queryBounds.upperBound = b3Add(bounds.upperBound, `extension`)
+
+    // Query triangles
+    var queryContext = b3TriangleQueryContext(
+        indices: b3Bump(&arena, B3_INITIAL_TRIANGLE_CAPACITY, Int32.self), capacity: B3_INITIAL_TRIANGLE_CAPACITY, count: 0
+    )
+
+    // Bounds are in world space. Convert to the local mesh frame. The broadphase bounds are float,
+    // so the demoted mesh transform is the matching float world frame (exact in float mode).
+    let meshTransform = b3ToRelativeTransform(xfA, b3Pos_zero)
+    let localBounds = b3AABB_Transform(b3InvertTransform(meshTransform), meshContact.pointee.queryBounds)
+    if shapeA.pointee.type == b3_meshShape {
+        b3QueryMesh(shapeA.pointee.mesh, localBounds) { _, _, _, triangleIndex in
+            b3CollectTriangleIndicesCallback(triangleIndex, &arena, &queryContext)
+        }
+    } else {
+        B3_ASSERT(shapeA.pointee.type == b3_heightShape)
+        b3QueryHeightField(shapeA.pointee.heightField!, localBounds) { _, _, _, triangleIndex in
+            b3CollectTriangleIndicesCallback(triangleIndex, &arena, &queryContext)
+        }
+    }
+
+    let triangleIndices = queryContext.indices!
+    let triangleCount = queryContext.count
+
+    // Triangle indices must be sorted to match caches.
+    // B3_VALIDATE( b3IsSorted( triangleIndices, triangleCount ) )
+
+    // Create new contact cache and match with old one
+    let contactCache = b3Bump(&arena, triangleCount, b3ContactCache.self)
+
+    var index2: Int32 = 0
+    for index1 in 0 ..< Int(triangleCount) {
+        contactCache![index1] = b3ContactCache()
+
+        while index2 < meshContact.pointee.triangleCache.count
+            && meshContact.pointee.triangleCache.data![Int(index2)].triangleIndex < triangleIndices[index1]
+        {
+            index2 += 1
+        }
+
+        if index2 < meshContact.pointee.triangleCache.count
+            && meshContact.pointee.triangleCache.data![Int(index2)].triangleIndex == triangleIndices[index1]
+        {
+            contactCache![index1] = meshContact.pointee.triangleCache.data![Int(index2)].cache
+        }
+    }
+
+    // Save new cache
+    b3Array_Resize(&meshContact.pointee.triangleCache, triangleCount)
+    for i in 0 ..< Int(triangleCount) {
+        meshContact.pointee.triangleCache.data![i] = b3TriangleCache(triangleIndex: triangleIndices[i], cache: contactCache![i])
+
+        if shapeA.pointee.type == b3_meshShape {
+            B3_ASSERT(
+                0 <= meshContact.pointee.triangleCache.data![i].triangleIndex
+                    && meshContact.pointee.triangleCache.data![i].triangleIndex < shapeA.pointee.mesh.data!.pointee.triangleCount
+            )
+        }
+    }
 }
 
 // MARK: Point culling (B3_MAX_MANIFOLD_POINTS == 4)

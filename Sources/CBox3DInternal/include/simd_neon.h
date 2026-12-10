@@ -10,7 +10,13 @@
 
 #include "core.h"
 
-#include "box3d/types.h"
+// Swift imports Box3D's headers through the CBox3D module, so that module alone
+// owns their types and enums; the C wrappers include them as text, with NDEBUG.
+#ifdef __swift__
+#include "../../CBox3D/shim.h"
+#else
+#include <box3d/box3d.h>
+#endif
 
 #include <arm_neon.h>
 

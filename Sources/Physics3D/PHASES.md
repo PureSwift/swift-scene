@@ -56,11 +56,64 @@ Ported, file for file:
 Left out:
 
 - `b3DumpHeightData` and `b3LoadHeightField`, which need `fopen`.
-- `b3ComputeMeshManifolds` and `b3RefreshCache` in `mesh_contact.c`, which need the world's contacts; and shape.c's
-  functions that touch the world. They come in phase 3. So does `b3GetShapeMaterials`, which needs the address of a
-  stored property (a key path, which Embedded Swift doesn't have).
+- `b3ComputeMeshManifolds` and `b3RefreshCache` in `mesh_contact.c`, shape.c's functions that touch the world,
+  `b3GetShapeMaterials` and the arena's `b3Stack` half: phase 3 ported them.
 - `b3CompoundTimeOfImpact`: `compound.c` compiles it out (`#if 0`); `b3ShapeTimeOfImpact` is the one Box3D uses.
-- The arena's `b3Stack` half, which nothing uses yet.
+
+## Phase 3: the world
+
+Ported, file for file, into `World/`:
+
+- The public types of `id.h` and `types.h` and the defaults of `types.c` and `joint.c`: `Id.swift`, `Types.swift`,
+  `Types+Defaults.swift`. Callbacks are `@convention(c)` or `@convention(thin)` functions, one pointer wide, so every
+  struct keeps C's layout.
+- The bookkeeping: `id_pool.c`, `bitset.c`, `block_allocator.c`, `table.c` and `name_cache.c` (`IdPool.swift`,
+  `BitSet.swift`, `BlockAllocator.swift`, `Table.swift`, `NameCache.swift`); `arena_allocator.c`'s `b3Stack`, in
+  `ArenaAllocator.swift`; `parallel_for.c`, which runs its blocks in order on one worker (`ParallelFor.swift`); and
+  `CoreWorld.swift`, whose mutex and semaphore do nothing but take C's sizes.
+- The types and inline functions of the internal headers: `*Types.swift`, one for each of `physics_world.h`, `body.h`,
+  `shape.h`, `contact.h`, `broad_phase.h`, `constraint_graph.h`, `island.h`, `solver_set.h`, `sensor.h`, `joint.h`,
+  `solver.h` and `contact_solver.h`, and the `b3_worlds` array. Where Swift would put a field in a nested struct's
+  tail padding, an explicit padding field keeps C's offsets.
+- `physics_world.c`: `PhysicsWorld.swift` (creating and destroying worlds, the hull database, settings, events,
+  explosions and validation) and `PhysicsWorld+Queries.swift`.
+- `body.c`: `Body.swift` and `Body+API.swift`. `shape.c`'s functions that need a world: `WorldShape.swift` and
+  `WorldShape+API.swift`.
+- `contact.c`, `broad_phase.c` and `sensor.c`: `Contact.swift`, `BroadPhase.swift`, `Sensor.swift`; and
+  `mesh_contact.c`'s `b3RefreshCache` and `b3ComputeMeshManifolds`, in `MeshContact.swift` and
+  `MeshContactCollide.swift`.
+- `island.c`, `solver_set.c`, `constraint_graph.c` and the generic half of `joint.c` (creating, destroying and
+  querying joints of every type): `Island.swift`, `SolverSet.swift`, `ConstraintGraph.swift`, `Joint.swift`.
+
+Throughout, a world is `UnsafeMutablePointer<b3World>`, an entity that lives in an array (a body, shape, contact,
+joint, island, sensor, sim or state) is an `UnsafeMutablePointer`, and a self-contained structure (the broad phase,
+the graph, bit sets, id pools, the stack) is `inout`, as in swift-sprite's Physics2D.
+
+Left out:
+
+- Stepping, for phase 4: `b3World_Step`, `b3World_BeginStep`, `b3World_ContinueStep` and the step machinery of
+  `physics_world.c` (`b3CollideTask`, `b3BeginCollide`, `b3EndCollide`, the task batches), with `solver.c` and
+  `contact_solver.c`. Phase 3's code that a step calls (`b3UpdateContact`, `b3BeginPairs`/`b3EndPairs`,
+  `b3BeginSensors`/`b3EndSensors`, `b3SplitIsland`, `b3TrySleepIsland`) is ported and tested.
+- The per-type joint code, for phase 5: `b3PrepareJoint`, `b3WarmStartJoint`, `b3SolveJoint` and their overflow
+  versions, the constraint force and torque getters, `b3DrawJoint` and `b3World_Draw`, and every `*_joint.c`.
+  `JointPhase5Stubs.swift` stands in for `b3GetJointSimTorque` until then.
+- Recording, replay and snapshots; timers and profiling (the profile stays zero); `b3World_DumpMemoryStats`, which
+  logs; and the task scheduler: `b3CreateWorld` always takes the serial path with one worker, and the broad phase
+  rebuilds its trees at once instead of in a deferred task, which nothing between reads.
+- `b3Joint_SetSpringRotationTarget`, which Box3D compiles out.
+
+Kept as Box3D has them, because the port matches its results:
+
+- `b3Shape_SetFilter` compares the new filter with itself, so it always recreates the proxy.
+- `b3Body_SetType` returns early, with the world still locked, when a body becomes non-static and has a compound or
+  height-field shape.
+- A hull shape keeps a pointer to the caller's hull data (through the world's hull database), not a copy.
+- `b3Joint_GetAngularSeparation` asserts for wheel joints.
+
+A Swift 6.4.2 compiler bug: making a `@convention(thin)` function that takes a struct wider than 16 bytes by value
+crashes the compiler (`LoadableByAddress`). So the debug draw callbacks that take a `b3WorldTransform` or `b3AABB`
+take a pointer to it instead.
 
 ## Tests
 
@@ -68,3 +121,9 @@ Left out:
 from which NaN an operation passes on. `Sources/CBox3DInternal` declares the library's internal functions for it, and
 copies the static ones it needs (compiled with contraction off, as Box3D is). The tests pass on macOS and Linux,
 arm64, with Box3D built by clang and gcc; the oracle there is Box3D's NEON path.
+
+The world tests build the same worlds through both libraries' APIs, or copy a C world into Physics3D's memory, and
+compare every getter, query result and event, and the worlds' internal records field by field. Both libraries keep
+their worlds in a global array that isn't thread-safe, so these suites run one at a time inside `WorldSuites`. C
+structs that hold `types.h` enums reach the tests as `void*`: imported whole, they would file those enums under
+`CBox3DInternal` rather than `CBox3D`.

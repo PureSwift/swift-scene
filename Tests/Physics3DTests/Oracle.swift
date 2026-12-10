@@ -15,9 +15,11 @@ import CBox3DInternal
 @testable import Physics3D
 
 /// The same bits as another type of the same layout: a Physics3D type and
-/// Box3D's C type of the same name. Checked by `LayoutTests`.
+/// Box3D's C type of the same name. Checked by `LayoutTests`. Strides are
+/// compared, not sizes: Swift leaves a struct's tail padding out of its size
+/// (`b3BodyDef`, `b3WheelJointDef`) where C counts it.
 func reinterpret<A, B>(_ value: A, as _: B.Type = B.self) -> B {
-    precondition(MemoryLayout<A>.size == MemoryLayout<B>.size, "\(A.self) and \(B.self) differ in size")
+    precondition(MemoryLayout<A>.stride == MemoryLayout<B>.stride, "\(A.self) and \(B.self) differ in stride")
     precondition(MemoryLayout<A>.alignment == MemoryLayout<B>.alignment, "\(A.self) and \(B.self) differ in alignment")
     return withUnsafeTemporaryAllocation(byteCount: MemoryLayout<B>.stride, alignment: MemoryLayout<B>.alignment) { raw in
         raw.initializeMemory(as: UInt8.self, repeating: 0)

@@ -14,7 +14,13 @@
 #include "math_internal.h"
 #include "simd.h"
 
+// Swift imports Box3D's headers through the CBox3D module, so that module alone
+// owns their types and enums; the C wrappers include them as text, with NDEBUG.
+#ifdef __swift__
+#include "../../CBox3D/shim.h"
+#else
 #include <box3d/box3d.h>
+#endif
 
 // math_functions.h
 int b3x_MinInt( int a, int b );

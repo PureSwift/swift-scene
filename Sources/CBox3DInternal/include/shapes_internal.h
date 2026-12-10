@@ -6,8 +6,13 @@
 
 #pragma once
 
-#include "box3d/collision.h"
-#include "box3d/math_functions.h"
+// Swift imports Box3D's headers through the CBox3D module, so that module alone
+// owns their types and enums; the C wrappers include them as text, with NDEBUG.
+#ifdef __swift__
+#include "../../CBox3D/shim.h"
+#else
+#include <box3d/box3d.h>
+#endif
 
 b3AABB b3ComputeSweptSphereAABB( const b3Sphere* shape, b3Transform xf1, b3Transform xf2 );
 b3AABB b3ComputeSweptCapsuleAABB( const b3Capsule* shape, b3Transform xf1, b3Transform xf2 );

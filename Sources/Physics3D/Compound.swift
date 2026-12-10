@@ -248,7 +248,7 @@ private func b3BytesEqual(_ a: UnsafeRawPointer, _ b: UnsafeRawPointer, _ count:
 }
 
 /// hull.h's `b3HullMap`: hulls keyed by content.
-private enum b3HullMapTraits: b3HashMapTraits {
+enum b3HullMapTraits: b3HashMapTraits {
     typealias Key = UnsafePointer<b3HullData>
     typealias Value = Int32
 
@@ -261,6 +261,20 @@ private enum b3HullMapTraits: b3HashMapTraits {
     static func compare(_ key1: UnsafePointer<b3HullData>, _ key2: UnsafePointer<b3HullData>) -> Bool {
         b3CompareHullData(key1, key2)
     }
+}
+
+/// hull.h's `b3HullMap`. The world's hull database uses the value as a reference count, while
+/// compound baking uses it as a byte offset.
+typealias b3HullMap = b3HashMap<b3HullMapTraits>
+
+/// hull.c's `b3HullMapByteCount`: total map allocation in bytes, excluding the stored hull data.
+func b3HullMapByteCount(_ map: UnsafePointer<b3HullMap>) -> Int {
+    // The map owns a combined bucket and metadata allocation, valid only when buckets exist
+    var byteCount = MemoryLayout<b3HullMap>.stride
+    if map.pointee.bucketCount() > 0 {
+        byteCount += map.pointee.totalAllocSize()
+    }
+    return byteCount
 }
 
 /// compound.c's `b3HashMesh`.

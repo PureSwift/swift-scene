@@ -18,9 +18,7 @@ import Testing
 
     @Test func widthIsBox3Ds() {
         #expect(Physics3D.b3GetSIMDWidth() == 4)
-        #if arch(arm64)
         #expect(CBox3DInternal.b3GetSIMDWidth() == 4)
-        #endif
     }
 
     /// FMIN and FMAX of AArch64 on every pair of special values.
