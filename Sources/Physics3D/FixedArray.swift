@@ -318,6 +318,50 @@ public struct FixedArray24<Element> {
     }
 }
 
+/// A fixed array of 32 elements: `b3Stack.entries` (B3_MAX_STACK_ENTRIES).
+public struct FixedArray32<Element> {
+
+    public var storage: (Element, Element, Element, Element, Element, Element, Element, Element, Element, Element, Element, Element, Element, Element, Element, Element, Element, Element, Element, Element, Element, Element, Element, Element, Element, Element, Element, Element, Element, Element, Element, Element)
+
+    @inline(__always)
+    public init(repeating value: Element) {
+        storage = (value, value, value, value, value, value, value, value, value, value, value, value, value, value, value, value, value, value, value, value, value, value, value, value, value, value, value, value, value, value, value, value)
+    }
+
+    public var count: Int { 32 }
+
+    public subscript(index: Int) -> Element {
+        @inline(__always) get {
+            assert(index >= 0 && index < 32, "index out of range")
+            return withUnsafePointer(to: storage) {
+                UnsafeRawPointer($0).assumingMemoryBound(to: Element.self)[index]
+            }
+        }
+        @inline(__always) set {
+            assert(index >= 0 && index < 32, "index out of range")
+            withUnsafeMutablePointer(to: &storage) {
+                UnsafeMutableRawPointer($0).assumingMemoryBound(to: Element.self)[index] = newValue
+            }
+        }
+    }
+
+    /// The elements as a buffer, as C reads the array through a pointer.
+    @inline(__always)
+    public func withUnsafeBufferPointer<R>(_ body: (UnsafeBufferPointer<Element>) throws(Never) -> R) -> R {
+        withUnsafePointer(to: storage) {
+            body(UnsafeBufferPointer(start: UnsafeRawPointer($0).assumingMemoryBound(to: Element.self), count: 32))
+        }
+    }
+
+    /// The elements as a mutable buffer.
+    @inline(__always)
+    public mutating func withUnsafeMutableBufferPointer<R>(_ body: (UnsafeMutableBufferPointer<Element>) throws(Never) -> R) -> R {
+        withUnsafeMutablePointer(to: &storage) {
+            body(UnsafeMutableBufferPointer(start: UnsafeMutableRawPointer($0).assumingMemoryBound(to: Element.self), count: 32))
+        }
+    }
+}
+
 extension FixedArray2: Sendable where Element: Sendable {}
 extension FixedArray3: Sendable where Element: Sendable {}
 extension FixedArray4: Sendable where Element: Sendable {}
@@ -325,3 +369,4 @@ extension FixedArray6: Sendable where Element: Sendable {}
 extension FixedArray8: Sendable where Element: Sendable {}
 extension FixedArray12: Sendable where Element: Sendable {}
 extension FixedArray24: Sendable where Element: Sendable {}
+extension FixedArray32: Sendable where Element: Sendable {}
