@@ -33,6 +33,7 @@ let package = Package(
     ],
     products: [
         .library(name: "SceneCore", targets: ["SceneCore"]),
+        .library(name: "Physics3D", targets: ["Physics3D"]),
         .library(name: "SceneGraph", targets: ["SceneGraph"]),
         .library(name: "SceneReality", targets: ["SceneReality"]),
         .library(name: "SceneRealityPhysics", targets: ["SceneRealityPhysics"]),
@@ -220,6 +221,19 @@ let package = Package(
             name: "CBox3D",
             pkgConfig: "box3d"
         ),
+        // Pure Swift: Box3D ported to Swift, for 3D rigid-body physics without Box3D's C library, in Embedded Swift
+        // too. Ported in phases; Sources/Physics3D/PHASES.md says which.
+        .target(
+            name: "Physics3D",
+            dependencies: [.product(name: "SwiftMath", package: "swift-math")],
+            exclude: ["PHASES.md"],
+            swiftSettings: swiftSettings
+        ),
+        // Declarations of Box3D's internal functions, for checking Physics3D against them.
+        .target(
+            name: "CBox3DInternal",
+            dependencies: ["CBox3D"]
+        ),
         // The SDL3 host and OpenGL render backend, shared by the asset inspector.
         // The OpenGL renderer: draws SceneCore's frames in any current GL context, loading GL by name through the
         // context's own lookup.
@@ -335,6 +349,11 @@ let package = Package(
             name: "SceneUSDKitTests",
             dependencies: ["SceneUSDKit"],
             resources: [.copy("Fixtures")],
+            swiftSettings: swiftSettings
+        ),
+        .testTarget(
+            name: "Physics3DTests",
+            dependencies: ["Physics3D", "CBox3D", "CBox3DInternal"],
             swiftSettings: swiftSettings
         ),
         .testTarget(
