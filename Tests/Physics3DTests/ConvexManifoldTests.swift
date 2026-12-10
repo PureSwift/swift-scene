@@ -278,6 +278,9 @@ import Testing
 
     // MARK: Contact builders
 
+    // CBox3DInternal wraps these helpers only on arm64, the one architecture Box3D's simd.h declares them for.
+    #if arch(arm64)
+
     /// The face and edge contact builders, from the axes Box3D's separating
     /// axis query gives.
     @Test func buildContactsAreBox3Ds() {
@@ -553,4 +556,6 @@ import Testing
             }
         }
     }
+
+    #endif
 }
