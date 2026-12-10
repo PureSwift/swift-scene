@@ -243,6 +243,20 @@ struct ParticleTests {
         #expect(Set(once.map { ($0 * 100).rounded() }).count > 2)
     }
 
+    @Test("With lighting enabled, particles are drawn lit, diffuse only")
+    func lighting() throws {
+        let (scene, entity) = emitting {
+            $0.mainEmitter.birthRate = 10
+            $0.mainEmitter.lifeSpan = 10
+        }
+        scene.update(deltaTime: 0.5)
+        let runtime = try #require(scene.particleEmitters[ObjectIdentifier(entity)])
+        #expect(runtime.meshes(view: .identity).first?.1.lightingModel == .unlit)
+        entity.components[ParticleEmitterComponent.self]?.mainEmitter.isLightingEnabled = true
+        scene.update(deltaTime: 0.1)
+        #expect(runtime.meshes(view: .identity).first?.1.lightingModel == .lambert)
+    }
+
     @Test("Not emitting bears none; a burst bears its count at once; stopping clears them")
     func burstAndStop() {
         let (scene, entity) = emitting {
