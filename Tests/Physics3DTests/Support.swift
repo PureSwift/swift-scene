@@ -150,13 +150,19 @@ func same(_ a: Float, _ b: Float) -> Bool {
 /// Whether two values are the same bits, 32-bit word by word, with a NaN
 /// word equal to any NaN word: which NaN an operation passes on depends on
 /// its operands' order, which an optimizer may swap, in Swift and C alike.
-/// Values whose size isn't a multiple of 4 are compared byte by byte.
+/// Values whose size isn't a multiple of 4 are compared byte by byte. Only
+/// the bytes both have are compared: Swift leaves a struct's tail padding
+/// out of its size (`b3Filter`, `b3RayResult`) where C counts it, and C's
+/// padding is uninitialised.
 func sameWords<A, B>(_ a: A, _ b: B) -> Bool {
-    let x = bytes(a)
-    let y = bytes(b)
-    guard x.count == y.count else {
+    var x = bytes(a)
+    var y = bytes(b)
+    let count = min(x.count, y.count)
+    guard max(x.count, y.count) - count < max(MemoryLayout<A>.alignment, MemoryLayout<B>.alignment) else {
         return false
     }
+    x.removeLast(x.count - count)
+    y.removeLast(y.count - count)
     guard x.count % 4 == 0 else {
         return x == y
     }
