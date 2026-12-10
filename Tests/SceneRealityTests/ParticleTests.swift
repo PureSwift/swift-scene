@@ -119,6 +119,78 @@ struct ParticleTests {
         #expect(particles.allSatisfy { (2...4).contains($0.frame) && (10...14).contains($0.frameRate) })
     }
 
+    /// An emitter at the origin bearing 10 particles a second along x at `speed`, each living `life` seconds, whose
+    /// spawned emitter bears 5 when it's set off, living 10 seconds.
+    private func spawning(_ occasion: ParticleEmitterComponent.SpawnOccasion, speed: Float = 2, life: Double = 0.25,
+                          _ configure: (inout ParticleEmitterComponent) -> Void = { _ in })
+        -> (SceneReality.Scene, Entity) {
+        emitting {
+            $0.emitterShape = .point
+            $0.birthDirection = .world
+            $0.emissionDirection = SIMD3(1, 0, 0)
+            $0.speed = speed
+            $0.mainEmitter.birthRate = 10
+            $0.mainEmitter.lifeSpan = life
+            $0.mainEmitter.lifeSpanVariation = 0
+            $0.spawnOccasion = occasion
+            $0.spawnVelocityFactor = 0.5
+            var spawned = ParticleEmitterComponent.ParticleEmitter()
+            spawned.birthRate = 5
+            spawned.lifeSpan = 10
+            spawned.lifeSpanVariation = 0
+            $0.spawnedEmitter = spawned
+            configure(&$0)
+        }
+    }
+
+    @Test("A spawned emitter bursts its birth rate from each particle that dies, where it died, at its velocity's share")
+    func spawnsOnDeath() throws {
+        let (scene, entity) = spawning(.onDeath)
+        for _ in 0..<60 { scene.update(deltaTime: 1.0 / 60) }
+        let runtime = try #require(scene.particleEmitters[ObjectIdentifier(entity)])
+        let spawned = runtime.spawnedState.particles
+        // About 10 born a second, each dying a quarter of a second later.
+        #expect(spawned.count % 5 == 0 && (30...45).contains(spawned.count))
+        for particle in spawned {
+            #expect(abs(particle.velocity.x - 1) < 1e-4 && abs(particle.velocity.y) < 1e-4)
+            // Born half a metre out, where its parent died, and moved on at 1 m/s since.
+            #expect(abs(particle.position.x - (0.5 + particle.age)) < 0.05)
+        }
+    }
+
+    @Test("Spawned on birth, particles take their parent's colour when asked, and spread at the spread factor's speed")
+    func spawnsOnBirth() throws {
+        let (scene, entity) = spawning(.onBirth, speed: 0, life: 10) {
+            $0.mainEmitter.color = .constant(.single(.red))
+            $0.spawnedEmitter?.color = .constant(.single(.blue))
+            $0.spawnInheritsParentColor = true
+            $0.spawnSpreadFactor = 1
+        }
+        for _ in 0..<30 { scene.update(deltaTime: 1.0 / 60) }
+        let runtime = try #require(scene.particleEmitters[ObjectIdentifier(entity)])
+        let parents = runtime.state.particles, spawned = runtime.spawnedState.particles
+        #expect(!parents.isEmpty)
+        #expect(spawned.count == parents.count * 5)
+        let red = try #require(parents.first?.color)
+        #expect(spawned.allSatisfy { $0.color == red })
+        #expect(spawned.allSatisfy { abs($0.velocity.length - 1) < 1e-4 })
+        // Different ways.
+        #expect(spawned.contains { $0.velocity.x > 0.1 } && spawned.contains { $0.velocity.x < -0.1 })
+        // Both are drawn.
+        let view = Matrix4x4.lookAt(eye: SIMD3(0, 0, 5), target: .zero, up: SIMD3(0, 1, 0))
+        #expect(runtime.meshes(view: view).count == 2)
+    }
+
+    @Test("Spawned on update, each living particle bears the spawned birth rate each second")
+    func spawnsOnUpdate() throws {
+        let (scene, entity) = spawning(.onUpdate, life: 10)
+        for _ in 0..<60 { scene.update(deltaTime: 1.0 / 60) }
+        let runtime = try #require(scene.particleEmitters[ObjectIdentifier(entity)])
+        // About 10 parents born over the second, living half of it on average: 5 particle-seconds, 25 spawned.
+        #expect((20...30).contains(runtime.spawnedState.particles.count))
+        #expect(runtime.spawnedState.particles.allSatisfy { $0.position.y == 0 && $0.position.x >= 0 })
+    }
+
     @Test("Not emitting bears none; a burst bears its count at once; stopping clears them")
     func burstAndStop() {
         let (scene, entity) = emitting {

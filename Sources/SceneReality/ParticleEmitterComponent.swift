@@ -6,8 +6,11 @@ import SceneCore
 /// particles are simulated by SceneGraph's `ParticleSystem` and drawn unlit, as camera-facing quads, after the
 /// scene's opaque parts.
 ///
-/// Kept, not simulated: the spawned emitter, lighting, colour evolution's power, the field simulation space and a
-/// timing's variations.
+/// The spawned emitter bears particles from the main emitter's: a burst of its birth rate from each as it's born or
+/// dies, or that many a second from each while it lives, moving at the parent's velocity times the spawn velocity
+/// factor plus the spread factor's speed in a random direction.
+///
+/// Kept, not simulated: lighting, colour evolution's power, the field simulation space and a timing's variations.
 public struct ParticleEmitterComponent: Component {
 
     public enum EmitterShape: Hashable, Sendable {
@@ -35,7 +38,7 @@ public struct ParticleEmitterComponent: Component {
         case normal
     }
 
-    /// When the spawned emitter emits: kept.
+    /// When the spawned emitter emits from each of the main emitter's particles.
     public enum SpawnOccasion: Hashable, Sendable {
         case onBirth
         case onUpdate
@@ -230,8 +233,7 @@ public struct ParticleEmitterComponent: Component {
         restartRequests &+= 1
     }
 
-    /// Ready-made emitters, close to RealityKit's: Apple's images and spawned emitters aren't drawn, so each shows a
-    /// soft dot.
+    /// Ready-made emitters, close to RealityKit's: Apple's images aren't drawn, so each shows a soft dot.
     public struct Presets {
 
         public static var fireworks: ParticleEmitterComponent {
@@ -463,6 +465,12 @@ final class ParticleEmitterRuntime {
     weak var entity: Entity?
     let system = ParticleSystem()
     var state: ParticleEmitterState
+    /// The spawned emitter's particles, born from the main emitter's, in world space.
+    let spawned = ParticleSystem()
+    var spawnedState: ParticleEmitterState
+    /// Spawned births owed while the main emitter's particles live, and which of them bears the next.
+    private var pendingSpawns: Float = 0
+    private var nextParent = 0
     var bursts = 0
     var restarts = 0
     private var shapeKey: ShapeKey?
@@ -475,20 +483,35 @@ final class ParticleEmitterRuntime {
 
     init(entity: Entity, component: ParticleEmitterComponent) {
         self.entity = entity
-        state = ParticleEmitterState(seed: component.randomSeed, generation: 0)
+        state = Self.state(component, salt: 0)
+        spawnedState = Self.state(component, salt: 1)
         bursts = component.burstRequests
         restarts = component.restartRequests
+    }
+
+    /// A fresh state, keeping the births and deaths the spawned emitter is born from; the spawned emitter draws its
+    /// own random numbers.
+    private static func state(_ component: ParticleEmitterComponent, salt: UInt64) -> ParticleEmitterState {
+        let state = ParticleEmitterState(seed: component.randomSeed.map { $0 &+ salt &* 0x9E37_79B9 }, generation: 0)
+        state.recordsLifeEvents = salt == 0
+        return state
+    }
+
+    private func reset(_ component: ParticleEmitterComponent) {
+        state = Self.state(component, salt: 0)
+        spawnedState = Self.state(component, salt: 1)
+        pendingSpawns = 0
     }
 
     /// Moves the particles on, by the component's settings now.
     func advance(_ component: ParticleEmitterComponent, by seconds: Float, world: Matrix4x4) {
         if component.restartRequests != restarts {
             restarts = component.restartRequests
-            state = ParticleEmitterState(seed: component.randomSeed, generation: 0)
+            reset(component)
         }
         switch component.simulationState {
         case .stop:
-            if !state.particles.isEmpty { state = ParticleEmitterState(seed: component.randomSeed, generation: 0) }
+            if !state.particles.isEmpty || !spawnedState.particles.isEmpty { reset(component) }
             bursts = component.burstRequests
             return
         case .pause:
@@ -508,20 +531,76 @@ final class ParticleEmitterRuntime {
         }
         if !component.isEmitting { system.birthRate = 0; system.birthRateVariation = 0 }
         system.advance(state, by: seconds, emitter: world)
+        spawn(component, by: seconds, world: world)
     }
 
-    /// What the particles are drawn with.
-    var material: MaterialDescriptor { system.material }
+    /// Bears the spawned emitter's particles from the main emitter's, and moves them on.
+    private func spawn(_ component: ParticleEmitterComponent, by seconds: Float, world: Matrix4x4) {
+        let (born, died) = state.takeLifeEvents()
+        guard let emitter = component.spawnedEmitter else {
+            if !spawnedState.particles.isEmpty { spawnedState = Self.state(component, salt: 1) }
+            pendingSpawns = 0
+            return
+        }
+        Self.apply(emitter, to: spawned)
+        spawned.emitterShape = nil
+        spawned.birthDirection = .random
+        spawned.velocity = component.spawnSpreadFactor
+        spawned.velocityVariation = component.spawnSpreadFactorVariation * 2
+        spawned.isLocal = false
+        spawned.loops = true
+        spawned.warmupDuration = 0
+        spawned.idleDuration = 0
+        // Its births are the main emitter's particles'.
+        let rate = emitter.birthRate, rateVariation = emitter.birthRateVariation
+        spawned.birthRate = 0
+        spawned.birthRateVariation = 0
 
-    /// The particles as quads facing a view, in world space.
-    func mesh(view: Matrix4x4) -> SceneCore.MeshBuffer? {
-        guard let entity else { return nil }
-        return system.mesh(of: state.particles, emitter: entity.worldMatrix, view: view)
+        func bear(_ count: Int, from parent: ParticleSystem.Particle) {
+            let local = system.isLocal
+            let position = local ? world.transformPoint(parent.position) : parent.position
+            let velocity = local ? world.transformDirection(parent.velocity) : parent.velocity
+            spawned.burst(spawnedState, count: count, emitter: Matrix4x4(translation: position),
+                          velocity: velocity * component.spawnVelocityFactor,
+                          color: component.spawnInheritsParentColor ? parent.color : nil)
+        }
+        func burstCount() -> Int {
+            max(Int((rate + (rateVariation > 0 ? Float.random(in: -rateVariation...rateVariation) : 0)).rounded()), 0)
+        }
+        switch component.spawnOccasion {
+        case .onBirth:
+            for parent in born { bear(burstCount(), from: parent) }
+        case .onDeath:
+            for parent in died { bear(burstCount(), from: parent) }
+        case .onUpdate:
+            let parents = state.particles
+            pendingSpawns += max(rate, 0) * seconds * Float(parents.count)
+            while pendingSpawns >= 1, !parents.isEmpty {
+                pendingSpawns -= 1
+                nextParent = (nextParent + 1) % parents.count
+                bear(1, from: parents[nextParent])
+            }
+            if parents.isEmpty { pendingSpawns = 0 }
+        }
+        spawned.advance(spawnedState, by: seconds, emitter: .identity)
+    }
+
+    /// The particles as quads facing a view, in world space, each set with what it's drawn with: the main emitter's
+    /// and the spawned emitter's.
+    func meshes(view: Matrix4x4) -> [(SceneCore.MeshBuffer, MaterialDescriptor)] {
+        guard let entity else { return [] }
+        var meshes: [(SceneCore.MeshBuffer, MaterialDescriptor)] = []
+        if let mesh = system.mesh(of: state.particles, emitter: entity.worldMatrix, view: view) {
+            meshes.append((mesh, system.material))
+        }
+        if let mesh = spawned.mesh(of: spawnedState.particles, emitter: .identity, view: view) {
+            meshes.append((mesh, spawned.material))
+        }
+        return meshes
     }
 
     private func configure(_ component: ParticleEmitterComponent, world: Matrix4x4) {
         let emitter = component.mainEmitter
-        let degrees = Float(180) / .pi
 
         let key = ShapeKey(shape: component.emitterShape, size: component.emitterShapeSize,
                            torusInnerRadius: component.torusInnerRadius)
@@ -563,7 +642,12 @@ final class ParticleEmitterRuntime {
             system.emissionDuration = Float(emit.duration)
             system.idleDuration = Float(idle?.duration ?? 0)
         }
+        Self.apply(emitter, to: system)
+    }
 
+    /// An emitter's own settings, on a system: its births, motion, look and curves.
+    static func apply(_ emitter: ParticleEmitterComponent.ParticleEmitter, to system: ParticleSystem) {
+        let degrees = Float(180) / .pi
         system.birthRate = emitter.birthRate
         system.birthRateVariation = emitter.birthRateVariation * 2
         system.dampingFactor = emitter.dampingFactor

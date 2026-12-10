@@ -94,11 +94,13 @@ struct RealityFrameEncoder {
         }
         for anchor in scene.anchorList { visit(anchor, opacity: 1, lighting: sceneLighting) }
         for runtime in scene.particleEmitters.values {
-            guard let entity = runtime.entity, entity.isActive, let mesh = runtime.mesh(view: view) else { continue }
+            guard let entity = runtime.entity, entity.isActive else { continue }
             // Particles are in world space; they sort with the other translucent parts by their emitter.
-            let call = DrawCall(meshKey: nil, mesh: mesh, submeshIndex: 0, material: runtime.material,
-                                worldTransform: .identity, opacity: 1)
-            translucent.append(((call, sceneLighting), (entity.worldMatrix.translation - eye).length))
+            for (mesh, material) in runtime.meshes(view: view) {
+                let call = DrawCall(meshKey: nil, mesh: mesh, submeshIndex: 0, material: material,
+                                    worldTransform: .identity, opacity: 1)
+                translucent.append(((call, sceneLighting), (entity.worldMatrix.translation - eye).length))
+            }
         }
         return occluders + opaque + translucent.sorted { $0.1 > $1.1 }.map(\.0)
     }
