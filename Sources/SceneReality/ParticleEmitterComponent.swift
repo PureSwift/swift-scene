@@ -6,8 +6,8 @@ import SceneCore
 /// particles are simulated by SceneGraph's `ParticleSystem` and drawn unlit, as camera-facing quads, after the
 /// scene's opaque parts.
 ///
-/// Kept, not simulated: the spawned emitter, image sequences, lighting, colour evolution's power, the field
-/// simulation space and a timing's variations.
+/// Kept, not simulated: the spawned emitter, lighting, colour evolution's power, the field simulation space and a
+/// timing's variations.
 public struct ParticleEmitterComponent: Component {
 
     public enum EmitterShape: Hashable, Sendable {
@@ -110,7 +110,7 @@ public struct ParticleEmitterComponent: Component {
             case additive
         }
 
-        /// A grid of frames in the image, played over each particle's life: kept, not drawn.
+        /// A grid of frames in the image, read left to right and top to bottom, played over each particle's life.
         public struct ImageSequence: Hashable, Sendable {
             public enum AnimationRepeatMode: Hashable, Sendable {
                 case playOnce
@@ -604,6 +604,18 @@ final class ParticleEmitterRuntime {
         case .opaque: system.blendMode = .replace
         }
         system.image = emitter.image.map { .texture(.image($0.image)) }
+        let sequence = emitter.imageSequence ?? ParticleEmitterComponent.ParticleEmitter.ImageSequence()
+        system.imageSequenceRowCount = sequence.rowCount
+        system.imageSequenceColumnCount = sequence.columnCount
+        system.imageSequenceInitialFrame = Float(sequence.initialFrame)
+        system.imageSequenceInitialFrameVariation = Float(sequence.initialFrameVariation) * 2
+        system.imageSequenceFrameRate = sequence.frameRate
+        system.imageSequenceFrameRateVariation = sequence.frameRateVariation * 2
+        switch sequence.animationMode {
+        case .playOnce: system.imageSequenceAnimationMode = .playOnce
+        case .looping: system.imageSequenceAnimationMode = .looping
+        case .autoReverse: system.imageSequenceAnimationMode = .autoReverse
+        }
 
         var curves: [ParticleSystem.Property: ParticleSystem.Curve] = [:]
         let (base, spread, end) = Self.colors(emitter.color)
