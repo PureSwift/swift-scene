@@ -2,13 +2,161 @@
 //  ArenaAllocator.swift
 //  Physics3D
 //
-//  Box3D's arena_allocator.h and arena_allocator.c: the bump arena per step
-//  allocations come from. SPDX-FileCopyrightText: 2025 Erin Catto
+//  Box3D's arena_allocator.h and arena_allocator.c: the stack allocator
+//  (`b3Stack`), whose nested allocations fall back to the heap when it is
+//  full, and the bump arena per step allocations come from.
+//  SPDX-FileCopyrightText: 2025 Erin Catto
 //  SPDX-License-Identifier: MIT
 //
-//  Not ported yet: the stack allocator (`b3Stack`, `b3StackAlloc` and the
-//  rest), which nothing ported so far uses.
-//
+
+let B3_MAX_STACK_ENTRIES: Int32 = 32
+
+struct b3StackEntry {
+    var data: UnsafeMutableRawPointer?
+    var name: UnsafePointer<CChar>?
+    var size: Int32
+    var usedMalloc: Bool
+
+    /// C's tail padding, as bytes of their own: Swift would otherwise put the
+    /// next element of `b3Stack.entries`, and `entryCount` after the array,
+    /// into it.
+    private var padding: (UInt8, UInt8, UInt8) = (0, 0, 0)
+
+    @inline(__always)
+    init(data: UnsafeMutableRawPointer? = nil, name: UnsafePointer<CChar>? = nil, size: Int32 = 0, usedMalloc: Bool = false) {
+        self.data = data
+        self.name = name
+        self.size = size
+        self.usedMalloc = usedMalloc
+    }
+}
+
+// This is a stack-like arena allocator used for fast per step allocations.
+// You must nest allocate/free pairs. The code will B3_ASSERT
+// if you try to interleave multiple allocate/free pairs.
+// This allocator uses the heap if space is insufficient.
+// I could remove the need to free entries individually.
+struct b3Stack {
+    var memory: UnsafeMutableRawPointer?
+    var capacity: Int32
+    var index: Int32
+
+    var allocation: Int32
+    var maxAllocation: Int32
+
+    var entries: FixedArray32<b3StackEntry>
+    var entryCount: Int32
+
+    @inline(__always)
+    init() {
+        memory = nil
+        capacity = 0
+        index = 0
+        allocation = 0
+        maxAllocation = 0
+        entries = FixedArray32(repeating: b3StackEntry())
+        entryCount = 0
+    }
+}
+
+func b3CreateStack(_ capacity: Int32) -> b3Stack {
+    B3_ASSERT(capacity >= 0)
+    var stack = b3Stack()
+    stack.capacity = capacity
+    stack.memory = b3Alloc(Int(capacity))
+    return stack
+}
+
+func b3DestroyStack(_ stack: inout b3Stack) {
+    b3Free(stack.memory, Int(stack.capacity))
+}
+
+/// `name` names the allocation for debugging, as C's string literal does.
+func b3StackAlloc(_ stack: inout b3Stack, _ size: Int32, _ name: StaticString) -> UnsafeMutableRawPointer? {
+    if stack.entryCount == B3_MAX_STACK_ENTRIES {
+        B3_ASSERT(false)
+        return nil
+    }
+
+    let alignedSize = ((size - 1) | (Int32(B3_ALIGNMENT) - 1)) + 1
+
+    var entry = b3StackEntry()
+    entry.size = alignedSize
+    entry.name = name.hasPointerRepresentation ? UnsafeRawPointer(name.utf8Start).assumingMemoryBound(to: CChar.self) : nil
+    if stack.index + alignedSize > stack.capacity {
+        // fall back to the heap (undesirable)
+        entry.data = b3Alloc(Int(alignedSize))
+        entry.usedMalloc = true
+
+        B3_ASSERT((Int(bitPattern: entry.data) & (B3_ALIGNMENT - 1)) == 0)
+    } else {
+        // C's `stack->memory + stack->index`: nil for a zero size on an empty stack.
+        entry.data = stack.memory.map { $0 + Int(stack.index) }
+        entry.usedMalloc = false
+        stack.index += alignedSize
+
+        B3_ASSERT((Int(bitPattern: entry.data) & (B3_ALIGNMENT - 1)) == 0)
+    }
+
+    stack.allocation += alignedSize
+    if stack.allocation > stack.maxAllocation {
+        stack.maxAllocation = stack.allocation
+    }
+
+    stack.entries[Int(stack.entryCount)] = entry
+    stack.entryCount += 1
+    return entry.data
+}
+
+/// `b3StackAlloc( stack, count * sizeof( T ), name )`, typed.
+@inline(__always)
+func b3StackAlloc<T>(_ stack: inout b3Stack, _ count: Int32, _ type: T.Type, _ name: StaticString) -> UnsafeMutablePointer<T>? {
+    b3StackAlloc(&stack, count * Int32(MemoryLayout<T>.stride), name)?.bindMemory(to: T.self, capacity: Int(count))
+}
+
+func b3StackFree(_ stack: inout b3Stack, _ mem: UnsafeMutableRawPointer?) {
+    let entryCount = stack.entryCount
+    B3_ASSERT(entryCount > 0)
+    let entry = stack.entries[Int(entryCount - 1)]
+    B3_ASSERT(mem == entry.data)
+    if entry.usedMalloc {
+        b3Free(mem, Int(entry.size))
+    } else {
+        stack.index -= entry.size
+    }
+    stack.allocation -= entry.size
+    stack.entryCount -= 1
+}
+
+/// `b3StackFree` of a typed allocation.
+@inline(__always)
+func b3StackFree<T>(_ stack: inout b3Stack, _ mem: UnsafeMutablePointer<T>?) {
+    b3StackFree(&stack, UnsafeMutableRawPointer(mem))
+}
+
+// Grow the stack based on usage
+func b3GrowStack(_ stack: inout b3Stack) {
+    // Stack must not be in use
+    B3_ASSERT(stack.allocation == 0)
+
+    if stack.maxAllocation > stack.capacity {
+        b3Free(stack.memory, Int(stack.capacity))
+        stack.capacity = stack.maxAllocation + stack.maxAllocation / 2
+        stack.memory = b3Alloc(Int(stack.capacity))
+    }
+}
+
+func b3GetStackCapacity(_ stack: b3Stack) -> Int32 {
+    stack.capacity
+}
+
+func b3GetStackAllocation(_ stack: b3Stack) -> Int32 {
+    stack.allocation
+}
+
+func b3GetMaxStackAllocation(_ stack: b3Stack) -> Int32 {
+    stack.maxAllocation
+}
 
 // Heap-allocated fallback block tracked when an arena bump overflows.
 struct b3OverflowBlock {
