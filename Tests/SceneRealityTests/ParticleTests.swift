@@ -191,6 +191,58 @@ struct ParticleTests {
         #expect(runtime.spawnedState.particles.allSatisfy { $0.position.y == 0 && $0.position.x >= 0 })
     }
 
+    /// The lengths of a timing's emitting and idle stretches, seen in frames of 0.01 seconds that bear particles or
+    /// don't, leaving out the last of each, which may be cut short.
+    private func stretches(_ timing: ParticleEmitterComponent.Timing, seconds: Int,
+                           seed: UInt64 = 7) -> (emit: [Double], idle: [Double]) {
+        let (scene, entity) = emitting {
+            $0.timing = timing
+            $0.randomSeed = seed
+            $0.mainEmitter.birthRate = 400
+            $0.mainEmitter.birthRateVariation = 0
+            $0.mainEmitter.lifeSpan = 1000
+            $0.mainEmitter.lifeSpanVariation = 0
+        }
+        var emit: [Double] = [], idle: [Double] = []
+        var bearing = true, frames = 0, last = 0
+        for _ in 0..<(seconds * 100) {
+            scene.update(deltaTime: 0.01)
+            let now = count(scene, entity)
+            let bore = now > last
+            last = now
+            if bore == bearing { frames += 1; continue }
+            if bearing { emit.append(Double(frames) / 100) } else { idle.append(Double(frames) / 100) }
+            bearing = bore
+            frames = 1
+        }
+        return (emit, idle)
+    }
+
+    @Test("Each cycle of a timing draws its own emit and idle durations, up to their variations either way")
+    func timingVariations() {
+        let steady = stretches(.repeating(emit: .init(duration: 0.2), idle: .init(duration: 0.4)), seconds: 6)
+        #expect(steady.emit.count >= 8 && steady.idle.count >= 8)
+        #expect(steady.emit.allSatisfy { abs($0 - 0.2) <= 0.021 })
+        #expect(steady.idle.allSatisfy { abs($0 - 0.4) <= 0.021 })
+
+        let varied = stretches(.repeating(emit: .init(duration: 0.2, variation: 0.1),
+                                          idle: .init(duration: 0.4, variation: 0.3)), seconds: 12)
+        #expect(varied.emit.count >= 10 && varied.idle.count >= 10)
+        #expect(varied.emit.allSatisfy { (0.1 - 0.021 ... 0.3 + 0.021).contains($0) })
+        #expect(varied.idle.allSatisfy { (0.1 - 0.021 ... 0.7 + 0.021).contains($0) })
+        // Spread across their ranges, not all one length.
+        #expect(varied.emit.max()! - varied.emit.min()! > 0.1)
+        #expect(varied.idle.max()! - varied.idle.min()! > 0.3)
+
+        // Emitting once, it emits for a single drawn duration, a different one with each seed.
+        let once = (1...6).compactMap { seed in
+            stretches(.once(emit: .init(duration: 0.5, variation: 0.25)), seconds: 2, seed: UInt64(seed)).emit.first
+        }
+        #expect(once.count == 6)
+        #expect(once.allSatisfy { (0.25 - 0.021 ... 0.75 + 0.021).contains($0) })
+        #expect(Set(once.map { ($0 * 100).rounded() }).count > 2)
+    }
+
     @Test("Not emitting bears none; a burst bears its count at once; stopping clears them")
     func burstAndStop() {
         let (scene, entity) = emitting {
