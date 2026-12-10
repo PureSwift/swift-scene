@@ -3,8 +3,9 @@ import SceneCore
 /// How a particle system emits and draws its particles, as SceneKit's `SCNParticleSystem`. A system may be added to
 /// any number of nodes: each emits its own particles from where it is, and the scene moves them on.
 ///
-/// Particles live in world space unless `isLocal`, so they stay behind when the emitter moves. They are drawn unlit,
-/// as camera-facing quads of the system's image tinted by their colour, without writing depth.
+/// Particles live in world space unless `isLocal`, so they stay behind when the emitter moves. They are drawn as quads
+/// of the system's image tinted by their colour, without writing depth: unlit, or with `isLightingEnabled`, lit by the
+/// scene's lights on the side facing the eye, diffuse only.
 public final class ParticleSystem {
 
     /// Where on the emitter's shape particles are born.
@@ -257,6 +258,8 @@ public final class ParticleSystem {
     /// The image each particle shows; a plain square when nil.
     public var image: MaterialContents?
     public var blendMode: BlendMode = .add
+    /// Whether the scene's lights light the particles, diffuse only; they show their colour as it is otherwise.
+    public var isLightingEnabled = false
 
     /// Makes the particles' random choices repeat, for tests; each emitter draws from its own generator.
     public var randomSeed: UInt64?
@@ -276,7 +279,7 @@ public final class ParticleSystem {
     /// The material the particles are drawn with.
     public var material: MaterialDescriptor {
         var material = MaterialDescriptor.default
-        material.lightingModel = .unlit
+        material.lightingModel = isLightingEnabled ? .lambert : .unlit
         material.diffuse = image.map { MaterialProperty($0) } ?? .color(SIMD4(1, 1, 1, 1))
         material.emission = .color(SIMD4(0, 0, 0, 1))
         material.blendMode = blendMode
@@ -573,6 +576,7 @@ public final class ParticleSystem {
         var positions: [SIMD3<Float>] = []
         var coordinates: [SIMD2<Float>] = []
         var colors: [SIMD4<Float>] = []
+        var normals: [SIMD3<Float>] = []
         var indices: [Int] = []
         positions.reserveCapacity(placed.count * 4)
         coordinates.reserveCapacity(placed.count * 4)
@@ -648,15 +652,18 @@ public final class ParticleSystem {
             let vTop = row / Float(rows), vBottom = (row + 1) / Float(rows)
             coordinates += [SIMD2(uLeft, vBottom), SIMD2(uRight, vBottom), SIMD2(uRight, vTop), SIMD2(uLeft, vTop)]
             colors += [color, color, color, color]
+            // Facing the eye, so a lit particle is lit on the side that's seen.
+            var facing = right.cross(up).normalizedOrZ
+            if facing.dot(eye - center) < 0 { facing = -facing }
+            normals += [facing, facing, facing, facing]
             indices += [base, base + 1, base + 2, base, base + 2, base + 3]
         }
         guard !positions.isEmpty else { return nil }
-        let normal = SIMD3<Float>(cameraBack)
         return MeshBuffer(
             vertexCount: positions.count,
             streams: [
                 VertexStream(semantic: .position, vectors: positions),
-                VertexStream(semantic: .normal, vectors: Array(repeating: normal, count: positions.count)),
+                VertexStream(semantic: .normal, vectors: normals),
                 VertexStream(semantic: .textureCoordinate(0), vectors: coordinates),
                 VertexStream(semantic: .color, vectors: colors),
             ],
