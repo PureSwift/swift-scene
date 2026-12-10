@@ -113,8 +113,14 @@ enum C {
         row(Physics3D.b3Triangle.self, CBox3DInternal.b3Triangle.self),
         row(Physics3D.b3TrianglePoint.self, CBox3DInternal.b3TrianglePoint.self),
         row(Physics3D.b3ShapeExtent.self, CBox3DInternal.b3ShapeExtent.self),
-        row(Physics3D.b3V32.self, CBox3DInternal.b3V32.self),
-    ]
+    ] + archLayouts
+
+    /// `b3V32`, which Box3D's simd.h declares only on arm64: SSE2 has its own.
+    #if arch(arm64)
+    static let archLayouts = [row(Physics3D.b3V32.self, CBox3DInternal.b3V32.self)]
+    #else
+    static let archLayouts: [(String, Int, Int, Int, Int, Int)] = []
+    #endif
 
     /// Fields whose offsets could differ: after an array, a bool, a byte, a
     /// 16-bit integer or a pointer.
