@@ -351,6 +351,28 @@ import SceneCore
         #expect(quad.allSatisfy { abs(abs($0.x - center.x) - 1) < 1e-4 && abs(abs($0.y - center.y) - 0.5) < 1e-4 })
     }
 
+    @Test("Lit particles are drawn diffuse only, each quad's normal facing the eye, however it's turned")
+    func litParticlesFaceTheEye() throws {
+        let (scene, node, system) = emitting {
+            $0.birthRate = 10
+            $0.lifeSpan = 100
+            $0.orientation = .free
+        }
+        #expect(system.material.lightingModel == .unlit)
+        system.isLightingEnabled = true
+        #expect(system.material.lightingModel == .lambert)
+        run(scene, seconds: 0.5)
+        // Free quads lie in the emitter's xy plane; turned half about y, their front faces -z, away from the eye.
+        node.orientation = Quaternion(angle: .pi, axis: SIMD3(0, 1, 0))
+        let view = Matrix4x4.lookAt(eye: SIMD3(0, 0, 10), target: .zero, up: SIMD3(0, 1, 0))
+        let (_, mesh) = try #require(node.particleMeshes(world: node.worldTransform, view: view).first)
+        let normals = try #require(mesh.stream(.normal)).data
+        #expect(normals.count == mesh.vertexCount * 3)
+        for i in stride(from: 0, to: normals.count, by: 3) {
+            #expect(abs(normals[i]) < 1e-5 && abs(normals[i + 1]) < 1e-5 && abs(normals[i + 2] - 1) < 1e-5)
+        }
+    }
+
     @Test func rendererDrawsParticlesAsOneTranslucentCallPerEmitter() {
         let (scene, _, _) = emitting {
             $0.birthRate = 10
