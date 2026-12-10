@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds SceneCore, SceneGraph, SceneGL, ScenePhysics and SceneArchive as Embedded Swift for each target, over SwiftMath
+# Builds SceneCore, SceneGraph, SceneGL, ScenePhysics, SceneArchive and Physics3D as Embedded Swift for each target, over SwiftMath
 # and BinaryParsing, and lists the outside symbols each needs: Linux on this machine's architecture (the toolchain has
 # Embedded's hosted standard library only for its own), x86_64 bare metal, and wasm32, which AppRuntime's guests are
 # built for.
@@ -37,7 +37,7 @@ for target in "${targets[@]}"; do
     out="$build/$target"
     mkdir -p "$out"
     built=()
-    for module in SwiftMath BinaryParsing SceneCore SceneGraph SceneGL ScenePhysics SceneArchive; do
+    for module in SwiftMath BinaryParsing SceneCore SceneGraph SceneGL ScenePhysics SceneArchive Physics3D; do
         if [ "$module" = SwiftMath ]; then
             directory="$math/Sources/SwiftMath"
             package=()
