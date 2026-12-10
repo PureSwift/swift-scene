@@ -27,10 +27,16 @@ private let B3_MESH_LEAF_NODE: UInt32 = 3
 private let B3_MAXIMUM_TRIANGLES_PER_LEAF: Int32 = 8
 let B3_MESH_STACK_SIZE: Int32 = 256
 
-/// C's `(int)f`, as AArch64's FCVTZS computes it: truncation toward zero,
-/// saturating out of range, NaN to zero.
+/// C's `(int)f`: truncation toward zero, with the target's result where C's
+/// is undefined (NaN, out of range): x86's CVTTSS2SI gives INT_MIN, AArch64's
+/// FCVTZS saturates and gives 0 for NaN.
 @inline(__always)
 func b3TruncateToInt32(_ f: Float) -> Int32 {
+    #if arch(x86_64) || arch(i386)
+    if f.isNaN || f >= 2_147_483_648.0 || f < -2_147_483_648.0 {
+        return Int32.min
+    }
+    #else
     if f.isNaN {
         return 0
     }
@@ -40,6 +46,7 @@ func b3TruncateToInt32(_ f: Float) -> Int32 {
     if f < -2_147_483_648.0 {
         return Int32.min
     }
+    #endif
     return Int32(f)
 }
 
