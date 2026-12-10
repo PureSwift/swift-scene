@@ -312,7 +312,10 @@ public final class ParticleSystem {
         let fields = ForceFields(self, emitter: emitter, time: state.clock)
         for var particle in state.particles {
             particle.age += seconds
-            guard particle.age < particle.lifeSpan else { continue }
+            guard particle.age < particle.lifeSpan else {
+                if state.recordsLifeEvents { state.died.append(particle) }
+                continue
+            }
             particle.velocity += acceleration * seconds
             if let fields { particle.velocity += fields.acceleration(of: particle) * seconds }
             if dampingFactor > 0 { particle.velocity *= Elementary.pow(2.7182817, -dampingFactor * seconds) }
@@ -337,16 +340,25 @@ public final class ParticleSystem {
             particle.velocity += acceleration * head
             particle.position += particle.velocity * head
             particle.angle += particle.angularVelocity * head
-            if particle.age < particle.lifeSpan { state.particles.append(particle) }
+            if particle.age < particle.lifeSpan {
+                state.particles.append(particle)
+                if state.recordsLifeEvents { state.born.append(particle) }
+            }
         }
     }
 
-    /// Bears a number of particles at once, whatever the emission's timing, from where the emitter is.
+    /// Bears a number of particles at once, whatever the emission's timing, from where the emitter is: each with
+    /// `velocity` added to its own, and `color` in place of its own when there is one.
     @_spi(SceneEngine)
-    public func burst(_ state: ParticleEmitterState, count: Int, emitter: Matrix4x4) {
+    public func burst(_ state: ParticleEmitterState, count: Int, emitter: Matrix4x4,
+                      velocity: SIMD3<Float> = .zero, color: SIMD4<Float>? = nil) {
         for _ in 0..<max(count, 0) where state.particles.count < maximumParticleCount {
-            let particle = bear(state, emitter: emitter)
-            if particle.lifeSpan > 0 { state.particles.append(particle) }
+            var particle = bear(state, emitter: emitter)
+            particle.velocity += velocity
+            if let color { particle.color = color }
+            guard particle.lifeSpan > 0 else { continue }
+            state.particles.append(particle)
+            if state.recordsLifeEvents { state.born.append(particle) }
         }
     }
 
@@ -638,6 +650,12 @@ public final class ParticleSystem {
 @_spi(SceneEngine)
 public final class ParticleEmitterState {
     public internal(set) var particles: [ParticleSystem.Particle] = []
+    /// Whether births and deaths are kept in `born` and `died`, for whoever takes them.
+    public var recordsLifeEvents = false
+    /// Particles as they were born, while `recordsLifeEvents`, since they were last taken.
+    public internal(set) var born: [ParticleSystem.Particle] = []
+    /// Particles as they were when they died, while `recordsLifeEvents`, since they were last taken.
+    public internal(set) var died: [ParticleSystem.Particle] = []
     /// Seconds since it started emitting.
     var clock: Float = 0
     var pendingBirths: Float = 0
@@ -649,6 +667,15 @@ public final class ParticleEmitterState {
     public init(seed: UInt64?, generation: Int) {
         random = ParticleRandom(seed: seed ?? .random(in: 1 ... .max))
         self.generation = generation
+    }
+
+    /// The births and deaths kept since they were last taken, which are then forgotten.
+    public func takeLifeEvents() -> (born: [ParticleSystem.Particle], died: [ParticleSystem.Particle]) {
+        defer {
+            born.removeAll(keepingCapacity: true)
+            died.removeAll(keepingCapacity: true)
+        }
+        return (born, died)
     }
 }
 
