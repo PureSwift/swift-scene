@@ -448,7 +448,7 @@ What differs from RealityKit, for now:
   top left everywhere, as on iOS.
 - Custom materials and post-processing are GLSL rather than Metal, and only the OpenGL backends run them.
   `prepareWithDevice` is never called.
-- Particles' spawned emitters, image sequences, lighting and timing variations are kept but not simulated. Attraction
+- Particles' spawned emitters, lighting and timing variations are kept but not simulated. Attraction
   and vortex pull harder the farther a particle is, and noise is a smooth random field, as near as Apple documents
   them. A random colour varies each channel between its two, and the presets show a soft dot where
   Apple's show its images. Particles don't write depth, so a post-process reading depth sees what's behind them.
