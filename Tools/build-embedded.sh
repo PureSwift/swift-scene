@@ -44,7 +44,8 @@ for target in "${targets[@]}"; do
         elif [ "$module" = BinaryParsing ]; then
             directory="$parsing/Sources/BinaryParsing"
             # Its macros are declared, not used, so no plugin is needed to build it.
-            package=(-package-name swift_binary_parsing -enable-experimental-feature Lifetimes)
+            package=(-package-name swift_binary_parsing -enable-experimental-feature Lifetimes
+                -enable-experimental-feature Extern)
         else
             directory="$root/Sources/$module"
             package=(-package-name SwiftScene)
