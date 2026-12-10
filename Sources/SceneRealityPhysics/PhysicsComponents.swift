@@ -245,7 +245,7 @@ public struct CharacterControllerComponent: Component {
     public var skinWidth: Float
     /// The steepest ground it stands on, in radians.
     public var slopeLimit: Float
-    /// Kept: it doesn't climb steps yet.
+    /// The highest step it climbs onto as it moves.
     public var stepLimit: Float
     public var upVector: SIMD3<Float>
     public var collisionFilter: CollisionFilter

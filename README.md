@@ -442,7 +442,7 @@ What differs from RealityKit, for now:
 - Bodies lock translation along any of the world's axes, and rotation about all three or two of them; rotation locked
   about one axis alone isn't held. Static and dynamic friction are one, the dynamic. Static mesh shapes collide only on static bodies.
 - `convexCast` sweeps its shape without turning it.
-- Characters don't climb steps, and aren't bodies: bodies don't collide with them. Collision shapes scale with
+- Characters aren't bodies: bodies don't collide with them. Collision shapes scale with
   their entities only as near as a box, sphere or capsule can.
 - On a Mac, Apple's `ARView` measures points from its bottom left, as `NSView` does; SceneReality's measure from the
   top left everywhere, as on iOS.
