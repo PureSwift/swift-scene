@@ -691,7 +691,7 @@ func collideMeshTriangles(
     var clusters: UnsafeMutablePointer<Physics3D.b3Cluster>? = UnsafeMutablePointer(bitPattern: 0x10)
     let count = caches.withUnsafeMutableBufferPointer {
         Physics3D.b3CollideMeshTriangles(
-            &clusters, shapeA, shapeB, transformAtoB, $0.baseAddress, Int32($0.count), enableSpeculative, handleGhosts, isFast, manifoldCapacity, &arena
+            &clusters, shapeA, shapeB, transformAtoB, $0.baseAddress, Int32($0.count), enableSpeculative, handleGhosts, isFast, manifoldCapacity, nil, &arena
         )
     }
     precondition(count == 0 || clusters != nil)
