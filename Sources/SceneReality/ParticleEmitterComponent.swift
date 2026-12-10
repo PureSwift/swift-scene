@@ -10,7 +10,9 @@ import SceneCore
 /// dies, or that many a second from each while it lives, moving at the parent's velocity times the spawn velocity
 /// factor plus the spread factor's speed in a random direction.
 ///
-/// Kept, not simulated: lighting, colour evolution's power, the field simulation space and a timing's variations.
+/// Each cycle of a timing draws its own emit and idle durations, up to their variations either way.
+///
+/// Kept, not simulated: lighting, colour evolution's power and the field simulation space.
 public struct ParticleEmitterComponent: Component {
 
     public enum EmitterShape: Hashable, Sendable {
@@ -63,7 +65,7 @@ public struct ParticleEmitterComponent: Component {
         case once(warmUp: TimeInterval? = nil, emit: VariableDuration)
         case repeating(warmUp: TimeInterval? = nil, emit: VariableDuration, idle: VariableDuration? = nil)
 
-        /// A duration; its variation is kept, not used.
+        /// A duration, which each cycle draws up to its variation either way of.
         public struct VariableDuration: Hashable, Sendable {
             public let duration: TimeInterval
             public let variation: TimeInterval?
@@ -635,12 +637,16 @@ final class ParticleEmitterRuntime {
             system.loops = false
             system.warmupDuration = Float(warmUp ?? 0)
             system.emissionDuration = Float(emit.duration)
+            system.emissionDurationVariation = Float(emit.variation ?? 0) * 2
             system.idleDuration = 0
+            system.idleDurationVariation = 0
         case .repeating(let warmUp, let emit, let idle):
             system.loops = true
             system.warmupDuration = Float(warmUp ?? 0)
             system.emissionDuration = Float(emit.duration)
+            system.emissionDurationVariation = Float(emit.variation ?? 0) * 2
             system.idleDuration = Float(idle?.duration ?? 0)
+            system.idleDurationVariation = Float(idle?.variation ?? 0) * 2
         }
         Self.apply(emitter, to: system)
     }
