@@ -149,8 +149,12 @@ public final class ParticleSystem {
     public var loops = true
     /// Seconds a cycle emits for.
     public var emissionDuration: Float = 1
+    /// How far each cycle's emission may stray from `emissionDuration`, as a range centred on it.
+    public var emissionDurationVariation: Float = 0
     /// Seconds a cycle waits after emitting.
     public var idleDuration: Float = 0
+    /// How far each cycle's wait may stray from `idleDuration`, as a range centred on it.
+    public var idleDurationVariation: Float = 0
     /// Seconds simulated at once when a node starts emitting, so it starts full.
     public var warmupDuration: Float = 0
     /// The shape particles are born on or in, in the emitter's space; a point at its origin when nil.
@@ -325,7 +329,7 @@ public final class ParticleSystem {
         }
         state.particles = kept
 
-        let emitting = isEmitting(at: state.clock, duration: seconds)
+        let emitting = emittingSeconds(state, duration: seconds)
         state.clock += seconds
         guard emitting > 0 else { return }
         let rate = max(0, birthRate + state.random.centred(birthRateVariation))
@@ -362,28 +366,44 @@ public final class ParticleSystem {
         }
     }
 
-    /// Seconds of a step from `time` that fall in an emitting part of the cycle.
-    private func isEmitting(at time: Float, duration: Float) -> Float {
-        let emit = max(emissionDuration, 0)
-        let cycle = emit + max(idleDuration, 0)
-        guard cycle > 0 else { return loops ? duration : 0 }
-        if !loops {
-            return max(0, min(time + duration, emit) - time)
-        }
-        guard idleDuration > 0 else { return duration }
-        // Walk the cycles the step crosses.
+    /// Seconds of a step from the state's clock that fall in an emitting part of a cycle. Each cycle strays from the
+    /// durations by its own draw, made as it starts; the durations themselves are read as they are now.
+    private func emittingSeconds(_ state: ParticleEmitterState, duration: Float) -> Float {
+        // Repeating with no wait, it emits all along, whatever each cycle's length.
+        if loops, idleDuration + abs(idleDurationVariation) / 2 <= 0 { state.cycle = nil; return duration }
+        if state.cycle == nil { state.cycle = drawCycle(state, start: state.clock) }
         var emitting: Float = 0
-        var start = time
-        let end = time + duration
-        while start < end {
-            // fmod, the same exact remainder, rather than a call to fmodf, which an Embedded guest has no C library for.
-            let phase = Elementary.fmod(start, cycle)
-            let cycleEnd = start - phase + cycle
+        var start = state.clock
+        let end = start + duration
+        while start < end, let cycle = state.cycle {
+            let emit = max(emissionDuration + cycle.emitOffset, 0)
+            let idle = loops ? max(idleDuration + cycle.idleOffset, 0) : 0
+            let emitEnd = cycle.start + emit
+            let cycleEnd = emitEnd + idle
+            guard cycleEnd > cycle.start else {
+                // A cycle with no length, or too short to count this late, emits all along, if it repeats.
+                if loops { emitting += end - start }
+                break
+            }
+            guard start < cycleEnd else {
+                // Once over, a single emission is done; a repeating one starts its next cycle.
+                guard loops else { break }
+                state.cycle = drawCycle(state, start: cycleEnd)
+                continue
+            }
             let segmentEnd = min(end, cycleEnd)
-            if phase < emit { emitting += min(segmentEnd, start - phase + emit) - start }
+            if start < emitEnd { emitting += min(segmentEnd, emitEnd) - start }
             start = segmentEnd
         }
         return emitting
+    }
+
+    /// A cycle starting at a time, with its draws from the durations' variations; none is drawn without variation,
+    /// so the particles' own draws stay as they were.
+    private func drawCycle(_ state: ParticleEmitterState, start: Float) -> ParticleEmitterState.Cycle {
+        ParticleEmitterState.Cycle(start: start,
+                                   emitOffset: state.random.centred(emissionDurationVariation),
+                                   idleOffset: state.random.centred(idleDurationVariation))
     }
 
     private func bear(_ state: ParticleEmitterState, emitter: Matrix4x4) -> Particle {
@@ -658,6 +678,13 @@ public final class ParticleEmitterState {
     public internal(set) var died: [ParticleSystem.Particle] = []
     /// Seconds since it started emitting.
     var clock: Float = 0
+    /// When the emission's current cycle started, and how far its durations stray from the system's.
+    struct Cycle {
+        var start: Float
+        var emitOffset: Float
+        var idleOffset: Float
+    }
+    var cycle: Cycle?
     var pendingBirths: Float = 0
     var hasWarmedUp = false
     var random: ParticleRandom
