@@ -131,6 +131,15 @@ import SceneGraph
         #expect(scene.particleSystems == nil)
     }
 
+    @Test func lightingReachesTheSceneGraphSystemAndCopies() {
+        let system = SCNParticleSystem()
+        #expect(!system.isLightingEnabled && !system.sceneGraphParticleSystem.isLightingEnabled)
+        system.isLightingEnabled = true
+        #expect(system.sceneGraphParticleSystem.isLightingEnabled)
+        let copy = system.copy() as! SCNParticleSystem
+        #expect(copy.isLightingEnabled && copy.sceneGraphParticleSystem.isLightingEnabled)
+    }
+
     @Test func copiesKeepSettingsButEmitApart() {
         let system = SCNParticleSystem()
         system.birthRate = 14

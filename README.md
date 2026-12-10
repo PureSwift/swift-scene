@@ -186,8 +186,9 @@ colour and image types to `SCNColorContents` and `SCNImageContents` to pass them
 `SCNParticleSystem` emits from the nodes it's added to through SceneGraph's `ParticleSystem`, which the scene's
 updates simulate and `SceneRenderer` draws as camera-facing quads, one streamed draw per emitter. Property
 controllers follow a `CAKeyframeAnimation`'s or `CABasicAnimation`'s values over each particle's life, for opacity,
-size, colour and angle; where there is no QuartzCore, SceneSCN has those classes. Particles are drawn unlit, colour
-variation strays per channel rather than in hue, and physics, image sequences, events and modifiers aren't supported.
+size, colour and angle; where there is no QuartzCore, SceneSCN has those classes. Particles are drawn unlit unless
+`isLightingEnabled`, when the scene's lights light them, diffuse only. Colour variation strays per channel rather than
+in hue, and physics, image sequences, events and modifiers aren't supported.
 
 `SCNRenderer` and `SCNView` draw offscreen with OpenGL through SceneSDL's `SDLOffscreenRenderBackend`. That backend
 draws into a framebuffer the size of the frame, multisampled as `antialiasingMode` asks, and reads it back. Without
@@ -375,8 +376,8 @@ vec4 postProcess(vec2 uv) {
 
 `ParticleEmitterComponent` has RealityKit's defaults and presets, `burst()` and `restart()`. Its particles are born
 from the emitter's shape at its rate and timing, then speed, slow, spin, grow or shrink, change colour and fade over
-their lives, simulated by SceneGraph's `ParticleSystem` after the scene's systems run. They're drawn unlit, facing
-the camera, among the translucent parts.
+their lives, simulated by SceneGraph's `ParticleSystem` after the scene's systems run. They're drawn facing the
+camera, among the translucent parts: unlit, or with `isLightingEnabled`, lit by the scene's lights, diffuse only.
 
 An `EnvironmentResource` is an equirectangular image: a `.skybox` folder's or an image file's, by name from a bundle,
 or one in memory. Radiance `.hdr` and OpenEXR `.exr` images keep light brighter than white; PNG and JPEG are read as
@@ -448,11 +449,12 @@ What differs from RealityKit, for now:
   top left everywhere, as on iOS.
 - Custom materials and post-processing are GLSL rather than Metal, and only the OpenGL backends run them.
   `prepareWithDevice` is never called.
-- Particles' lighting is kept but not simulated. Each emission cycle draws its own durations, up to their variations
-  either way. A spawned emitter bursts its birth rate from each particle born or dying, or emits it each second from
-  each one living. Attraction and vortex pull harder the farther a particle is, and noise is a smooth random field, as
-  near as Apple documents them. A random colour varies each channel between its two, and the presets show a soft dot
-  where Apple's show its images. Particles don't write depth, so a post-process reading depth sees what's behind them.
+- Lit particles are lit diffuse only, on the side the camera sees. Each emission cycle draws its own durations, up to
+  their variations either way. A spawned emitter bursts its birth rate from each particle born or dying, or emits it
+  each second from each one living. Attraction and vortex pull harder the farther a particle is, and noise is a smooth
+  random field, as near as Apple documents them. A random colour varies each channel between its two, and the presets
+  show a soft dot where Apple's show its images. Particles don't write depth, so a post-process reading depth sees
+  what's behind them.
 - Text is kerned by the font's `kern` table, without shaping, and each curve is cut into 6 lines.
 
 ## Standard asset readers

@@ -122,6 +122,40 @@ struct SceneSCNRenderTests {
         #expect((120...136).contains(pixel(image, x: 32, y: 32).x))
     }
 
+    @Test func litParticlesTakeTheLightOnTheSideTheEyeSees() throws {
+        let (scene, camera) = makeScene()
+        let system = SCNParticleSystem()
+        system.birthRate = 50
+        system.particleLifeSpan = 100
+        system.particleSize = 1
+        system.particleColor = SIMD4<Float>(1, 1, 1, 1)
+        system.blendMode = .replace
+        let node = SCNNode()
+        node.addParticleSystem(system)
+        scene.rootNode.addChildNode(node)
+        // A red light shining down -z, from the eye's side.
+        let light = SCNLight()
+        light.type = .directional
+        light.color = SIMD4<Float>(1, 0, 0, 1)
+        let lightNode = SCNNode()
+        lightNode.light = light
+        scene.rootNode.addChildNode(lightNode)
+        scene.sceneGraphScene.update(by: .milliseconds(100))
+
+        // Unlit, the particles show their own white.
+        var image = try render(scene, pointOfView: camera)
+        #expect(pixel(image, x: 32, y: 32) == SIMD4(255, 255, 255, 255))
+        // Lit from the front, red.
+        system.isLightingEnabled = true
+        image = try render(scene, pointOfView: camera)
+        let front = pixel(image, x: 32, y: 32)
+        #expect(front.x > 100 && front.y < 20 && front.z < 20)
+        // Lit from behind, the side seen is dark.
+        lightNode.simdEulerAngles = SIMD3(0, .pi, 0)
+        image = try render(scene, pointOfView: camera)
+        #expect(pixel(image, x: 32, y: 32).x < front.x / 4)
+    }
+
     @Test func viewsDrawOffscreenAtTheirPixelSizeWithMultisampling() throws {
         let (scene, camera) = makeScene()
         // A triangle's slanted edge, to show multisampling's in-between colours.

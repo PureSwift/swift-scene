@@ -3,8 +3,8 @@ import SceneCore
 @_spi(SceneEngine) import SceneGraph
 
 /// Emits particles from an entity, as RealityKit's `ParticleEmitterComponent`, with its defaults and presets. The
-/// particles are simulated by SceneGraph's `ParticleSystem` and drawn unlit, as camera-facing quads, after the
-/// scene's opaque parts.
+/// particles are simulated by SceneGraph's `ParticleSystem` and drawn as camera-facing quads, after the scene's
+/// opaque parts.
 ///
 /// The spawned emitter bears particles from the main emitter's: a burst of its birth rate from each as it's born or
 /// dies, or that many a second from each while it lives, moving at the parent's velocity times the spawn velocity
@@ -12,7 +12,9 @@ import SceneCore
 ///
 /// Each cycle of a timing draws its own emit and idle durations, up to their variations either way.
 ///
-/// Kept, not simulated: lighting, colour evolution's power and the field simulation space.
+/// With lighting enabled, the scene's lights light particles on the side facing the camera, diffuse only.
+///
+/// Kept, not simulated: colour evolution's power and the field simulation space.
 public struct ParticleEmitterComponent: Component {
 
     public enum EmitterShape: Hashable, Sendable {
@@ -693,6 +695,7 @@ final class ParticleEmitterRuntime {
         case .additive: system.blendMode = .add
         case .opaque: system.blendMode = .replace
         }
+        system.isLightingEnabled = emitter.isLightingEnabled
         system.image = emitter.image.map { .texture(.image($0.image)) }
         let sequence = emitter.imageSequence ?? ParticleEmitterComponent.ParticleEmitter.ImageSequence()
         system.imageSequenceRowCount = sequence.rowCount
