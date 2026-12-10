@@ -114,6 +114,26 @@ public final class ParticleSystem {
         public var color: SIMD4<Float>
         /// What the force fields' pull is divided by.
         public var mass: Float = 1
+        /// The image sequence's frame it shows at birth.
+        public var frame: Float = 0
+        /// Frames of the image sequence it moves on each second.
+        public var frameRate: Float = 0
+
+        /// The image sequence's frame it shows at its age, of a sequence of `count` frames played as `mode` says.
+        public func frame(of count: Int, mode: ImageSequenceMode) -> Int {
+            guard count > 1 else { return 0 }
+            let reached = frame + frameRate * age
+            let index = reached.isFinite ? Int(max(min(reached, 1e9), -1e9).rounded(.down)) : 0
+            func wrapped(_ n: Int, _ m: Int) -> Int { ((n % m) + m) % m }
+            switch mode {
+            case .playOnce: return min(max(index, 0), count - 1)
+            case .looping: return wrapped(index, count)
+            case .autoReverse:
+                let cycle = 2 * (count - 1)
+                let step = wrapped(index, cycle)
+                return step < count ? step : cycle - step
+            }
+        }
 
         /// How far through its life it is, 0 to 1.
         public var lifeFraction: Float { lifeSpan > 0 ? min(age / lifeSpan, 1) : 1 }
@@ -149,6 +169,33 @@ public final class ParticleSystem {
     public var dampingFactor: Float = 0
     /// Whether particles move with the emitter.
     public var isLocal = false
+
+    // MARK: Image sequence
+
+    /// How an image sequence plays over a particle's life.
+    public enum ImageSequenceMode: Hashable, Sendable {
+        /// Through once, then held on the last frame.
+        case playOnce
+        /// From the first frame again after the last.
+        case looping
+        /// Back from the last frame to the first, and on again.
+        case autoReverse
+    }
+
+    /// Rows of frames the image is cut into, read left to right and top to bottom; one row and column show it whole.
+    public var imageSequenceRowCount = 1
+    public var imageSequenceColumnCount = 1
+    /// The frame particles show at birth, counted from 0.
+    public var imageSequenceInitialFrame: Float = 0
+    /// How far the first frame may stray, as a range centred on it; it's rounded to a whole frame.
+    public var imageSequenceInitialFrameVariation: Float = 0
+    /// Frames a second.
+    public var imageSequenceFrameRate: Float = 0
+    public var imageSequenceFrameRateVariation: Float = 0
+    public var imageSequenceAnimationMode: ImageSequenceMode = .playOnce
+
+    /// Frames in the image sequence.
+    var imageSequenceFrameCount: Int { max(imageSequenceRowCount, 1) * max(imageSequenceColumnCount, 1) }
 
     // MARK: Force fields
 
@@ -355,7 +402,11 @@ public final class ParticleSystem {
             angle: angle + random.centred(angleVariation),
             angularVelocity: angularVelocity + random.centred(angularVelocityVariation),
             color: tint,
-            mass: max(mass + random.centred(massVariation), 0.001)
+            mass: max(mass + random.centred(massVariation), 0.001),
+            frame: imageSequenceFrameCount > 1
+                ? (imageSequenceInitialFrame + random.centred(imageSequenceInitialFrameVariation)).rounded() : 0,
+            frameRate: imageSequenceFrameCount > 1
+                ? imageSequenceFrameRate + random.centred(imageSequenceFrameRateVariation) : 0
         )
     }
 
@@ -497,6 +548,8 @@ public final class ParticleSystem {
         indices.reserveCapacity(placed.count * 6)
         let emitterRight = emitter.transformDirection(SIMD3(1, 0, 0)).normalizedOrZ
         let emitterUp = emitter.transformDirection(SIMD3(0, 1, 0)).normalizedOrZ
+        let columns = max(imageSequenceColumnCount, 1), rows = max(imageSequenceRowCount, 1)
+        let frames = imageSequenceFrameCount
 
         for item in placed {
             let particle = item.particle
@@ -556,7 +609,12 @@ public final class ParticleSystem {
                 center + right * width + up * height,
                 center - right * width + up * height,
             ]
-            coordinates += [SIMD2(0, 1), SIMD2(1, 1), SIMD2(1, 0), SIMD2(0, 0)]
+            // Its frame's cell of the image, v down from the top.
+            let frame = particle.frame(of: frames, mode: imageSequenceAnimationMode)
+            let column = Float(frame % columns), row = Float(frame / columns)
+            let uLeft = column / Float(columns), uRight = (column + 1) / Float(columns)
+            let vTop = row / Float(rows), vBottom = (row + 1) / Float(rows)
+            coordinates += [SIMD2(uLeft, vBottom), SIMD2(uRight, vBottom), SIMD2(uRight, vTop), SIMD2(uLeft, vTop)]
             colors += [color, color, color, color]
             indices += [base, base + 1, base + 2, base, base + 2, base + 3]
         }
