@@ -295,6 +295,44 @@ import SceneCore
         #expect(node.particleMeshes(world: node.worldTransform, view: view).isEmpty)
     }
 
+    @Test("An image sequence plays once, loops or goes back and forth over a particle's life",
+          arguments: [(ParticleSystem.ImageSequenceMode.playOnce, [1, 2, 3, 3, 3]),
+                      (.looping, [1, 2, 3, 0, 1]),
+                      (.autoReverse, [1, 2, 3, 2, 1])])
+    func imageSequenceFrames(_ mode: ParticleSystem.ImageSequenceMode, _ expected: [Int]) {
+        var particle = ParticleSystem.Particle(position: .zero, velocity: .zero, age: 0, lifeSpan: 10, size: 1, angle: 0,
+                                               angularVelocity: 0, color: .one, frame: 1, frameRate: 2)
+        let frames = [Float(0), 0.5, 1, 1.5, 2].map { age in
+            particle.age = age
+            return particle.frame(of: 4, mode: mode)
+        }
+        #expect(frames == expected)
+        #expect(particle.frame(of: 1, mode: mode) == 0)
+    }
+
+    @Test func eachQuadShowsItsFramesCellOfTheImage() throws {
+        let (scene, node, system) = emitting {
+            $0.birthRate = 10
+            $0.lifeSpan = 100
+            $0.imageSequenceRowCount = 2
+            $0.imageSequenceColumnCount = 3
+            // Frame 4: the second row's middle.
+            $0.imageSequenceInitialFrame = 4
+        }
+        run(scene, seconds: 0.5)
+        let view = Matrix4x4.lookAt(eye: SIMD3(0, 0, 10), target: .zero, up: SIMD3(0, 1, 0))
+        let (_, mesh) = try #require(node.particleMeshes(world: node.worldTransform, view: view).first)
+        let stream = try #require(mesh.stream(.textureCoordinate(0)))
+        let coordinates = (0..<stream.vertexCount).map { i in Array(stream[i]) }.map { SIMD2<Float>($0[0], $0[1]) }
+        #expect(!coordinates.isEmpty)
+        // Bottom left, bottom right, top right, top left of the cell, v down from the image's top.
+        let cell: [SIMD2<Float>] = [SIMD2(1.0 / 3, 1), SIMD2(2.0 / 3, 1), SIMD2(2.0 / 3, 0.5), SIMD2(1.0 / 3, 0.5)]
+        for (index, coordinate) in coordinates.enumerated() {
+            #expect(abs(coordinate.x - cell[index % 4].x) < 1e-5 && abs(coordinate.y - cell[index % 4].y) < 1e-5)
+        }
+        #expect(node.particles(of: system).allSatisfy { $0.frame == 4 && $0.frameRate == 0 })
+    }
+
     @Test func stretchedParticlesLengthenAlongTheirPath() throws {
         let (scene, node, system) = emitting {
             $0.birthRate = 10

@@ -93,6 +93,32 @@ struct ParticleTests {
         #expect(particles.filter { $0.age > 0.25 }.allSatisfy { $0.position.y > 0 })
     }
 
+    @Test("An emitter's image sequence reaches its particles")
+    func imageSequence() throws {
+        let (scene, entity) = emitting {
+            var sequence = ParticleEmitterComponent.ParticleEmitter.ImageSequence()
+            sequence.rowCount = 4
+            sequence.columnCount = 2
+            sequence.initialFrame = 3
+            sequence.initialFrameVariation = 1
+            sequence.frameRate = 12
+            sequence.frameRateVariation = 2
+            sequence.animationMode = .autoReverse
+            $0.mainEmitter.imageSequence = sequence
+            $0.mainEmitter.lifeSpan = 10
+        }
+        for _ in 0..<30 { scene.update(deltaTime: 1.0 / 60) }
+        let runtime = try #require(scene.particleEmitters[ObjectIdentifier(entity)])
+        let system = runtime.system
+        #expect(system.imageSequenceRowCount == 4 && system.imageSequenceColumnCount == 2)
+        #expect(system.imageSequenceInitialFrame == 3 && system.imageSequenceInitialFrameVariation == 2)
+        #expect(system.imageSequenceFrameRate == 12 && system.imageSequenceFrameRateVariation == 4)
+        #expect(system.imageSequenceAnimationMode == .autoReverse)
+        let particles = runtime.state.particles
+        #expect(!particles.isEmpty)
+        #expect(particles.allSatisfy { (2...4).contains($0.frame) && (10...14).contains($0.frameRate) })
+    }
+
     @Test("Not emitting bears none; a burst bears its count at once; stopping clears them")
     func burstAndStop() {
         let (scene, entity) = emitting {
