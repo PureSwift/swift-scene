@@ -56,33 +56,10 @@
 //  21     22
 //
 
-/// C's `(int)x` for a float: truncation toward zero, with the target's
-/// result where C's is undefined (NaN, out of range): x86's cvttss2si gives
-/// INT_MIN, arm64's fcvtzs saturates and gives 0 for NaN.
-@inline(__always)
-private func b3TruncateToInt(_ x: Float) -> Int32 {
-    #if arch(x86_64) || arch(i386)
-    if x.isNaN || x >= 2_147_483_648.0 || x < -2_147_483_648.0 {
-        return Int32.min
-    }
-    #else
-    if x.isNaN {
-        return 0
-    }
-    if x >= 2_147_483_648.0 {
-        return Int32.max
-    }
-    if x < -2_147_483_648.0 {
-        return Int32.min
-    }
-    #endif
-    return Int32(x)
-}
-
 /// C's `(int)floorf( x )`.
 @inline(__always)
 private func b3FloorToInt(_ x: Float) -> Int32 {
-    b3TruncateToInt(x.rounded(.down))
+    b3TruncateToInt32(x.rounded(.down))
 }
 
 @inline(__always)
@@ -199,7 +176,7 @@ public func b3CreateHeightField(_ data: b3HeightFieldDef) -> UnsafeMutablePointe
     for i in 0 ..< Int(heightCount) {
         let clampedHeight = b3ClampFloat(inputHeights[i], minHeight, maxHeight)
         let scaledHeight = (clampedHeight - minHeight) * invHeightScale
-        compressedHeights[i] = UInt16(truncatingIfNeeded: b3TruncateToInt(b3MinFloat(scaledHeight, Float(UInt16.max))))
+        compressedHeights[i] = UInt16(truncatingIfNeeded: b3TruncateToInt32(b3MinFloat(scaledHeight, Float(UInt16.max))))
 
         lowerHeightBound = b3MinFloat(lowerHeightBound, clampedHeight)
         upperHeightBound = b3MaxFloat(upperHeightBound, clampedHeight)
