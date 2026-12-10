@@ -98,9 +98,9 @@ public final class SCNParticlePropertyController: NSObject {
 /// Emits particles from the nodes it's added to, as SceneKit's `SCNParticleSystem`, over a SceneGraph
 /// `ParticleSystem`.
 ///
-/// Particles are drawn unlit, whatever `isLightingEnabled` says. Changing the emitter shape geometry after it is
-/// set doesn't move the particles' births until it is set again. Physics, image sequences, events and modifiers
-/// aren't supported.
+/// With `isLightingEnabled`, the scene's lights light particles, diffuse only. Changing the emitter shape geometry
+/// after it is set doesn't move the particles' births until it is set again. Physics, image sequences, events and
+/// modifiers aren't supported.
 public final class SCNParticleSystem: NSObject, NSCopying {
 
     /// A property a controller changes, as SceneKit's.
@@ -181,12 +181,12 @@ public final class SCNParticleSystem: NSObject, NSCopying {
         target.curves = source.curves
         target.image = source.image
         target.blendMode = source.blendMode
+        target.isLightingEnabled = source.isLightingEnabled
         copy.storedImage = storedImage
         copy.storedColor = storedColor
         copy.emitterShape = emitterShape
         copy.storedBlendMode = storedBlendMode
         copy.propertyControllers = propertyControllers
-        copy.isLightingEnabled = isLightingEnabled
         copy.speedFactor = speedFactor
         copy.particleMass = particleMass
         copy.particleMassVariation = particleMassVariation
@@ -456,8 +456,13 @@ public final class SCNParticleSystem: NSObject, NSCopying {
         }
     }
 
-    // Kept, not used: particles are drawn unlit and don't take part in physics.
-    public var isLightingEnabled = false
+    /// Whether the scene's lights light the particles, diffuse only.
+    public var isLightingEnabled: Bool {
+        get { system.isLightingEnabled }
+        set { system.isLightingEnabled = newValue }
+    }
+
+    // Kept, not used: particles don't take part in physics.
     public var isBlackPassEnabled = false
     public var speedFactor: CGFloat = 1
     public var particleMass: CGFloat = 1
