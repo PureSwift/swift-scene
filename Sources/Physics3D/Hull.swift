@@ -12,9 +12,10 @@
 //  `b3HullData` header and the arrays its byte offsets lead to, with the same
 //  padding, zeroed, so the hash and `b3CompareHullData` see the same bytes.
 //
-//  Not ported: `b3OverlapHull`, `b3ShapeCastHull` and `b3CollideMoverAndHull`,
-//  which call distance.c (`b3ShapeDistance`, `b3ShapeCast`), and the
-//  `b3HullMap` verstable instantiation with `b3HullMapByteCount`.
+//  Elsewhere: `b3OverlapHull`, `b3ShapeCastHull` and `b3CollideMoverAndHull`,
+//  which call distance.c, are in HullQueries.swift. The hull map's hash and
+//  compare are in Compound.swift, over HashMap.swift's verstable port.
+//  `b3HullMapByteCount` isn't ported.
 //
 
 /// Big enough to handle AVX2.
