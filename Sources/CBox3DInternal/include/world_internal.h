@@ -1827,12 +1827,12 @@ typedef struct b3BodyStateW4
 	b3QuatW4 dq;
 } b3BodyStateW4;
 
-// The byte counts of wide4.c, from the library.
+#endif
+
+// The byte counts of wide4.c, from the library, which builds it on every architecture.
 int b3GetWideContactConstraintByteCountW4( void );
 int b3GetWideMeshConstraintByteCountW4( void );
 int b3GetWideMeshManifoldByteCountW4( void );
-
-#endif
 
 // MARK: Static inline functions, wrapped in wrapper_world.c
 
