@@ -1,4 +1,3 @@
-#if canImport(CBox3D)
 import SceneCore
 import SceneGraph
 
@@ -84,4 +83,3 @@ public extension Node {
         }
     }
 }
-#endif
