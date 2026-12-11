@@ -1,4 +1,3 @@
-#if canImport(CBox3D)
 import Foundation
 import SceneCore
 import SceneGraph
@@ -213,4 +212,3 @@ public final class SCNPhysicsShape: NSObject, NSCopying {
         }
     }
 }
-#endif
