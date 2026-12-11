@@ -23,9 +23,16 @@ extension WorldSuites {
         C.syncWorldGenerations()
     }
 
-    /// Box3D's arm64 build has no width 8: every width gets the 4-wide counts.
+    /// Box3D's arm64 build has no width 8: every width gets the 4-wide counts,
+    /// as in Physics3D. On x86-64 Box3D has an 8-wide build, which Physics3D
+    /// doesn't port, so only width 4 is Box3D's there.
     @Test func byteCountsAreBox3Ds() {
-        for width: Int32 in [4, 8] {
+        #if arch(arm64)
+        let widths: [Int32] = [4, 8]
+        #else
+        let widths: [Int32] = [4]
+        #endif
+        for width in widths {
             #expect(Physics3D.b3GetWideContactConstraintByteCount(width) == CBox3DInternal.b3GetWideContactConstraintByteCount(width))
             #expect(Physics3D.b3GetWideMeshConstraintByteCount(width) == CBox3DInternal.b3GetWideMeshConstraintByteCount(width))
             #expect(Physics3D.b3GetWideMeshManifoldByteCount(width) == CBox3DInternal.b3GetWideMeshManifoldByteCount(width))
