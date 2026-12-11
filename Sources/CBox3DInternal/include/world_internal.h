@@ -1834,6 +1834,10 @@ int b3GetWideContactConstraintByteCountW4( void );
 int b3GetWideMeshConstraintByteCountW4( void );
 int b3GetWideMeshManifoldByteCountW4( void );
 
+// simd.c's width, which simd.h (included on arm64 only) also declares.
+int b3GetSIMDWidth( void );
+void b3SetSIMDWidth( int width );
+
 // MARK: Static inline functions, wrapped in wrapper_world.c
 
 // The structs above are for C: the wrappers take and return them as void*, and the layouts are read
