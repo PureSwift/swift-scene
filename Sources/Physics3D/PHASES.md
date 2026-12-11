@@ -160,6 +160,27 @@ Box3D's joints can blow up: a wheel joint whose frames start far apart with a sp
 its body, or crowded rigid distance joints can turn an island to NaN in a step, in Box3D as in Physics3D. The joint
 tests build their joints to fit their bodies, and end a run once Box3D's world is no longer finite.
 
+## Phase 6: ScenePhysics over Physics3D
+
+`ScenePhysics`, `SceneRealityPhysics` and `SceneSCNPhysics` use Physics3D instead of Box3D's C library, so they build
+wherever Swift does, Embedded Swift included, and need no Box3D. Box3D is now needed only by `Physics3DTests`, as
+their oracle.
+
+Their code stays as it was, with these differences from calling the C library:
+
+- Physics3D takes definitions, shapes and proxies by value where Box3D takes pointers, and its arrays are optional
+  pointers where C's import as implicitly unwrapped ones.
+- Physics3D's query callbacks are `@convention(thin)`, as Embedded Swift needs, and a named function can't be passed
+  as one: the callers pass a closure that calls it.
+- Embedded Swift has no weak references. A body's, joint's or shape's reference to its world or body is
+  `unowned(unsafe)`, and the world clears it when it removes the body or joint or goes itself, as a body does for its
+  shapes, so none is left dangling.
+- Embedded Swift has no `Mutex`. There, `ScenePhysics` doesn't lock the world table while it makes or destroys a
+  world, so worlds are to be made and destroyed on one thread.
+
+`Tools/build-embedded.sh` builds `ScenePhysics` in full now, and checks that it exports `PhysicsBodyComponent`'s
+metadata, as `SceneCore` exports its components'. CMake builds Physics3D in place of finding Box3D's package.
+
 ## Tests
 
 `Physics3DTests` checks each function against Box3D's C library over thousands of seeded cases, bit for bit apart
