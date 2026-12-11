@@ -6,8 +6,8 @@
 //  the constraint graph's overflow color, which take part in no graph
 //  color's stage and are solved on one thread by the solver task. The step
 //  calls them even in a world without joints. Each calls the per-joint
-//  function (`b3PrepareJoint`, `b3WarmStartJoint`, `b3SolveJoint`), which
-//  comes with phase 5 (see JointPhase5Stubs.swift).
+//  function (`b3PrepareJoint`, `b3WarmStartJoint`, `b3SolveJoint`) of
+//  JointDispatch.swift.
 //  SPDX-FileCopyrightText: 2025 Erin Catto
 //  SPDX-License-Identifier: MIT
 //

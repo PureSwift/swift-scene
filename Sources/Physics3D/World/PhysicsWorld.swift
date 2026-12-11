@@ -11,7 +11,7 @@
 //
 //  Left out, as the phase 3 split says: the step (`b3World_Step`,
 //  `b3World_BeginStep`, `b3World_ContinueStep` and their machinery, phase 4),
-//  drawing (`b3World_Draw`, `DrawQueryCallback`, phase 5), recording and
+//  drawing (`b3World_Draw`, `DrawQueryCallback`: PhysicsWorld+Draw.swift), recording and
 //  replay (`b3World_StartRecording`, `b3World_StopRecording`, every
 //  `world->recording` branch and `B3_REC`), `b3World_DumpMemoryStats` (the
 //  byte count is here, without its logging), timers and the built-in

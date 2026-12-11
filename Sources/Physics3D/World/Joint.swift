@@ -5,12 +5,13 @@
 //  Box3D's joint.c, its generic part (lines 161-1760): the joint lookups,
 //  creation of every joint type, destruction, and the generic `b3Joint_*`
 //  API. The default joint definitions (lines 23-159) are in
-//  Types+Defaults.swift. Phase 5's are left out: `b3GetJointSimTorque`,
-//  `b3GetJointConstraintForce`/`Torque` and `b3Joint_GetConstraintForce`/
-//  `Torque`, which dispatch into the per-type joint files, and
-//  `b3PrepareJoint`, `b3WarmStartJoint`, `b3SolveJoint`, the `_Overflow`
-//  functions and `b3DrawJoint`. `b3Joint_SetSpringRotationTarget` is
-//  compiled out in Box3D (`#if 0`). Recording (`B3_REC`) is left out.
+//  Types+Defaults.swift. The functions that dispatch into the per-type joint
+//  files (`b3GetJointSimTorque`, `b3GetJointConstraintForce`/`Torque`,
+//  `b3Joint_GetConstraintForce`/`Torque`, `b3PrepareJoint`,
+//  `b3WarmStartJoint`, `b3SolveJoint` and `b3DrawJoint`) are in
+//  JointDispatch.swift, the `_Overflow` functions in Joint+Overflow.swift.
+//  `b3Joint_SetSpringRotationTarget` is compiled out in Box3D (`#if 0`).
+//  Recording (`B3_REC`) is left out.
 //  SPDX-FileCopyrightText: 2025 Erin Catto
 //  SPDX-License-Identifier: MIT
 //
@@ -1006,8 +1007,8 @@ public func b3Joint_IsAwake(_ jointId: b3JointId) -> Bool {
     return joint.pointee.setIndex == b3_awakeSet
 }
 
-/// The torque comes from `b3GetJointSimTorque`, which dispatches into the
-/// per-type joint files (phase 5).
+/// The torque comes from `b3GetJointSimTorque` (JointDispatch.swift), which
+/// dispatches into the per-type joint files.
 func b3GetJointReaction(
     _ world: UnsafeMutablePointer<b3World>, _ sim: UnsafeMutablePointer<b3JointSim>, _ invTimeStep: Float, _ force: inout Float,
     _ torque: inout Float

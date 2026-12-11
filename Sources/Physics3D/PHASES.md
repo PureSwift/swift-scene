@@ -92,9 +92,7 @@ the graph, bit sets, id pools, the stack) is `inout`, as in swift-sprite's Physi
 Left out:
 
 - Stepping, which phase 4 ports (below).
-- The per-type joint code, for phase 5: `b3PrepareJoint`, `b3WarmStartJoint`, `b3SolveJoint` and their overflow
-  versions, the constraint force and torque getters, `b3DrawJoint` and `b3World_Draw`, and every `*_joint.c`.
-  `JointPhase5Stubs.swift` stands in for `b3GetJointSimTorque` until then.
+- The per-type joint code and drawing, which phase 5 ports (below).
 - Recording, replay and snapshots; timers and profiling (the profile stays zero); `b3World_DumpMemoryStats`, which
   logs; and the task scheduler: `b3CreateWorld` always takes the serial path with one worker, and the broad phase
   rebuilds its trees at once instead of in a deferred task, which nothing between reads.
@@ -127,8 +125,7 @@ Ported, file for file, into `World/`:
 - `contact_solver_wide.inl`, as `wide4.c` builds it: `ContactSolverWide.swift`, the 4-wide solver of convex and mesh
   contacts.
 - `joint.c`'s `b3PrepareJoints_Overflow`, `b3WarmStartJoints_Overflow` and `b3SolveJoints_Overflow`, which a step calls
-  in any world: `Joint+Overflow.swift`. The per-joint functions they and the joint tasks call trap until phase 5
-  (`JointPhase5Stubs.swift`); a world without joints never reaches them.
+  in any world: `Joint+Overflow.swift`. The per-joint functions they call are phase 5's.
 
 As in Box3D, each phase stages its work in a task batch and the step runs it through the world's enqueue function,
 which runs each task inline on one worker. The solver task claims the orchestrator and runs every stage itself; the
@@ -140,6 +137,28 @@ Left out:
 - Timers and profiling, Tracy zones and recording.
 - The task counts: the pair search, the sensors and the narrow phase run inline, as in phase 3, so the step context
   counts fewer tasks than Box3D does. Nothing but the counters reads them.
+
+## Phase 5: the joints and drawing
+
+Ported, file for file, into `World/`:
+
+- Every joint type, each file with its public API, force and torque getters, and prepare, warm start, solve and draw
+  functions: `RevoluteJoint.swift`, `PrismaticJoint.swift`, `WeldJoint.swift`, `ParallelJoint.swift`,
+  `MotionLockJoint.swift`, `WheelJoint.swift`, `TireJoint.swift`, `DistanceJoint.swift`, `SphericalJoint.swift`,
+  `MotorJoint.swift`, `MoverJoint.swift` and `PogoJoint.swift`. The filter joint has no file, as in Box3D.
+- `joint.c`'s dispatch into them: `JointDispatch.swift`, with `b3PrepareJoint`, `b3WarmStartJoint`, `b3SolveJoint`,
+  the constraint force and torque, and `b3DrawJoint`.
+- `physics_world.c`'s drawing: `PhysicsWorld+Draw.swift`, with `b3World_Draw` and everything it draws. Box3D's
+  `snprintf` of the debug text is `b3DrawFormat`, which writes `%d`, `%#X`, `%.Nf` and `%g` as the C library does,
+  from each float's exact decimal value. A nan prints with its sign, as glibc prints it, but on Apple platforms as `nan`, as Apple's libc does.
+  Apple's `%g` keeps the trailing zeros of a tie that rounds down in `e` style, and Physics3D does so on Apple
+  platforms only.
+
+Left out: `b3Joint_SetSpringRotationTarget` and `b3WheelJoint_Dump`, which Box3D compiles out, and recording.
+
+Box3D's joints can blow up: a wheel joint whose frames start far apart with a spring or limit, an anchor meters from
+its body, or crowded rigid distance joints can turn an island to NaN in a step, in Box3D as in Physics3D. The joint
+tests build their joints to fit their bodies, and end a run once Box3D's world is no longer finite.
 
 ## Tests
 
@@ -153,6 +172,11 @@ The solver tests run each contact-solver stage, the integrators and the solve ph
 with both libraries' code, and compare every byte they write. The step tests step the same seeded worlds in both
 libraries, with every shape kind, sleeping, bullets, sensors, events, explosions and changes between steps, and compare
 every body, event and internal record after each step.
+
+The joint tests run each joint function on a Box3D world's own step state with both libraries' code, compare every
+getter of both APIs after every setter, and every debug-draw call in order. The joint step tests step worlds full of
+joints of every type (chains, trees that fall asleep, joints that break, joints to static and kinematic bodies, the
+graph's overflow) in both libraries and compare them after each step, with every joint's constraint force and torque.
 
 The world tests build the same worlds through both libraries' APIs, or copy a C world into Physics3D's memory, and
 compare every getter, query result and event, and the worlds' internal records field by field. Both libraries keep
