@@ -19,13 +19,14 @@ public struct Transform: Hashable, Sendable {
 
     public static let identity = Transform()
 
-    /// A matrix as a translation, rotation and scale; the scale is the lengths of the columns,
-    /// so shear and reflection are not kept.
+    /// A matrix as a translation, rotation and scale; the scale is the lengths of the columns, so shear is not kept.
+    /// A reflection is kept as a negative x scale, which with the rotation makes the same matrix.
     public init(matrix m: Matrix4x4) {
         let columns = [m.columns.0.xyz, m.columns.1.xyz, m.columns.2.xyz]
-        let scale = SIMD3(columns[0].length, columns[1].length, columns[2].length)
+        var scale = SIMD3(columns[0].length, columns[1].length, columns[2].length)
+        if columns[0].dot(columns[1].cross(columns[2])) < 0 { scale.x = -scale.x }
         var r = Matrix4x4.identity
-        for c in 0..<3 where scale[c] > 0 {
+        for c in 0..<3 where scale[c] != 0 {
             r[c] = SIMD4(columns[c] / scale[c], 0)
         }
         self.init(scale: scale, rotation: Quaternion(rotationMatrix: r), translation: m.translation)
