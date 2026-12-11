@@ -124,17 +124,49 @@ extension Scene {
                            relativeTo referenceEntity: Entity? = nil) -> [CollisionCastHit] {
         let start = referenceEntity?.convert(position: fromPosition, to: nil) ?? fromPosition
         let end = referenceEntity?.convert(position: toPosition, to: nil) ?? toPosition
-        let turn = (referenceEntity?.orientation(relativeTo: nil) ?? .identity) * fromOrientation
+        let reference = referenceEntity?.orientation(relativeTo: nil) ?? .identity
+        let from = (reference * fromOrientation).normalized
+        let to = (reference * toOrientation).normalized
         let physics = simulation(PhysicsSimulation.self)
+        let proxies = convexShape.parts.map(\.castProxy)
+
+        // Box3D sweeps a shape without turning it, so a turning sweep goes in steps of at most 5°, each sweeping
+        // the hull of the shape at both its ends, which holds the shape as it turns between them.
+        let steps = Self.castSteps(from: from, to: to)
+        let length = ((end - start) * (end - start)).sum().squareRoot()
         var hits: [CollisionCastHit] = []
-        for part in convexShape.parts {
-            let proxy = part.castProxy
-            hits += physics.cast(from: start, translation: end - start, proxy: proxy.points.map { turn.act($0) },
-                                 radius: proxy.radius, query: query, mask: mask)
+        for step in 0..<steps {
+            let t0 = Float(step) / Float(steps), t1 = Float(step + 1) / Float(steps)
+            let turns = steps == 1 ? [from] : [Quaternion.slerp(from: from, to: to, t: t0),
+                                               Quaternion.slerp(from: from, to: to, t: t1)]
+            let origin = start + (end - start) * t0
+            for proxy in proxies {
+                var points = turns.flatMap { turn in proxy.points.map { turn.act($0) } }
+                if points.count > Int(B3_MAX_SHAPE_CAST_POINTS) {
+                    let middle = Quaternion.slerp(from: from, to: to, t: (t0 + t1) / 2)
+                    points = proxy.points.map { middle.act($0) }
+                }
+                for var hit in physics.cast(from: origin, translation: (end - start) / Float(steps), proxy: points,
+                                            radius: proxy.radius, query: query, mask: mask) {
+                    hit.distance += length * t0
+                    // A shape met in one step is met again in the next: it's kept where it was first met.
+                    if !hits.contains(where: { $0.entity === hit.entity && $0.shapeIndex == hit.shapeIndex }) {
+                        hits.append(hit)
+                    }
+                }
+            }
+            if query != .all, !hits.isEmpty { break }
         }
         hits.sort { $0.distance < $1.distance }
         if query != .all { hits = Array(hits.prefix(1)) }
         return hits.map { Self.relative($0, from: start, to: referenceEntity) }
+    }
+
+    /// How many steps a sweep turning from one orientation to another takes, at most 5° each.
+    static func castSteps(from: Quaternion, to: Quaternion) -> Int {
+        let cosine = min(Swift.abs(from.vector.dot(to.vector)), 1)
+        let angle = 2 * Float(acos(Double(cosine)))
+        return min(max(Int((angle / (5 * .pi / 180)).rounded(.up)), 1), 64)
     }
 
     /// A hit in a reference entity's space.
