@@ -2,7 +2,8 @@
 Swift 3D Engine
 
 A Swift 3D engine for Linux first, and Apple platforms: a SceneKit-style scene graph and a RealityKit-style ECS over
-one data-oriented core, with asset codecs (3DMF, OBJ, glTF, Collada, SCN, USD), Box3D physics and an SDL3 host.
+one data-oriented core, with asset codecs (3DMF, OBJ, glTF, Collada, SCN, USD), physics (Box3D, ported to Swift) and an
+SDL3 host.
 
 ## Architecture
 
@@ -12,7 +13,7 @@ one data-oriented core, with asset codecs (3DMF, OBJ, glTF, Collada, SCN, USD), 
         +-------+------+-------+--------+----------+-----------+----------+
         |              |                |                      |
     SceneSDL      SceneFormats       SceneUSD             ScenePhysics, SceneRealityPhysics
-   (SceneGL)       (3DMF, …)        (USD/USDZ)              (Box3D)
+   (SceneGL)       (3DMF, …)        (USD/USDZ)              (Physics3D)
         |              |                |                      |
         |              +-------+--------+                      |
         |                  SceneGraph                          |
@@ -32,7 +33,7 @@ side by side; SceneReality reads files and makes its primitives through SceneGra
 | `SceneCore` | `Matrix4x4`, `Quaternion`, `Transform`, bounds, rays and frusta; polygon `Triangulation` with holes; the sparse-set `EntityStore`; `MeshBuffer`, `MaterialDescriptor`, light and camera descriptors; the `RenderBackend` and `FrameCommandBuffer` protocols |
 | `SceneGraph` | `Scene`, `Node`, `Geometry` and the built-in primitives, `QuadricSurface` (QuickDraw 3D's ellipsoids, cones, cylinders, disks and tori), `NURBSPatch` and `NURBSCurve`, `Material`, `Light`, `Camera`, `Action`, `Transaction`, `SceneRenderer`, `@NodeBuilder` and `addChildren`, `OrbitCamera` |
 | `SceneReality` | RealityKit's API over the `EntityStore`: `Entity` and its components, `ModelEntity`, `AnchorEntity`, lights and cameras, `System`s and `EntityQuery`, scene events, `MeshResource` (generated or from `MeshDescriptor`s), `SimpleMaterial`, `UnlitMaterial`, `PhysicallyBasedMaterial` and `CustomMaterial` (GLSL), `TextureResource`, animations and their playback controllers, `ParticleEmitterComponent`, skyboxes and image-based lighting from `EnvironmentResource`s, loading entities and their animations from USD and the formats above, and `ARView` drawing through any backend, with GLSL post-processing; checked against Apple's framework |
-| `SceneRealityPhysics` | RealityKit's physics over Box3D, in its own module so SceneReality needs no Box3D: `CollisionComponent` and `ShapeResource`, `PhysicsBodyComponent`, `PhysicsMotionComponent`, `PhysicsMaterialResource`, collision groups and filters, `CollisionEvents`, `Scene.raycast` and `convexCast`, `ARView.hitTest`, and the character controller; checked against Apple's framework |
+| `SceneRealityPhysics` | RealityKit's physics over Physics3D, in its own module so SceneReality needs no physics: `CollisionComponent` and `ShapeResource`, `PhysicsBodyComponent`, `PhysicsMotionComponent`, `PhysicsMaterialResource`, collision groups and filters, `CollisionEvents`, `Scene.raycast` and `convexCast`, `ARView.hitTest`, and the character controller; checked against Apple's framework |
 | `SceneRealityText` | RealityKit's `MeshResource.generateText`, in its own module so SceneReality needs no font libraries: glyph outlines from FreeType (over [PureSwift/swift-freetype](https://github.com/PureSwift/swift-freetype)), fonts found by [PureSwift/FontConfig](https://github.com/PureSwift/FontConfig) or CoreText, set in lines and frames and extruded; checked against Apple's framework |
 | `RealityKit` | `SceneReality`, `SceneRealityPhysics` and `SceneRealityText`, re-exported, on platforms without Apple's RealityKit. Not built on a Mac, where `import RealityKit` is Apple's framework and the `RealityKit` product is those three |
 | `SceneFormats` | `ThreeDMFDecoder`: QuickDraw 3D metafiles, binary (either byte order, parsed with [apple/swift-binary-parsing](https://github.com/apple/swift-binary-parsing)) and text, ported from Quesa — geometry, attributes, textures, lights, cameras, view hints and styles; `WavefrontOBJDecoder` and `MTLDecoder`: Wavefront OBJ and material libraries; `PNGDecoder` (over [PureSwift/swift-png](https://github.com/PureSwift/swift-png)) and `TextureImageLoader` for PNG/JPEG textures via [PureSwift/swift-jpeg](https://github.com/PureSwift/swift-jpeg); `GLTFDecoder` for glTF/GLB with animation and CPU skinning, `ColladaDecoder`, `SCNArchiveDecoder`, and `SceneAssetFile` for local resources and dependency tracking |
@@ -41,9 +42,10 @@ side by side; SceneReality reads files and makes its primitives through SceneGra
 | `SceneModelGraph` | *(in progress)* Conversions between SceneModel assets and SceneGraph scenes |
 | `SceneUSDKit` | Apple's USDKit API (`USDLayer`, `USDStage`, `USDPrim`, `USDToken`, `USDValue`) on SceneUSD, checked against Apple's framework; values and layers work (layers read USDA, Crate and USDZ, and write USDA and Crate), stages read, compose, author (with change notices), save, flatten and package as USDZ |
 | `USDKit` | `SceneUSDKit`, re-exported, on platforms without Apple's USDKit; empty on Apple platforms, where `import USDKit` is Apple's framework |
-| `ScenePhysics` | `PhysicsWorld`, `PhysicsBody`, `PhysicsShape` (spheres, capsules, boxes, convex hulls, triangle meshes) and joints (hinge, slider, ball and socket, distance, weld) over [Box3D](https://github.com/erincatto/box3d); `PhysicsBodyComponent` keeps `EntityStore` transforms in step, and `Scene.physicsWorld` and `Node.makePhysicsBody` give SceneGraph SceneKit's physics; on Linux and macOS |
+| `ScenePhysics` | `PhysicsWorld`, `PhysicsBody`, `PhysicsShape` (spheres, capsules, boxes, convex hulls, triangle meshes) and joints (hinge, slider, ball and socket, distance, weld) over `Physics3D`; `PhysicsBodyComponent` keeps `EntityStore` transforms in step, and `Scene.physicsWorld` and `Node.makePhysicsBody` give SceneGraph SceneKit's physics |
+| `Physics3D` | [Box3D](https://github.com/erincatto/box3d) ported to Swift, with Box3D's API and its results bit for bit, checked against the C library; it builds as Embedded Swift. `Sources/Physics3D/PHASES.md` describes the port |
 | `SceneSCN` | SceneKit's API on SceneGraph: `SCNScene` (including reading every format above), `SCNNode`, `SCNGeometry` with sources, elements and the built-in shapes, `SCNMaterial`, `SCNLight`, `SCNCamera`, `SCNAnimationPlayer`, SceneKit's vector and matrix types and functions, and simd's names where there is no simd module |
-| `SceneSCNPhysics` | SceneKit's physics (`SCNPhysicsBody`, `SCNPhysicsShape`, `SCNPhysicsWorld`, contacts, ray tests and joints) on `ScenePhysics`; empty where `ScenePhysics` is |
+| `SceneSCNPhysics` | SceneKit's physics (`SCNPhysicsBody`, `SCNPhysicsShape`, `SCNPhysicsWorld`, contacts, ray tests and joints) on `ScenePhysics` |
 | `SceneKit` | `SceneSCN`, re-exported, on platforms without Apple's SceneKit. Not built on a Mac, where `import SceneKit` is Apple's framework and the `SceneKit` product is `SceneSCN` |
 | `SceneQuickDraw3D` | A Swift-first QuickDraw 3D: Apple's object model (shared objects with reference counts and edit indices, shapes, every geometry type, attribute sets, transforms, styles, shaders, textures and groups), its row-vector math checked against QuickDraw 3D 1.6's own output, and views with Quesa's cameras, lights, state stack and submit loop, drawn by an interactive or wireframe renderer through any `RenderBackend`, and picked by window points, rectangles and world rays, down to a mesh's faces, edges and vertices; `Q3Metafile` reads and writes its objects as binary or text 3DMF, and `Q3File` reads them object by object from memory or path storage and writes a view's writing loop, view hints included. Its Error Manager keeps the errors, warnings and notices posted and tells registered handlers, and its class tree takes custom classes, elements and attributes, which 3DMF carries by name and attribute sets and views pass down. `libQuickDraw3D` exports QuickDraw 3D 1.6's C API over it; see [the plan](Docs/QuickDraw3DPlan.md) |
 | `SceneGL` | `OpenGLRenderer`, which draws `SceneCore` frames in any current OpenGL 3.3 Core, ES 3.0 or ES 2.0 context (`GLDialect`), loading GL by name through the context's lookup, and `OpenGLFramebuffer` |
@@ -58,7 +60,8 @@ Swift 6 on Linux (developed on Debian 13) or macOS 15 and later. System librarie
 - **zlib** for swift-png's default system-zlib trait: `apt install zlib1g-dev`.
 - **FreeType** and **FontConfig** for `SceneRealityText`: `apt install libfreetype-dev libfontconfig-dev`, or
   `brew install freetype fontconfig`.
-- **Box3D** for `ScenePhysics`, built with CMake and found by pkg-config. Without root, install it in your home:
+- **Box3D**, only for `Physics3DTests`, which check Physics3D against it: built with CMake and found by pkg-config.
+  Without root, install it in your home:
 
   ```sh
   git clone https://github.com/erincatto/box3d.git
@@ -68,7 +71,7 @@ Swift 6 on Linux (developed on Debian 13) or macOS 15 and later. System librarie
   export PKG_CONFIG_PATH=$HOME/.local/lib/pkgconfig
   ```
 
-  On macOS the same CMake build works (`brew install cmake pkg-config`); on other Apple platforms `ScenePhysics` doesn't link Box3D yet, and builds empty.
+  On macOS the same CMake build works (`brew install cmake pkg-config`).
 
 ```sh
 swift build
@@ -215,7 +218,7 @@ animates it there linearly; the node reads back the value set, and the transacti
 animations end. An action's `timingFunction` and a transaction's `animationTimingFunction` are kept but not used, and
 transforms set as a matrix, materials, lights and cameras change at once.
 
-SceneKit's physics is in a module of its own, `SceneSCNPhysics`, so SceneKit's API doesn't need Box3D: with
+SceneKit's physics is in a module of its own, `SceneSCNPhysics`, so SceneKit's API doesn't need physics: with
 `import SceneSCNPhysics`, `SCNNode.physicsBody`, `SCNPhysicsShape` (from geometry, a node's tree, or shapes placed by
 transforms; boxes, spheres, capsules, floors, convex hulls and, for static bodies, concave meshes), `SCNPhysicsWorld`
 (gravity, speed, time step, contact delegate, ray tests by segment) and its hinge, slider and ball-socket joints run on
