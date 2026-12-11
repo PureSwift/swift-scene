@@ -1,19 +1,25 @@
-#if canImport(CBox3D)
-import CBox3D
+import Physics3D
 import SceneCore
+#if !hasFeature(Embedded)
 import Synchronization
 
-/// Box3D keeps its worlds in a global table that two threads mustn't change at once.
+/// Box3D keeps its worlds in a global table that two threads mustn't change at once, and so does Physics3D.
 private let worldTable = Mutex(())
+#endif
 
-/// Runs work that makes or destroys a Box3D world under the lock ScenePhysics takes for its own, for other modules
-/// that make worlds in the same process.
+/// Runs work that makes or destroys a world under the lock ScenePhysics takes for its own, for other modules that
+/// make worlds in the same process. Embedded Swift has no `Mutex`: there, worlds are to be made and destroyed on one
+/// thread.
 @_spi(Box3D)
 public func withBox3DWorldTable(_ body: () -> Void) {
+    #if hasFeature(Embedded)
+    body()
+    #else
     worldTable.withLock { _ in body() }
+    #endif
 }
 
-/// A simulated world of rigid bodies, over Box3D.
+/// A simulated world of rigid bodies, over Physics3D, Box3D ported to Swift.
 ///
 /// The world owns its bodies: one stays in the simulation until it's removed, whether or not anything else holds
 /// it, as an entity in a scene does. A world, its bodies and their shapes belong to one isolation domain; separate
@@ -36,12 +42,17 @@ public final class PhysicsWorld {
         var def = b3DefaultWorldDef()
         def.gravity = b3Vec3(gravity)
         def.workerCount = UInt32(max(workerCount, 1))
-        id = worldTable.withLock { _ in b3CreateWorld(&def) }
+        var made = b3_nullWorldId
+        withBox3DWorldTable { made = b3CreateWorld(def) }
+        id = made
     }
 
     deinit {
+        // Its bodies and joints may outlive it, and mustn't point at it.
+        for joint in joints { joint.invalidate() }
+        for body in bodies { body.invalidate() }
         // The bodies' shapes may reference mesh data their wrappers own, which goes after this.
-        worldTable.withLock { _ in b3DestroyWorld(id) }
+        withBox3DWorldTable { b3DestroyWorld(id) }
     }
 
     public var gravity: SIMD3<Float> {
@@ -83,7 +94,7 @@ public final class PhysicsWorld {
         def.gravityScale = descriptor.gravityScale
         def.fixedRotation = descriptor.isRotationFixed
         def.isBullet = descriptor.isBullet
-        let body = PhysicsBody(world: self, id: b3CreateBody(id, &def))
+        let body = PhysicsBody(world: self, id: b3CreateBody(id, def))
         bodies.append(body)
         bodiesByKey[BodyKey(body.id)] = body
         return body
@@ -262,4 +273,3 @@ struct BodyKey: Hashable {
         generation = id.generation
     }
 }
-#endif
