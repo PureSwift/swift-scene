@@ -38,14 +38,16 @@ enum TextGlyphs {
         var kerning: [SIMD2<UInt32>: Float]
     }
 
-    /// The font's glyphs for a string's characters, an ellipsis and a space, curves cut into `segments` lines each.
-    static func load(_ file: FontFile, for string: String, segments: Int) -> Font? {
-        locked { read(file, for: string, segments: segments) }
+    /// The font's glyphs for a string's characters, an ellipsis and a space, curves cut into lines that stray from them
+    /// by at most `flatness` of the font's em.
+    static func load(_ file: FontFile, for string: String, flatness: Float) -> Font? {
+        locked { read(file, for: string, flatness: flatness) }
     }
 
     /// `load`, with the lock held: the face is opened and closed inside it.
-    private static func read(_ file: FontFile, for string: String, segments: Int) -> Font? {
+    private static func read(_ file: FontFile, for string: String, flatness: Float) -> Font? {
         guard let library, let face = try? library.face(path: file.path, index: file.index) else { return nil }
+        let tolerance = Float(max(face.unitsPerEM, 1)) * flatness
         let scalars = Set(string.unicodeScalars).union(["…", " "])
         var glyphs: [Unicode.Scalar: Glyph] = [:]
         for scalar in scalars where scalar != "\n" {
@@ -53,7 +55,7 @@ enum TextGlyphs {
             if index == 0, scalar == "…" { continue }
             guard let glyph = try? face.glyph(at: index, flags: [.noScale, .noBitmap]) else { continue }
             glyphs[scalar] = Glyph(index: index, advance: Float(glyph.advanceX),
-                                   contours: glyph.outline.map { flatten($0.elements.map(Segment.init), segments: segments) } ?? [])
+                                   contours: glyph.outline.map { flatten($0.elements.map(Segment.init), tolerance: tolerance) } ?? [])
         }
         var kerning: [SIMD2<UInt32>: Float] = [:]
         if face.hasKerning {
@@ -92,8 +94,18 @@ enum TextGlyphs {
         }
     }
 
-    /// An outline's contours as closed polygons, without their closing point; each curve cut into `segments` lines.
-    static func flatten(_ elements: [Segment], segments: Int) -> [[SIMD2<Float>]] {
+    /// How many lines keep a curve within `tolerance` of itself: a curve cut into n even steps strays from its chords
+    /// by at most an eighth of its greatest second derivative over n², at least 1 line and at most 32.
+    static func lineCount(secondDerivative: Float, tolerance: Float) -> Int {
+        guard tolerance > 0 else { return 32 }
+        let n = (secondDerivative / (8 * tolerance)).squareRoot().rounded(.up)
+        return n.isFinite ? min(max(Int(n), 1), 32) : 1
+    }
+
+    /// An outline's contours as closed polygons, without their closing point; each curve cut into as many lines as
+    /// keep it within `tolerance` of the curve.
+    static func flatten(_ elements: [Segment], tolerance: Float) -> [[SIMD2<Float>]] {
+        func length(_ v: SIMD2<Float>) -> Float { (v * v).sum().squareRoot() }
         var contours: [[SIMD2<Float>]] = []
         var current: [SIMD2<Float>] = []
         func finish() {
@@ -103,7 +115,6 @@ enum TextGlyphs {
             if cleaned.count >= 3 { contours.append(cleaned) }
             current = []
         }
-        let n = max(segments, 1)
         for element in elements {
             switch element {
             case .move(let p):
@@ -113,12 +124,17 @@ enum TextGlyphs {
                 current.append(p)
             case .quad(let c, let end):
                 guard let start = current.last else { current = [end]; continue }
+                // A quadratic's second derivative is 2(start - 2c + end) throughout.
+                let n = lineCount(secondDerivative: 2 * length(start - c * 2 + end), tolerance: tolerance)
                 for step in 1...n {
                     let t = Float(step) / Float(n), u = 1 - t
                     current.append(start * (u * u) + c * (2 * u * t) + end * (t * t))
                 }
             case .cubic(let c1, let c2, let end):
                 guard let start = current.last else { current = [end]; continue }
+                // A cubic's second derivative runs between 6(start - 2c1 + c2) and 6(c1 - 2c2 + end).
+                let bend = max(length(start - c1 * 2 + c2), length(c1 - c2 * 2 + end))
+                let n = lineCount(secondDerivative: 6 * bend, tolerance: tolerance)
                 for step in 1...n {
                     let t = Float(step) / Float(n), u = 1 - t
                     current.append(start * (u * u * u) + c1 * (3 * u * u * t) + c2 * (3 * u * t * t) + end * (t * t * t))
