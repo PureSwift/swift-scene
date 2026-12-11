@@ -119,6 +119,8 @@ public final class ParticleSystem {
         public var frame: Float = 0
         /// Frames of the image sequence it moves on each second.
         public var frameRate: Float = 0
+        /// The normal of its plane with `.free` orientation, in the emitter's space; the system's `freeAxis` when zero.
+        public var freeAxis: SIMD3<Float> = .zero
 
         /// The image sequence's frame it shows at its age, of a sequence of `count` frames played as `mode` says.
         public func frame(of count: Int, mode: ImageSequenceMode) -> Int {
@@ -210,12 +212,12 @@ public final class ParticleSystem {
     /// How hard particles are pulled toward `attractionCenter`, as acceleration per unit of distance from it:
     /// negative pushes them away.
     public var attractionStrength: Float = 0
-    /// In the emitter's space.
+    /// In `fieldSpace`.
     public var attractionCenter = SIMD3<Float>(repeating: 0)
-    /// How fast particles are turned about `vortexDirection`, through the emitter: acceleration per unit of
-    /// distance from the axis, counter-clockwise looking down it.
+    /// How fast particles are turned about `vortexDirection`, through `fieldSpace`'s origin: acceleration per unit
+    /// of distance from the axis, counter-clockwise looking down it.
     public var vortexStrength: Float = 0
-    /// In the emitter's space.
+    /// In `fieldSpace`.
     public var vortexDirection = SIMD3<Float>(0, 1, 0)
     /// The largest acceleration a smooth, random field pushes particles with, a different way from place to place.
     public var noiseStrength: Float = 0
@@ -223,6 +225,14 @@ public final class ParticleSystem {
     public var noiseScale: Float = 1
     /// How fast the noise field drifts, in units of its features a second.
     public var noiseAnimationSpeed: Float = 0
+    /// The space the attraction, vortex and noise are placed in.
+    public enum FieldSpace: Hashable, Sendable {
+        /// The emitter's: the fields move and turn with it.
+        case emitter
+        /// The world's: the fields stay where they are when the emitter moves.
+        case world
+    }
+    public var fieldSpace: FieldSpace = .emitter
     /// Particles beyond this many are not born.
     public var maximumParticleCount = 10_000
 
@@ -249,6 +259,10 @@ public final class ParticleSystem {
     /// How much moving particles stretch along their path: the quad's length grows by this times their speed.
     public var stretchFactor: Float = 0
     public var orientation: Orientation = .billboardScreenAligned
+    /// With `.free` orientation, the normal of the plane particles lie in, in the emitter's space.
+    public var freeAxis = SIMD3<Float>(0, 0, 1)
+    /// Degrees each particle's free axis may stray from `freeAxis`, spread evenly over that cone.
+    public var freeAxisVariation: Float = 0
     public var sortingMode: SortingMode = .none
     /// Curves over each particle's life.
     public var curves: [Property: Curve] = [:]
@@ -428,6 +442,9 @@ public final class ParticleSystem {
         var tint = color + SIMD4(random.centred(colorVariation.x), random.centred(colorVariation.y),
                                  random.centred(colorVariation.z), random.centred(colorVariation.w))
         tint = simdClamp(tint, 0, 1)
+        // Drawn only with a variation, so the other draws stay as they were.
+        let axis = orientation == .free && freeAxisVariation > 0
+            ? Self.spread(freeAxis.normalizedOrZ, degrees: freeAxisVariation, &random) : SIMD3<Float>.zero
         return Particle(
             position: position,
             velocity: direction * speed,
@@ -441,7 +458,8 @@ public final class ParticleSystem {
             frame: imageSequenceFrameCount > 1
                 ? (imageSequenceInitialFrame + random.centred(imageSequenceInitialFrameVariation)).rounded() : 0,
             frameRate: imageSequenceFrameCount > 1
-                ? imageSequenceFrameRate + random.centred(imageSequenceFrameRateVariation) : 0
+                ? imageSequenceFrameRate + random.centred(imageSequenceFrameRateVariation) : 0,
+            freeAxis: axis
         )
     }
 
@@ -455,6 +473,9 @@ public final class ParticleSystem {
         var noise: Float
         var noiseScale: Float
         var noiseOffset: SIMD3<Float>
+        /// From where particles are to the fields' space, and back, for the noise; nil when they're the same.
+        var toFields: Matrix4x4?
+        var fromFields: Matrix4x4 = .identity
 
         /// Nil when no field pulls.
         init?(_ system: ParticleSystem, emitter: Matrix4x4, time: Float) {
@@ -464,14 +485,19 @@ public final class ParticleSystem {
             attraction = system.attractionStrength
             vortex = system.vortexStrength
             noise = system.noiseStrength
-            if system.isLocal {
-                center = system.attractionCenter
-                origin = .zero
-                axis = system.vortexDirection.normalizedOrZ
-            } else {
-                center = emitter.transformPoint(system.attractionCenter)
-                origin = emitter.translation
-                axis = emitter.transformDirection(system.vortexDirection).normalizedOrZ
+            // The fields' space, in the space particles are in: the emitter's when they're local, else the world's.
+            let fields: Matrix4x4? = switch (system.fieldSpace, system.isLocal) {
+            case (.emitter, true), (.world, false): nil
+            case (.emitter, false): emitter
+            case (.world, true): emitter.inverse ?? .identity
+            }
+            let place = fields ?? .identity
+            center = place.transformPoint(system.attractionCenter)
+            origin = place.transformPoint(.zero)
+            axis = place.transformDirection(system.vortexDirection).normalizedOrZ
+            if let fields {
+                fromFields = fields
+                toFields = fields.inverse ?? .identity
             }
             noiseScale = max(system.noiseScale, 0.0001)
             noiseOffset = SIMD3(repeating: time * system.noiseAnimationSpeed)
@@ -481,7 +507,14 @@ public final class ParticleSystem {
             let p = particle.position
             var a = (center - p) * attraction
             a += axis.cross(p - origin) * vortex
-            if noise != 0 { a += Self.noise(p / noiseScale + noiseOffset) * noise }
+            if noise != 0 {
+                if let toFields {
+                    let field = Self.noise(toFields.transformPoint(p) / noiseScale + noiseOffset)
+                    a += fromFields.transformDirection(field) * noise
+                } else {
+                    a += Self.noise(p / noiseScale + noiseOffset) * noise
+                }
+            }
             return a / particle.mass
         }
 
@@ -615,8 +648,13 @@ public final class ParticleSystem {
                 toEye.y = 0
                 right = up.cross(toEye.normalizedOrZ).normalizedOrZ
             case .free:
-                right = emitterRight
-                up = emitterUp
+                // In the plane of its axis, upright toward the emitter's up where it can be.
+                let axis = particle.freeAxis == .zero ? freeAxis : particle.freeAxis
+                let normal = emitter.transformDirection(axis).normalizedOrZ
+                right = abs(emitterUp.dot(normal)) < 0.999
+                    ? emitterUp.cross(normal).normalizedOrZ
+                    : (emitterRight - normal * emitterRight.dot(normal)).normalizedOrZ
+                up = normal.cross(right)
             }
             var width = size
             var height = size
