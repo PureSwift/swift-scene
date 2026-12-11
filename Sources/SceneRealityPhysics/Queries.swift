@@ -1,5 +1,4 @@
-#if canImport(CBox3D)
-import CBox3D
+import Physics3D
 import Foundation
 import SceneCore
 @_spi(SceneRealityEngine) import SceneReality
@@ -55,11 +54,11 @@ extension PhysicsSimulation {
         if let proxy {
             let points = proxy.map(b3Vec3.init)
             points.withUnsafeBufferPointer { buffer in
-                var shape = b3ShapeProxy(points: buffer.baseAddress, count: Int32(buffer.count), radius: radius)
-                _ = b3World_CastShape(world, b3Vec3(origin), &shape, b3Vec3(translation), filter, collectHit, context)
+                let shape = b3ShapeProxy(points: buffer.baseAddress, count: Int32(buffer.count), radius: radius)
+                _ = b3World_CastShape(world, b3Vec3(origin), shape, b3Vec3(translation), filter, { collectHit($0, $1, $2, $3, $4, $5, $6, $7) }, context)
             }
         } else {
-            _ = b3World_CastRay(world, b3Vec3(origin), b3Vec3(translation), filter, collectHit, context)
+            _ = b3World_CastRay(world, b3Vec3(origin), b3Vec3(translation), filter, { collectHit($0, $1, $2, $3, $4, $5, $6, $7) }, context)
         }
         withExtendedLifetime(collector) {}
         let length = (translation * translation).sum().squareRoot()
@@ -173,4 +172,3 @@ extension ARView {
         return hitTest(point).map(\.entity).filter { seen.insert(ObjectIdentifier($0)).inserted }
     }
 }
-#endif
