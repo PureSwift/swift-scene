@@ -321,6 +321,39 @@ struct PhysicsTests {
         #expect(swept.count == 1)
     }
 
+    @Test("A convex cast turns its shape from its start's orientation to its end's as it sweeps")
+    func turningCast() {
+        let (view, anchor) = stage()
+        func post(at position: SIMD3<Float>) -> Entity {
+            let post = Entity()
+            post.position = position
+            post.components.set(CollisionComponent(shapes: [.generateBox(size: [0.2, 0.2, 0.2])], isStatic: true))
+            anchor.addChild(post)
+            return post
+        }
+        let plank = ShapeResource.generateBox(size: [4, 0.2, 0.2])
+        let across = Quaternion.identity
+        let along = Quaternion(angle: .pi / 2, axis: [0, 1, 0])
+        func cast(from: Quaternion, to: Quaternion, x: Float) -> [CollisionCastHit] {
+            view.scene.convexCast(convexShape: plank, fromPosition: [x, 0, 0], fromOrientation: from,
+                                  toPosition: [x, 0, -10], toOrientation: to, query: .nearest)
+        }
+
+        // A plank turning from across its path to along it narrows: it passes a post near its end that it would
+        // meet held across.
+        let far = post(at: [1.8, 0, -8])
+        #expect(cast(from: across, to: across, x: 0).first?.entity === far)
+        #expect(cast(from: across, to: along, x: 0).isEmpty)
+
+        // A plank turning from along its path to across it widens: it meets a post that it would pass held along.
+        let near = post(at: [21.8, 0, -8])
+        #expect(cast(from: along, to: along, x: 20).isEmpty)
+        let hit = cast(from: along, to: across, x: 20).first
+        #expect(hit?.entity === near)
+        // It reaches 1.8 m from its middle once it's within 26° of across, 71% of the way: about 7.1 m along.
+        #expect((hit?.distance ?? 0) > 6.6 && (hit?.distance ?? 0) < 7.6)
+    }
+
     @Test("A view's hit test finds the entity under a point")
     func hitTest() {
         let (view, anchor) = stage()
