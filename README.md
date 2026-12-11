@@ -443,8 +443,10 @@ What differs from RealityKit, for now:
 - Box3D reports no touches between two bodies that don't move by the simulation (static, kinematic, or collision
   shapes without a body), so `PhysicsSimulationComponent`'s collision options are kept but not used, as are its
   solver iterations.
-- Bodies lock translation along any of the world's axes, and rotation about all three or two of them; rotation locked
-  about one axis alone isn't held. Static and dynamic friction are one, the dynamic. Static mesh shapes collide only on static bodies.
+- Bodies lock translation along any of the world's axes, and rotation about any of them. Rotation locked about one
+  axis alone is held by a vast inertia about it and its spin taken away before each step, so a step may turn the body
+  about it by a ten-thousandth of what it would. Static and dynamic friction are one, the dynamic. Static mesh shapes
+  collide only on static bodies.
 - `convexCast` turns its shape in steps of at most 5°, each sweeping the hull of the shape at both its ends, so a
   turning cast may also meet what passes within a thousandth of the shape's size.
 - Characters aren't bodies: bodies don't collide with them. A sphere or capsule its entity scales unevenly becomes a

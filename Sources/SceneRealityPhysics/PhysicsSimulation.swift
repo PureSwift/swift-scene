@@ -57,6 +57,8 @@ final class PhysicsSimulation: SceneSimulation {
         var motion: PhysicsMotionComponent?
         /// What holds a dynamic body's locked axes, to the world.
         var lock: b3JointId?
+        /// The world axis a dynamic body's rotation is locked about, when it's locked about that one alone.
+        var heldAxis: SIMD3<Float>?
 
         init(entity: Entity, body: b3BodyId, config: Config, position: SIMD3<Float>, orientation: Quaternion) {
             self.entity = entity
@@ -228,13 +230,19 @@ final class PhysicsSimulation: SceneSimulation {
 
     /// Holds a dynamic body's locked axes where it is now, with a motion lock joint to the ground: translation along
     /// any of the world's axes, and rotation about two of them, the joint turned so its free axis, z, is the third.
-    /// All three rotations are held by the body's fixed rotation instead; one alone can't be.
+    /// All three rotations are held by the body's fixed rotation instead, and one alone by `hold` before each step.
     private func lock(_ record: Record) {
         if let joint = record.lock, b3Joint_IsValid(joint) { b3DestroyJoint(joint, false) }
         record.lock = nil
+        record.heldAxis = nil
         guard record.isDynamic, let body = record.config.body else { return }
         let translation = [body.isTranslationLocked.x, body.isTranslationLocked.y, body.isTranslationLocked.z]
         let rotation = [body.isRotationLocked.x, body.isRotationLocked.y, body.isRotationLocked.z]
+        if rotation.filter({ $0 }).count == 1, let index = rotation.firstIndex(of: true) {
+            var axis = SIMD3<Float>.zero
+            axis[index] = 1
+            record.heldAxis = axis
+        }
         let locksRotation = rotation.filter { $0 }.count == 2
         guard translation.contains(true) || locksRotation else { return }
         // The joint's axes as world axes: x, y and z, or turned a third or two thirds of the way about (1, 1, 1),
@@ -321,18 +329,38 @@ final class PhysicsSimulation: SceneSimulation {
         return b3Shape_IsValid(id) ? id : nil
     }
 
-    /// Gives a dynamic body its mass, centre and inertia, scaled with its entity.
-    private func setMass(_ record: Record, _ properties: PhysicsMassProperties) {
+    /// Gives a dynamic body its mass, centre and inertia, scaled with its entity. With a held axis, in the body's own
+    /// frame, its inertia about that axis is too great for anything to turn it.
+    private func setMass(_ record: Record, _ properties: PhysicsMassProperties, heldAxis: SIMD3<Float>? = nil) {
         let mass = properties.mass > 0 ? properties.mass : 1
         let turn = properties.centerOfMass.orientation
         let axes = [SIMD3<Float>(1, 0, 0), SIMD3(0, 1, 0), SIMD3(0, 0, 1)].map { turn.act($0) }
+        let held = heldAxis ?? .zero
+        let heldInertia = Self.heldInertia * max(properties.inertia.max(), 1e-6)
         // The principal inertia turned into the body's axes: the sum over axes of inertia × axis × axisᵀ.
         func column(_ j: Int) -> SIMD3<Float> {
             (0..<3).reduce(SIMD3<Float>.zero) { sum, k in sum + axes[k] * (properties.inertia[k] * axes[k][j]) }
+                + held * (heldInertia * held[j])
         }
         let data = b3MassData(mass: mass, center: b3Vec3(properties.centerOfMass.position * record.config.scale),
                               inertia: b3Matrix3(cx: b3Vec3(column(0)), cy: b3Vec3(column(1)), cz: b3Vec3(column(2))))
         b3Body_SetMassData(record.body, data)
+    }
+
+    /// How many times its greatest inertia a body has about an axis its rotation is held about: enough that a step
+    /// hardly turns it, and few enough that the inertia, turned into the body's frame, keeps a positive determinant
+    /// in floats.
+    static let heldInertia: Float = 1e4
+
+    /// Holds a body's rotation about one world axis, before a step: Box3D's motion lock holds two axes or none, so
+    /// the body's inertia about the axis, in its frame as it's turned now, is made too great to turn, and its spin
+    /// about the axis is taken away. As with the other locks, it holds the body's spin, not where it's turned to.
+    private func hold(_ record: Record) {
+        guard let axis = record.heldAxis, let body = record.config.body, b3Body_IsValid(record.body) else { return }
+        let rotation = Quaternion(b3Body_GetRotation(record.body))
+        setMass(record, body.massProperties, heldAxis: rotation.inverse.act(axis))
+        let spin = SIMD3(b3Body_GetAngularVelocity(record.body))
+        b3Body_SetAngularVelocity(record.body, b3Vec3(spin - axis * (spin * axis).sum()))
     }
 
     /// Takes the entity's moves, and velocities, that the simulation didn't make.
@@ -419,6 +447,7 @@ final class PhysicsSimulation: SceneSimulation {
                 b3Body_SetTargetTransform(target.record.body, b3Transform(p: b3Vec3(position), q: b3Quat(orientation)),
                                           step, true)
             }
+            for record in records.values where record.heldAxis != nil { hold(record) }
             applyPending(first: index == 0)
             b3World_Step(world, step, 4)
             collectEvents()
