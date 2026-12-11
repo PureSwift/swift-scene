@@ -257,6 +257,34 @@ struct ParticleTests {
         #expect(runtime.meshes(view: .identity).first?.1.lightingModel == .lambert)
     }
 
+    @Test("An evolving colour moves by its life to the evolution's power; fields lie in the simulation space; a free billboard keeps its axis")
+    func evolutionFieldsAndFreeBillboards() throws {
+        let (scene, entity) = emitting {
+            $0.mainEmitter.birthRate = 10
+            $0.mainEmitter.lifeSpan = 10
+            $0.mainEmitter.color = .evolving(start: .single(.init(red: 1, green: 0, blue: 0, alpha: 1)),
+                                             end: .single(.init(red: 0, green: 0, blue: 1, alpha: 1)))
+            $0.mainEmitter.colorEvolutionPower = 2
+            $0.fieldSimulationSpace = .local
+            $0.mainEmitter.billboardMode = .free(axis: SIMD3(0, 1, 0), variation: .pi / 6)
+        }
+        scene.update(deltaTime: 0.1)
+        let runtime = try #require(scene.particleEmitters[ObjectIdentifier(entity)])
+        let system = runtime.system
+        let curve = try #require(system.curves[.color])
+        let start = curve.value(at: 0), middle = curve.value(at: 0.5), end = curve.value(at: 1)
+        // A quarter of the way at half its life.
+        #expect(abs(middle.z - (start.z + (end.z - start.z) * 0.25)) < 0.01)
+        #expect(abs(middle.x - (start.x + (end.x - start.x) * 0.25)) < 0.01)
+        #expect(system.fieldSpace == .emitter)
+        #expect(system.orientation == .free && system.freeAxis == SIMD3(0, 1, 0))
+        #expect(abs(system.freeAxisVariation - 30) < 1e-4)
+
+        entity.components[ParticleEmitterComponent.self]?.fieldSimulationSpace = .global
+        scene.update(deltaTime: 0.1)
+        #expect(system.fieldSpace == .world)
+    }
+
     @Test("Not emitting bears none; a burst bears its count at once; stopping clears them")
     func burstAndStop() {
         let (scene, entity) = emitting {

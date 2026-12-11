@@ -86,6 +86,50 @@ import SceneCore
         }
     }
 
+    @Test("In the world's space, the fields stay put when the emitter moves; in the emitter's, they move with it",
+          arguments: [ParticleSystem.FieldSpace.emitter, .world])
+    func fieldsLieInTheirSpace(_ space: ParticleSystem.FieldSpace) {
+        let (scene, node, system) = emitting {
+            $0.birthRate = 20
+            $0.lifeSpan = 100
+            $0.attractionStrength = 1
+            $0.attractionCenter = SIMD3(0, 2, 0)
+            $0.fieldSpace = space
+        }
+        node.position = SIMD3(3, 0, 0)
+        run(scene, seconds: 1)
+        let particles = node.particles(of: system)
+        #expect(particles.count > 10)
+        for particle in particles where particle.age > 0.2 {
+            // Born at the emitter, pulled toward (0, 2, 0) beside it, or in the world, up and back to x = 0.
+            #expect(particle.position.y > 0.01)
+            if space == .emitter {
+                #expect(abs(particle.position.x - 3) < 1e-4)
+            } else {
+                #expect(particle.position.x < 3 - 1e-3)
+            }
+        }
+    }
+
+    @Test("Particles fixed in the emitter's space find the world's fields where the world has them")
+    func localParticlesFindWorldFields() {
+        let (scene, node, system) = emitting {
+            $0.birthRate = 20
+            $0.lifeSpan = 100
+            $0.isLocal = true
+            $0.vortexStrength = 0
+            $0.attractionStrength = 1
+            $0.attractionCenter = SIMD3(3, 0, 0)
+            $0.fieldSpace = .world
+        }
+        // The emitter sits on the world's centre of attraction: its particles, at its origin, feel no pull.
+        node.position = SIMD3(3, 0, 0)
+        run(scene, seconds: 1)
+        let particles = node.particles(of: system)
+        #expect(particles.count > 10)
+        #expect(particles.allSatisfy { $0.position.length < 1e-4 })
+    }
+
     @Test("A vortex turns particles about its axis, through the emitter, counter-clockwise looking down it")
     func vortexTurnsAboutItsAxis() {
         let (scene, node, system) = emitting {
@@ -371,6 +415,35 @@ import SceneCore
         for i in stride(from: 0, to: normals.count, by: 3) {
             #expect(abs(normals[i]) < 1e-5 && abs(normals[i + 1]) < 1e-5 && abs(normals[i + 2] - 1) < 1e-5)
         }
+    }
+
+    @Test("Free particles lie in the plane of their axis, each axis within the variation of the system's")
+    func freeParticlesLieInTheirAxisPlane() throws {
+        let (scene, node, system) = emitting {
+            $0.birthRate = 40
+            $0.lifeSpan = 100
+            $0.orientation = .free
+            $0.freeAxis = SIMD3(0, 1, 0)
+        }
+        run(scene, seconds: 0.5)
+        let view = Matrix4x4.lookAt(eye: SIMD3(0, 10, 0.01), target: .zero, up: SIMD3(0, 0, -1))
+        var (_, mesh) = try #require(node.particleMeshes(world: node.worldTransform, view: view).first)
+        // Lying flat, seen from above.
+        #expect(mesh.positions.allSatisfy { abs($0.y) < 1e-5 })
+
+        system.freeAxisVariation = 30
+        system.reset()
+        run(scene, seconds: 0.5)
+        (_, mesh) = try #require(node.particleMeshes(world: node.worldTransform, view: view).first)
+        let normals = try #require(mesh.stream(.normal)).data
+        var tilts: [Float] = []
+        for i in stride(from: 0, to: normals.count, by: 12) {
+            tilts.append(degrees(radians: Elementary.acos(min(abs(normals[i + 1]), 1))))
+        }
+        #expect(tilts.count > 10)
+        #expect(tilts.allSatisfy { $0 <= 30.01 })
+        #expect(tilts.max()! > 10)
+        #expect(node.particles(of: system).allSatisfy { $0.freeAxis != .zero })
     }
 
     @Test func rendererDrawsParticlesAsOneTranslucentCallPerEmitter() {

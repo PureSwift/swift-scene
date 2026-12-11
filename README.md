@@ -452,9 +452,9 @@ What differs from RealityKit, for now:
 - Lit particles are lit diffuse only, on the side the camera sees. Each emission cycle draws its own durations, up to
   their variations either way. A spawned emitter bursts its birth rate from each particle born or dying, or emits it
   each second from each one living. Attraction and vortex pull harder the farther a particle is, and noise is a smooth
-  random field, as near as Apple documents them. A random colour varies each channel between its two, and the presets
-  show a soft dot where Apple's show its images. Particles don't write depth, so a post-process reading depth sees
-  what's behind them.
+  random field, as near as Apple documents them; in global space, the vortex turns about an axis through the world's
+  origin. A random colour varies each channel between its two, and the presets show a soft dot where Apple's show its
+  images. Particles don't write depth, so a post-process reading depth sees what's behind them.
 - Text is kerned by the font's `kern` table, without shaping, and each curve is cut into 6 lines.
 
 ## Standard asset readers
