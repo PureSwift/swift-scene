@@ -459,7 +459,8 @@ What differs from RealityKit, for now:
   random field, as near as Apple documents them; in global space, the vortex turns about an axis through the world's
   origin. A random colour varies each channel between its two, and the presets show a soft dot where Apple's show its
   images. Particles don't write depth, so a post-process reading depth sees what's behind them.
-- Text is kerned by the font's `kern` table, without shaping, and each curve is cut into 6 lines.
+- Text is kerned by the font's `kern` table, without shaping, and each curve is cut into as many lines, up to 32, as
+  keep it within a thousandth of the font's em.
 
 ## Standard asset readers
 
