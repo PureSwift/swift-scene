@@ -22,13 +22,13 @@ public extension MeshResource {
 
 enum TextMesh {
 
-    /// Lines each curve is cut into, as RealityKit's default.
-    static let curveSegments = 6
+    /// How far a glyph's lines may stray from its curves, as a fraction of its em: a millimetre on text a metre tall.
+    static let flatness: Float = 0.001
 
     static func make(_ string: String, extrusionDepth: Float, font: MeshResource.Font, frame: CGRect,
                      alignment: CTTextAlignment, lineBreakMode: CTLineBreakMode) -> SceneCore.MeshBuffer {
         guard !string.isEmpty, let file = FontFile(font),
-              let glyphs = TextGlyphs.load(file, for: string, segments: curveSegments) else { return empty }
+              let glyphs = TextGlyphs.load(file, for: string, flatness: flatness) else { return empty }
         let layout = TextLayout(string, font: glyphs, size: file.size, frame: frame, alignment: alignment,
                                 lineBreakMode: lineBreakMode)
         return extrude(layout, depth: max(extrusionDepth, 0))
