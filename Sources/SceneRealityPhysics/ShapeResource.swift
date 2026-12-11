@@ -155,24 +155,95 @@ public final class ShapeResource: Hashable, @unchecked Sendable {
     /// The shape at a scale: what an entity's scale makes of it.
     func scaled(by scale: SIMD3<Float>) -> ShapeResource {
         guard scale != SIMD3(repeating: 1) else { return self }
-        let uniform = max(abs(scale.x), abs(scale.y), abs(scale.z))
-        return ShapeResource(parts: parts.map { part in
-            var scaled = part
-            scaled.translation = part.translation * scale
-            // Turned parts take the scale along the shape's axes, as near as a box, sphere or capsule can.
-            let axes = part.rotation.inverse.act(scale)
-            let along = SIMD3(abs(axes.x), abs(axes.y), abs(axes.z))
-            switch part.geometry {
-            case .box(let h): scaled.geometry = .box(halfExtents: h * along)
-            case .sphere(let r): scaled.geometry = .sphere(radius: r * uniform)
-            case .capsule(let height, let r):
-                scaled.geometry = .capsule(height: height * along.y, radius: r * max(along.x, along.z))
-            case .convex(let points): scaled.geometry = .convex(points.map { $0 * along })
-            case .staticMesh(let positions, let indices):
-                scaled.geometry = .staticMesh(positions: positions.map { $0 * along }, indices: indices)
+        return ShapeResource(parts: parts.map { $0.scaled(by: scale) })
+    }
+}
+
+extension ShapeResource.Part {
+
+    /// The part at a scale along the shape's axes. Hulls, meshes and boxes scale exactly, a box becoming a hull when
+    /// it's turned from the scale's axes. A sphere scaled unevenly becomes a hull of points on its surface, and a
+    /// capsule a hull too, unless it's scaled alike across its axis: then its caps keep their round.
+    func scaled(by scale: SIMD3<Float>) -> Self {
+        var scaled = self
+        scaled.translation = translation * scale
+        // A point in the part's space, scaled in the shape's space and brought back.
+        let inverse = rotation.inverse
+        func map(_ point: SIMD3<Float>) -> SIMD3<Float> { inverse.act(rotation.act(point) * scale) }
+        let along = alignedScale(scale)
+        let size = Self.magnitude(scale)
+        switch geometry {
+        case .box(let h):
+            if let along {
+                scaled.geometry = .box(halfExtents: h * along)
+            } else {
+                let corners = (0..<8).map {
+                    SIMD3($0 & 1 == 0 ? -h.x : h.x, $0 & 2 == 0 ? -h.y : h.y, $0 & 4 == 0 ? -h.z : h.z)
+                }
+                scaled.geometry = .convex(corners.map(map))
             }
-            return scaled
-        })
+        case .sphere(let r):
+            if size.x == size.y, size.y == size.z {
+                scaled.geometry = .sphere(radius: r * size.x)
+            } else {
+                scaled.geometry = .convex(Self.roundPoints(radius: r, half: 0).map(map))
+            }
+        case .capsule(let height, let r):
+            let half = max(height / 2 - r, 0)
+            if let along, along.x == along.z {
+                let radius = r * along.x
+                scaled.geometry = .capsule(height: 2 * (half * along.y + radius), radius: radius)
+            } else {
+                scaled.geometry = .convex(Self.roundPoints(radius: r, half: half).map(map))
+            }
+        case .convex(let points):
+            scaled.geometry = .convex(points.map(map))
+        case .staticMesh(let positions, var indices):
+            // A mirroring scale turns the triangles inside out: wind them back.
+            if scale.x * scale.y * scale.z < 0 {
+                for i in stride(from: 0, to: indices.count - 2, by: 3) { indices.swapAt(i + 1, i + 2) }
+            }
+            scaled.geometry = .staticMesh(positions: positions.map(map), indices: indices)
+        }
+        return scaled
+    }
+
+    /// The scale along the part's own axes, if it's turned only by quarter turns from the shape's.
+    private func alignedScale(_ scale: SIMD3<Float>) -> SIMD3<Float>? {
+        let inverse = rotation.inverse
+        var along = SIMD3<Float>.zero
+        for axis in 0..<3 {
+            var unit = SIMD3<Float>.zero
+            unit[axis] = 1
+            let magnitude = Self.magnitude(inverse.act(unit))
+            guard let index = (0..<3).first(where: { magnitude[$0] > 0.9999 }) else { return nil }
+            along[index] = Swift.abs(scale[axis])
+        }
+        return along
+    }
+
+    private static func magnitude(_ v: SIMD3<Float>) -> SIMD3<Float> {
+        SIMD3(Swift.abs(v.x), Swift.abs(v.y), Swift.abs(v.z))
+    }
+
+    /// Points on a sphere, or on a capsule standing along y whose caps' centres are `half` from its middle: rings of
+    /// 8 about y, and the poles. Box3D's hulls have at most 128 edges, so a hull of these has at most 120.
+    static func roundPoints(radius: Float, half: Float) -> [SIMD3<Float>] {
+        let segments = 8
+        // Polar angles from the top: a sphere's five rings, or each cap's two, its equator included.
+        let rings: [(angle: Float, offset: Float)] = half > 0
+            ? [1, 2].map { (Float($0) * .pi / 4, half) } + [2, 3].map { (Float($0) * .pi / 4, -half) }
+            : (1...5).map { (Float($0) * .pi / 6, 0) }
+        var points = [SIMD3<Float>(0, radius + half, 0), SIMD3(0, -radius - half, 0)]
+        for ring in rings {
+            let y = cos(ring.angle) * radius + ring.offset
+            let across = sin(ring.angle) * radius
+            for segment in 0..<segments {
+                let turn = Float(segment) * 2 * .pi / Float(segments)
+                points.append(SIMD3(cos(turn) * across, y, sin(turn) * across))
+            }
+        }
+        return points
     }
 }
 
