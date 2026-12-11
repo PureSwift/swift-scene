@@ -12,9 +12,10 @@ import SceneCore
 ///
 /// Each cycle of a timing draws its own emit and idle durations, up to their variations either way.
 ///
-/// With lighting enabled, the scene's lights light particles on the side facing the camera, diffuse only.
-///
-/// Kept, not simulated: colour evolution's power and the field simulation space.
+/// With lighting enabled, the scene's lights light particles on the side facing the camera, diffuse only. An evolving
+/// colour moves from its start to its end by its life raised to the colour evolution's power. The force fields lie in
+/// the emitter's space when the field simulation space is local, and in the world's when it's global. A free billboard
+/// lies in the plane of its axis, each particle's axis within the variation, in radians, of it.
 public struct ParticleEmitterComponent: Component {
 
     public enum EmitterShape: Hashable, Sendable {
@@ -87,7 +88,8 @@ public struct ParticleEmitterComponent: Component {
         public enum BillboardMode: Hashable, Sendable {
             case billboard
             case billboardYAligned
-            /// Drawn in the plane of the axis' normal; the variation is kept.
+            /// Drawn in the plane the axis is the normal of, in the emitter's space; each particle's axis lies within
+            /// `variation` radians of it.
             case free(axis: SIMD3<Float>, variation: Float)
         }
 
@@ -547,6 +549,7 @@ final class ParticleEmitterRuntime {
             return
         }
         Self.apply(emitter, to: spawned)
+        spawned.fieldSpace = system.fieldSpace
         spawned.emitterShape = nil
         spawned.birthDirection = .random
         spawned.velocity = component.spawnSpreadFactor
@@ -586,7 +589,8 @@ final class ParticleEmitterRuntime {
             }
             if parents.isEmpty { pendingSpawns = 0 }
         }
-        spawned.advance(spawnedState, by: seconds, emitter: .identity)
+        // Births come only from bursts, which say where; the entity places the fields and free axes.
+        spawned.advance(spawnedState, by: seconds, emitter: world)
     }
 
     /// The particles as quads facing a view, in world space, each set with what it's drawn with: the main emitter's
@@ -597,7 +601,7 @@ final class ParticleEmitterRuntime {
         if let mesh = system.mesh(of: state.particles, emitter: entity.worldMatrix, view: view) {
             meshes.append((mesh, system.material))
         }
-        if let mesh = spawned.mesh(of: spawnedState.particles, emitter: .identity, view: view) {
+        if let mesh = spawned.mesh(of: spawnedState.particles, emitter: entity.worldMatrix, view: view) {
             meshes.append((mesh, spawned.material))
         }
         return meshes
@@ -633,6 +637,7 @@ final class ParticleEmitterRuntime {
         system.velocity = component.speed
         system.velocityVariation = component.speedVariation * 2
         system.isLocal = component.particlesInheritTransform
+        system.fieldSpace = component.fieldSimulationSpace == .local ? .emitter : .world
 
         switch component.timing {
         case .once(let warmUp, let emit):
@@ -682,7 +687,10 @@ final class ParticleEmitterRuntime {
         switch emitter.billboardMode {
         case .billboard: system.orientation = .billboardScreenAligned
         case .billboardYAligned: system.orientation = .billboardYAligned
-        case .free: system.orientation = .free
+        case .free(let axis, let variation):
+            system.orientation = .free
+            system.freeAxis = axis
+            system.freeAxisVariation = max(variation, 0) * degrees
         }
         switch emitter.sortOrder {
         case .increasingDepth, .decreasingDepth: system.sortingMode = .projectedDepth
@@ -715,8 +723,16 @@ final class ParticleEmitterRuntime {
         system.color = base
         system.colorVariation = spread
         if let end {
-            // An evolving colour runs between the midpoints of its ends.
-            curves[.color] = ParticleSystem.Curve(keyTimes: [0, 1], values: [base, end])
+            // An evolving colour runs between the midpoints of its ends, by its life to the evolution's power.
+            let power = max(emitter.colorEvolutionPower, 0.001)
+            if power == 1 {
+                curves[.color] = ParticleSystem.Curve(keyTimes: [0, 1], values: [base, end])
+            } else {
+                let times: [Float] = (0...16).map { Float($0) / 16 }
+                curves[.color] = ParticleSystem.Curve(keyTimes: times, values: times.map {
+                    base + (end - base) * Elementary.pow($0, power)
+                })
+            }
         }
         if let opacity = Self.opacity(emitter.opacityCurve) { curves[.opacity] = opacity }
         if emitter.sizeMultiplierAtEndOfLifespan != 1 {
