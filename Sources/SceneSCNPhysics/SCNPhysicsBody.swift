@@ -1,4 +1,3 @@
-#if canImport(CBox3D)
 import Foundation
 import SceneCore
 import SceneGraph
@@ -361,4 +360,3 @@ extension SCNNode {
         }
     }
 }
-#endif
