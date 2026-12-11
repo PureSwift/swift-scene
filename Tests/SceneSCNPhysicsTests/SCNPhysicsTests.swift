@@ -1,4 +1,3 @@
-#if canImport(CBox3D)
 import Foundation
 import Testing
 @testable import SceneSCNPhysics
@@ -308,4 +307,3 @@ struct SCNPhysicsTests {
         #expect(pyramid.geometries(for: .dynamic).count == 1)
     }
 }
-#endif
