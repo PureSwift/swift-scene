@@ -103,6 +103,15 @@ func isClose(_ a: Matrix4x4, _ b: Matrix4x4, tolerance: Float = 1e-4) -> Bool {
         #expect(isClose(back.matrix, t.matrix))
     }
 
+    @Test(arguments: [SIMD3<Float>(-1, 2, 3), SIMD3(1, -2, 3), SIMD3(1, 2, -3), SIMD3(-1, -2, -3)])
+    func transformKeepsReflections(scale: SIMD3<Float>) {
+        let t = Transform(scale: scale, rotation: Quaternion(angle: 1, axis: SIMD3(0, 1, 0)), translation: SIMD3(1, 2, 3))
+        let back = Transform(matrix: t.matrix)
+        #expect(back.scale.x < 0)
+        #expect(isClose(back.scale * back.scale, scale * scale))
+        #expect(isClose(back.matrix, t.matrix))
+    }
+
     @Test func lookAtLooksDownNegativeZ() {
         let view = Matrix4x4.lookAt(eye: SIMD3(0, 0, 5), target: .zero, up: SIMD3(0, 1, 0))
         #expect(isClose(view.transformPoint(.zero), SIMD3(0, 0, -5)))
