@@ -191,6 +191,59 @@ struct PhysicsTests {
         #expect(abs(box.position.length) < 0.01)
     }
 
+    @Test("Rotation locked about one axis holds a body's spin about it, and leaves it turning about the others",
+          arguments: [0, 1, 2])
+    func rotationLockedAboutOneAxis(_ locked: Int) {
+        let (view, anchor) = stage()
+        let box = ModelEntity(mesh: .generateBox(size: 0.5), collisionShape: .generateBox(size: [0.5, 0.5, 0.5]), mass: 1)
+        box.physicsBody?.isAffectedByGravity = false
+        box.physicsBody?.angularDamping = 0
+        box.physicsBody?.isRotationLocked = (locked == 0, locked == 1, locked == 2)
+        box.physicsMotion = PhysicsMotionComponent(angularVelocity: [2, 3, 4])
+        anchor.addChild(box)
+        var axis = SIMD3<Float>.zero
+        axis[locked] = 1
+        for second in 1...4 {
+            run(view, seconds: 0.25, from: Double(second - 1) * 0.25)
+            let spin = box.physicsMotion?.angularVelocity ?? .zero
+            #expect(abs(spin[locked]) < 1e-3, "spin about the locked axis at \(second) quarter seconds")
+            #expect((spin - axis * spin[locked]).length > 1, "spin about the others")
+        }
+
+        // A push off the middle that would turn it about the locked axis alone moves it without turning it.
+        box.physicsMotion = PhysicsMotionComponent()
+        let still = box.transform.rotation
+        var offset = SIMD3<Float>.zero
+        offset[(locked + 1) % 3] = 0.25
+        var push = SIMD3<Float>.zero
+        push[(locked + 2) % 3] = 1
+        box.applyImpulse(push, at: box.position + offset, relativeTo: nil)
+        run(view, seconds: 0.5, from: 1)
+        #expect(abs((box.transform.rotation.vector * still.vector).sum()) > 0.9999)
+        #expect((box.physicsMotion?.linearVelocity ?? .zero).length > 0.5)
+    }
+
+    @Test("A spinning box locked about y alone tumbles onto the floor and rests there without spinning about y")
+    func lockedAboutYLands() {
+        let (view, anchor) = stage()
+        anchor.addChild(floor())
+        let box = ModelEntity(mesh: .generateBox(size: 0.5), collisionShape: .generateBox(size: [0.5, 0.5, 0.5]), mass: 1)
+        box.physicsBody?.material = .generate(friction: 0.8, restitution: 0)
+        box.physicsBody?.isRotationLocked = (false, true, false)
+        box.position = [0, 1, 0]
+        box.orientation = Quaternion(angle: 0.6, axis: SIMD3<Float>(1, 0, 1) / Float(2).squareRoot())
+        box.physicsMotion = PhysicsMotionComponent(angularVelocity: [1, 3, -1])
+        anchor.addChild(box)
+        var fastest: Float = 0
+        for second in 1...12 {
+            run(view, seconds: 0.25, from: Double(second - 1) * 0.25)
+            fastest = max(fastest, abs(box.physicsMotion?.angularVelocity.y ?? 0))
+        }
+        #expect(fastest < 1e-3)
+        #expect(box.position.y > 0.2 && box.position.y < 0.5, "it rests on the floor")
+        #expect((box.physicsMotion?.linearVelocity ?? .zero).length < 0.05)
+    }
+
     @Test("A trigger tells of what passes through without stopping it")
     func trigger() {
         let (view, anchor) = stage()
