@@ -47,19 +47,12 @@ if(NOT APPLE)
   target_link_libraries(RealityKit PUBLIC SceneReality)
 endif()
 
-# ScenePhysics, over Box3D, whose installed CMake package gives its library and
-# headers; CBox3D's module map, which ScenePhysics imports, installs beside the
-# Swift modules.
+# Physics3D, Box3D ported to Swift, and ScenePhysics over it.
 if(SCENE_BUILD_PHYSICS)
-  find_package(box3d CONFIG REQUIRED)
-  add_library(CBox3D INTERFACE)
-  target_include_directories(CBox3D INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/CBox3D)
-  target_link_libraries(CBox3D INTERFACE box3d::box3d)
-  install(FILES CBox3D/module.modulemap CBox3D/shim.h
-    DESTINATION ${SCENE_INSTALL_LIBDIR}/../CBox3D)
+  scene_add_library(Physics3D)
 
   scene_add_library(ScenePhysics)
-  target_link_libraries(ScenePhysics PUBLIC SceneCore SceneGraph CBox3D)
+  target_link_libraries(ScenePhysics PUBLIC SceneCore SceneGraph Physics3D)
 
   # SceneKit's physics API, over ScenePhysics.
   scene_add_library(SceneSCNPhysics)
@@ -67,7 +60,7 @@ if(SCENE_BUILD_PHYSICS)
 
   # RealityKit's collision and physics, which RealityKit re-exports where it's built.
   scene_add_library(SceneRealityPhysics)
-  target_link_libraries(SceneRealityPhysics PUBLIC SceneReality ScenePhysics CBox3D)
+  target_link_libraries(SceneRealityPhysics PUBLIC SceneReality ScenePhysics Physics3D)
   if(NOT APPLE)
     target_link_libraries(RealityKit PUBLIC SceneRealityPhysics)
   endif()

@@ -1,4 +1,3 @@
-#if canImport(CBox3D)
 import SceneCore
 @_spi(SceneRealityEngine) import SceneReality
 
@@ -77,4 +76,3 @@ public struct CollisionCastHit: Equatable {
             && lhs.distance == rhs.distance && lhs.triangleHit == rhs.triangleHit && lhs.shapeIndex == rhs.shapeIndex
     }
 }
-#endif

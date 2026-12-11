@@ -1,5 +1,4 @@
-#if canImport(CBox3D)
-import CBox3D
+import Physics3D
 import Foundation
 import SceneCore
 @_spi(SceneRealityEngine) import SceneReality
@@ -153,7 +152,7 @@ final class PhysicsSimulation: SceneSimulation {
         def.frictionCallback = averageMaterial
         def.restitutionCallback = averageMaterial
         var made = b3WorldId()
-        withBox3DWorldTable { made = b3CreateWorld(&def) }
+        withBox3DWorldTable { made = b3CreateWorld(def) }
         world = made
     }
 
@@ -166,7 +165,7 @@ final class PhysicsSimulation: SceneSimulation {
     private lazy var ground: b3BodyId = {
         var def = b3DefaultBodyDef()
         def.type = b3_staticBody
-        return b3CreateBody(world, &def)
+        return b3CreateBody(world, def)
     }()
 
     // MARK: Following the scene
@@ -218,7 +217,7 @@ final class PhysicsSimulation: SceneSimulation {
             let locked = body.isRotationLocked
             def.fixedRotation = locked.x && locked.y && locked.z
         }
-        let record = Record(entity: entity, body: b3CreateBody(world, &def), config: config, position: position,
+        let record = Record(entity: entity, body: b3CreateBody(world, def), config: config, position: position,
                             orientation: orientation)
         makeShapes(record)
         if record.isDynamic, let body = config.body { setMass(record, body.massProperties) }
@@ -253,7 +252,7 @@ final class PhysicsSimulation: SceneSimulation {
         def.lockLinearY = translation[axes[1]]
         def.lockLinearZ = translation[axes[2]]
         def.lockAngularXY = locksRotation
-        record.lock = b3CreateMotionLockJoint(world, &def)
+        record.lock = b3CreateMotionLockJoint(world, def)
     }
 
     private func makeShapes(_ record: Record) {
@@ -271,54 +270,53 @@ final class PhysicsSimulation: SceneSimulation {
         def.baseMaterial.restitution = material.restitution
         for (index, shape) in config.shapes.enumerated() {
             for part in shape.scaled(by: config.scale).parts {
-                guard let id = makeShape(part, on: record.body, def: &def) else { continue }
+                guard let id = makeShape(part, on: record.body, def: def) else { continue }
                 record.shapes.append(id)
                 owners[ShapeKey(id)] = ShapeOwner(record: record, index: index)
             }
         }
     }
 
-    private func makeShape(_ part: ShapeResource.Part, on body: b3BodyId, def: inout b3ShapeDef) -> b3ShapeId? {
+    private func makeShape(_ part: ShapeResource.Part, on body: b3BodyId, def: b3ShapeDef) -> b3ShapeId? {
         let placement = b3Transform(p: b3Vec3(part.translation), q: b3Quat(part.rotation))
         let id: b3ShapeId
         switch part.geometry {
         case .box(let h):
             // Box3D copies a hull into its world, so one on the stack will do.
             var hull = b3MakeTransformedBoxHull(max(h.x, 0.001), max(h.y, 0.001), max(h.z, 0.001), placement)
-            id = withUnsafePointer(to: &hull.base) { b3CreateHullShape(body, &def, $0) }
+            id = withUnsafePointer(to: &hull.base) { b3CreateHullShape(body, def, $0) }
         case .sphere(let r):
-            var sphere = b3Sphere(center: b3Vec3(part.translation), radius: r)
-            id = b3CreateSphereShape(body, &def, &sphere)
+            id = b3CreateSphereShape(body, def, b3Sphere(center: b3Vec3(part.translation), radius: r))
         case .capsule(let height, let r):
             let half = max(height / 2 - r, 0.0001)
-            var capsule = b3Capsule(center1: b3Vec3(part.rotation.act(SIMD3(0, -half, 0)) + part.translation),
+            let capsule = b3Capsule(center1: b3Vec3(part.rotation.act(SIMD3(0, -half, 0)) + part.translation),
                                     center2: b3Vec3(part.rotation.act(SIMD3(0, half, 0)) + part.translation),
                                     radius: r)
-            id = b3CreateCapsuleShape(body, &def, &capsule)
+            id = b3CreateCapsuleShape(body, def, capsule)
         case .convex(let points):
             let vertices = points.map(b3Vec3.init)
-            guard let hull = vertices.withUnsafeBufferPointer({
-                b3CreateHull($0.baseAddress, Int32($0.count), Int32(min($0.count, 255)))
+            guard !vertices.isEmpty, let hull = vertices.withUnsafeBufferPointer({
+                b3CreateHull($0.baseAddress!, Int32($0.count), Int32(min($0.count, 255)))
             }) else { return nil }
             defer { b3DestroyHull(hull) }
-            id = b3CreateTransformedHullShape(body, &def, hull, placement, b3Vec3(x: 1, y: 1, z: 1))
+            id = b3CreateTransformedHullShape(body, def, hull, placement, b3Vec3(x: 1, y: 1, z: 1))
         case .staticMesh(let positions, let indices):
-            var vertices = positions.map { b3Vec3(part.rotation.act($0) + part.translation) }
-            var triangles = indices.map { Int32(bitPattern: $0) }
+            let vertices = positions.map { b3Vec3(part.rotation.act($0) + part.translation) }
+            let triangles = indices.map { Int32(bitPattern: $0) }
             var meshDef = b3MeshDef()
             meshDef.vertexCount = Int32(vertices.count)
             meshDef.triangleCount = Int32(triangles.count / 3)
             meshDef.identifyEdges = true
-            let made = vertices.withUnsafeMutableBufferPointer { v in
-                triangles.withUnsafeMutableBufferPointer { t in
+            let made = vertices.withUnsafeBufferPointer { v in
+                triangles.withUnsafeBufferPointer { t in
                     meshDef.vertices = v.baseAddress
                     meshDef.indices = t.baseAddress
-                    return b3CreateMesh(&meshDef, nil, 0)
+                    return b3CreateMesh(meshDef, nil, 0)
                 }
             }
             guard let made else { return nil }
             meshes.pointers.append(made)
-            id = b3CreateMeshShape(body, &def, made, b3Vec3(x: 1, y: 1, z: 1))
+            id = b3CreateMeshShape(body, def, made, b3Vec3(x: 1, y: 1, z: 1))
         }
         return b3Shape_IsValid(id) ? id : nil
     }
@@ -479,20 +477,20 @@ final class PhysicsSimulation: SceneSimulation {
     private func collectEvents() {
         let contacts = b3World_GetContactEvents(world)
         for index in 0..<Int(contacts.beginCount) {
-            let event = contacts.beginEvents[index]
+            let event = contacts.beginEvents![index]
             began(event.shapeIdA, event.shapeIdB, contact: event.contactId)
         }
         for index in 0..<Int(contacts.endCount) {
-            let event = contacts.endEvents[index]
+            let event = contacts.endEvents![index]
             ended(event.shapeIdA, event.shapeIdB)
         }
         let sensors = b3World_GetSensorEvents(world)
         for index in 0..<Int(sensors.beginCount) {
-            let event = sensors.beginEvents[index]
+            let event = sensors.beginEvents![index]
             began(event.sensorShapeId, event.visitorShapeId, contact: nil)
         }
         for index in 0..<Int(sensors.endCount) {
-            let event = sensors.endEvents[index]
+            let event = sensors.endEvents![index]
             ended(event.sensorShapeId, event.visitorShapeId)
         }
     }
@@ -562,7 +560,7 @@ final class PhysicsSimulation: SceneSimulation {
         var direction = SIMD3<Float>.zero
         var penetration: Float = 0
         for index in 0..<Int(data.manifoldCount) {
-            var manifold = data.manifolds[index]
+            var manifold = data.manifolds![index]
             direction = SIMD3(manifold.normal)
             let count = Int(manifold.pointCount)
             withUnsafeBytes(of: &manifold.points) { raw in
@@ -650,4 +648,3 @@ private func averageMaterial(_ a: Float, _ materialA: UInt64, _ b: Float, _ mate
 private func simd_dot_(_ a: SIMD4<Float>, _ b: SIMD4<Float>) -> Float {
     (a * b).sum()
 }
-#endif

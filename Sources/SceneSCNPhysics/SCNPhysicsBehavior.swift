@@ -1,4 +1,3 @@
-#if canImport(CBox3D)
 import Foundation
 import SceneCore
 import SceneGraph
@@ -218,4 +217,3 @@ public final class SCNPhysicsSliderJoint: SCNPhysicsBehavior {
                                            b, anchor: pointB, axis: directionB, limits: limits, motor: motor)
     }
 }
-#endif

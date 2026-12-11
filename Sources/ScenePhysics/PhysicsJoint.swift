@@ -1,5 +1,4 @@
-#if canImport(CBox3D)
-import CBox3D
+import Physics3D
 import SceneCore
 
 /// A constraint between two bodies.
@@ -8,8 +7,9 @@ import SceneCore
 /// joint lasts until it's removed, or until either of its bodies is.
 public class PhysicsJoint {
 
-    /// The world it's in; nil once removed.
-    public private(set) weak var world: PhysicsWorld?
+    /// The world it's in; nil once removed, or once the world is gone. The world clears it then, so it's never left
+    /// dangling: Embedded Swift has no weak references.
+    public private(set) unowned(unsafe) var world: PhysicsWorld?
 
     public let bodyA: PhysicsBody
     public let bodyB: PhysicsBody
@@ -154,7 +154,7 @@ public extension PhysicsWorld {
             def.motorSpeed = motor.speed
             def.maxMotorTorque = motor.maximumForce
         }
-        let joint = HingeJoint(world: self, id: b3CreateRevoluteJoint(id, &def), bodyA: bodyA, bodyB: bodyB)
+        let joint = HingeJoint(world: self, id: b3CreateRevoluteJoint(id, def), bodyA: bodyA, bodyB: bodyB)
         joint.limits = limits
         joint.motor = motor
         return register(joint)
@@ -182,7 +182,7 @@ public extension PhysicsWorld {
             def.motorSpeed = motor.speed
             def.maxMotorForce = motor.maximumForce
         }
-        let joint = SliderJoint(world: self, id: b3CreatePrismaticJoint(id, &def), bodyA: bodyA, bodyB: bodyB)
+        let joint = SliderJoint(world: self, id: b3CreatePrismaticJoint(id, def), bodyA: bodyA, bodyB: bodyB)
         joint.limits = limits
         joint.motor = motor
         return register(joint)
@@ -197,7 +197,7 @@ public extension PhysicsWorld {
         guard bodyA.isValid, bodyB.isValid else { return nil }
         var def = b3DefaultSphericalJointDef()
         def.base = jointBase(bodyA, Transform(translation: anchorA), bodyB, Transform(translation: anchorB))
-        return register(BallSocketJoint(world: self, id: b3CreateSphericalJoint(id, &def), bodyA: bodyA, bodyB: bodyB))
+        return register(BallSocketJoint(world: self, id: b3CreateSphericalJoint(id, def), bodyA: bodyA, bodyB: bodyB))
     }
 
     /// A distance joint: the anchors are held `length` apart (by default, as far as they are now). With a spring
@@ -218,7 +218,7 @@ public extension PhysicsWorld {
             def.hertz = springFrequency
             def.dampingRatio = dampingRatio
         }
-        return register(DistanceJoint(world: self, id: b3CreateDistanceJoint(id, &def), bodyA: bodyA, bodyB: bodyB))
+        return register(DistanceJoint(world: self, id: b3CreateDistanceJoint(id, def), bodyA: bodyA, bodyB: bodyB))
     }
 
     /// A weld: the bodies are held as they are now, relative to each other.
@@ -229,7 +229,7 @@ public extension PhysicsWorld {
         // Frame A is body A's origin; frame B is the same place, in body B's space.
         let inB = Transform(matrix: (bodyB.transform.matrix.inverse ?? .identity) * bodyA.transform.matrix)
         def.base = jointBase(bodyA, .identity, bodyB, inB)
-        return register(WeldJoint(world: self, id: b3CreateWeldJoint(id, &def), bodyA: bodyA, bodyB: bodyB))
+        return register(WeldJoint(world: self, id: b3CreateWeldJoint(id, def), bodyA: bodyA, bodyB: bodyB))
     }
 
     /// Takes a joint out of the world.
@@ -262,4 +262,3 @@ public extension PhysicsWorld {
         return joint
     }
 }
-#endif

@@ -1,4 +1,3 @@
-#if canImport(CBox3D)
 import Foundation
 import SceneCore
 import SceneGraph
@@ -307,4 +306,3 @@ extension SCNPhysicsWorld {
         if hasBody { _ = scene.physicsWorld }
     }
 }
-#endif

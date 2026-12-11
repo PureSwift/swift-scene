@@ -1,4 +1,3 @@
-#if canImport(CBox3D)
 import Foundation
 import SceneCore
 @_spi(SceneRealityEngine) import SceneReality
@@ -426,4 +425,3 @@ extension Entity {
         components[CharacterControllerStateComponent.self]
     }
 }
-#endif

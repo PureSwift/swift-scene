@@ -3,9 +3,9 @@
 # programs link them like the system's own libraries.
 #
 # SwiftPM (Package.swift) stays the way to develop and test SwiftScene.
-# swift-png, swift-zlib, swift-jpeg, swift-binary-parsing, SDL3Swift, swift-argument-parser and
-# box3d are the installed ones, found where the compiler finds its own modules,
-# in search paths given in CMAKE_Swift_FLAGS, or (box3d) by find_package.
+# swift-math, swift-png, swift-zlib, swift-jpeg, swift-binary-parsing, SDL3Swift and
+# swift-argument-parser are the installed ones, found where the compiler finds its own
+# modules, or in search paths given in CMAKE_Swift_FLAGS.
 
 cmake_minimum_required(VERSION 3.22...4.2)
 
@@ -18,7 +18,7 @@ project(SwiftScene
   LANGUAGES Swift)
 
 option(BUILD_SHARED_LIBS "Build shared libraries" ON)
-option(SCENE_BUILD_PHYSICS "Build ScenePhysics, over Box3D" ON)
+option(SCENE_BUILD_PHYSICS "Build Physics3D and the physics modules over it" ON)
 option(SCENE_BUILD_SDL "Build SceneSDL and scene-viewer, over SDL3Swift" ON)
 option(SCENE_BUILD_TEXT "Build SceneRealityText, over FreeTypeSwift and FontConfig" ON)
 option(SCENE_BUILD_TOOLS "Build scene-convert, and scene-viewer with SCENE_BUILD_SDL" ON)

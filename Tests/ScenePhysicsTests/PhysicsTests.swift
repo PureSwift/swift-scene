@@ -1,4 +1,3 @@
-#if canImport(CBox3D)
 import Testing
 import SceneCore
 @testable import ScenePhysics
@@ -133,9 +132,7 @@ import SceneCore
         #expect(local.scale == SIMD3(repeating: 2))
     }
 }
-#endif
 
-#if canImport(CBox3D)
 import SceneGraph
 
 @Suite struct PhysicsJointTests {
@@ -293,4 +290,3 @@ import SceneGraph
         #expect(!body.isValid)
     }
 }
-#endif

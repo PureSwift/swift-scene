@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds SceneCore, SceneGraph, SceneGL, ScenePhysics, SceneArchive and Physics3D as Embedded Swift for each target, over SwiftMath
+# Builds SceneCore, SceneGraph, SceneGL, Physics3D, ScenePhysics and SceneArchive as Embedded Swift for each target, over SwiftMath
 # and BinaryParsing, and lists the outside symbols each needs: Linux on this machine's architecture (the toolchain has
 # Embedded's hosted standard library only for its own), x86_64 bare metal, and wasm32, which AppRuntime's guests are
 # built for.
@@ -37,7 +37,7 @@ for target in "${targets[@]}"; do
     out="$build/$target"
     mkdir -p "$out"
     built=()
-    for module in SwiftMath BinaryParsing SceneCore SceneGraph SceneGL ScenePhysics SceneArchive Physics3D; do
+    for module in SwiftMath BinaryParsing SceneCore SceneGraph SceneGL Physics3D ScenePhysics SceneArchive; do
         if [ "$module" = SwiftMath ]; then
             directory="$math/Sources/SwiftMath"
             package=()
@@ -64,12 +64,14 @@ for target in "${targets[@]}"; do
     done
     # Each component type's metadata, which EntityStore keys components by, must be exported by the module that
     # declares it: a local copy there gives the type a second identity, and its components go missing elsewhere.
-    # (ScenePhysics' PhysicsBodyComponent is exported too, but is only built with Box3D, which this script doesn't.)
-    exported=$(llvm-nm --defined-only --extern-only --format=just-symbols "$out/SceneCore.o")
-    for component in 14LocalTransform 6Parent 10Visibility; do
-        symbol="\$e9SceneCore${component}VMf"
+    # (ScenePhysics' mangled name reuses the word "Physics" for PhysicsBodyComponent: `0B13BodyComponent`.)
+    for component in SceneCore:9SceneCore14LocalTransform SceneCore:9SceneCore6Parent SceneCore:9SceneCore10Visibility \
+        ScenePhysics:12ScenePhysics0B13BodyComponent; do
+        module="${component%%:*}"
+        symbol="\$e${component#*:}VMf"
+        exported=$(llvm-nm --defined-only --extern-only --format=just-symbols "$out/$module.o")
         if ! grep -qxF "$symbol" <<< "$exported"; then
-            echo "error: SceneCore doesn't export $symbol for $target" >&2
+            echo "error: $module doesn't export $symbol for $target" >&2
             status=1
         fi
     done

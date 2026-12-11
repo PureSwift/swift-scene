@@ -1,5 +1,4 @@
-#if canImport(CBox3D)
-import CBox3D
+import Physics3D
 import SceneCore
 
 /// How a surface slides, bounces and weighs.
@@ -37,7 +36,9 @@ public final class PhysicsShape {
 
     public let geometry: Geometry
 
-    public private(set) weak var body: PhysicsBody?
+    /// Its body; nil once removed, or once the body is. The body clears it then, so it's never left dangling: a
+    /// strong reference would keep the body alive in a cycle, and Embedded Swift has no weak ones.
+    public private(set) unowned(unsafe) var body: PhysicsBody?
 
     private(set) var id: b3ShapeId
 
@@ -56,27 +57,27 @@ public final class PhysicsShape {
         let id: b3ShapeId
         switch geometry {
         case let .sphere(radius, center):
-            var sphere = b3Sphere(center: b3Vec3(center), radius: radius)
-            id = b3CreateSphereShape(bodyId, &def, &sphere)
+            id = b3CreateSphereShape(bodyId, def, b3Sphere(center: b3Vec3(center), radius: radius))
         case let .capsule(a, b, radius):
-            var capsule = b3Capsule(center1: b3Vec3(a), center2: b3Vec3(b), radius: radius)
-            id = b3CreateCapsuleShape(bodyId, &def, &capsule)
+            id = b3CreateCapsuleShape(bodyId, def, b3Capsule(center1: b3Vec3(a), center2: b3Vec3(b), radius: radius))
         case let .box(halfExtents, center, orientation):
             // Box3D copies a hull into its world, so one on the stack will do.
             var hull = b3MakeTransformedBoxHull(halfExtents.x, halfExtents.y, halfExtents.z,
                                                 b3Transform(p: b3Vec3(center), q: b3Quat(orientation)))
-            id = withUnsafePointer(to: &hull.base) { b3CreateHullShape(bodyId, &def, $0) }
+            id = withUnsafePointer(to: &hull.base) { b3CreateHullShape(bodyId, def, $0) }
         case let .convexHull(points):
             let vertices = points.map(b3Vec3.init)
-            guard let hull = vertices.withUnsafeBufferPointer({ b3CreateHull($0.baseAddress, Int32($0.count), Int32(min(points.count, 255))) }) else {
+            guard !vertices.isEmpty,
+                  let hull = vertices.withUnsafeBufferPointer({ b3CreateHull($0.baseAddress!, Int32($0.count), Int32(min(points.count, 255))) })
+            else {
                 return nil
             }
             defer { b3DestroyHull(hull) }
-            id = b3CreateHullShape(bodyId, &def, hull)
+            id = b3CreateHullShape(bodyId, def, hull)
         case let .triangleMesh(mesh):
             guard let data = MeshData(mesh) else { return nil }
             meshData = data
-            id = b3CreateMeshShape(bodyId, &def, data.pointer, b3Vec3(x: 1, y: 1, z: 1))
+            id = b3CreateMeshShape(bodyId, def, data.pointer, b3Vec3(x: 1, y: 1, z: 1))
         }
         guard b3Shape_IsValid(id) else { return nil }
         self.id = id
@@ -87,6 +88,11 @@ public final class PhysicsShape {
 
     func destroy() {
         if b3Shape_IsValid(id) { b3DestroyShape(id, true) }
+        detach()
+    }
+
+    /// Forgets its body, which Box3D has destroyed the shape with, or is about to.
+    func detach() {
         id = b3_nullShapeId
         body = nil
     }
@@ -149,7 +155,7 @@ final class MeshData {
     let pointer: UnsafeMutablePointer<b3MeshData>
 
     init?(_ mesh: MeshBuffer) {
-        var positions = mesh.positions.map(b3Vec3.init)
+        let positions = mesh.positions.map(b3Vec3.init)
         var indices: [Int32] = []
         for submesh in mesh.submeshes {
             for t in mesh.triangles(in: submesh) { indices += [Int32(t.x), Int32(t.y), Int32(t.z)] }
@@ -157,14 +163,14 @@ final class MeshData {
         guard !positions.isEmpty, !indices.isEmpty else { return nil }
         // Box3D copies what it needs out of the definition.
         let triangleCount = indices.count / 3
-        let made: UnsafeMutablePointer<b3MeshData>? = positions.withUnsafeMutableBufferPointer { points in
-            indices.withUnsafeMutableBufferPointer { triangles in
+        let made: UnsafeMutablePointer<b3MeshData>? = positions.withUnsafeBufferPointer { points in
+            indices.withUnsafeBufferPointer { triangles in
                 var def = b3MeshDef()
                 def.vertices = points.baseAddress
                 def.vertexCount = Int32(points.count)
                 def.indices = triangles.baseAddress
                 def.triangleCount = Int32(triangleCount)
-                return b3CreateMesh(&def, nil, 0)
+                return b3CreateMesh(def, nil, 0)
             }
         }
         guard let made else { return nil }
@@ -175,4 +181,3 @@ final class MeshData {
         b3DestroyMesh(pointer)
     }
 }
-#endif

@@ -1,5 +1,4 @@
-#if canImport(CBox3D)
-import CBox3D
+import Physics3D
 import SceneCore
 
 /// How a body moves.
@@ -70,8 +69,9 @@ public struct PhysicsBodyDescriptor: Hashable, Sendable {
 /// A rigid body in a `PhysicsWorld`, with the shapes it collides by.
 public final class PhysicsBody {
 
-    /// The world it's in; nil once removed, or once the world is gone.
-    public private(set) weak var world: PhysicsWorld?
+    /// The world it's in; nil once removed, or once the world is gone. The world clears it then, so it's never left
+    /// dangling: Embedded Swift has no weak references.
+    public private(set) unowned(unsafe) var world: PhysicsWorld?
 
     private(set) var id: b3BodyId
 
@@ -89,6 +89,7 @@ public final class PhysicsBody {
     func invalidate() {
         world = nil
         id = b3_nullBodyId
+        for shape in shapes { shape.detach() }
         shapes.removeAll()
     }
 
@@ -224,4 +225,3 @@ public final class PhysicsBody {
         if isValid { b3Body_ApplyAngularImpulse(id, b3Vec3(impulse), wake) }
     }
 }
-#endif

@@ -1,4 +1,3 @@
-#if canImport(CBox3D)
 import Foundation
 import SceneCore
 import SceneReality
@@ -292,4 +291,3 @@ public struct PhysicsMassProperties: Equatable, Sendable {
             && lhs.centerOfMass.orientation == rhs.centerOfMass.orientation
     }
 }
-#endif

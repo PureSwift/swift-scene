@@ -99,15 +99,10 @@ let package = Package(
             dependencies: ["SceneCore", "SceneGraph", "SceneFormats", "SceneUSD", "SceneSDL"],
             swiftSettings: swiftSettings
         ),
-        // RealityKit's collision and physics over Box3D, on Linux and macOS, so SceneReality needs no Box3D.
+        // RealityKit's collision and physics over Physics3D, so SceneReality needs no physics.
         .target(
             name: "SceneRealityPhysics",
-            dependencies: [
-                "SceneReality",
-                "SceneCore",
-                "ScenePhysics",
-                .target(name: "CBox3D", condition: .when(platforms: [.linux, .macOS])),
-            ],
+            dependencies: ["SceneReality", "SceneCore", "ScenePhysics", "Physics3D"],
             swiftSettings: swiftSettings
         ),
         // RealityKit's generated text, over FreeType and FontConfig, so SceneReality needs neither.
@@ -206,14 +201,10 @@ let package = Package(
             dependencies: ["CQuickDraw3D", "SceneQuickDraw3D", "SceneSDL", .product(name: "SDL3Swift", package: "SDL")],
             swiftSettings: swiftSettings
         ),
-        // Rigid body physics over Box3D, on Linux and macOS.
+        // Rigid body physics over Physics3D, Box3D ported to Swift.
         .target(
             name: "ScenePhysics",
-            dependencies: [
-                "SceneCore",
-                "SceneGraph",
-                .target(name: "CBox3D", condition: .when(platforms: [.linux, .macOS])),
-            ],
+            dependencies: ["SceneCore", "SceneGraph", "Physics3D"],
             swiftSettings: swiftSettings
         ),
         // Box3D (github.com/erincatto/box3d), built with CMake and found by pkg-config.

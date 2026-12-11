@@ -1,5 +1,4 @@
-#if canImport(CBox3D)
-import CBox3D
+import Physics3D
 import Foundation
 import SceneCore
 @_spi(SceneRealityEngine) import SceneReality
@@ -66,7 +65,7 @@ extension Entity {
         let up = upLength > 0 ? controller.upVector / upLength : SIMD3(0, 1, 0)
         let radius = max(controller.radius, 0.001)
         let half = max(controller.height / 2 - radius, 0)
-        var capsule = b3Capsule(center1: b3Vec3(-up * half), center2: b3Vec3(up * half), radius: radius)
+        let capsule = b3Capsule(center1: b3Vec3(-up * half), center2: b3Vec3(up * half), radius: radius)
 
         var filter = b3DefaultQueryFilter()
         filter.categoryBits = UInt64(controller.collisionFilter.group.rawValue)
@@ -84,7 +83,7 @@ extension Entity {
             mover.origin = position
             mover.planes.removeAll()
             mover.hits.removeAll()
-            b3World_CollideMover(physics.world, b3Vec3(position), &capsule, filter, gatherPlanes, context)
+            b3World_CollideMover(physics.world, b3Vec3(position), capsule, filter, { gatherPlanes($0, $1, $2, $3) }, context)
         }
 
         /// Slides the capsule from a point by a move, along what it meets; where it ends, and what it touched.
@@ -95,12 +94,14 @@ extension Entity {
             for _ in 0..<5 {
                 collide(at: position)
                 touched += mover.hits
-                let solved = mover.planes.withUnsafeMutableBufferPointer {
-                    b3SolvePlanes(b3Vec3(target - position), $0.baseAddress, Int32($0.count))
+                // With no planes the move is unchanged, as Box3D's solver gives.
+                let solved = mover.planes.withUnsafeMutableBufferPointer { buffer in
+                    buffer.baseAddress.map { b3SolvePlanes(b3Vec3(target - position), $0, Int32(buffer.count)) }
+                        ?? b3PlaneSolverResult(delta: b3Vec3(target - position), iterationCount: 0)
                 }
                 let translation = SIMD3(solved.delta)
-                let fraction = b3World_CastMover(physics.world, b3Vec3(position), &capsule, b3Vec3(translation),
-                                                 filter, acceptShape, context)
+                let fraction = b3World_CastMover(physics.world, b3Vec3(position), capsule, b3Vec3(translation),
+                                                 filter, { acceptShape($0, $1) }, context)
                 let step = translation * fraction
                 position += step
                 if (step * step).sum() < tolerance * tolerance { break }
@@ -110,7 +111,7 @@ extension Entity {
 
         /// How far the capsule goes along a straight move before it meets something, as a fraction of it.
         func cast(from origin: SIMD3<Float>, by move: SIMD3<Float>) -> Float {
-            b3World_CastMover(physics.world, b3Vec3(origin), &capsule, b3Vec3(move), filter, acceptShape, context)
+            b3World_CastMover(physics.world, b3Vec3(origin), capsule, b3Vec3(move), filter, { acceptShape($0, $1) }, context)
         }
 
         var (position, touched) = slide(from: start, by: delta)
@@ -189,4 +190,3 @@ extension Entity {
         setPosition(position, relativeTo: referenceEntity)
     }
 }
-#endif

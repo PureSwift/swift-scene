@@ -1,4 +1,3 @@
-#if canImport(CBox3D)
 import SceneCore
 
 /// Ties an entity to a body, so the simulation and the entity's transform agree.
@@ -54,4 +53,3 @@ public extension PhysicsWorld {
         writeTransforms(to: store)
     }
 }
-#endif
