@@ -260,6 +260,45 @@ struct PhysicsTests {
         #expect(abs((relative.first?.distance ?? 0) - 3.5) < 1e-4)
     }
 
+    @Test("An entity's scale stretches its shapes along its own axes, however they're turned")
+    func scaledShapes() async throws {
+        let (view, anchor) = stage()
+        func place(_ shape: ShapeResource, at position: SIMD3<Float>, scale: SIMD3<Float>) {
+            let entity = Entity()
+            entity.position = position
+            entity.scale = scale
+            entity.components.set(CollisionComponent(shapes: [shape], isStatic: true))
+            anchor.addChild(entity)
+        }
+        func distance(from origin: SIMD3<Float>) -> Float? {
+            view.scene.raycast(origin: origin, direction: [0, 0, -1], query: .nearest).first?.distance
+        }
+
+        // A sphere twice as wide as it's tall is an ellipsoid: a ray above its middle misses, one beside it doesn't.
+        place(.generateSphere(radius: 0.5), at: [0, 0, -5], scale: [2, 1, 1])
+        #expect(abs((distance(from: .zero) ?? 0) - 4.5) < 1e-3)
+        #expect(distance(from: [0.8, 0, 0]) != nil)
+        #expect(distance(from: [0, 0.6, 0]) == nil)
+
+        // A box turned 45° about y, then stretched along x: a rhombus whose corners are √2 along x and √½ along z.
+        let diamond = ShapeResource.generateBox(size: [1, 1, 1])
+            .offsetBy(rotation: Quaternion(angle: .pi / 4, axis: [0, 1, 0]))
+        place(diamond, at: [10, 0, -5], scale: [2, 1, 1])
+        let half = Float(0.5).squareRoot()
+        #expect(abs((distance(from: [10, 0, 0]) ?? 0) - (5 - half)) < 1e-3)
+        #expect(abs((distance(from: [11.2, 0, 0]) ?? 0) - (5 - half * (1 - 1.2 / (2 * half)))) < 1e-3)
+        #expect(distance(from: [11.5, 0, 0]) == nil)
+
+        // A mirrored mesh still faces the way it did.
+        let quad = try await ShapeResource.generateStaticMesh(
+            positions: [[0, -1, 0], [2, -1, 0], [2, 1, 0], [0, 1, 0]], faceIndices: [0, 1, 2, 0, 2, 3])
+        place(quad, at: [20, 0, -5], scale: [-1, 1, 1])
+        let hit = view.scene.raycast(origin: [19, 0, 0], direction: [0, 0, -1], query: .nearest).first
+        #expect(abs((hit?.distance ?? 0) - 5) < 1e-3)
+        #expect((hit?.normal.z ?? 0) > 0.99)
+        #expect(distance(from: [21, 0, 0]) == nil, "mirrored, the quad lies left of its entity")
+    }
+
     @Test("Several hits come nearest first, and a convex cast meets what a ray would miss")
     func casts() {
         let (view, anchor) = stage()
