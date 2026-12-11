@@ -1,5 +1,4 @@
-#if canImport(CBox3D)
-import CBox3D
+import Physics3D
 import SceneCore
 
 // Box3D's vectors and quaternions as SceneCore's. Box3D is built in single precision, so its positions (`b3Pos`)
@@ -28,4 +27,3 @@ extension Quaternion {
         self.init(real: q.s, imag: SIMD3(q.v))
     }
 }
-#endif
