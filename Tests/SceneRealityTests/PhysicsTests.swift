@@ -422,6 +422,37 @@ struct PhysicsTests {
         #expect(view.entity(at: CGPoint(x: 0, y: 0)) == nil)
     }
 
+    @Test("Bodies meet a character's capsule: a box dropped on it rests on its head, a ball thrown at it bounces off")
+    func bodiesMeetCharacters() {
+        let (view, anchor) = stage()
+        anchor.addChild(floor())
+        let character = Entity()
+        character.position = [0, 1, 0]
+        character.characterController = CharacterControllerComponent(radius: 0.5, height: 2)
+        anchor.addChild(character)
+
+        let box = ModelEntity(mesh: .generateBox(size: 0.4), collisionShape: .generateBox(size: [0.4, 0.4, 0.4]), mass: 1)
+        box.physicsBody?.material = .generate(friction: 0.8, restitution: 0)
+        box.position = [0, 3, 0]
+        anchor.addChild(box)
+
+        let ball = ModelEntity(mesh: .generateSphere(radius: 0.2), collisionShape: .generateSphere(radius: 0.2), mass: 1)
+        ball.physicsBody?.isAffectedByGravity = false
+        ball.position = [3, 1, 0]
+        ball.physicsMotion = PhysicsMotionComponent(linearVelocity: [-6, 0, 0])
+        anchor.addChild(ball)
+
+        run(view, seconds: 2)
+        // The capsule's top is 2 m up; the box's middle rests 0.2 m above it.
+        #expect(abs(box.position.y - 2.2) < 0.1)
+        #expect(ball.position.x > 0.6, "the ball never passes into the capsule")
+        #expect((ball.physicsMotion?.linearVelocity.x ?? 0) > 0, "and goes back the way it came")
+
+        // The character still moves through its own capsule, and is set down on the floor.
+        character.moveCharacter(by: [0, -1, 0], deltaTime: 1.0 / 60, relativeTo: nil)
+        #expect(abs(character.position.y - 1) < 0.05)
+    }
+
     @Test("A character stands on the floor, and slides along a wall it walks into")
     func character() {
         let (view, anchor) = stage()

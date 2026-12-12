@@ -26,6 +26,15 @@ final class PhysicsSimulation: SceneSimulation {
         var mode: CollisionComponent.Mode
         var filter: CollisionFilter
         var body: PhysicsBodyComponent?
+        /// The capsule of a character controller whose entity has no shapes or body of its own: a kinematic body that
+        /// follows the character, so bodies meet it and are pushed by it.
+        var character: CharacterCapsule?
+
+        struct CharacterCapsule: Equatable {
+            var radius: Float
+            var height: Float
+            var up: SIMD3<Float>
+        }
 
         @MainActor
         init(_ entity: Entity) {
@@ -35,6 +44,10 @@ final class PhysicsSimulation: SceneSimulation {
             mode = collision?.mode ?? .default
             filter = collision?.filter ?? .default
             scale = entity.scale(relativeTo: nil)
+            if collision == nil, body == nil, let controller = entity.components[CharacterControllerComponent.self] {
+                character = CharacterCapsule(radius: controller.radius, height: controller.height, up: controller.upVector)
+                filter = controller.collisionFilter
+            }
             switch body?.mode {
             case .dynamic?: type = b3_dynamicBody
             case .kinematic?: type = b3_kinematicBody
@@ -177,7 +190,8 @@ final class PhysicsSimulation: SceneSimulation {
     func synchronize() {
         guard let scene else { return }
         var seen = Set<ObjectIdentifier>()
-        let query = EntityQuery(where: .has(CollisionComponent.self) || .has(PhysicsBodyComponent.self))
+        let query = EntityQuery(where: .has(CollisionComponent.self) || .has(PhysicsBodyComponent.self)
+                                    || .has(CharacterControllerComponent.self))
         for entity in scene.performQuery(query) where entity.isActive {
             let id = ObjectIdentifier(entity)
             seen.insert(id)
@@ -282,6 +296,21 @@ final class PhysicsSimulation: SceneSimulation {
                 record.shapes.append(id)
                 owners[ShapeKey(id)] = ShapeOwner(record: record, index: index)
             }
+        }
+        // A character's capsule stands along its up vector, about its entity, as `moveCharacter` moves it, whatever
+        // the entity's scale; a character is taken to turn only about its up vector.
+        if let character = config.character {
+            let length = (character.up * character.up).sum().squareRoot()
+            let up = length > 0 ? character.up / length : SIMD3<Float>(0, 1, 0)
+            let radius = max(character.radius, 0.001)
+            let part = ShapeResource.Part(geometry: .capsule(height: max(character.height, 2 * radius), radius: radius),
+                                          rotation: Quaternion(from: SIMD3(0, 1, 0), to: up))
+            if let id = makeShape(part, on: record.body, def: def) {
+                record.shapes.append(id)
+                owners[ShapeKey(id)] = ShapeOwner(record: record, index: 0)
+            }
+            // Shapes leave a body's mass to be set; a kinematic body's is settled from them.
+            b3Body_ApplyMassFromShapes(record.body)
         }
     }
 
