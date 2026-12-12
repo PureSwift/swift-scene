@@ -449,8 +449,9 @@ What differs from RealityKit, for now:
   collide only on static bodies.
 - `convexCast` turns its shape in steps of at most 5°, each sweeping the hull of the shape at both its ends, so a
   turning cast may also meet what passes within a thousandth of the shape's size.
-- Characters aren't bodies: bodies don't collide with them. A sphere or capsule its entity scales unevenly becomes a
-  hull of points on its surface; a capsule scaled alike across its axis stays one, its caps round.
+- A character without shapes or a body of its own is a kinematic capsule that bodies meet and are pushed by; it's
+  taken to turn only about its up vector. A sphere or capsule its entity scales unevenly becomes a hull of points on
+  its surface; a capsule scaled alike across its axis stays one, its caps round.
 - On a Mac, Apple's `ARView` measures points from its bottom left, as `NSView` does; SceneReality's measure from the
   top left everywhere, as on iOS.
 - Custom materials and post-processing are GLSL rather than Metal, and only the OpenGL backends run them.
