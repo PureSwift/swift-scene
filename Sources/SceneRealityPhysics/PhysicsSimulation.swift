@@ -29,6 +29,10 @@ final class PhysicsSimulation: SceneSimulation {
         /// The capsule of a character controller whose entity has no shapes or body of its own: a kinematic body that
         /// follows the character, so bodies meet it and are pushed by it.
         var character: CharacterCapsule?
+        /// Whether its shapes each have a sensor twin, to tell of kinematic shapes they touch, which Box3D doesn't:
+        /// a static body's when the simulation reports kinematic against static, a kinematic body's when it reports
+        /// kinematic against kinematic.
+        var twinned = false
 
         struct CharacterCapsule: Equatable {
             var radius: Float
@@ -55,6 +59,14 @@ final class PhysicsSimulation: SceneSimulation {
             case nil: type = collision?.isStatic == true ? b3_staticBody : b3_kinematicBody
             }
         }
+
+        @MainActor
+        init(_ entity: Entity, options: PhysicsSimulationComponent.CollisionOptions) {
+            self.init(entity)
+            guard mode != .trigger else { return }
+            twinned = (type == b3_staticBody && options.contains(.reportKinematicVsStatic))
+                || (type == b3_kinematicBody && options.contains(.reportKinematicVsKinematic))
+        }
     }
 
     /// An entity's body.
@@ -62,6 +74,8 @@ final class PhysicsSimulation: SceneSimulation {
         weak var entity: Entity?
         var body: b3BodyId
         var shapes: [b3ShapeId] = []
+        /// Its shapes' sensor twins, when it has them.
+        var twins: [b3ShapeId] = []
         var config: Config
         /// Where the body was last put, or left by a step, as its entity's world transform.
         var position: SIMD3<Float>
@@ -150,6 +164,8 @@ final class PhysicsSimulation: SceneSimulation {
     let meshes = Meshes()
     var records: [ObjectIdentifier: Record] = [:]
     var owners: [ShapeKey: ShapeOwner] = [:]
+    /// The entities whose shapes sensor twins stand for; queries pass over them.
+    var twins: [ShapeKey: ShapeOwner] = [:]
     var touches: [EntityPair: Touch] = [:]
     var pending: [ObjectIdentifier: Pending] = [:]
     /// Events to post once a step's done, so subscribers find the world settled.
@@ -189,13 +205,15 @@ final class PhysicsSimulation: SceneSimulation {
     /// changed, moved for those moved, and gone for those that left.
     func synchronize() {
         guard let scene else { return }
+        let settings = scene.anchors.lazy.compactMap({ $0.components[PhysicsSimulationComponent.self] }).first
+            ?? PhysicsSimulationComponent()
         var seen = Set<ObjectIdentifier>()
         let query = EntityQuery(where: .has(CollisionComponent.self) || .has(PhysicsBodyComponent.self)
                                     || .has(CharacterControllerComponent.self))
         for entity in scene.performQuery(query) where entity.isActive {
             let id = ObjectIdentifier(entity)
             seen.insert(id)
-            let config = Config(entity)
+            let config = Config(entity, options: settings.collisionOptions)
             if let record = records[id], record.entity === entity {
                 if record.config != config {
                     rebuild(record, config: config)
@@ -211,8 +229,6 @@ final class PhysicsSimulation: SceneSimulation {
             remove(record)
             records[id] = nil
         }
-        let settings = scene.anchors.lazy.compactMap({ $0.components[PhysicsSimulationComponent.self] }).first
-            ?? PhysicsSimulationComponent()
         b3World_SetGravity(world, b3Vec3(settings.gravity))
         let iterations = settings.solverIterations
         subStepCount = Self.subStepCount(positionIterations: iterations.positionIterations)
@@ -312,12 +328,20 @@ final class PhysicsSimulation: SceneSimulation {
         let material = config.body?.material ?? .default
         def.baseMaterial.friction = material.dynamicFriction
         def.baseMaterial.restitution = material.restitution
+        // A twin is the shape again as a sensor, which Box3D tells of the shapes it overlaps whatever their bodies.
+        var twin = def
+        twin.isSensor = true
+        twin.enableContactEvents = false
+        func add(_ part: ShapeResource.Part, index: Int) {
+            guard let id = makeShape(part, on: record.body, def: def) else { return }
+            record.shapes.append(id)
+            owners[ShapeKey(id)] = ShapeOwner(record: record, index: index)
+            guard config.twinned, let twinID = makeShape(part, on: record.body, def: twin) else { return }
+            record.twins.append(twinID)
+            twins[ShapeKey(twinID)] = ShapeOwner(record: record, index: index)
+        }
         for (index, shape) in config.shapes.enumerated() {
-            for part in shape.scaled(by: config.scale).parts {
-                guard let id = makeShape(part, on: record.body, def: def) else { continue }
-                record.shapes.append(id)
-                owners[ShapeKey(id)] = ShapeOwner(record: record, index: index)
-            }
+            for part in shape.scaled(by: config.scale).parts { add(part, index: index) }
         }
         // A character's capsule stands along its up vector, about its entity, as `moveCharacter` moves it, whatever
         // the entity's scale; a character is taken to turn only about its up vector.
@@ -327,11 +351,10 @@ final class PhysicsSimulation: SceneSimulation {
             let radius = max(character.radius, 0.001)
             let part = ShapeResource.Part(geometry: .capsule(height: max(character.height, 2 * radius), radius: radius),
                                           rotation: Quaternion(from: SIMD3(0, 1, 0), to: up))
-            if let id = makeShape(part, on: record.body, def: def) {
-                record.shapes.append(id)
-                owners[ShapeKey(id)] = ShapeOwner(record: record, index: 0)
-            }
-            // Shapes leave a body's mass to be set; a kinematic body's is settled from them.
+            add(part, index: 0)
+        }
+        // Shapes leave a body's mass to be set; a kinematic body's is settled from them, for Box3D to step it.
+        if config.type == b3_kinematicBody {
             b3Body_ApplyMassFromShapes(record.body)
         }
     }
@@ -453,9 +476,10 @@ final class PhysicsSimulation: SceneSimulation {
 
     /// Takes a body out of the world. Its touches end when the update does, unless new shapes keep them.
     private func remove(_ record: Record) {
-        for shape in record.shapes {
+        for shape in record.shapes + record.twins {
             let key = ShapeKey(shape)
             owners[key] = nil
+            twins[key] = nil
             for touch in touches.values {
                 for pair in touch.contacts.keys where pair.first == key || pair.second == key {
                     touch.contacts[pair] = nil
@@ -465,6 +489,7 @@ final class PhysicsSimulation: SceneSimulation {
         // Its joint goes with it.
         if b3Body_IsValid(record.body) { b3DestroyBody(record.body) }
         record.shapes = []
+        record.twins = []
         record.lock = nil
     }
 
@@ -567,6 +592,13 @@ final class PhysicsSimulation: SceneSimulation {
         let sensors = b3World_GetSensorEvents(world)
         for index in 0..<Int(sensors.beginCount) {
             let event = sensors.beginEvents![index]
+            // A twin's events are of the kinematic shapes it meets: other bodies' touches Box3D tells of itself.
+            if twins[ShapeKey(event.visitorShapeId)] != nil { continue }
+            if twins[ShapeKey(event.sensorShapeId)] != nil {
+                guard let visitor = owners[ShapeKey(event.visitorShapeId)],
+                      visitor.record.config.type == b3_kinematicBody,
+                      !b3Shape_IsSensor(event.visitorShapeId) else { continue }
+            }
             began(event.sensorShapeId, event.visitorShapeId, contact: nil)
         }
         for index in 0..<Int(sensors.endCount) {
@@ -576,7 +608,7 @@ final class PhysicsSimulation: SceneSimulation {
     }
 
     private func began(_ a: b3ShapeId, _ b: b3ShapeId, contact: b3ContactId?) {
-        guard let ownerA = owners[ShapeKey(a)], let ownerB = owners[ShapeKey(b)],
+        guard let ownerA = toucher(a), let ownerB = toucher(b),
               let entityA = ownerA.record.entity, let entityB = ownerB.record.entity, entityA !== entityB else { return }
         let key = EntityPair(entityA, entityB)
         if let touch = touches[key], touch.entityA != nil, touch.entityB != nil {
@@ -595,8 +627,13 @@ final class PhysicsSimulation: SceneSimulation {
         }
     }
 
+    /// The entity whose shape, or its twin, touches.
+    private func toucher(_ shape: b3ShapeId) -> ShapeOwner? {
+        owners[ShapeKey(shape)] ?? twins[ShapeKey(shape)]
+    }
+
     private func ended(_ a: b3ShapeId, _ b: b3ShapeId) {
-        guard let ownerA = owners[ShapeKey(a)], let ownerB = owners[ShapeKey(b)],
+        guard let ownerA = toucher(a), let ownerB = toucher(b),
               let entityA = ownerA.record.entity, let entityB = ownerB.record.entity else { return }
         touches[EntityPair(entityA, entityB)]?.contacts[ShapePair(a, b)] = nil
     }
