@@ -298,6 +298,54 @@ struct PhysicsTests {
         _ = subscriptions
     }
 
+    @Test("The simulation's collision options tell of a kinematic body passing static and kinematic ones")
+    func kinematicTouches() {
+        func touches(_ options: PhysicsSimulationComponent.CollisionOptions) -> [String] {
+            let (view, anchor) = stage()
+            var settings = PhysicsSimulationComponent()
+            settings.collisionOptions = options
+            anchor.components.set(settings)
+            let wall = ModelEntity(mesh: .generateBox(size: 1))
+            wall.name = "wall"
+            wall.collision = CollisionComponent(shapes: [.generateBox(size: [1, 1, 1])], isStatic: true)
+            wall.physicsBody = PhysicsBodyComponent(massProperties: .default, material: nil, mode: .static)
+            anchor.addChild(wall)
+            // A collision shape without a body is kinematic.
+            let post = ModelEntity(mesh: .generateBox(size: 1))
+            post.name = "post"
+            post.collision = CollisionComponent(shapes: [.generateBox(size: [1, 1, 1])])
+            post.position = [3, 0, 0]
+            anchor.addChild(post)
+            let mover = ModelEntity(mesh: .generateSphere(radius: 0.25))
+            mover.collision = CollisionComponent(shapes: [.generateSphere(radius: 0.25)])
+            mover.physicsBody = PhysicsBodyComponent(massProperties: .default, material: nil, mode: .kinematic)
+            mover.position = [-3, 0, 0]
+            anchor.addChild(mover)
+            var events: [String] = []
+            let subscriptions = [
+                view.scene.subscribe(to: CollisionEvents.Began.self, on: mover) { events.append("began \($0.entityA.name)") },
+                view.scene.subscribe(to: CollisionEvents.Ended.self, on: mover) { events.append("ended \($0.entityA.name)") },
+            ]
+            // Moved by hand across the wall and the post, and on past them.
+            for frame in 1...120 {
+                mover.position.x = -3 + 9 * Float(frame) / 120
+                view.update(atTime: Double(frame) / 60)
+            }
+            // Casts pass over the shapes' twins.
+            #expect(view.scene.raycast(origin: [0, 5, 0], direction: [0, -1, 0]).map(\.entity) == [wall])
+            for query in [CollisionCastQueryType.nearest, .any] {
+                #expect(view.scene.raycast(origin: [0, 5, 0], direction: [0, -1, 0], query: query).map(\.entity) == [wall])
+                #expect(view.scene.raycast(origin: [3, 5, 0], direction: [0, -1, 0], query: query).map(\.entity) == [post])
+            }
+            _ = subscriptions
+            return events
+        }
+        #expect(touches(.none) == [])
+        #expect(touches(.reportKinematicVsStatic) == ["began wall", "ended wall"])
+        #expect(touches(.reportKinematicVsKinematic) == ["began post", "ended post"])
+        #expect(touches(.all) == ["began wall", "ended wall", "began post", "ended post"])
+    }
+
     @Test("Filters keep bodies whose groups the other's mask leaves out from colliding")
     func filters() {
         let (view, anchor) = stage()
