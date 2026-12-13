@@ -244,6 +244,37 @@ struct PhysicsTests {
         #expect((box.physicsMotion?.linearVelocity ?? .zero).length < 0.05)
     }
 
+    @Test("More solver iterations hold a heavy box on a light one with less sinking")
+    func solverIterations() {
+        func sink(positionIterations: Int) -> Float {
+            let (view, anchor) = stage()
+            var settings = PhysicsSimulationComponent()
+            settings.solverIterations = .init(positionIterations: positionIterations, velocityIterations: 1)
+            anchor.components.set(settings)
+            anchor.addChild(floor())
+            func box(_ y: Float, mass: Float) -> ModelEntity {
+                let box = ModelEntity(mesh: .generateBox(size: 1), collisionShape: .generateBox(size: [1, 1, 1]),
+                                      mass: mass)
+                box.physicsBody?.material = .generate(friction: 0.8, restitution: 0)
+                box.position = [0, y, 0]
+                anchor.addChild(box)
+                return box
+            }
+            _ = box(0.5, mass: 1)
+            let heavy = box(1.5, mass: 100)
+            run(view, seconds: 1)
+            // Resting, the heavy box's middle is 1.5 m up; what's missing is how far the two sink into each other.
+            return 1.5 - heavy.position.y
+        }
+        // One iteration, one sub-step, lets it through; RealityKit's default six, Box3D's four sub-steps, sink it
+        // under a tenth of a metre; twenty-four, sixteen sub-steps, less than half that.
+        let few = sink(positionIterations: 1)
+        let usual = sink(positionIterations: 6)
+        let many = sink(positionIterations: 24)
+        #expect(usual < few * 0.5, "\(usual) m sunk with 6 iterations, \(few) m with 1")
+        #expect(many < usual * 0.6, "\(many) m sunk with 24 iterations, \(usual) m with 6")
+    }
+
     @Test("A trigger tells of what passes through without stopping it")
     func trigger() {
         let (view, anchor) = stage()
