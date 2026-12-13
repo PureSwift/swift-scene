@@ -440,9 +440,11 @@ What differs from RealityKit, for now:
   blend: the animation with at least half its weight shows its own. Animations animate transforms and opacity; joint
   transforms, parameters, material values and blend shape weights are not animated, nor are skeletal poses outside
   loaded files.
-- Box3D reports no touches between two bodies that don't move by the simulation (static, kinematic, or collision
-  shapes without a body), so `PhysicsSimulationComponent`'s collision options are kept but not used. Its solver
-  iterations stand for Box3D's sub-steps and restitution passes, scaled so RealityKit's defaults give Box3D's.
+- Touches between bodies that don't move by the simulation, which `PhysicsSimulationComponent`'s collision options
+  ask for, are found by sensor twins of the static or kinematic shapes, and told of as a trigger's are: where the
+  entities are, without an impulse. A collision shape without a body counts as kinematic, or static when its
+  component says so. The solver iterations stand for Box3D's sub-steps and restitution passes, scaled so
+  RealityKit's defaults give Box3D's.
 - Bodies lock translation along any of the world's axes, and rotation about any of them. Rotation locked about one
   axis alone is held by a vast inertia about it and its spin taken away before each step, so a step may turn the body
   about it by a ten-thousandth of what it would. Static and dynamic friction are one, the dynamic. Static mesh shapes
