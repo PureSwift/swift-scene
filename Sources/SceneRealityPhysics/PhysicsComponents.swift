@@ -180,7 +180,8 @@ public struct PhysicsSimulationComponent: Component, Equatable {
     public var gravity = SIMD3<Float>(0, -9.81, 0)
     /// Kept: Box3D reports no contacts between bodies that don't move by the simulation.
     public var collisionOptions: CollisionOptions = .none
-    /// Kept: Box3D solves with sub-steps rather than iterations.
+    /// How hard the solver works: position iterations set Box3D's sub-steps, a default 6 giving its 4, and velocity
+    /// iterations its restitution passes, a default 1 giving its 2; each scales with them.
     public var solverIterations = SolverIterations()
 
     public init() {}
