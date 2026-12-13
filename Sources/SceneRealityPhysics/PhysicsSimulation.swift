@@ -211,11 +211,33 @@ final class PhysicsSimulation: SceneSimulation {
             remove(record)
             records[id] = nil
         }
-        if let settings = scene.anchors.lazy.compactMap({ $0.components[PhysicsSimulationComponent.self] }).first {
-            b3World_SetGravity(world, b3Vec3(settings.gravity))
-        } else {
-            b3World_SetGravity(world, b3Vec3(PhysicsSimulationComponent().gravity))
+        let settings = scene.anchors.lazy.compactMap({ $0.components[PhysicsSimulationComponent.self] }).first
+            ?? PhysicsSimulationComponent()
+        b3World_SetGravity(world, b3Vec3(settings.gravity))
+        let iterations = settings.solverIterations
+        subStepCount = Self.subStepCount(positionIterations: iterations.positionIterations)
+        let restitution = Self.restitutionIterations(velocityIterations: iterations.velocityIterations)
+        if restitution != restitutionIterations {
+            restitutionIterations = restitution
+            b3World_SetRestitutionIterations(world, Int32(restitution))
         }
+    }
+
+    /// The sub-steps Box3D takes each step: they stand for RealityKit's position iterations, scaled so its default 6
+    /// gives Box3D's own 4, from 1 to 32.
+    private(set) var subStepCount = 4
+
+    /// The passes of Box3D's restitution solver: they stand for RealityKit's velocity iterations, scaled so its
+    /// default 1 gives Box3D's own 2, from 0 to Box3D's most.
+    private(set) var restitutionIterations = 2
+
+    static func subStepCount(positionIterations: Int) -> Int {
+        let iterations = min(max(positionIterations, 1), 48)
+        return min((iterations * 4 + 5) / 6, 32)
+    }
+
+    static func restitutionIterations(velocityIterations: Int) -> Int {
+        min(max(velocityIterations, 0), Int(B3_MAX_RESTITUTION_ITERATIONS) / 2) * 2
     }
 
     private func make(_ entity: Entity, config: Config) -> Record {
@@ -478,7 +500,7 @@ final class PhysicsSimulation: SceneSimulation {
             }
             for record in records.values where record.heldAxis != nil { hold(record) }
             applyPending(first: index == 0)
-            b3World_Step(world, step, 4)
+            b3World_Step(world, step, Int32(subStepCount))
             collectEvents()
         }
         pending.removeAll()
