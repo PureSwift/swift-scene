@@ -178,7 +178,9 @@ public struct PhysicsSimulationComponent: Component, Equatable {
     }
 
     public var gravity = SIMD3<Float>(0, -9.81, 0)
-    /// Kept: Box3D reports no contacts between bodies that don't move by the simulation.
+    /// Which touches between bodies that don't move by the simulation it tells of, as well as those of a dynamic
+    /// body; a collision shape without a body counts as kinematic, or static when its component says so. They're
+    /// told of as a trigger's are: where the entities are, without an impulse.
     public var collisionOptions: CollisionOptions = .none
     /// How hard the solver works: position iterations set Box3D's sub-steps, a default 6 giving its 4, and velocity
     /// iterations its restitution passes, a default 1 giving its 2; each scales with them.
