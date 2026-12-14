@@ -74,6 +74,12 @@ public struct LightDescriptor: Hashable, Sendable {
     /// renderer's usual amount.
     public var shadowDepthBias: Float = 1
 
+    /// How much of the light its shadows keep out: 1 is all of it, 0 none.
+    public var shadowOpacity: Float = 1
+
+    /// Whether it casts shadows that are drawn: directional and spot lights do.
+    public var drawsShadows: Bool { castsShadow && shadowOpacity > 0 && (kind == .directional || kind == .spot) }
+
     public init(
         kind: Kind = .omni,
         color: SIMD3<Float> = SIMD3(repeating: 1),
