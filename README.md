@@ -229,8 +229,9 @@ one's `collisionBitMask` takes the other's category, and contacts are reported o
 `didUpdate`, fields, rolling friction, charge, set moments of inertia, velocity factors and vehicles aren't there yet.
 
 What draws differently from SceneKit, for now: `lightingEnvironment` lights as an ambient light of its mean colour;
-`multiply` tints the diffuse colour before lighting; animations start and stop without blending; fog, shadows and
-reflections are kept but not drawn; scene time doesn't loop or go back. The replicator, slider, IK
+`multiply` tints the diffuse colour before lighting; animations start and stop without blending; fog and reflections
+are kept but not drawn; a light that casts shadows casts them as RealityKit's do, below, from every node, its shadow
+settings and nodes' `castsShadow` kept but not used; scene time doesn't loop or go back. The replicator, slider, IK
 and avoid-occluder constraints are not there yet.
 
 ## RealityKit
@@ -456,6 +457,11 @@ What differs from RealityKit, for now:
   its surface; a capsule scaled alike across its axis stays one, its caps round.
 - On a Mac, Apple's `ARView` measures points from its bottom left, as `NSView` does; SceneReality's measure from the
   top left everywhere, as on iOS.
+- Directional and spot lights with a `Shadow` cast shadows in the OpenGL backends, but not on OpenGL ES 2.0: a map
+  each, up to four, 1024 texels square, looked up over 3 × 3 texels. A directional light's covers what the camera
+  sees out to its maximum distance; a spot light's, its cone out to its range. Point lights and particles cast none,
+  and `DynamicLightShadowComponent` keeps an entity and those below it from casting them. Grounding shadows aren't
+  drawn.
 - Custom materials and post-processing are GLSL rather than Metal, and only the OpenGL backends run them.
   `prepareWithDevice` is never called.
 - Lit particles are lit diffuse only, on the side the camera sees. Each emission cycle draws its own durations, up to
