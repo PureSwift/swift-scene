@@ -192,6 +192,7 @@ struct GLFunctions {
     let uniform1i: @convention(c) (GLint, GLint) -> Void
     let uniform1f: @convention(c) (GLint, GLfloat) -> Void
     let uniform1iv: @convention(c) (GLint, GLsizei, UnsafePointer<GLint>?) -> Void
+    let uniform1fv: @convention(c) (GLint, GLsizei, UnsafePointer<GLfloat>?) -> Void
     let uniform2fv: @convention(c) (GLint, GLsizei, UnsafePointer<GLfloat>?) -> Void
     let uniform3fv: @convention(c) (GLint, GLsizei, UnsafePointer<GLfloat>?) -> Void
     let uniform4fv: @convention(c) (GLint, GLsizei, UnsafePointer<GLfloat>?) -> Void
@@ -283,6 +284,7 @@ struct GLFunctions {
         uniform1i = try load("glUniform1i")
         uniform1f = try load("glUniform1f")
         uniform1iv = try load("glUniform1iv")
+        uniform1fv = try load("glUniform1fv")
         uniform2fv = try load("glUniform2fv")
         uniform3fv = try load("glUniform3fv")
         uniform4fv = try load("glUniform4fv")
