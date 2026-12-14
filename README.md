@@ -230,8 +230,11 @@ one's `collisionBitMask` takes the other's category, and contacts are reported o
 
 What draws differently from SceneKit, for now: `lightingEnvironment` lights as an ambient light of its mean colour;
 `multiply` tints the diffuse colour before lighting; animations start and stop without blending; fog and reflections
-are kept but not drawn; a light that casts shadows casts them as RealityKit's do, below, from every node, its shadow
-settings and nodes' `castsShadow` kept but not used; scene time doesn't loop or go back. The replicator, slider, IK
+are kept but not drawn; scene time doesn't loop or go back. Directional and spot lights that cast shadows draw them
+with the OpenGL backends as RealityKit's do, below, from nodes that cast them, in view or not, and by
+`shadowColor`'s alpha, `shadowBias` and `maximumShadowDistance`; every `shadowMode` draws as `.forward`, and
+`shadowRadius`, `shadowSampleCount` and `shadowMapSize` are kept but not used. A scene archive doesn't keep these
+shadow settings, only whether a light casts shadows. The replicator, slider, IK
 and avoid-occluder constraints are not there yet.
 
 ## RealityKit
