@@ -60,6 +60,10 @@ public final class OpenGLRenderer {
     private lazy var postProcessor = GLPostProcessor(gl: gl, isES: isES)
     private lazy var environments = GLEnvironment(gl: gl, dialect: dialect)
     private var frameEnvironment: EnvironmentLighting?
+    private lazy var shadows = GLShadows(gl: gl, dialect: dialect)
+
+    /// Why shadows aren't drawn, when they can't be: their program didn't build or their framebuffer isn't complete.
+    public var shadowError: GLError? { shadows.error }
 
     /// Post-process passes that failed to compile or link, by their source, with the log. Their frames are drawn
     /// without them.
@@ -149,6 +153,7 @@ public final class OpenGLRenderer {
         shaderModifierErrors.removeAll()
         postProcessor.releaseResources()
         environments.releaseResources()
+        shadows.releaseResources()
     }
 
     /// Compiles and links the program for a set of shader modifiers now, rather than at its first draw, so a host can
@@ -221,6 +226,9 @@ public final class OpenGLRenderer {
     public func draw(_ frame: RecordedCommandBuffer) {
         frameNumber += 1
         let target = frame.target
+        // The lights' shadow maps, before the frame they shade.
+        shadows.render(frame) { drawGeometry($0) }
+        shadows.bind()
         gl.viewport(0, 0, GLsizei(target.width), GLsizei(target.height))
         gl.depthMask(GLConstant.true_)
         // Linear colours are written as sRGB; display colours as they are.
@@ -301,6 +309,15 @@ public final class OpenGLRenderer {
             call.submeshIndex = 0
             call.meshKey = nil
         }
+        setMatrix("u_model", call.worldTransform)
+        setMatrix("u_normalMatrix", call.worldTransform.normalMatrix)
+        if !program.modifiers.isEmpty { setSceneKitNode(call.worldTransform, camera: camera) }
+        setMaterial(call.material, opacity: call.opacity)
+        drawGeometry(call)
+    }
+
+    /// Binds a draw's mesh and draws its run, with whatever program and uniforms are set.
+    private func drawGeometry(_ call: DrawCall) {
         let resource = meshResource(for: call)
         bind(resource)
         // Streams the mesh lacks read as constants, which aren't part of a vertex array's state.
@@ -309,11 +326,6 @@ public final class OpenGLRenderer {
         if !resource.hasTextureCoordinates1 { gl.vertexAttrib4f(GLShaders.textureCoordinate1Location, 0, 0, 0, 0) }
         if !resource.hasTangents { gl.vertexAttrib4f(GLShaders.tangentLocation, 0, 0, 0, 1) }
         if !resource.hasColors { gl.vertexAttrib4f(GLShaders.colorLocation, 1, 1, 1, 1) }
-
-        setMatrix("u_model", call.worldTransform)
-        setMatrix("u_normalMatrix", call.worldTransform.normalMatrix)
-        if !program.modifiers.isEmpty { setSceneKitNode(call.worldTransform, camera: camera) }
-        setMaterial(call.material, opacity: call.opacity)
 
         let submesh = call.submesh
         let mode = Self.mode(submesh.primitive)
@@ -487,9 +499,37 @@ public final class OpenGLRenderer {
         setMatrix("u_environmentRotation", GLEnvironment.lookup(environment.rotation))
     }
 
+    /// Which of the frame's shadow maps each light reads, -1 for none, and the maps.
+    private func setShadows(for lights: [LightInstance]) {
+        guard shadows.isSupported else { return }
+        uniform("u_shadowMap") { gl.uniform1i($0, GLShadows.unit) }
+        let indices: [GLint] = (0..<GLShaders.maxLights).map { i in
+            i < lights.count ? GLint(shadows.index(of: lights[i]) ?? -1) : -1
+        }
+        uniform("u_lightShadow") { location in
+            indices.withUnsafeBufferPointer { gl.uniform1iv(location, GLsizei(indices.count), $0.baseAddress) }
+        }
+        let maps = shadows.shadows
+        guard !maps.isEmpty else { return }
+        let matrices = maps.flatMap(\.matrix.columnMajorElements)
+        uniform("u_shadowMatrix") { location in
+            matrices.withUnsafeBufferPointer { gl.uniformMatrix4fv(location, GLsizei(maps.count), GLConstant.false_, $0.baseAddress) }
+        }
+        let tiles = maps.flatMap { [$0.tile.x, $0.tile.y, $0.tile.z, $0.tile.w] }
+        uniform("u_shadowTile") { location in
+            tiles.withUnsafeBufferPointer { gl.uniform4fv(location, GLsizei(maps.count), $0.baseAddress) }
+        }
+        let offsets = maps.flatMap { [$0.offset.x, $0.offset.y] }
+        uniform("u_shadowOffset") { location in
+            offsets.withUnsafeBufferPointer { gl.uniform2fv(location, GLsizei(maps.count), $0.baseAddress) }
+        }
+        uniform("u_shadowTexel") { gl.uniform1f($0, shadows.texelSize) }
+    }
+
     private func setLights(_ lights: [LightInstance]) {
         let lights = Array(lights.prefix(GLShaders.maxLights))
         uniform("u_lightCount") { gl.uniform1i($0, GLint(lights.count)) }
+        setShadows(for: lights)
         guard !lights.isEmpty else { return }
         let types: [GLint] = lights.map {
             switch $0.light.kind {
