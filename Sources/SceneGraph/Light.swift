@@ -40,6 +40,22 @@ public final class Light {
         set { descriptor.castsShadow = newValue }
     }
 
+    /// How far from the camera a directional light's shadows reach; 0 reaches as far as whatever casts them.
+    public var shadowMaximumDistance: Float {
+        get { descriptor.shadowMaximumDistance }
+        set { descriptor.shadowMaximumDistance = newValue }
+    }
+
+    public var shadowDepthBias: Float {
+        get { descriptor.shadowDepthBias }
+        set { descriptor.shadowDepthBias = newValue }
+    }
+
+    public var shadowOpacity: Float {
+        get { descriptor.shadowOpacity }
+        set { descriptor.shadowOpacity = newValue }
+    }
+
     public var attenuationStartDistance: Float {
         get { descriptor.attenuationStartDistance }
         set { descriptor.attenuationStartDistance = newValue }
