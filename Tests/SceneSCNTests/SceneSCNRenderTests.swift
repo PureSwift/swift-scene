@@ -93,6 +93,65 @@ struct SceneSCNRenderTests {
         #expect(pixel(try render(scene, pointOfView: camera), x: 32, y: 32) == SIMD4(0, 255, 0, 255))
     }
 
+    /// A white wall filling the view, and a small square a unit in front of it that a directional light, shining
+    /// back and to the right, casts onto the middle of the wall.
+    private func makeShadowScene(casterX: Float) -> (scene: SCNScene, camera: SCNNode, light: SCNLight, caster: SCNNode) {
+        let (scene, camera) = makeScene()
+        func square(_ size: CGFloat) -> SCNNode {
+            let plane = SCNPlane(width: size, height: size)
+            let material = SCNMaterial()
+            material.lightingModel = .lambert
+            material.diffuse.contents = SIMD4<Float>(1, 1, 1, 1)
+            plane.materials = [material]
+            return SCNNode(geometry: plane)
+        }
+        scene.rootNode.addChildNode(square(2))
+        let caster = square(0.4)
+        caster.simdPosition = SIMD3(casterX, 0, 1)
+        scene.rootNode.addChildNode(caster)
+        let light = SCNLight()
+        light.type = .directional
+        light.castsShadow = true
+        let lightNode = SCNNode()
+        lightNode.light = light
+        lightNode.simdPosition = SIMD3(casterX, 0, 1)
+        scene.rootNode.addChildNode(lightNode)
+        lightNode.look(at: SCNVector3(0, 0, 0))
+        return (scene, camera, light, caster)
+    }
+
+    @Test func shadowsTakeTheirLightsColorAndTheirNodesSay() throws {
+        let (scene, camera, light, caster) = makeShadowScene(casterX: -0.6)
+        var image = try render(scene, pointOfView: camera)
+        let lit = Int(pixel(image, x: 56, y: 32).x)
+        #expect(lit > 150)
+        // Black by default: no light at all in the shadow.
+        #expect(pixel(image, x: 32, y: 32).x < 8)
+        // Half transparent: half the light.
+        light.shadowColor = SIMD4<Float>(0, 0, 0, 0.5)
+        image = try render(scene, pointOfView: camera)
+        let half = Int(pixel(image, x: 32, y: 32).x)
+        #expect(half > lit / 3 && half < lit * 9 / 10, "\(half) in the shadow, \(lit) in the light")
+        #expect(abs(Int(pixel(image, x: 56, y: 32).x) - lit) <= 2)
+        // Nothing casts it.
+        light.shadowColor = SIMD4<Float>(0, 0, 0, 1)
+        caster.castsShadow = false
+        image = try render(scene, pointOfView: camera)
+        #expect(abs(Int(pixel(image, x: 32, y: 32).x) - lit) <= 2)
+    }
+
+    @Test func castersOutOfViewCastShadowsIntoIt() throws {
+        // The view ends at x -1; the square reaches no nearer than -1.3.
+        let (scene, camera, _, caster) = makeShadowScene(casterX: -1.5)
+        var image = try render(scene, pointOfView: camera)
+        let lit = Int(pixel(image, x: 56, y: 32).x)
+        #expect(lit > 100)
+        #expect(pixel(image, x: 32, y: 32).x < 8)
+        caster.castsShadow = false
+        image = try render(scene, pointOfView: camera)
+        #expect(abs(Int(pixel(image, x: 32, y: 32).x) - lit) <= 2)
+    }
+
     @Test func particlesDrawAsCameraFacingQuads() throws {
         let (scene, camera) = makeScene()
         let system = SCNParticleSystem()
