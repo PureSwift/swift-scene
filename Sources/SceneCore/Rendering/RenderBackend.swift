@@ -164,6 +164,9 @@ public enum RenderCommand: Hashable, Sendable {
     /// Draws an environment behind everything, as seen from the camera: after `setCamera`, before the frame's draws.
     case drawBackground(EnvironmentLighting)
     case draw(DrawCall)
+    /// Something out of the camera's view that casts shadows into it: it isn't drawn itself. Backends that draw no
+    /// shadows ignore it.
+    case drawShadow(DrawCall)
 }
 
 /// What a frame's commands are recorded into. A retained scene's renderer and immediate-mode code both
@@ -193,6 +196,10 @@ public extension FrameCommandBuffer {
 
     mutating func draw(_ call: DrawCall) {
         encode(.draw(call))
+    }
+
+    mutating func drawShadow(_ call: DrawCall) {
+        encode(.drawShadow(call))
     }
 
     /// Draws every run of a mesh nothing keeps: QuickDraw 3D's immediate mode.
