@@ -124,6 +124,12 @@ enum GLConstant {
     static let renderer: GLenum = 0x1F01
     static let version: GLenum = 0x1F02
     static let extensions: GLenum = 0x1F03
+
+    static let none: GLenum = 0
+    static let polygonOffsetFill: GLenum = 0x8037
+    static let textureCompareMode: GLenum = 0x884C
+    static let textureCompareFunc: GLenum = 0x884D
+    static let compareRefToTexture: GLenum = 0x884E
 }
 
 /// Looks up a GL function by name; nil when the context has none by that name.
@@ -146,6 +152,10 @@ struct GLFunctions {
     let blendFuncSeparate: @convention(c) (GLenum, GLenum, GLenum, GLenum) -> Void
     /// Desktop GL only.
     let polygonMode: (@convention(c) (GLenum, GLenum) -> Void)?
+    let polygonOffset: @convention(c) (GLfloat, GLfloat) -> Void
+    /// Not in OpenGL ES 2.0.
+    let drawBuffers: (@convention(c) (GLsizei, UnsafePointer<GLenum>?) -> Void)?
+    let readBuffer: (@convention(c) (GLenum) -> Void)?
     let getError: @convention(c) () -> GLenum
     let getString: @convention(c) (GLenum) -> UnsafePointer<UInt8>?
     let pixelStorei: @convention(c) (GLenum, GLint) -> Void
@@ -237,6 +247,9 @@ struct GLFunctions {
         blendFunc = try load("glBlendFunc")
         blendFuncSeparate = try load("glBlendFuncSeparate")
         polygonMode = dialect == .openGLES20 ? nil : loader("glPolygonMode").map { unsafeBitCast($0, to: (@convention(c) (GLenum, GLenum) -> Void).self) }
+        polygonOffset = try load("glPolygonOffset")
+        drawBuffers = try loadAfterES2("glDrawBuffers")
+        readBuffer = try loadAfterES2("glReadBuffer")
         getError = try load("glGetError")
         getString = try load("glGetString")
         pixelStorei = try load("glPixelStorei")
