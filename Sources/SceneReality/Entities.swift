@@ -130,7 +130,7 @@ open class DirectionalLight: Entity, HasDirectionalLight {
         light = DirectionalLightComponent()
     }
 
-    /// Kept, not drawn: swift-scene's lights don't cast shadows yet.
+    /// Its shadows: with one, the light casts them.
     public var shadow: DirectionalLightComponent.Shadow? {
         get { components[DirectionalLightComponent.Shadow.self] }
         set { components[DirectionalLightComponent.Shadow.self] = newValue }
@@ -139,9 +139,11 @@ open class DirectionalLight: Entity, HasDirectionalLight {
 
 public extension DirectionalLightComponent {
 
-    /// Kept, not drawn: swift-scene's lights don't cast shadows yet.
+    /// Shadows for a directional light, as RealityKit's: with one on the light's entity, what casts shadows shades
+    /// what the camera sees out to the maximum distance, in metres.
     struct Shadow: Component {
         public var maximumDistance: Float
+        /// How far shadows are pushed from what casts them, so a surface doesn't shade itself: 1 is the usual amount.
         public var depthBias: Float
 
         public init(maximumDistance: Float = 5, depthBias: Float = 1) {
@@ -166,6 +168,36 @@ open class SpotLight: Entity, HasSpotLight {
     public required init() {
         super.init()
         light = SpotLightComponent()
+    }
+
+    /// Its shadows: with one, the light casts them.
+    public var shadow: SpotLightComponent.Shadow? {
+        get { components[SpotLightComponent.Shadow.self] }
+        set { components[SpotLightComponent.Shadow.self] = newValue }
+    }
+}
+
+public extension SpotLightComponent {
+
+    /// Shadows for a spot light, as RealityKit's: with one on the light's entity, what casts shadows shades what's
+    /// beyond it in the light's cone.
+    struct Shadow: Component {
+        /// How far shadows are pushed from what casts them, so a surface doesn't shade itself: 1 is the usual amount.
+        public var depthBias: Float
+
+        public init(depthBias: Float = 1) {
+            self.depthBias = depthBias
+        }
+    }
+}
+
+/// Whether an entity and those below it cast shadows from lights that cast them, as RealityKit's
+/// `DynamicLightShadowComponent`; without one, they do, unless an entity above says not.
+public struct DynamicLightShadowComponent: Component {
+    public var castsShadow: Bool
+
+    public init(castsShadow: Bool) {
+        self.castsShadow = castsShadow
     }
 }
 
