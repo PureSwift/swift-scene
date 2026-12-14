@@ -14,10 +14,13 @@ private final class CastCollector {
     }
 
     let query: CollisionCastQueryType
+    /// The sensor twins of shapes, which casts pass over.
+    let twins: [ShapeKey: PhysicsSimulation.ShapeOwner]
     var hits: [Hit] = []
 
-    init(query: CollisionCastQueryType) {
+    init(query: CollisionCastQueryType, twins: [ShapeKey: PhysicsSimulation.ShapeOwner]) {
         self.query = query
+        self.twins = twins
     }
 }
 
@@ -25,6 +28,7 @@ private final class CastCollector {
 private func collectHit(_ shape: b3ShapeId, _ point: b3Vec3, _ normal: b3Vec3, _ fraction: Float, _ material: UInt64,
                         _ triangle: Int32, _ child: Int32, _ context: UnsafeMutableRawPointer?) -> Float {
     let collector = Unmanaged<CastCollector>.fromOpaque(context!).takeUnretainedValue()
+    guard collector.twins[ShapeKey(shape)] == nil else { return -1 }
     collector.hits.append(.init(shape: shape, point: SIMD3(point), normal: SIMD3(normal), fraction: fraction,
                                 triangle: triangle))
     switch collector.query {
@@ -48,7 +52,7 @@ extension PhysicsSimulation {
     func cast(from origin: SIMD3<Float>, translation: SIMD3<Float>, proxy: [SIMD3<Float>]? = nil, radius: Float = 0,
               query: CollisionCastQueryType, mask: CollisionGroup) -> [CollisionCastHit] {
         synchronize()
-        let collector = CastCollector(query: query)
+        let collector = CastCollector(query: query, twins: twins)
         let context = Unmanaged.passUnretained(collector).toOpaque()
         let filter = Self.queryFilter(mask: mask)
         if let proxy {
