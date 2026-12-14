@@ -48,17 +48,24 @@ public final class SceneRenderer<Backend: RenderBackend> {
         let (seconds, attoseconds) = scene.time.components
         camera.time = Float(Double(seconds) + Double(attoseconds) * 1e-18)
         commands.setCamera(camera)
-        commands.setLights(lights(in: scene, camera: camera))
+        let lights = lights(in: scene, camera: camera)
+        commands.setLights(lights)
         let frustum = isFrustumCullingEnabled ? camera.frustum : nil
         // By rendering order, then opaque before translucent, as SceneKit draws.
         var layers: [Int: (opaque: [DrawCall], translucent: [(depth: Float, call: DrawCall)])] = [:]
-        collect(scene.rootNode, parentWorld: .identity, opacity: 1, frustum: frustum, view: camera.viewMatrix) { order, call in
+        // What's out of view still casts its shadow into it.
+        var unseenCasters: [DrawCall]? = lights.contains { $0.light.drawsShadows } ? [] : nil
+        collect(scene.rootNode, parentWorld: .identity, opacity: 1, frustum: frustum, view: camera.viewMatrix,
+                unseenCasters: &unseenCasters) { order, call in
             if call.material.isTranslucent || call.opacity < 1 {
                 let center = call.worldTransform.transformPoint(call.mesh.bounds.center)
                 layers[order, default: ([], [])].translucent.append(((camera.viewMatrix.transformPoint(center)).z, call))
             } else {
                 layers[order, default: ([], [])].opaque.append(call)
             }
+        }
+        for call in unseenCasters ?? [] {
+            commands.drawShadow(call)
         }
         for order in layers.keys.sorted() {
             let layer = layers[order]!
@@ -105,6 +112,7 @@ public final class SceneRenderer<Backend: RenderBackend> {
         opacity parentOpacity: Float,
         frustum: Frustum?,
         view: Matrix4x4,
+        unseenCasters: inout [DrawCall]?,
         _ emit: (Int, DrawCall) -> Void
     ) {
         let visibility = node.visibility
@@ -115,19 +123,21 @@ public final class SceneRenderer<Backend: RenderBackend> {
         if let geometry = node.geometry, visibility.categoryBitMask & categoryBitMask != 0 {
             let mesh = geometry.mesh
             let visible = frustum.map { $0.intersects(mesh.bounds.transformed(by: world)) } ?? true
-            if visible {
+            if visible || (unseenCasters != nil && node.castsShadow) {
                 for index in mesh.submeshes.indices where !mesh.submeshes[index].range.isEmpty {
                     var material = geometry.material(forSubmesh: index).descriptor
                     // Vertex colours with alpha make SceneKit's materials blend, as their diffuse alpha does.
                     if material.alphaMode == .legacy, geometry.hasTranslucentVertexColors { material.alphaMode = .blend }
-                    emit(node.renderingOrder, DrawCall(
+                    let call = DrawCall(
                         meshKey: geometry.key,
                         mesh: mesh,
                         submeshIndex: index,
                         material: material,
                         worldTransform: world,
-                        opacity: opacity
-                    ))
+                        opacity: opacity,
+                        castsShadow: node.castsShadow
+                    )
+                    if visible { emit(node.renderingOrder, call) } else { unseenCasters?.append(call) }
                 }
             }
         }
@@ -141,12 +151,14 @@ public final class SceneRenderer<Backend: RenderBackend> {
                     submeshIndex: 0,
                     material: system.material,
                     worldTransform: .identity,
-                    opacity: opacity
+                    opacity: opacity,
+                    castsShadow: false
                 ))
             }
         }
         for child in node.children {
-            collect(child, parentWorld: world, opacity: opacity, frustum: frustum, view: view, emit)
+            collect(child, parentWorld: world, opacity: opacity, frustum: frustum, view: view,
+                    unseenCasters: &unseenCasters, emit)
         }
     }
 }
