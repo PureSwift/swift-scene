@@ -67,6 +67,13 @@ public struct LightDescriptor: Hashable, Sendable {
 
     public var spotOuterAngle: Float
 
+    /// How far from the camera a directional light's shadows reach; 0 reaches as far as whatever casts them.
+    public var shadowMaximumDistance: Float = 0
+
+    /// How far a shadow is pushed from the surface casting it, to keep a surface from shadowing itself: 1 is the
+    /// renderer's usual amount.
+    public var shadowDepthBias: Float = 1
+
     public init(
         kind: Kind = .omni,
         color: SIMD3<Float> = SIMD3(repeating: 1),

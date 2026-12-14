@@ -72,7 +72,7 @@ enum GLShaders {
     static func header(_ dialect: GLDialect, stage: Stage, derivatives: Bool = false) -> String {
         switch dialect {
         case .openGL33, .openGLES30:
-            return header(isES: dialect.isES) + "#define HAS_DERIVATIVES\n"
+            return header(isES: dialect.isES) + "#define HAS_DERIVATIVES\n#define HAS_SHADOWS\n"
         case .openGLES20:
             switch stage {
             case .vertex:
@@ -347,6 +347,39 @@ enum GLShaders {
         // The cosines of a spot's inner and outer half angles.
         uniform vec2 u_lightSpot[MAX_LIGHTS];
 
+        #ifdef HAS_SHADOWS
+        #define MAX_SHADOWS \(GLShadows.maxShadows)
+        // The lights' shadow maps, tiles of one depth texture: which each light reads, -1 for none; from the world to
+        // a map's tile, and depth; its tile's bounds; and how far a surface is pushed along its normal first, in world
+        // units, or for a perspective map, in world units a metre from the light (y 1).
+        uniform highp sampler2DShadow u_shadowMap;
+        uniform int u_lightShadow[MAX_LIGHTS];
+        uniform mat4 u_shadowMatrix[MAX_SHADOWS];
+        uniform vec4 u_shadowTile[MAX_SHADOWS];
+        uniform vec2 u_shadowOffset[MAX_SHADOWS];
+        uniform float u_shadowTexel;
+
+        // How much of a light reaches a point: the share of 3 × 3 looks around it in its map that find nothing nearer
+        // the light. Outside the map, all of it.
+        float shadowFactor(int map, vec3 position, vec3 normal, vec3 toLight, float distance) {
+            vec2 offset = u_shadowOffset[map];
+            vec3 n = dot(normal, toLight) < 0.0 ? -normal : normal;
+            vec4 c = u_shadowMatrix[map] * vec4(position + n * offset.x * (offset.y > 0.5 ? distance : 1.0), 1.0);
+            if (c.w <= 0.0) return 1.0;
+            vec3 q = c.xyz / c.w;
+            vec4 tile = u_shadowTile[map];
+            if (q.z >= 1.0 || q.x < tile.x || q.y < tile.y || q.x > tile.z || q.y > tile.w) return 1.0;
+            float sum = 0.0;
+            for (int y = -1; y <= 1; y++) {
+                for (int x = -1; x <= 1; x++) {
+                    vec2 uv = clamp(q.xy + vec2(float(x), float(y)) * u_shadowTexel, tile.xy, tile.zw);
+                    sum += texture(u_shadowMap, vec3(uv, q.z));
+                }
+            }
+            return sum / 9.0;
+        }
+        #endif
+
         // An environment's light: nine spherical-harmonic coefficients of a matte white surface's, and its light
         // blurred for each roughness, one mip level each, mirror first.
         // A clear layer over a physically based surface: how much, and how rough.
@@ -580,6 +613,13 @@ enum GLShaders {
                             }
                         }
                     }
+                    #ifdef HAS_SHADOWS
+                    int shadowMap = u_lightShadow[i];
+                    if (shadowMap >= 0 && attenuation > 0.0) {
+                        attenuation *= shadowFactor(shadowMap, v_worldPosition, normalize(v_normal), l,
+                                                    length(u_lightPosition[i] - v_worldPosition));
+                    }
+                    #endif
                     SCNShaderLight _light;
                     _light.direction = l;
                     _light.intensity = u_lightColor[i] * attenuation;

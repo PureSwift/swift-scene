@@ -50,7 +50,7 @@ public struct DirectionalLightComponent: Component {
     /// In lux.
     public var intensity: Float
 
-    /// Kept, not drawn: swift-scene's lights don't cast shadows yet.
+    /// Kept: there's no real world for it to cast shadows on.
     public var isRealWorldProxy: Bool = false
 
     public init(color: Material.Color = .white, intensity: Float = 2145.7078, isRealWorldProxy: Bool = false) {

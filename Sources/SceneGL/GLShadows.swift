@@ -1,0 +1,253 @@
+import SceneCore
+
+/// Shadow maps on the GPU: one depth texture whose tiles are the maps of up to `maxShadows` lights, drawn before each
+/// frame from everything that casts a shadow, and read by the standard program with the hardware's depth comparison
+/// over a 3 × 3 neighbourhood. OpenGL ES 2.0 has no depth textures to compare, and draws no shadows.
+final class GLShadows {
+
+    /// A light's map, as the standard program reads it.
+    struct Shadow {
+        var light: LightInstance
+        /// From the world to the texture: its tile's coordinates, and depth, from 0 to 1.
+        var matrix: Matrix4x4
+        /// The tile's bounds in the texture, inset by half a texel: lower left, then upper right.
+        var tile: SIMD4<Float>
+        /// How far a surface is pushed along its normal before it's looked up, so it doesn't shadow itself: in world
+        /// units, or for a spot light's map, in world units a metre from the light (with y 1).
+        var offset: SIMD2<Float>
+        var projection: ShadowProjection
+    }
+
+    static let maxShadows = 4
+    /// Tiles across the texture, and down it.
+    static let columns = 2
+    static let tileResolution = 1024
+    /// The texture unit the standard program reads the maps from.
+    static let unit: GLint = 8
+
+    private let gl: GLFunctions
+    private let dialect: GLDialect
+    private var texture: GLuint = 0
+    private var textureSize = 0
+    private var framebuffer: GLuint = 0
+    private var program: GLuint = 0
+    private var locations: [String: GLint] = [:]
+    /// Why maps can't be drawn, if they can't: the program didn't build or the framebuffer isn't complete.
+    private(set) var error: GLError?
+    /// This frame's maps.
+    private(set) var shadows: [Shadow] = []
+
+    init(gl: GLFunctions, dialect: GLDialect) {
+        self.gl = gl
+        self.dialect = dialect
+    }
+
+    var isSupported: Bool { dialect != .openGLES20 }
+
+    /// The map a light has this frame, if any.
+    func index(of light: LightInstance) -> Int? {
+        shadows.firstIndex { $0.light == light }
+    }
+
+    /// One texel of the texture, in its coordinates.
+    var texelSize: Float { textureSize > 0 ? 1 / Float(textureSize) : 0 }
+
+    /// Plans this frame's maps, from the lights that cast shadows as the camera first set sees them, and draws them
+    /// from the draws that cast them, with `drawGeometry` binding a draw's mesh and drawing it. Leaves the
+    /// framebuffer bound before it bound again, and the viewport, program and depth state for the caller to set.
+    func render(_ frame: RecordedCommandBuffer, drawGeometry: (DrawCall) -> Void) {
+        shadows = []
+        guard isSupported, error == nil else { return }
+        var camera: CameraUniforms?
+        var lights: [LightInstance] = []
+        var casters: [DrawCall] = []
+        var bounds = BoundingBox.empty
+        for command in frame.commands {
+            switch command {
+            case .setCamera(let uniforms):
+                if camera == nil { camera = uniforms }
+            case .setLights(let set):
+                for light in set where light.light.castsShadow && !lights.contains(light) { lights.append(light) }
+            case .draw(let call):
+                guard call.castsShadow, call.submesh.primitive == .triangles || call.submesh.primitive == .triangleStrip,
+                      !call.mesh.bounds.isEmpty else { continue }
+                casters.append(call)
+                bounds.formUnion(call.mesh.bounds.transformed(by: call.worldTransform))
+            case .setEnvironment, .drawBackground:
+                continue
+            }
+        }
+        guard let camera, !casters.isEmpty else { return }
+        let resolution = Self.tileResolution
+        let share = 1 / Float(Self.columns)
+        for light in lights where shadows.count < Self.maxShadows {
+            guard let projection = ShadowProjection.make(for: light, camera: camera, casters: bounds,
+                                                         resolution: resolution) else { continue }
+            let column = shadows.count % Self.columns, row = shadows.count / Self.columns
+            let origin = SIMD2(Float(column), Float(row)) * share
+            // Clip space's -1…1 to the tile, and depth's to 0…1.
+            let toTile = Matrix4x4(translation: SIMD3(origin.x + share / 2, origin.y + share / 2, 0.5))
+                * Matrix4x4(scale: SIMD3(share / 2, share / 2, 0.5))
+            let half = 0.5 / Float(resolution * Self.columns)
+            let bias = max(light.light.shadowDepthBias, 0)
+            shadows.append(Shadow(light: light, matrix: toTile * projection.viewProjection,
+                                  tile: SIMD4(origin.x + half, origin.y + half, origin.x + share - half, origin.y + share - half),
+                                  offset: SIMD2(projection.texelSize * 1.5 * bias, projection.isPerspective ? 1 : 0),
+                                  projection: projection))
+        }
+        guard !shadows.isEmpty else { return }
+        guard prepare(size: resolution * Self.columns) else {
+            shadows = []
+            return
+        }
+        var previous: GLint = 0
+        gl.getIntegerv(GLConstant.drawFramebufferBinding, &previous)
+        gl.bindFramebuffer(GLConstant.framebuffer, framebuffer)
+        gl.viewport(0, 0, GLsizei(textureSize), GLsizei(textureSize))
+        gl.depthMask(GLConstant.true_)
+        gl.clear(GLConstant.depthBufferBit)
+        gl.enable(GLConstant.depthTest)
+        gl.depthFunc(GLConstant.lessOrEqual)
+        gl.disable(GLConstant.blend)
+        // Both sides cast, so an open mesh or a plane does too.
+        gl.disable(GLConstant.cullFace)
+        gl.enable(GLConstant.polygonOffsetFill)
+        gl.useProgram(program)
+        for (index, shadow) in shadows.enumerated() {
+            let bias = max(shadow.light.light.shadowDepthBias, 0)
+            gl.polygonOffset(1.5 * bias, 2 * bias)
+            gl.viewport(GLint(index % Self.columns * resolution), GLint(index / Self.columns * resolution),
+                        GLsizei(resolution), GLsizei(resolution))
+            setMatrix("u_viewProjection", shadow.projection.viewProjection)
+            for call in casters {
+                setMatrix("u_model", call.worldTransform)
+                drawGeometry(call)
+            }
+        }
+        gl.disable(GLConstant.polygonOffsetFill)
+        gl.polygonOffset(0, 0)
+        gl.bindFramebuffer(GLConstant.framebuffer, GLuint(previous))
+    }
+
+    /// Binds the maps' texture, or an empty one when there are none, to the unit the standard program reads.
+    func bind() {
+        guard isSupported else { return }
+        if texture == 0 { makeTexture() }
+        gl.activeTexture(GLConstant.texture0 + GLenum(Self.unit))
+        gl.bindTexture(GLConstant.texture2D, texture)
+        gl.activeTexture(GLConstant.texture0)
+    }
+
+    /// The texture at the size, its framebuffer and the program, made at the first maps drawn.
+    private func prepare(size: Int) -> Bool {
+        if texture == 0 { makeTexture() }
+        if textureSize != size {
+            gl.bindTexture(GLConstant.texture2D, texture)
+            gl.texImage2D(GLConstant.texture2D, 0, GLint(bitPattern: GLConstant.depthComponent24), GLsizei(size),
+                          GLsizei(size), 0, GLConstant.depthComponent, GLConstant.unsignedInt, nil)
+            gl.bindTexture(GLConstant.texture2D, 0)
+            textureSize = size
+        }
+        if framebuffer == 0 {
+            var previous: GLint = 0
+            gl.getIntegerv(GLConstant.drawFramebufferBinding, &previous)
+            gl.genFramebuffers(1, &framebuffer)
+            gl.bindFramebuffer(GLConstant.framebuffer, framebuffer)
+            gl.framebufferTexture2D(GLConstant.framebuffer, GLConstant.depthAttachment, GLConstant.texture2D, texture, 0)
+            // Depth alone: no colour to draw or read.
+            var none = GLConstant.none
+            gl.drawBuffers?(1, &none)
+            gl.readBuffer?(GLConstant.none)
+            let status = gl.checkFramebufferStatus(GLConstant.framebuffer)
+            gl.bindFramebuffer(GLConstant.framebuffer, GLuint(previous))
+            guard status == GLConstant.framebufferComplete else {
+                error = .incompleteFramebuffer(status)
+                return false
+            }
+        }
+        if program == 0 {
+            do {
+                program = try makeProgram()
+            } catch {
+                self.error = error
+                return false
+            }
+        }
+        return true
+    }
+
+    /// A depth texture compared as it's read: 1 where what's looked up is no deeper than what's there.
+    private func makeTexture() {
+        gl.genTextures(1, &texture)
+        gl.bindTexture(GLConstant.texture2D, texture)
+        gl.texImage2D(GLConstant.texture2D, 0, GLint(bitPattern: GLConstant.depthComponent24), 1, 1, 0,
+                      GLConstant.depthComponent, GLConstant.unsignedInt, nil)
+        gl.texParameteri(GLConstant.texture2D, GLConstant.textureMinFilter, GLint(bitPattern: GLConstant.linear))
+        gl.texParameteri(GLConstant.texture2D, GLConstant.textureMagFilter, GLint(bitPattern: GLConstant.linear))
+        gl.texParameteri(GLConstant.texture2D, GLConstant.textureWrapS, GLint(bitPattern: GLConstant.clampToEdge))
+        gl.texParameteri(GLConstant.texture2D, GLConstant.textureWrapT, GLint(bitPattern: GLConstant.clampToEdge))
+        gl.texParameteri(GLConstant.texture2D, GLConstant.textureCompareMode, GLint(bitPattern: GLConstant.compareRefToTexture))
+        gl.texParameteri(GLConstant.texture2D, GLConstant.textureCompareFunc, GLint(bitPattern: GLConstant.lessOrEqual))
+        gl.bindTexture(GLConstant.texture2D, 0)
+    }
+
+    private func makeProgram() throws(GLError) -> GLuint {
+        let header = GLShaders.header(isES: dialect.isES)
+        let vertex = try OpenGLRenderer.compile(gl, GLConstant.vertexShader, header + """
+            in vec3 a_position;
+            uniform mat4 u_viewProjection;
+            uniform mat4 u_model;
+            void main() {
+                gl_Position = u_viewProjection * u_model * vec4(a_position, 1.0);
+            }
+            """)
+        let fragment: GLuint
+        do {
+            fragment = try OpenGLRenderer.compile(gl, GLConstant.fragmentShader, header + "void main() {}\n")
+        } catch {
+            gl.deleteShader(vertex)
+            throw error
+        }
+        let name = gl.createProgram()
+        gl.attachShader(name, vertex)
+        gl.attachShader(name, fragment)
+        gl.bindAttribLocation(name, GLShaders.positionLocation, "a_position")
+        gl.linkProgram(name)
+        gl.deleteShader(vertex)
+        gl.deleteShader(fragment)
+        var status: GLint = 0
+        gl.getProgramiv(name, GLConstant.linkStatus, &status)
+        guard status != 0 else {
+            let log = OpenGLRenderer.infoLog { gl.getProgramiv(name, GLConstant.infoLogLength, $0) }
+                read: { gl.getProgramInfoLog(name, $0, nil, $1) }
+            gl.deleteProgram(name)
+            throw .programLink(log)
+        }
+        return name
+    }
+
+    private func setMatrix(_ name: String, _ matrix: Matrix4x4) {
+        let location: GLint
+        if let known = locations[name] {
+            location = known
+        } else {
+            location = gl.getUniformLocation(program, name)
+            locations[name] = location
+        }
+        guard location >= 0 else { return }
+        let elements = matrix.columnMajorElements
+        elements.withUnsafeBufferPointer { gl.uniformMatrix4fv(location, 1, GLConstant.false_, $0.baseAddress) }
+    }
+
+    func releaseResources() {
+        if texture != 0 { gl.deleteTextures(1, &texture) }
+        if framebuffer != 0 { gl.deleteFramebuffers(1, &framebuffer) }
+        if program != 0 { gl.deleteProgram(program) }
+        texture = 0
+        framebuffer = 0
+        program = 0
+        textureSize = 0
+        locations = [:]
+        shadows = []
+    }
+}
