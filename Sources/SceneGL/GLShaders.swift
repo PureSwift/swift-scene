@@ -357,6 +357,8 @@ enum GLShaders {
         uniform mat4 u_shadowMatrix[MAX_SHADOWS];
         uniform vec4 u_shadowTile[MAX_SHADOWS];
         uniform vec2 u_shadowOffset[MAX_SHADOWS];
+        // How much of the light each map's shadows keep out.
+        uniform float u_shadowOpacity[MAX_SHADOWS];
         uniform float u_shadowTexel;
 
         // How much of a light reaches a point: the share of 3 × 3 looks around it in its map that find nothing nearer
@@ -376,7 +378,7 @@ enum GLShaders {
                     sum += texture(u_shadowMap, vec3(uv, q.z));
                 }
             }
-            return sum / 9.0;
+            return 1.0 - u_shadowOpacity[map] * (1.0 - sum / 9.0);
         }
         #endif
 
