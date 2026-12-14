@@ -130,13 +130,17 @@ public struct DrawCall: Hashable, Sendable {
     /// The opacity inherited from the node and its ancestors.
     public var opacity: Float
 
+    /// Whether it casts shadows from lights that cast them.
+    public var castsShadow: Bool
+
     public init(
         meshKey: ResourceKey?,
         mesh: MeshBuffer,
         submeshIndex: Int,
         material: MaterialDescriptor,
         worldTransform: Matrix4x4,
-        opacity: Float = 1
+        opacity: Float = 1,
+        castsShadow: Bool = true
     ) {
         self.meshKey = meshKey
         self.mesh = mesh
@@ -144,6 +148,7 @@ public struct DrawCall: Hashable, Sendable {
         self.material = material
         self.worldTransform = worldTransform
         self.opacity = opacity
+        self.castsShadow = castsShadow
     }
 
     public var submesh: Submesh { mesh.submeshes[submeshIndex] }
