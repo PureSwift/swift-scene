@@ -1,6 +1,6 @@
 // QD3DExtension.h: classes a C program registers in the class tree, and their objects.
 //
-// A C class derives from a shared object, a shape, or another C class. Its objects are engine objects that answer
+// A C class derives from a shared object, a shape, a renderer, or another C class. Its objects are engine objects that answer
 // the class's type, holding a block of private data for each C class in their line, which the classes' new, delete
 // and duplicate methods fill, empty and copy. Methods a class doesn't have come from its parent. Objects are read
 // through the class's read method and written through its traverse and write methods, with QD3DIO.h's primitives.
@@ -12,7 +12,7 @@ import Synchronization
 /// A class a C program registered with `Q3XObjectHierarchy_RegisterClass`.
 final class CClass: CObjectClass, @unchecked Sendable {
     let parentClass: CClass?
-    /// The engine class its objects are: a shared object or a shape.
+    /// The engine class its objects are: a shared object, a shape or a renderer.
     let base: Q3ObjectType
     let instanceSize: Int
     /// The class's own private data, `methodsSize` bytes, given to its register and unregister methods.
@@ -89,7 +89,7 @@ extension CInstance {
 }
 
 /// Zeroed blocks for the classes in the line that keep private data.
-private func privateBlocks(_ cClass: CClass) -> [Q3ObjectType: UnsafeMutableRawPointer] {
+func privateBlocks(_ cClass: CClass) -> [Q3ObjectType: UnsafeMutableRawPointer] {
     var blocks: [Q3ObjectType: UnsafeMutableRawPointer] = [:]
     for c in cClass.line where c.instanceSize > 0 {
         let block = UnsafeMutableRawPointer.allocate(byteCount: c.instanceSize, alignment: 16)
@@ -151,9 +151,25 @@ final class CShapeInstance: Q3Shape, CInstance, Q3MetafileCodable {
 
 /// A new object of the class, made by its classes' new methods.
 private func newInstance(_ cClass: CClass, _ parameters: UnsafeMutableRawPointer?) throws(Q3Error) -> Q3SharedObject {
-    let instance: any CInstance = cClass.base == .shape ? CShapeInstance(cClass) : CSharedInstance(cClass)
+    let instance: any CInstance = switch cClass.base {
+    case .shape: CShapeInstance(cClass)
+    case .renderer: CRendererInstance(cClass)
+    default: CSharedInstance(cClass)
+    }
     try instance.makePrivateData(parameters)
     return instance
+}
+
+/// A new renderer of a C class, or nil when the type isn't one's.
+func newPluginRenderer(_ type: Q3ObjectType) throws(Q3Error) -> Q3Renderer? {
+    guard let cClass = rendererClass(type) else { return nil }
+    return try newInstance(cClass, nil) as? Q3Renderer
+}
+
+/// The C class of a plug-in renderer's type.
+func rendererClass(_ type: Q3ObjectType) -> CClass? {
+    let cClass = cClasses.withLock { $0[type] as? CClass }
+    return cClass?.base == .renderer ? cClass : nil
 }
 
 /// The class a C class's read closure reads, which is known only once it's registered.
@@ -173,10 +189,11 @@ private func readInstance(_ box: ClassBox, _ reader: inout Q3MetafileReader) thr
 
 // MARK: - Registering
 
-/// The engine class below which a class derived from `parent` is made: a C class's own, or a shared object or shape.
+/// The engine class below which a class derived from `parent` is made: a C class's own, or a shared object, shape or
+/// renderer.
 private func baseClass(of parent: Q3ObjectType, _ parentClass: CClass?) throws(Q3Error) -> Q3ObjectType {
     if let parentClass { return parentClass.base }
-    guard parent == .shared || parent == .shape else { throw .invalidObjectClass }
+    guard parent == .shared || parent == .shape || parent == .renderer else { throw .invalidObjectClass }
     return parent
 }
 
@@ -210,7 +227,7 @@ private func registerClass(parent: Q3ObjectType, name: String, metaHandler: @esc
     return cClass
 }
 
-/// Registers a class below `parentType`: a shared object, a shape, or a C class. Writes the type it's given, and
+/// Registers a class below `parentType`: a shared object, a shape, a renderer, or a C class. Writes the type it's given, and
 /// runs its register method.
 @c @implementation
 public func Q3XObjectHierarchy_RegisterClass(_ parentType: TQ3ObjectType, _ objectType: UnsafeMutablePointer<TQ3ObjectType>,
@@ -239,6 +256,31 @@ public func Q3XObjectHierarchy_UnregisterClass(_ objectClass: TQ3XObjectClass) -
         }
         cClasses.withLock { $0[registered.type] = nil }
     }
+}
+
+/// QuickDraw 3D 1.5's name for `Q3XObjectHierarchy_UnregisterClass`.
+@c @implementation
+public func Q3ObjectClass_Unregister(_ objectClass: TQ3ObjectClass) -> TQ3Status {
+    Q3XObjectHierarchy_UnregisterClass(objectClass)
+}
+
+/// The classes that aren't a C program's, as C programs are handed them: they have no methods to give.
+private let engineClasses = Mutex<[Q3ObjectType: CObjectClass]>([:])
+
+/// The class of the type, or NULL for a type no class has. One of QuickDraw 3D's own classes gives no methods.
+@c @implementation
+public func Q3XObjectHierarchy_FindClassByType(_ type: TQ3ObjectType) -> TQ3XObjectClass? {
+    Q3ErrorManager.bottleneck()
+    let type = Q3ObjectType(type)
+    if let registered = cClasses.withLock({ $0[type] }) { return registered.handle }
+    guard let info = Q3ObjectHierarchy.classInfo(of: type) else { return nil }
+    let found: CObjectClass = engineClasses.withLock { classes in
+        if let made = classes[type] { return made }
+        let made = CObjectClass(type: type, name: info.name, metaHandler: { _ in nil })
+        classes[type] = made
+        return made
+    }
+    return found.handle
 }
 
 /// A new object of the class, with `parameters` given to its new method.
