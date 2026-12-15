@@ -30,7 +30,7 @@ struct ResourceTests {
         #expect(close(cone.bounds.extents, SIMD3(1, 2, 1), 1e-2))
     }
 
-    @Test("Descriptors make meshes of triangles, quads and polygons, a part for each material")
+    @Test("Descriptors make meshes of triangles, quads and polygons, a part for each one's materials")
     func descriptors() throws {
         var quad = MeshDescriptor(name: "quad")
         quad.positions = MeshBuffers.Positions([SIMD3(0, 0, 0), SIMD3(1, 0, 0), SIMD3(1, 1, 0), SIMD3(0, 1, 0)])
@@ -46,10 +46,12 @@ struct ResourceTests {
         pentagon.primitives = .polygons([5], [0, 1, 2, 3, 4])
 
         let mesh = try MeshResource.generate(from: [quad, pentagon])
-        #expect(mesh.mesh.vertexCount == 9)
+        // Each part has its own vertices: three and four of the quad's, then the pentagon's five.
+        #expect(mesh.mesh.vertexCount == 12)
         #expect(mesh.expectedMaterialCount == 2)
-        // Material 0: the quad's triangle and the pentagon's three; material 1: the quad's two.
-        #expect(mesh.mesh.submeshes.map(\.range.count) == [12, 6])
+        // The quad's triangle, its two of the second material, then the pentagon's three of the first.
+        #expect(mesh.mesh.submeshes.map(\.range.count) == [3, 6, 9])
+        #expect(mesh.mesh.submeshes.map(\.materialIndex) == [0, 1, 0])
         let normals = try #require(mesh.mesh.stream(.normal))
         #expect(close(SIMD3(normals.data[0], normals.data[1], normals.data[2]), SIMD3(0, 0, 1)))
         // RealityKit's texture coordinates run up from the bottom; swift-scene's down from the top.
