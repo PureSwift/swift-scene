@@ -47,7 +47,7 @@ side by side; SceneReality reads files and makes its primitives through SceneGra
 | `SceneSCN` | SceneKit's API on SceneGraph: `SCNScene` (including reading every format above), `SCNNode`, `SCNGeometry` with sources, elements and the built-in shapes, `SCNMaterial`, `SCNLight`, `SCNCamera`, `SCNAnimationPlayer`, SceneKit's vector and matrix types and functions, and simd's names where there is no simd module |
 | `SceneSCNPhysics` | SceneKit's physics (`SCNPhysicsBody`, `SCNPhysicsShape`, `SCNPhysicsWorld`, contacts, ray tests and joints) on `ScenePhysics` |
 | `SceneKit` | `SceneSCN`, re-exported, on platforms without Apple's SceneKit. Not built on a Mac, where `import SceneKit` is Apple's framework and the `SceneKit` product is `SceneSCN` |
-| `SceneQuickDraw3D` | A Swift-first QuickDraw 3D: Apple's object model (shared objects with reference counts and edit indices, shapes, every geometry type, attribute sets, transforms, styles, shaders, textures and groups), its row-vector math checked against QuickDraw 3D 1.6's own output, and views with Quesa's cameras, lights, state stack and submit loop, drawn by an interactive or wireframe renderer through any `RenderBackend`, and picked by window points, rectangles and world rays, down to a mesh's faces, edges and vertices; `Q3Metafile` reads and writes its objects as binary or text 3DMF, and `Q3File` reads them object by object from memory or path storage and writes a view's writing loop, view hints included. Its Error Manager keeps the errors, warnings and notices posted and tells registered handlers, and its class tree takes custom classes, elements and attributes, which 3DMF carries by name and attribute sets and views pass down. `libQuickDraw3D` exports QuickDraw 3D 1.6's C API over it; see [the plan](Docs/QuickDraw3DPlan.md) |
+| `SceneQuickDraw3D` | A Swift-first QuickDraw 3D: Apple's object model (shared objects with reference counts and edit indices, shapes, every geometry type, attribute sets, transforms, styles, shaders, textures and groups), its row-vector math checked against QuickDraw 3D 1.6's own output, and views with Quesa's cameras, lights, state stack and submit loop, drawn by an interactive or wireframe renderer through any `RenderBackend`, and picked by window points, rectangles and world rays, down to a mesh's faces, edges and vertices; `Q3Metafile` reads and writes its objects as binary or text 3DMF, and `Q3File` reads them object by object from memory or path storage and writes a view's writing loop, view hints included. Its Error Manager keeps the errors, warnings and notices posted and tells registered handlers, and its class tree takes custom classes, elements and attributes, which 3DMF carries by name and attribute sets and views pass down. A `Q3Renderer` subclass can draw a frame itself into its draw context's `Q3DrawRegion`, and `Q3Controller` and `Q3Tracker` carry input devices' motion. `Q3Viewer` is the 3D Viewer, a model in a pane with controls to look around it. `libQuickDraw3D` exports QuickDraw 3D 1.6's C API over it; see [the plan](Docs/QuickDraw3DPlan.md) |
 | `SceneGL` | `OpenGLRenderer`, which draws `SceneCore` frames in any current OpenGL 3.3 Core, ES 3.0 or ES 2.0 context (`GLDialect`), loading GL by name through the context's lookup, and `OpenGLFramebuffer` |
 | `SceneArchive` | The baked form: `Scene.archive()` writes a scene's nodes, meshes, materials, cameras, lights and constraints as one binary file, and `Scene(archive:)` reads it back without Foundation or a format's decoder, checked with [PureSwift/swift-binary-parsing](https://github.com/PureSwift/swift-binary-parsing). Builds as Embedded Swift |
 | `SceneSDL` | `SDLRenderBackend`: an SDL3 window with an OpenGL 3.3 Core / ES 3.0 context, and `SDLOffscreenRenderBackend`, drawn with SceneGL's renderer, which it re-exports |
@@ -706,18 +706,36 @@ matrices, the submit and picking loops through the headless backend, 3DMF round 
 a Quesa checkout or the July 2009 ADC Reference Library beside the package, Quesa's sample models and Apple's sample
 code models; with a display, they draw through SDL and OpenGL.
 
+`Q3Viewer` is the 3D Viewer: a model in a pane of a pixmap, with buttons to look at it from each side, move closer,
+turn it, slide it and put it back, its rendering options, undo, and cut, copy and paste:
+
+```swift
+let offscreen = try SDLOffscreenRenderBackend()
+let window = Q3PixmapDrawContext(pixmap: pixels)  // A Q3PixmapBuffer, over memory the program puts on screen
+window.rasterize = { frame throws(Q3Error) in
+    do { return try offscreen.snapshot(frame) } catch { throw .badDrawContext }
+}
+
+let viewer = Q3Viewer(drawContext: window, bounds: Q3ViewerRect(left: 0, top: 0, right: 320, bottom: 240))
+try viewer.use(Q3MemoryStorage(fileBytes))
+try viewer.draw()
+viewer.mouseDown(x: 160, y: 100)
+viewer.mouseUp(x: 200, y: 100)                    // Turned to the right, and drawn again
+let turned = try viewer.metafile()                // The model, and where it's now seen from
+```
+
 ### The C API
 
-`libQuickDraw3D` is QuickDraw 3D 1.6's C API over `SceneQuickDraw3D`, for programs written against Apple's
-headers. It exports every function they declare. So far the system, Error Manager, math, object, group,
-storage and file functions are implemented, enough to read a 3DMF model's objects, and the attribute set,
-geometry, transform, style, shader and texture functions, enough to build and change the shapes a game draws,
-and the camera, light, draw context, renderer, view and pick functions, enough to set up a view, render, measure
-and pick; the rest post `kQ3ErrorUnimplemented`. A view draws into a pixmap draw context's pixmap through SDL's
-OpenGL, offscreen, for the program to put on screen as it likes, and into a Mac draw context's window through
-`QD3DHost.h`'s `Q3Host_SetPortMethods`, with which the program's own Toolbox gives its windows' pixels and is told
-when each frame is drawn. CMake builds and installs it with its headers,
-which a program includes as it included Apple's:
+`libQuickDraw3D` is QuickDraw 3D 1.6's C API over `SceneQuickDraw3D`, for programs written against Apple's headers.
+It exports every function they declare, and implements every one that's QuickDraw 3D 1.6's: objects and their
+classes, files, geometry, shaders and textures, cameras, lights, views and picking, input devices' controllers and
+trackers, and renderers a program registers of its own, which draw into a draw context's pixels. `QD3DViewer.h`'s 3D
+Viewer, which Apple shipped as a second library, is in this one. Functions Quesa added to the API, and those Apple
+declared only for Windows, aren't here. A view draws into a pixmap draw context's pixmap through SDL's OpenGL,
+offscreen, for the program to put on screen as it likes, and into a Mac draw context's window through `QD3DHost.h`'s
+`Q3Host_SetPortMethods`, with which the program's own Toolbox gives its windows' pixels and is told when each frame
+is drawn; `Q3Host_SetViewerMethods` gives the Viewer that Toolbox's events, cursors, menus and clipboard. CMake
+builds and installs it with its headers, which a program includes as it included Apple's:
 
 ```c
 #include <QD3D.h>
