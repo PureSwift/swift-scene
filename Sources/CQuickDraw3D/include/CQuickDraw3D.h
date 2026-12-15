@@ -1,6 +1,7 @@
 // QuickDraw 3D 1.6's C API, which SceneQuickDraw3DABI implements over SceneQuickDraw3D.
 #include "QD3D.h"
 #include "QD3DCamera.h"
+#include "QD3DController.h"
 #include "QD3DCustomElements.h"
 #include "QD3DDrawContext.h"
 #include "QD3DErrors.h"
@@ -21,5 +22,4 @@
 #include "QD3DStyle.h"
 #include "QD3DTransform.h"
 #include "QD3DView.h"
-
-#include "CQuickDraw3DInternal.h"
+#include "QD3DViewer.h"

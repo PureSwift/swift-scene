@@ -88,14 +88,15 @@ func currentReader(for file: TQ3FileObject) -> UnsafeMutablePointer<Q3MetafileRe
 }
 
 /// Writes an object's data through its class's traverse and write methods: the traverse method submits the data
-/// the write method is given, and any objects inside it; without one, the write method is given `data`.
+/// the write method is given, and any objects inside it; without one, the write method is given `data`. A class
+/// whose traverse method submits no data needs no write method: its object is written empty.
 func writeThroughMethods(_ objectClass: CObjectClass, object: OpaquePointer, data: UnsafeMutableRawPointer,
                          to writer: inout Q3MetafileWriter) throws(Q3Error) {
-    guard let write = objectClass.method(kQ3XMethodTypeObjectWrite, as: TQ3XObjectWriteMethod.self) else {
-        throw .invalidObjectClass
-    }
+    let write = objectClass.method(kQ3XMethodTypeObjectWrite, as: TQ3XObjectWriteMethod.self)
+    let traverse = objectClass.method(kQ3XMethodTypeObjectTraverse, as: TQ3XObjectTraverseMethod.self)
+    guard write != nil || traverse != nil else { throw .invalidObjectClass }
     let submission = Submission()
-    if let traverse = objectClass.method(kQ3XMethodTypeObjectTraverse, as: TQ3XObjectTraverseMethod.self) {
+    if let traverse {
         let view = Q3View()
         let viewHandle = handle(view)
         defer { release(viewHandle) }
@@ -108,10 +109,11 @@ func writeThroughMethods(_ objectClass: CObjectClass, object: OpaquePointer, dat
         if let delete = submission.delete, let submitted = submission.data { delete(submitted) }
         for sub in submission.subObjects { sub.delete?(sub.data) }
     }
-    let status = withFileHandle { file in
-        submission.data.map { submitted in withWriter(&writer) { write(submitted, file) } } ?? kQ3Success
+    if let submitted = submission.data {
+        guard let write else { throw .invalidObjectClass }
+        let status = withFileHandle { file in withWriter(&writer) { write(submitted, file) } }
+        guard status == kQ3Success else { throw .writingLoopFailed }
     }
-    guard status == kQ3Success else { throw .writingLoopFailed }
     for sub in submission.subObjects {
         guard let subWrite = sub.objectClass.method(kQ3XMethodTypeObjectWrite, as: TQ3XObjectWriteMethod.self) else {
             throw .invalidObjectClass
@@ -134,6 +136,13 @@ public func Q3XView_SubmitWriteData(_ view: TQ3ViewObject, _ size: TQ3Size, _ da
         submission.data = data
         submission.delete = deleteData
     }
+}
+
+/// QuickDraw 3D 1.5's name for `Q3XView_SubmitWriteData`, with the delete method untyped.
+@c @implementation
+public func Q3View_SubmitWriteData(_ view: TQ3ViewObject, _ size: TQ3Size, _ data: UnsafeMutableRawPointer?,
+                                   _ deleteData: UnsafeMutableRawPointer?) -> TQ3Status {
+    Q3XView_SubmitWriteData(view, size, data, deleteData.map { unsafeBitCast($0, to: TQ3XDataDeleteMethod.self) })
 }
 
 /// Writes an object of the class inside the one being written, with the data its write method is given.

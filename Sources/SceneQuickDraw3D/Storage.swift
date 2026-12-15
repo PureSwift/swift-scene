@@ -18,14 +18,14 @@ open class Q3Storage: Q3SharedObject {
 
     override open class var typeHierarchy: [Q3ObjectType] { [.shared, .storage] }
 
-    /// `Q3Storage_Open`: prepares the storage for a file to read or write. A storage that needs no preparing,
+    /// Quesa's `Q3Storage_Open`: prepares the storage for a file to read or write. A storage that needs no preparing,
     /// such as memory, does nothing.
     open func open(forWriting: Bool) throws(Q3Error) {}
 
-    /// `Q3Storage_Close`.
+    /// Quesa's `Q3Storage_Close`.
     open func close() throws(Q3Error) {}
 
-    /// `Q3Storage_GetOpenness`: whether it's open for reading or writing, or closed. Memory is always open for
+    /// Quesa's `Q3Storage_GetOpenness`: whether it's open for reading or writing, or closed. Memory is always open for
     /// both.
     open var openness: Q3StorageOpenness { .readWrite }
 

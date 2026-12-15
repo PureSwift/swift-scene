@@ -229,10 +229,7 @@ typedef enum TQ3XDrawContextValidationMasks QUESA_ENUM_BASE(TQ3Uns32) {
  *  @constant kQ3XMethodTypeRendererUpdateMatrixLocalToWorldInverseTranspose    The inverse-transpose-local-to-world matrix state has changed.
  *  @constant kQ3XMethodTypeRendererUpdateMatrixLocalToCamera                   The local-to-camera matrix state has changed.
  *  @constant kQ3XMethodTypeRendererUpdateMatrixLocalToFrustum                  The local-to-frustum matrix state has changed.
- *  @constant kQ3XMethodTypeRendererUpdateMatrixWorldToCamera                   The world-to-camera matrix state has changed. Not available in QD3D.
  *  @constant kQ3XMethodTypeRendererUpdateMatrixWorldToFrustum                  The world-to-frustum matrix state has changed.
- *  @constant kQ3XMethodTypeRendererUpdateMatrixCameraToFrustum                 The camera-to-frustum matrix state has changed. Not available in QD3D.
-
  */
 typedef enum TQ3XMethodTypeRenderer QUESA_ENUM_BASE(TQ3Uns32) {
     kQ3XMethodTypeRendererIsInteractive                             = Q3_METHOD_TYPE('i', 's', 'i', 'n'),
@@ -973,9 +970,6 @@ typedef Q3_CALLBACK_API_C(TQ3XRendererUpdateMatrixMethod _Nullable, TQ3XRenderer
 
 
 
-
-
-
 //=============================================================================
 //      Macintosh dialog anchor
 //-----------------------------------------------------------------------------
@@ -1023,26 +1017,33 @@ typedef struct TQ3DialogAnchor {
 
 
 
-
 //=============================================================================
-//      Windows types
+//      QuickDraw 3D 1.5's frame control
 //-----------------------------------------------------------------------------
+// QuickDraw 3D 1.5's calls to flush and finish a renderer's frames, which 1.6
+// moved to the view as Q3View_Flush and Q3View_Sync.
 
+/*!
+ *  @function   Q3Renderer_Flush
+ *  @discussion Starts the renderer drawing what it has queued, as
+ *              Q3View_Flush does.
+ */
+Q3_EXTERN_API_C ( TQ3Status )
+Q3Renderer_Flush (
+    TQ3RendererObject _Nonnull    renderer,
+    TQ3ViewObject _Nonnull        view
+);
 
-
-
-
-//=============================================================================
-//      Unix types
-//-----------------------------------------------------------------------------
-
-
-
-
-
-//=============================================================================
-//      Cocoa types
-//-----------------------------------------------------------------------------
+/*!
+ *  @function   Q3Renderer_Sync
+ *  @discussion Waits until the renderer has finished drawing, as Q3View_Sync
+ *              does.
+ */
+Q3_EXTERN_API_C ( TQ3Status )
+Q3Renderer_Sync (
+    TQ3RendererObject _Nonnull    renderer,
+    TQ3ViewObject _Nonnull        view
+);
 
 
 

@@ -716,6 +716,30 @@ public func Q3Quaternion_SetRotate_XYZ(_ quaternion: UnsafeMutablePointer<TQ3Qua
     return store(TQ3Quaternion(Q3Quaternion(x: xAngle, y: yAngle, z: zAngle)), in: quaternion)
 }
 
+/// Apple's other name for `Q3Quaternion_SetRotate_X`.
+@c @implementation
+public func Q3Quaternion_SetRotateX(_ quaternion: UnsafeMutablePointer<TQ3Quaternion>, _ angle: Float) -> UnsafeMutablePointer<TQ3Quaternion> {
+    Q3Quaternion_SetRotate_X(quaternion, angle)
+}
+
+/// Apple's other name for `Q3Quaternion_SetRotate_Y`.
+@c @implementation
+public func Q3Quaternion_SetRotateY(_ quaternion: UnsafeMutablePointer<TQ3Quaternion>, _ angle: Float) -> UnsafeMutablePointer<TQ3Quaternion> {
+    Q3Quaternion_SetRotate_Y(quaternion, angle)
+}
+
+/// Apple's other name for `Q3Quaternion_SetRotate_Z`.
+@c @implementation
+public func Q3Quaternion_SetRotateZ(_ quaternion: UnsafeMutablePointer<TQ3Quaternion>, _ angle: Float) -> UnsafeMutablePointer<TQ3Quaternion> {
+    Q3Quaternion_SetRotate_Z(quaternion, angle)
+}
+
+/// Apple's other name for `Q3Quaternion_SetRotate_XYZ`.
+@c @implementation
+public func Q3Quaternion_SetRotateXYZ(_ quaternion: UnsafeMutablePointer<TQ3Quaternion>, _ xAngle: Float, _ yAngle: Float, _ zAngle: Float) -> UnsafeMutablePointer<TQ3Quaternion> {
+    Q3Quaternion_SetRotate_XYZ(quaternion, xAngle, yAngle, zAngle)
+}
+
 @c @implementation
 public func Q3Quaternion_SetRotateAboutAxis(_ quaternion: UnsafeMutablePointer<TQ3Quaternion>, _ axis: UnsafePointer<TQ3Vector3D>, _ angle: Float) -> UnsafeMutablePointer<TQ3Quaternion> {
     Q3ErrorManager.bottleneck()

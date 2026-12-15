@@ -208,41 +208,72 @@ private func element(_ data: CElementData) -> any Q3CustomElement {
 
 // MARK: - Registering
 
-private func registerElementClass(_ elementType: UnsafeMutablePointer<TQ3ElementType>, _ name: UnsafePointer<CChar>,
-                                  _ size: TQ3Uns32, _ metaHandler: @escaping TQ3XMetaHandler,
-                                  isAttribute: Bool) -> TQ3XObjectClass? {
-    attempt(failing: nil) { () throws(Q3Error) -> TQ3XObjectClass? in
-        let name = String(cString: name)
-        let box = ElementClassBox()
-        var read: (@Sendable (inout Q3MetafileReader) throws(Q3Error) -> any Q3CustomElement)?
-        if metaHandler(TQ3XMethodType(bitPattern: kQ3XMethodTypeObjectReadData)) != nil {
-            read = { (reader: inout Q3MetafileReader) throws(Q3Error) -> any Q3CustomElement in try readElement(box, &reader) }
-        }
-        let type = try Q3ObjectHierarchy.register(elementNamed: name, isAttribute: isAttribute, read: read)
-        let elementClass = CElementClass(type: type, name: name, size: Int(size), isAttribute: isAttribute,
-                                         metaHandler: metaHandler)
-        box.elementClass = elementClass
-        cClasses.withLock { $0[type] = elementClass }
-        elementType.pointee = type.rawValue
-        return elementClass.handle
+/// Registers the class with a type of its own, or with `ownType`.
+private func registerElementClass(_ name: UnsafePointer<CChar>, _ size: TQ3Uns32, _ metaHandler: @escaping TQ3XMetaHandler,
+                                  isAttribute: Bool, ownType: Q3ObjectType? = nil) throws(Q3Error) -> CElementClass {
+    let name = String(cString: name)
+    let box = ElementClassBox()
+    var read: (@Sendable (inout Q3MetafileReader) throws(Q3Error) -> any Q3CustomElement)?
+    if metaHandler(TQ3XMethodType(bitPattern: kQ3XMethodTypeObjectReadData)) != nil {
+        read = { (reader: inout Q3MetafileReader) throws(Q3Error) -> any Q3CustomElement in try readElement(box, &reader) }
     }
+    let type = try Q3ObjectHierarchy.register(elementNamed: name, isAttribute: isAttribute, type: ownType, read: read)
+    let elementClass = CElementClass(type: type, name: name, size: Int(size), isAttribute: isAttribute,
+                                     metaHandler: metaHandler)
+    box.elementClass = elementClass
+    cClasses.withLock { $0[type] = elementClass }
+    return elementClass
 }
 
 /// Registers an element class of data `sizeOfElement` bytes long, below `Element`, and writes the type given it.
 @c @implementation
 public func Q3XElementClass_Register(_ elementType: UnsafeMutablePointer<TQ3ElementType>, _ name: UnsafePointer<CChar>,
                                      _ sizeOfElement: TQ3Uns32, _ metaHandler: TQ3XMetaHandler) -> TQ3XObjectClass? {
-    registerElementClass(elementType, name, sizeOfElement, metaHandler, isAttribute: false)
+    attempt(failing: nil) { () throws(Q3Error) -> TQ3XObjectClass? in
+        let elementClass = try registerElementClass(name, sizeOfElement, metaHandler, isAttribute: false)
+        elementType.pointee = elementClass.type.rawValue
+        return elementClass.handle
+    }
 }
 
 /// Registers an attribute class below `Attribute`: an element that attribute sets pass down when its class says so.
 @c @implementation
 public func Q3XAttributeClass_Register(_ attributeType: UnsafeMutablePointer<TQ3AttributeType>, _ className: UnsafePointer<CChar>,
                                        _ sizeOfElement: TQ3Uns32, _ metaHandler: TQ3XMetaHandler) -> TQ3XObjectClass? {
-    registerElementClass(attributeType, className, sizeOfElement, metaHandler, isAttribute: true)
+    attempt(failing: nil) { () throws(Q3Error) -> TQ3XObjectClass? in
+        let elementClass = try registerElementClass(className, sizeOfElement, metaHandler, isAttribute: true)
+        attributeType.pointee = elementClass.type.rawValue
+        return elementClass.handle
+    }
+}
+
+/// QuickDraw 3D 1.5's registration: the element's type is the program's own.
+@c @implementation
+public func Q3ElementClass_Register(_ elementType: TQ3ElementType, _ name: UnsafePointer<CChar>, _ sizeOfElement: TQ3Uns32,
+                                    _ metaHandler: TQ3MetaHandler) -> TQ3ObjectClass? {
+    attempt(failing: nil) { () throws(Q3Error) -> TQ3ObjectClass? in
+        try registerElementClass(name, sizeOfElement, metaHandler, isAttribute: false,
+                                 ownType: Q3ObjectType(elementType)).handle
+    }
+}
+
+/// QuickDraw 3D 1.5's registration: the attribute's type is the program's own, which can't be a built-in one's.
+@c @implementation
+public func Q3AttributeClass_Register(_ attributeType: TQ3AttributeType, _ creatorName: UnsafePointer<CChar>,
+                                      _ sizeOfElement: TQ3Uns32, _ metaHandler: TQ3MetaHandler) -> TQ3ObjectClass? {
+    attempt(failing: nil) { () throws(Q3Error) -> TQ3ObjectClass? in
+        guard Q3AttributeType(qd3d: attributeType) == nil else { throw .attributeInvalidType }
+        return try registerElementClass(creatorName, sizeOfElement, metaHandler, isAttribute: true,
+                                        ownType: Q3ObjectType(attributeType)).handle
+    }
 }
 
 /// The size of a registered element's data, or of a built-in attribute's.
+@c @implementation
+public func Q3ElementType_GetElementSize(_ elementType: TQ3ElementType, _ sizeOfElement: UnsafeMutablePointer<TQ3Uns32>) -> TQ3Status {
+    Q3XElementType_GetElementSize(elementType, sizeOfElement)
+}
+
 @c @implementation
 public func Q3XElementType_GetElementSize(_ elementType: TQ3ElementType, _ sizeOfElement: UnsafeMutablePointer<TQ3Uns32>) -> TQ3Status {
     attempt { () throws(Q3Error) in

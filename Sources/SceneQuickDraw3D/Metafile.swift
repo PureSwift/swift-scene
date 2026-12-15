@@ -325,7 +325,7 @@ private enum Reader {
         case .lambertIllumination: shared = Q3IlluminationShader(.lambert)
         case .nullIllumination: shared = Q3IlluminationShader(.null)
         case .nondirectionalIllumination: shared = Q3IlluminationShader(.nondirectional)
-        case .pixmapTexture, .mipmapTexture:
+        case .pixmapTexture, .mipmapTexture, .compressedPixmapTexture:
             shared = try texture(object)
         case .viewHints:
             shared = try viewHints(object)
@@ -353,7 +353,8 @@ private enum Reader {
     static func finish(_ shared: Q3SharedObject, _ object: MetafileObject) throws(Error) {
         guard let shape = shared as? Q3Shape else { return }
         if shape.name == nil { shape.name = name(in: object.children) }
-        for child in object.children {
+        // A shape's name element is its name.
+        for child in object.children where child.type != .nameElement {
             if let (type, element) = try customElement(child) { shape.shapeSet().set(element, ofType: type) }
         }
     }
@@ -573,7 +574,8 @@ private enum Reader {
     // MARK: Shaders and textures
 
     static func textureShader(_ object: MetafileObject) throws(Error) -> Q3TextureShader {
-        let texture = try object.children.first { $0.type == .pixmapTexture || $0.type == .mipmapTexture }.map(Self.texture)
+        let types: [MetafileObjectType] = [.pixmapTexture, .mipmapTexture, .compressedPixmapTexture]
+        let texture = try object.children.first { types.contains($0.type) }.map(Self.texture)
             ?? Q3PixmapTexture(Q3StoragePixmap(image: [255, 255, 255, 255], width: 1, height: 1, rowBytes: 4, pixelType: .argb32))
         let shader = Q3TextureShader(texture: texture)
         texture.dispose()
@@ -605,7 +607,31 @@ private enum Reader {
             return Q3MipmapTexture(image: image, useMipmapping: useMipmapping, pixelType: pixelType, bitOrder: bitOrder,
                                    byteOrder: byteOrder, mipmaps: [.init(width: width, height: height, rowBytes: rowBytes, offset: 0)])
         }
+        if object.type == .compressedPixmapTexture { return try compressedTexture(&r) }
         return Q3PixmapTexture(try pixmap(&r))
+    }
+
+    /// A compressed pixmap: the sizes and layout, then the image description and the compressed image.
+    static func compressedTexture(_ r: inout MetafileDataReader) throws(Error) -> Q3CompressedPixmapTexture {
+        let descriptionSize = Int(try r.uint32())
+        let byteOrder = Q3Endian(rawValue: try r.enumerated(Names.endian)) ?? .big
+        let imageSize = Int(try r.uint32())
+        let makesMipmaps = try r.boolean()
+        let width = Int(try r.uint32()), height = Int(try r.uint32())
+        _ = try r.uint32() // Pixel size, which the type implies.
+        let type = try pixelType(&r)
+        guard descriptionSize < 1 << 20, imageSize < 1 << 28 else {
+            throw .malformed("A compressed image of \(imageSize) bytes", offset: nil)
+        }
+        let description = Q3MemoryStorage(try r.rawBytes(descriptionSize))
+        let image = Q3MemoryStorage(try r.rawBytes(imageSize))
+        defer {
+            description.dispose()
+            image.dispose()
+        }
+        return Q3CompressedPixmapTexture(Q3CompressedPixmap(width: width, height: height, pixelType: type,
+                                                            makesMipmaps: makesMipmaps, imageDescriptionByteOrder: byteOrder),
+                                         image: image, imageDescription: description)
     }
 
     static func pixelType(_ r: inout MetafileDataReader) throws(Error) -> Q3PixelType {
@@ -1466,6 +1492,20 @@ private struct Writer {
             let start = min(level.offset, mipmap.image.count)
             p.raw(Array(mipmap.image[start ..< min(start + level.rowBytes * level.height, mipmap.image.count)]))
             return make(.mipmapTexture, p)
+        }
+        if let compressed = texture as? Q3CompressedPixmapTexture {
+            let description = (try? compressed.imageDescription.contents()) ?? [], image = (try? compressed.image.contents()) ?? []
+            p.count(description.count)
+            p.constant(compressed.pixmap.imageDescriptionByteOrder.rawValue, Names.endian, Self.endianNames)
+            p.count(image.count)
+            p.boolean(compressed.pixmap.makesMipmaps)
+            p.count(compressed.pixmap.width)
+            p.count(compressed.pixmap.height)
+            p.count(compressed.pixmap.pixelSize)
+            p.constant(compressed.pixmap.pixelType.rawValue, Names.pixelType, Self.pixelTypeNames)
+            p.raw(description)
+            p.raw(image)
+            return make(.compressedPixmapTexture, p)
         }
         if let pixmapTexture = texture as? Q3PixmapTexture {
             pixmap(pixmapTexture.pixmap, into: &p)

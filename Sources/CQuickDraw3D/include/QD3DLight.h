@@ -162,7 +162,7 @@ typedef enum TQ3FallOffType QUESA_ENUM_BASE(TQ3Uns32) {
  *      is less than 0.0).
  *
  *      The effect of such brightness values is renderer-specific, and may result
- *      in kQ3NoticeBrightnessGreaterThanOne or kQ3NoticeBrightnessLessThanZero
+ *      in kQ3NoticeBrightnessGreaterThanOne
  *      warnings.
  *
  *  @field isOn             Controls if the light is active or not.
@@ -676,27 +676,6 @@ Q3PointLight_GetAttenuation (
 
 /*!
  *  @function
- *      Q3PointLight_GetRadius
- *  @discussion
- *      Get the radius of a point light.
- *		By default, a point light has a radius of zero, but to achieve a fuzzy borders
- *		of shadows using certain renderers (ray tracers), you can set a radius on the light.
- *		The unit is related with the scale of the scene.
- *
- *  @param light            The light to query.
- *  @param radius      		Receives the radius of the light.
- *  @result                 Success or failure of the operation.
- */
-Q3_EXTERN_API_C ( TQ3Status  )
-Q3PointLight_GetRadius (
-    TQ3LightObject _Nonnull               light,
-    TQ3Float32                    * _Nonnull radius
-);
-
-
-
-/*!
- *  @function
  *      Q3PointLight_GetLocation
  *  @discussion
  *      Get the location of a point light.
@@ -764,28 +743,6 @@ Q3PointLight_SetAttenuation (
     TQ3LightObject _Nonnull               light,
     TQ3AttenuationType            attenuation
 );
-
-
-
-/*!
- *  @function
- *      Q3PointLight_SetRadius
- *  @discussion
- *      Set the radius of a point light.
- *		By default, a point light has a radius of zero, but to achieve a fuzzy borders
- *		of shadows using certain renderers (ray tracers), you can set a radius on the light.
- *		The unit is related with the scale of the scene.
- *
- *  @param light            The light to update.
- *  @param radius           The new radius for the light.
- *  @result                 Success or failure of the operation.
- */
-Q3_EXTERN_API_C ( TQ3Status  )
-Q3PointLight_SetRadius (
-    TQ3LightObject _Nonnull               light,
-    TQ3Float32                    radius
-);
-
 
 
 

@@ -174,6 +174,43 @@ public func Q3HitPath_EmptyData(_ hitPath: UnsafeMutablePointer<TQ3HitPath>) -> 
     }
 }
 
+/// Everything a hit has, in QuickDraw 3D 1.5's one structure: the details it lacks are zero, and its valid mask
+/// says which it has. It comes with a reference to the object, the shape part and the path's root group.
+@c @implementation
+public func Q3Pick_GetHitData(_ pick: TQ3PickObject, _ index: TQ3Uns32, _ hitData: UnsafeMutablePointer<TQ3HitData>) -> TQ3Status {
+    attempt(failing: kQ3Failure) { () throws(Q3Error) -> TQ3Status in
+        var data = TQ3HitData()
+        guard let hit = try hit(pick, index) else {
+            hitData.pointee = data
+            return kQ3Failure
+        }
+        let mask = hit.validMask
+        data.validMask = mask.rawValue & pickDetails
+        data.part = hit.pickPart.rawValue as TQ3PickParts
+        if mask.contains(.pickID) { data.pickID = hit.pickID }
+        if mask.contains(.path) { data.path = hitPath(hit.path) }
+        if mask.contains(.object) { data.object = hit.object.map(reference) }
+        if mask.contains(.localToWorldMatrix) { data.localToWorldMatrix = TQ3Matrix4x4(hit.localToWorld) }
+        if mask.contains(.xyz) { data.xyz = TQ3Point3D(hit.xyz) }
+        if mask.contains(.distance) { data.distance = hit.distance }
+        if mask.contains(.normal) { data.normal = TQ3Vector3D(hit.normal) }
+        if mask.contains(.shapePart) { data.shapePart = hit.shapePart.map(reference) }
+        hitData.pointee = data
+        return kQ3Success
+    }
+}
+
+@c @implementation
+public func Q3Hit_EmptyData(_ hitData: UnsafeMutablePointer<TQ3HitData>) -> TQ3Status {
+    attempt { () throws(Q3Error) in
+        dispose(hitData.pointee.path.rootGroup)
+        hitData.pointee.path.positions?.deallocate()
+        dispose(hitData.pointee.object)
+        dispose(hitData.pointee.shapePart)
+        hitData.pointee = TQ3HitData()
+    }
+}
+
 // MARK: - Window point picks
 
 private func windowPointPick(_ handle: TQ3PickObject) throws(Q3Error) -> Q3WindowPointPick {

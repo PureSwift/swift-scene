@@ -334,9 +334,7 @@ typedef enum TQ3Axis QUESA_ENUM_BASE(TQ3Uns32) {
  *		When dealing with formats that have an alpha channel, you must be aware
  *		of whether your data has premultiplied alpha or not.  By default,
  *		Quesa's built-in OpenGL-based renderers assume that alpha is
- *		premultiplied.  However, you can attach an object property of type
- *		kQ3RendererPropertyConvertToPremultipliedAlpha to the renderer object
- *		to tell Quesa to convert non-premultiplied alpha to premultiplied alpha.
+ *		premultiplied.
  *
  *  @constant kQ3PixelTypeRGB32      8 bits for red, green, and blue. High-order byte ignored.
  *  @constant kQ3PixelTypeARGB32     8 bits for alpha, red, green, and blue.
@@ -1467,51 +1465,6 @@ Q3GetReleaseVersion (
 
 
 /*!
-	@function
-		Q3LogMessage
-	@discussion
-		Writes a message string to Quesa's log file for debugging.
-		
-		The name and location of the log file is platform-dependent.  On the Mac,
-		logging goes to the stderr stream, which normally appears in the console
-		log.  On Windows, log messages go to a file named "Quesa.log" in the
-		user's documents folder.
-		
-		An application could, of course, do its own debug logging independent of
-		Quesa.  With this function, you can make application and Quesa log
-		messages interleave in the same log file.
-		
-		You must explicitly add linefeed characters to break lines.
-		
-	@param	inMessage		A message to write to the log.
-*/
-Q3_EXTERN_API_C( void )
-Q3LogMessage( const char* _Nonnull inMessage );
-
-
-/*!
-	@function	Q3CloseLog
-	@abstract	Close the log file.
-	@discussion	There is no corresponding function to open the log, because
-				any call to Q3LogMessage or internal equivalents will
-				automatically reopen the log if needed.
-*/
-Q3_EXTERN_API_C( void )
-Q3CloseLog( void );
-
-
-
-/*!
-	@function	Q3SetDebugMode
-	@abstract	Set a flag to enable extra debug logging.
-	@param		inMode		Debug mode.  Currently 1 for on, 0 for normal level, -1 for no logging.
-*/
-Q3_EXTERN_API_C( void )
-Q3SetDebugMode( int inMode );
-
-
-
-/*!
 	@functiongroup	Object Hierarchy Functions
 */
 
@@ -1655,68 +1608,6 @@ Q3Object_Dispose (
 
 /*!
  *  @function
- *      Q3Object_CleanDispose
- *  @discussion
- *      Cleanly disposes of a Quesa object.
- *
- *      If theObject is not NULL, invokes Q3Object_Dispose to decrement the object
- *      reference count then clears the supplied pointer to prevent stale references.
- *
- *      Equivalent to:
- *		<blockquote><pre><code>
- *          if ( (theObject != NULL) && (*theObject != NULL) )
- *          {
- *          &nbsp;   Q3Object_Dispose( *theObject );
- *          &nbsp;   *theObject = NULL;
- *          }
- *      </code></pre></blockquote>
- *      
- *      <em>This function is not available in QD3D.</em>
- *      
- *  @param theObject        Address of a variable holding an object reference to dispose (may be NULL).
- *  @result                 Success or failure of the operation.
- */
-
-
-/*!
- *	@function
- *		Q3Object_GetWeakReference
- *	@abstract
- *		Register a zeroing weak reference to a Quesa object.
- *	@discussion
- *					A reference that has been registered using this function
- *					will become zero after the object has been deleted.
- *			
- *					The object being referenced is not required to be a
- *					reference-counted object.  If it is, getting a zeroing
- *					weak reference does not change the reference count.
- *	
- *					If you are going to deallocate or reuse the given memory
- *					location before it becomes zero, you MUST first
- *					use <code>Q3Object_ReleaseWeakReference</code>.
- *	
- *	@param			theRefAddress	Address of an object reference.
-*/
-Q3_EXTERN_API_C( void )
-Q3Object_GetWeakReference( TQ3Object _Nonnull * _Nonnull theRefAddress );
-
-
-/*!
- *	@function		Q3Object_ReleaseWeakReference
- *	@abstract		Deregister a zeroing weak reference to a Quesa object.
- *	@discussion		A reference that has been deregistered using this function
- *					will become no longer become zero after the object has been
- *					deleted.
- *
- *	@param			theRefAddress	Address of an object reference.
-*/
-Q3_EXTERN_API_C( void )
-Q3Object_ReleaseWeakReference( TQ3Object _Nullable * _Nonnull theRefAddress );
-
-
-
-/*!
- *  @function
  *      Q3Object_Duplicate
  *  @discussion
  *      Duplicates a Quesa object.
@@ -1854,244 +1745,6 @@ Q3Object_IsType (
 
 
 /*!
- *  @function
- *      Q3Object_AddElement
- *  @discussion
- *      Add an element to an object.
- *		Same as <code>Q3Shape_AddElement</code>, except that the object is not
- *		required to be a shape or set.
- *
- *		If the object is Shared, this operation will increment the object's edit index.
- *      
- *      <em>This function is not available in QD3D.</em>
- *
- *  @param object           The object to update.
- *  @param theType          The type of the element data.
- *  @param data             The element data.
- *  @result                 Success or failure of the operation.
- */
-
-
-
-/*!
- *  @function
- *      Q3Object_GetElement
- *  @discussion
- *      Get an element from an object.
- *		Same as <code>Q3Shape_GetElement</code>, except that the object is not
- *		required to be a shape or set.
- *      
- *      <em>This function is not available in QD3D.</em>
- *
- *  @param object           The object to query.
- *  @param theType          The type of the element data.
- *  @param data             Receives the element data.
- *  @result                 Success or failure of the operation.
- */
-
-
-
-/*!
- *  @function
- *      Q3Object_ContainsElement
- *  @discussion
- *      Check to see if an object contains an element of a given type.
- *		Same as <code>Q3Shape_ContainsElement</code>, except that the object is not
- *		required to be a shape or set.
- *      
- *      <em>This function is not available in QD3D.</em>
- *
- *  @param object           The object to query.
- *  @param theType          The type of the element data to look for.
- *  @result                 Success or failure of the operation.
- */
-
-
-
-/*!
- *  @function
- *      Q3Object_GetNextElementType
- *  @discussion
- *      Iterate through the element types in an object.
- *		Same as <code>Q3Shape_GetNextElementType</code>, except that the object is not
- *		required to be a shape or set.
- *
- *      Pass in kQ3ElementTypeNone to start iterating through the element
- *      types in the object, and pass back the returned value to obtain
- *      the next type. The type is set to kQ3ElementTypeNone if there are no more
- *      elements in the shape.
- *      
- *      <em>This function is not available in QD3D.</em>
- *
- *  @param object           The object to query.
- *  @param theType          Receives the next element type.
- *  @result                 Success or failure of the operation.
- */
-
-
-
-/*!
- *  @function
- *      Q3Object_EmptyElements
- *  @discussion
- *      Empty an object of any elements it contains.
- *		Same as <code>Q3Shape_EmptyElements</code>, except that the object is not
- *		required to be a shape or set.
- *
- *		If the object is Shared, this operation will increment the object's edit index.
- *      
- *      <em>This function is not available in QD3D.</em>
- *
- *  @param object           The object to update.
- *  @result                 Success or failure of the operation.
- */
-
-
-
-/*!
- *  @function
- *      Q3Object_ClearElement
- *  @discussion
- *      Empty an object of a particular type of element.
- *		Same as <code>Q3Shape_ClearElement</code>, except that the object is not
- *		required to be a shape or set.
- *
- *		If the object is Shared, this operation will increment the object's edit index.
- *      
- *      <em>This function is not available in QD3D.</em>
- *
- *  @param object           The object to update.
- *  @param theType          The element type to remove.
- *  @result                 Success or failure of the operation.
- */
-
-
-
-/*!
- *  @function
- *      Q3Object_GetSet
- *  @discussion
- *      Get the element set of an object.  This is not the same as the set
- *		returned by <code>Q3Shape_GetSet</code>.
- *
- *      This function is primarily for the use of file format plug-ins.
- *		Most applications will not need it.
- *      
- *      <em>This function is not available in QD3D.</em>
- *
- *  @param	object    		The object.
- *  @param	set             Receives a set object, or NULL.
- *	@result		Success or failure of the operation.
- */
-
-
-
-/*!
- *	@function
- *		Q3Object_GetProperty
- *	@discussion
- *		Get property data from an object.
- *
- *		The operation fails if the property does not exist or if you provide a
- *		buffer that is not large enough to hold the data.
- *
- *		If you do not know the size of the property, you may call Q3Object_GetProperty
- *		passing NULL for the buffer to find the size of the data, then allocate your
- *		buffer and call Q3Object_GetProperty again.
- *      
- *      <em>This function is not available in QD3D.</em>
- *
- *	@param	object    		The object.
- *	@param	propType		Property type tag.
- *	@param	bufferSize		Size of provided buffer in bytes.
- *	@param	actualSize		Returns size of returned data in bytes.
- *							You may pass NULL if you do not need this information.
- *	@param	buffer			Buffer to receive the property data.  May be NULL.
- *	@result		Success or failure of the operation.
-*/
-
-
-
-/*!
- *	@function
- *		Q3Object_RemoveProperty
- *	@discussion
- *		Remove a property from an object.
- *      
- *      <em>This function is not available in QD3D.</em>
- *
- *	@param	object    		The object.
- *	@param	propType		Property type tag.
- *	@result		Success or failure of the operation.
-*/
-
-
-
-/*!
- *	@function
- *		Q3Object_SetProperty
- *	@discussion
- *		Set a property of an object.  If there was already a property of the
- *		same type, it is replaced.
- *
- *		An object property can be used to associate some "plain old data" with
- *		an object.  If you need to attach non-self-contained data such as
- *		pointers or Quesa object references, it is better to use a custom
- *		element, where you can specify the correct behavior when the object is
- *		disposed or copied.
- *
- *		Property type tags consisting of all lowercase ASCII letters are reserved
- *		for Quesa internal use.
- *      
- *      <em>This function is not available in QD3D.</em>
- *
- *	@param	object    		The object.
- *	@param	propType		Property type tag.
- *	@param	dataSize		Size in bytes of the data.
- *	@param	data			Data to copy into the property.
- *	@result		Success or failure of the operation.
-*/
-
-
-
-/*!
-	@function	Q3Object_IterateProperties
-	@abstract	Iterate over the properties of an object.
-	@discussion	The user callback will be called for each property type that
-				exists on the object.  If the object has no properties, the
-				function will simply return kQ3Success without ever calling the
-				callback.
-	@param		object			A Quesa object.
-	@param		userIterator	A callback function.
-	@param		userData		A pointer to be passed back to the callback
-								(use NULL if none is needed).
-	@result		Success or failure of the operation.
-*/
-
-/*!
- *  @function
- *      Q3Object_SetSet
- *  @discussion
- *      Assign to the element set of an object, disposing any previous set.
- *		This is not the same as the set element that is
- *		changed by <code>Q3Shape_SetSet</code>.
- *
- *      This function is primarily for the use of file format plug-ins.
- *		Most applications will not need it.
- *      
- *      <em>This function is not available in QD3D.</em>
- *
- *  @param	object    		The object.
- *	@param	set				A set object.
- *  @result                 A set object, or NULL.
- */
-
-
-
-
-
-
-/*!
 	@functiongroup	Shared Object Functions
 */
 
@@ -2154,67 +1807,6 @@ Q3Shared_IsReferenced (
 
 /*!
  *  @function
- *      Q3Shared_GetReferenceCount
- *  @discussion
- *      Return the reference count of a shared object.
- *
- *      This function should be used only for debugging.  If you are
- *      tempted to use it for something else, then you probably don't
- *		understand the correct way to work with reference-counted objects.
- *
- *      <em>This function is not available in QD3D.</em>
- *
- *  @param sharedObject     The object to test.
- *  @result                 Reference count.
- */
-
-
-
-/*!
-	@function
-		Q3Shared_StartLoggingRefs
-	
-	@abstract
-		Write to the debug log whenever this object's reference count changes.
-	
-	@availability
-		This is only functional when Quesa is built with Q3_DEBUG == 1.
-	
-	@param	sharedObject	The object to watch.
-*/
-
-
-/*!
-	@function
-		Q3Shared_StopLoggingRefs
-	
-	@abstract
-		Stop writing to the debug log whenever this object's reference count changes.
-	
-	@availability
-		This is only functional when Quesa is built with Q3_DEBUG == 1.
-	
-	@param	sharedObject	The object to stop watching.
-*/
-
-
-/*!
-	@function
-		Q3Shared_IsLoggingRefs
-		
-	@abstract
-		Test whether we are logging reference count changes for an object.
-	
-	@availability
-		This is only functional when Quesa is built with Q3_DEBUG == 1.
-	
-	@param	sharedObject	The object to check.
-	@result	kQ3True if we are logging reference changes.
-*/
-
-
-/*!
- *  @function
  *      Q3Shared_GetEditIndex
  *  @discussion
  *      Get the edit index of a shared object.
@@ -2230,57 +1822,6 @@ Q3_EXTERN_API_C ( TQ3Uns32  )
 Q3Shared_GetEditIndex (
     TQ3SharedObject _Nonnull               sharedObject
 );
-
-
-
-/*!
-	@function	Q3Shared_SetEditIndex
-	@abstract	Set the edit index of a shared object.
-	@discussion	This function should be used even more rarely than
-				Q3Shared_Edited.  It was added to solve a specific problem:
-				Caching information in a custom element attached to an object
-				without changing the edit index of the object.
-				
-				 <em>This function is not available in QD3D.</em>
-	
-	@param		inObject		A shared object to update.
-	@param		inEditIndex		New edit index.
-*/
-Q3_EXTERN_API_C( void )
-Q3Shared_SetEditIndex(
-	TQ3SharedObject _Nonnull inObject,
-	TQ3Uns32 inEditIndex
-);
-
-
-
-/*!
-	@function	Q3Shared_SetEditIndexLocked
-	@abstract	Lock the edit index of a shared object.
-	@discussion	When the edit index of an object is locked, Q3Shared_Edited
-				does nothing.  You should do this only very temporarily, for
-				example when setting a property on an object without flushing a
-				cache that is attached to the object.  Doing so with this
-				function is a little safer and easier to debug than doing so
-				using Q3Shared_GetEditIndex and Q3Shared_SetEditIndex.
-				
-				 <em>This function is not available in QD3D.</em>
-	@param		inIsLocked		Pass kQ3True to lock, pass kQ3False to unlock.
-*/
-Q3_EXTERN_API_C( void )
-Q3Shared_SetEditIndexLocked( TQ3SharedObject _Nonnull inObject, TQ3Boolean inIsLocked );
-
-
-
-/*!
-	@function	Q3Shared_IsEditIndexLocked
-	@abstract	Test whether the edit index of a shared object is locked.
-	@discussion	<em>This function is not available in QD3D.</em>
-	@param		inObject		A shared object to update.
-	@result		kQ3True if locked, kQ3False if unlocked.
-*/
-Q3_EXTERN_API_C( TQ3Boolean )
-Q3Shared_IsEditIndexLocked( TQ3SharedObject _Nonnull inObject );
 
 
 
@@ -2360,8 +1901,6 @@ Q3Shape_GetSet (
  *      Q3Shape_SetSet
  *  @discussion
  *      Set the set element currently associated with a shape.
- *		The function call <code>Q3Shape_SetSet( o, s )</code> is equivalent to
- *		<code>Q3Shape_SetElement( o, kQ3ElementTypeSet, &s )</code>.
  *
  *      Note that this is not the same as the attribute set of a geometry object.
  *
@@ -2539,38 +2078,6 @@ Q3Bitmap_GetImageSize (
 
 
 
-/*!
- *  @function
- *      Q3Bitmap_GetBit
- *  @discussion
- *      Get the status of a bit within a bitmap.
- *      
- *      <em>This function is not available in QD3D.</em>
- *      
- *  @param theBitMap        The bitmap to query.
- *  @param x                The x coordinate of the pixel to query.
- *  @param y                The y coordinate of the pixel to query.
- *  @result                 The status of the bit.
- */
-
-
-
-/*!
- *  @function
- *      Q3Bitmap_SetBit
- *  @discussion
- *      Set the status of a bit within a bitmap.
- *      
- *      <em>This function is not available in QD3D.</em>
- *      
- *  @param theBitMap        The bitmap to update.
- *  @param x                The x coordinate of the pixel to update.
- *  @param y                The y coordinate of the pixel to update.
- *  @param theState         The new state for the pixel.
- *  @result                 Success or failure of the operation.
- */
-
-
 // Work around a HeaderDoc bug
 /*!
 	@functiongroup
@@ -2595,6 +2102,12 @@ Q3Bitmap_GetImageSize (
     #if !defined(__GXTYPES__)
         typedef struct gxPrivateViewPortRecord  * _Nullable gxViewPort;
     #endif
+
+    #if !defined(__IMAGECOMPRESSION__)
+        typedef unsigned long                   CodecQ;
+        typedef OSType                          CodecType;
+        typedef struct ComponentRecord          * CodecComponent;
+    #endif
 #elif !defined(QD3D_HAS_MAC_TYPES)
     #if defined(__APPLE__) && !defined(__MACTYPES__)
         #include <MacTypes.h>
@@ -2610,6 +2123,15 @@ Q3Bitmap_GetImageSize (
     #if !defined(__QUICKDRAW__)
         typedef struct OpaqueGrafPtr            * _Nullable CGrafPtr;
         typedef struct OpaqueWindowPtr          * _Nullable CWindowPtr;
+        typedef struct OpaqueRgnHandle          * RgnHandle;
+        typedef struct GDevice                  * _Nullable * GDHandle;
+        typedef struct PixMap                   * _Nullable * PixMapHandle;
+    #endif
+
+    #if !defined(__IMAGECOMPRESSION__)
+        typedef uint32_t                        CodecQ;
+        typedef uint32_t                        CodecType;
+        typedef struct ComponentRecord          * CodecComponent;
     #endif
 
     #if !defined(__GXTYPES__)
@@ -2633,6 +2155,25 @@ Q3Bitmap_GetImageSize (
         typedef struct EventRecord              EventRecord;
     #endif
 #endif
+
+// A QuickTime atom container, which the wire custom element holds: a handle to
+// its atoms.
+#if !defined(__MOVIES__)
+    typedef Handle                              QTAtomContainer;
+#endif
+
+
+
+
+//=============================================================================
+//      QuickDraw 3D 1.5's names
+//-----------------------------------------------------------------------------
+// What QuickDraw 3D 1.5 called the class registration types, which 1.6 gave an
+// X and kept in its library for programs built with 1.5.
+typedef TQ3XObjectClass                         TQ3ObjectClass;
+typedef TQ3XMethodType                          TQ3MethodType;
+typedef TQ3XFunctionPointer                     TQ3FunctionPointer;
+typedef TQ3XMetaHandler                         TQ3MetaHandler;
 
 
 

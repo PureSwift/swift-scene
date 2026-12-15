@@ -4,13 +4,6 @@
 import CQuickDraw3D
 import SceneQuickDraw3D
 
-/// The stubs' report: a function the library doesn't implement yet posts `kQ3ErrorUnimplemented`.
-@c @implementation
-public func cquickdraw3d_unimplemented(_ name: UnsafePointer<CChar>!) {
-    Q3ErrorManager.bottleneck()
-    Q3ErrorManager.post(.unimplemented)
-}
-
 /// Writes a result through the caller's pointer and returns the pointer, as QuickDraw 3D's math functions do.
 @inline(__always)
 func store<T>(_ value: T, in result: UnsafeMutablePointer<T>) -> UnsafeMutablePointer<T> {
@@ -189,7 +182,7 @@ func submit(to view: TQ3ViewObject, _ make: () throws(Q3Error) -> Q3SharedObject
     attempt { () throws(Q3Error) in
         let immediate = try make()
         defer { immediate.dispose() }
-        try object(view, as: Q3View.self).submit(immediate)
+        try object(view, as: Q3View.self).submitImmediate(immediate)
     }
 }
 

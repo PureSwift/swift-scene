@@ -27,7 +27,7 @@ public struct Q3SphericalPoint: Hashable, Sendable {
     }
 }
 
-@inline(__always) private func q3acos(_ x: Float) -> Float { Float(Elementary.acos(Double(x))) }
+@inline(__always) func q3acos(_ x: Float) -> Float { Float(Elementary.acos(Double(x))) }
 @inline(__always) private func q3atan2(_ y: Float, _ x: Float) -> Float { Float(Elementary.atan2(Double(y), Double(x))) }
 
 /// The vector with a 1 where `v` has its smallest component, as Quesa picks one to turn about a parallel vector.

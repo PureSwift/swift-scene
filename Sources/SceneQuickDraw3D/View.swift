@@ -105,6 +105,10 @@ public final class Q3View: Q3Object {
     /// `Q3View_AllowAllGroupCulling`: whether display groups whose bounding box is out of view are left out of a
     /// frame. On for a new view.
     public var allowsGroupCulling = true
+    /// Whether the geometry being submitted was made for the one call, as `submitImmediate` says.
+    public private(set) var isImmediate = false
+    /// Whether the frame's end has been told already, by an asynchronous renderer.
+    private var toldEndFrame = false
     /// Whether the submitting loop under way has been cancelled, by `cancel()` or an idle method.
     public private(set) var isCancelled = false
 
@@ -156,14 +160,41 @@ public final class Q3View: Q3Object {
         guard let drawContext else { throw .drawContextNotSet }
         guard let renderer else { throw .rendererNotSet }
         guard let camera else { throw .cameraNotSet }
-        try drawContext.beginFrame()
-        renderer.startFrame(self, drawContext: drawContext)
+        if renderer.drawsItself { try drawContext.beginRegionFrame() } else { try drawContext.beginFrame() }
         mode = .drawing
         pass = 1
         isCancelled = false
+        toldEndFrame = false
         stack.removeAll()
         resetState()
-        renderer.startPass(self, camera: camera, lights: lightGroup?.lights ?? [])
+        do {
+            try renderer.startFrame(self, drawContext: drawContext)
+            try renderer.startPass(self, camera: camera, lights: lightGroup?.lights ?? [])
+        } catch {
+            dropFrame(renderer, drawContext)
+            throw error
+        }
+    }
+
+    /// Ends the loop with nothing of the frame drawn.
+    private func dropFrame(_ renderer: Q3Renderer, _ drawContext: Q3DrawContext) {
+        renderer.cancelFrame(self)
+        mode = .idle
+        if renderer.drawsItself { drawContext.cancelRegionFrame() } else { drawContext.cancelFrame() }
+    }
+
+    /// `Q3View_Flush`: has the renderer draw what's been submitted so far, if it can before the frame's end.
+    public func flush() throws(Q3Error) {
+        try checkSubmitting()
+        if mode == .drawing { try renderer?.flushFrame(self) }
+    }
+
+    /// `Q3XView_EndFrame`: an asynchronous renderer's word that its frame is drawn, which calls the end frame
+    /// method. A frame's end is told once.
+    public func frameEnded() {
+        guard !toldEndFrame else { return }
+        toldEndFrame = true
+        endFrameMethod?()
     }
 
     /// `Q3View_EndRendering`: `.retraverse` when the renderer wants the model again, after which submit it
@@ -173,23 +204,31 @@ public final class Q3View: Q3Object {
         guard mode == .drawing, let renderer, let drawContext else { throw .renderingNotStarted }
         stack.removeAll()
         if endPassCancelled() {
-            // Nothing of the frame is drawn.
-            mode = .idle
-            drawContext.cancelFrame()
+            dropFrame(renderer, drawContext)
             return .cancelled
         }
-        let status = renderer.endPass(self)
-        if status == .retraverse {
-            pass += 1
-            resetState()
-            if let camera { renderer.startPass(self, camera: camera, lights: lightGroup?.lights ?? []) }
-            return .retraverse
+        let status: Q3ViewStatus
+        do {
+            status = try renderer.endPass(self)
+            if status == .retraverse {
+                pass += 1
+                resetState()
+                if let camera { try renderer.startPass(self, camera: camera, lights: lightGroup?.lights ?? []) }
+                return .retraverse
+            }
+            if status == .done { try renderer.endFrame(self) }
+        } catch {
+            dropFrame(renderer, drawContext)
+            throw error
         }
-        renderer.endFrame(self)
+        guard status == .done else {
+            dropFrame(renderer, drawContext)
+            return status
+        }
         mode = .idle
-        try drawContext.endFrame()
-        endFrameMethod?()
-        return status
+        if renderer.drawsItself { try drawContext.endRegionFrame() } else { try drawContext.endFrame() }
+        frameEnded()
+        return .done
     }
 
     /// The state every pass starts with: defaults, then the view's attribute set.
@@ -252,6 +291,14 @@ public final class Q3View: Q3Object {
         try object.submit(to: self)
     }
 
+    /// An immediate mode submit: the object was made for this one call, and won't be submitted again.
+    public func submitImmediate(_ object: Q3Object) throws(Q3Error) {
+        let outer = isImmediate
+        isImmediate = true
+        defer { isImmediate = outer }
+        try submit(object)
+    }
+
     /// Submits a group's object at its position, which picking records as part of the path to what it hits.
     func submit(_ object: Q3Object, in group: Q3Group, at position: Int) throws(Q3Error) {
         guard mode == .picking else { return try submit(object) }
@@ -264,6 +311,7 @@ public final class Q3View: Q3Object {
     public func push() throws(Q3Error) {
         try checkSubmitting()
         stack.append(state)
+        if mode == .drawing { try renderer?.push(self) }
     }
 
     /// `Q3Pop_Submit`.
@@ -271,6 +319,7 @@ public final class Q3View: Q3Object {
         try checkSubmitting()
         guard let saved = stack.popLast() else { throw .stateUnavailable }
         state = saved
+        if mode == .drawing { try renderer?.pop(self) }
     }
 
     func submitAttributes(_ set: Q3AttributeSet) throws(Q3Error) {
@@ -287,7 +336,8 @@ public final class Q3View: Q3Object {
         if let camera, let drawContext {
             // Pixels a world unit at the point of interest: how the screen space style measures.
             let distance = Q3Math.length(camera.data.placement.cameraLocation - camera.data.placement.pointOfInterest)
-            let height = Float(drawContext.size.height)
+            let pane = drawContext.pane
+            let height = pane.max.y - pane.min.y
             let scale = abs(camera.viewToFrustum[1, 1])
             context.pixelsPerUnit = distance > 0 ? height / 2 * scale / distance : 100
         }
@@ -299,7 +349,7 @@ public final class Q3View: Q3Object {
         case .idle:
             throw .viewNotStarted
         case .drawing:
-            renderer?.submitGeometry(geometry, view: self)
+            try renderer?.submitGeometry(geometry, view: self)
         case .bounds:
             bounds.formUnion(geometry.decompose(decompositionContext).bounds.transformed(by: state.localToWorld))
         case .picking:
@@ -309,9 +359,10 @@ public final class Q3View: Q3Object {
         }
     }
 
-    /// Whether a box in local space is wholly outside the camera's frustum.
+    /// Whether a box in local space is wholly outside the camera's frustum, or the renderer says it isn't visible.
     func isCulled(_ box: Q3BoundingBox) -> Bool {
         guard mode == .drawing, !box.isEmpty, let camera else { return false }
+        if let isVisible = renderer?.isBoundingBoxVisible(box, view: self) { return !isVisible }
         let m = state.localToWorld * camera.worldToFrustum
         var outside = [Bool](repeating: true, count: 6)
         for i in 0..<8 {

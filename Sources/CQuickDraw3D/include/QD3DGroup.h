@@ -96,8 +96,6 @@ extern "C" {
  *  @constant kQ3DisplayGroupStateMaskUseBoundingSphere    The bounding sphere is used for culling when rendering.
  *  @constant kQ3DisplayGroupStateMaskIsPicked             The group will be eligible for returning during picking.
  *  @constant kQ3DisplayGroupStateMaskIsWritten            The group will be submitted during writing.
- *	@constant kQ3DisplayGroupStateMaskIsNotForBounding	   The group will not be submitted during bounding.
- *														   (Not in QD3D.)
  */
 typedef enum QUESA_ENUM_BASE(TQ3Uns32) {
     kQ3DisplayGroupStateNone                    = 0,
@@ -328,34 +326,6 @@ Q3Group_AddObject (
     TQ3GroupObject _Nonnull               group,
     TQ3Object _Nonnull                    object
 );
-
-
-
-/*!
- *  @function
- *      Q3Group_AddObjectAndDispose
- *  @discussion
- *      Add an object to a group, and then dispose of it.
- *
- *      If theObject is not nullptr, invokes Q3Group_AddObject to add the object to
- *      the group, disposes of the object, then clears the supplied pointer to
- *      prevent stale references.
- *
- *      Equivalent to:
- *
- *          if (theObject != nullptr)
- *              {
- *              Q3Group_AddObject(theGroup, theObject);
- *              Q3Object_Dispose(theObject);
- *              theObject = nullptr;
- *              }
- *
- *      <em>This function is not available in QD3D.</em>
- *
- *  @param theGroup         The group to add the object to.
- *  @param theObject        The object to add (may be nullptr).
- *  @result                 Success or failure of the operation.
- */
 
 
 

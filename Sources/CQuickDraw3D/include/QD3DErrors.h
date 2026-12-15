@@ -201,9 +201,6 @@ extern "C" {
  *  @constant kQ3ErrorRenderingLoopFailed                  Rendering loop failed.
  *  @constant kQ3ErrorWritingLoopFailed                    Writing loop failed.
  *  @constant kQ3ErrorBoundingLoopFailed                   Bounding loop failed.
- *  @constant kQ3ErrorPlatformError                        Platform-specific error. Not available in QD3D.
- *	@constant kQ3ErrorInfiniteRationalPoint                Infinite rational point. Not available in QD3D.
- *	@constant kQ3ErrorTriMeshPointIndexOutOfRange          Bad point index in TriMesh data. Not available in QD3D.
  */
 typedef enum QUESA_ENUM_BASE(TQ3Int32) {
     kQ3ErrorNone                                = 0,
@@ -385,28 +382,6 @@ typedef enum QUESA_ENUM_BASE(TQ3Int32) {
  *  @constant kQ3WarningTypeSameVersionAlreadyRegistered   Type same version already registered.
  *  @constant kQ3WarningTypeNewerVersionAlreadyRegistered  Type newer version already registered.
  *  @constant kQ3WarningInvalidObjectInGroupMetafile       Invalid object in group metafile.
- *	@constant kQ3WarningQuaternionNotNormalized            Quaternion is not normalized. Not available in QD3D.
- *	@constant kQ3WarningNormalCanNotBeFlipped              Normal can not be flipped as they would under QD3D. Not available in QD3D.
- *	@constant kQ3WarningTriangleNotNormalized              Triangle normal is not normalized. Not available in QD3D.
- *	@constant kQ3WarningVertexNotNormalized                Vertex normal is not normalized. Not available in QD3D.
- *	@constant kQ3WarningReadInfiniteFloatingPointNumber    Floating-point number read from file was
- *                                                         infinite or NaN.  Not available in QD3D.
- *	@constant kQ3WarningReadBadNormalVector                A supposed normal vector has components so
- *                                                         large or small that it cannot be normalized.
- *                                                         Not available in QD3D.
- *	@constant kQ3WarningUnsupportedSubdivisionStyle		   A geometry does not support the current subdivision style.
- *	@constant kQ3WarningVertexShaderCompileFailed		   Per-pixel lighting failed because the vertex shader
- *														   did not compile.
- *	@constant kQ3WarningFragmentShaderCompileFailed		   Per-pixel lighting is not fully functional because
- *														   a fragment shader did not compile.
- *	@constant kQ3WarningShaderProgramLinkFailed			   Per-pixel lighting failed because the shader program
- *														   did not link.
- *	@constant kQ3WarningCannotAcceleratePixmap             It was not possible to set up the requested hardware-accelerated
- *														   offscreen rendering.
- *	@constant kQ3WarningNoOffscreenHardwareStencil		   It was not possible to set up a stencil buffer (needed for
- *														   rendering shadows) in a hardware-accelerated pixmap draw
- *														   context.
- *	@constant kQ3WarningTriMeshTriangleIndexOutOfBounds    Bad triangle index in TriMesh data.
  */
 typedef enum QUESA_ENUM_BASE(TQ3Int32) {
     kQ3WarningNone                              = 0,
@@ -481,7 +456,6 @@ typedef enum QUESA_ENUM_BASE(TQ3Int32) {
  *  @constant kQ3NoticeSystemAlreadyInitialized            System already initialized.
  *  @constant kQ3NoticeViewSyncCalledAgain                 View sync called again.
  *  @constant kQ3NoticeFileCancelled                       File cancelled.
- *  @constant kQ3NoticeBrightnessLessThanZero              Brightness less than 0.0. Not available in QD3D.
  */
 typedef enum QUESA_ENUM_BASE(TQ3Int32) {
     kQ3NoticeNone                               = 0,
@@ -722,96 +696,6 @@ Q3_EXTERN_API_C ( TQ3Notice  )
 Q3Notice_Get (
     TQ3Notice                     * _Nullable firstNotice
 );
-
-
-
-/*!
- *  @function
- *      Q3Error_PlatformGet
- *  @discussion
- *      Gets platform-specific error codes.
- *		This is a generalization of Q3MacintoshError_Get, and may be used in place
- *		of Q3MacintoshError_Get on the Macintosh platform.
- *
- *		If an error callback or Q3Error_Get returns one of the special error codes
- *		kQ3ErrorMacintoshError, kQ3ErrorWin32Error, kQ3ErrorUnixError, 
- *		kQ3ErrorPlatformError, you can call this function to retrieve
- *		platform-specific error codes.
- *		After this call, the next Quesa call that is not part of the Error Manager
- *		will clear the platform-specific error codes.
- *
- *      <em>This function is not available in QD3D.</em>
- *
- *  @param firstErr         Pointer to variable to receive the oldest unreported
- *							platform-specific error code.  May be nullptr if you
- *							don't need that information.
- *  @result                 Most recent platform-specific error code.
- */
-
-
-
-/*!
- *  @function
- *      Q3Error_PlatformPost
- *  @discussion
- *      Posts a platform-specific error code.
- *
- *		Normally this would be used only by Quesa plug-ins, not by application code.
- *
- *      <em>This function is not available in QD3D.</em>
- *
- *  @param theErr           A platform-specific error code.
- */
-
-
-
-/*!
- *  @function
- *      Q3Error_ToString
- *  @discussion
- *      Retrieve a string version of the error code.
- *
- *      <em>This function is not available in QD3D.</em>
- *
- *  @param theLanguage      Preferred language for the error string.
- *							Currently only English is supported.
- *  @param theError         Quesa error code.
- *  @result                 Text version of the error code, as a NUL-terminated string.
- */
-
-
-
-/*!
- *  @function
- *      Q3Warning_ToString
- *  @discussion
- *      Retrieve a string version of the warning code.
- *
- *      <em>This function is not available in QD3D.</em>
- *
- *  @param theLanguage      Preferred language for the warning string.
- *							Currently only English is supported.
- *  @param theWarning       Quesa warning code.
- *  @result                 Text version of the warning code, as a NUL-terminated string.
- */
-
-
-
-/*!
- *  @function
- *      Q3Notice_ToString
- *  @discussion
- *      Retrieve a string version of the notice code.
- *
- *      <em>This function is not available in QD3D.</em>
- *
- *  @param theLanguage      Preferred language for the notice string.
- *							Currently only English is supported.
- *  @param theWarning       Quesa notice code.
- *  @result                 Text version of the notice code, as a NUL-terminated string.
- */
-
-
 
 
 

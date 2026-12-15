@@ -122,11 +122,11 @@ public func Q3View_EndRendering(_ view: TQ3ViewObject) -> TQ3ViewStatus {
     endLoop { () throws(Q3Error) in try SceneQuickDraw3DABI.view(view).endRendering() }
 }
 
-/// The engine's renderers draw at the frame's end, so there's nothing to flush. Outside a submitting loop it
-/// fails without posting an error, as Quesa's does.
+/// The engine's renderers draw at the frame's end, so only a plug-in renderer has anything to flush. Outside a
+/// submitting loop it fails without posting an error, as Quesa's does.
 @c @implementation
 public func Q3View_Flush(_ view: TQ3ViewObject) -> TQ3Status {
-    readState(view) { _ in }
+    readState(view) { (view) throws(Q3Error) in try view.flush() }
 }
 
 /// The engine's frames are drawn when rendering ends, so there's nothing to wait for. Inside a submitting loop it
@@ -136,6 +136,18 @@ public func Q3View_Sync(_ view: TQ3ViewObject) -> TQ3Status {
     attempt(failing: kQ3Failure) { () throws(Q3Error) -> TQ3Status in
         try SceneQuickDraw3DABI.view(view).mode == .idle ? kQ3Success : kQ3Failure
     }
+}
+
+/// QuickDraw 3D 1.5's `Q3View_Flush`, given the view's renderer.
+@c @implementation
+public func Q3Renderer_Flush(_ renderer: TQ3RendererObject, _ view: TQ3ViewObject) -> TQ3Status {
+    Q3View_Flush(view)
+}
+
+/// QuickDraw 3D 1.5's `Q3View_Sync`, given the view's renderer.
+@c @implementation
+public func Q3Renderer_Sync(_ renderer: TQ3RendererObject, _ view: TQ3ViewObject) -> TQ3Status {
+    Q3View_Sync(view)
 }
 
 @c @implementation
@@ -313,10 +325,11 @@ public func Q3XView_IdleProgress(_ view: TQ3ViewObject, _ current: TQ3Uns32, _ c
     }
 }
 
-/// A renderer plug-in's word that its frame is drawn: calls the view's end frame method.
+/// A renderer plug-in's word that its frame is drawn: calls the view's end frame method, which the frame's end then
+/// doesn't call again.
 @c @implementation
 public func Q3XView_EndFrame(_ view: TQ3ViewObject) -> TQ3Status {
-    attempt { () throws(Q3Error) in try SceneQuickDraw3DABI.view(view).endFrameMethod?() }
+    attempt { () throws(Q3Error) in try SceneQuickDraw3DABI.view(view).frameEnded() }
 }
 
 // MARK: - Group culling

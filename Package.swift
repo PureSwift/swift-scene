@@ -187,12 +187,11 @@ let package = Package(
             dependencies: ["SceneCore", "SceneGraph", "SceneFormats"],
             swiftSettings: swiftSettings
         ),
-        // QuickDraw 3D 1.6's headers, from Quesa's with the classic Mac API added, and a stub for each function
-        // SceneQuickDraw3DABI doesn't implement yet. Tools/quickdraw3d-abi generates both.
+        // QuickDraw 3D 1.6's headers, from Quesa's with Quesa's own functions taken out and the classic Mac API added.
+        // Tools/quickdraw3d-abi generates them and the export lists.
         .target(
             name: "CQuickDraw3D",
-            exclude: ["QuickDraw3D.exp", "QuickDraw3D.vers"],
-            cSettings: [.define("Q3_EXPORT_SYMBOLS")]
+            exclude: ["QuickDraw3D.exp", "QuickDraw3D.vers"]
         ),
         // QuickDraw 3D's C functions over SceneQuickDraw3D, one `@c @implementation` each. SceneSDL's offscreen
         // OpenGL draws pixmap draw contexts.

@@ -1,6 +1,6 @@
 # Plan: a Swift-first QuickDraw 3D for swift-scene
 
-Status: Phases 1 to 7 done, the renderer gaps closed, and the wireframe renderer, view hints and custom attributes added; the C ABI begun, its system, Error Manager, math, object, group, storage and file functions done, then its sets and attributes, geometry, transforms, styles, shaders and textures, then its cameras, lights, draw contexts, renderers, views and picks (2026-12-02); what remains is below.
+Status: Phases 1 to 7 done, the renderer gaps closed, and the wireframe renderer, view hints and custom attributes added; the C ABI begun, its system, Error Manager, math, object, group, storage and file functions done, then its sets and attributes, geometry, transforms, styles, shaders and textures, then its cameras, lights, draw contexts, renderers, views and picks (2026-12-02); then the rest of it, controllers and trackers, plug-in renderers and their draw regions, Unix storage, the name, URL and wire elements, compressed pixmap textures and 1.5's registration (2026-12-15). What isn't planned is below.
 
 QuickDraw 3D's object model and rendering semantics, written in Swift, the way `SceneModel` is Model I/O's. The new
 `SceneQuickDraw3D` module keeps the API's shape: objects, shared objects with reference counts and edit indices,
@@ -270,7 +270,8 @@ rebuilt for Linux; then Perry, which calls it directly. Tools/quickdraw3d-abi ho
 
 - **Headers.** `Sources/CQuickDraw3D/include` under Apple's names (`QD3D.h`, `QD3DMath.h` and the rest), made from
   Quesa's BSD headers by `generate-headers.py`, with Quesa's extensions taken out
-  (`QUESA_ALLOW_QD3D_EXTENSIONS=0`). They add the classic Mac API Quesa lacks, from Apple's documentation:
+  (`QUESA_ALLOW_QD3D_EXTENSIONS=0`), and by name the 36 functions Quesa added without that switch, none of which
+  Apple's `QuickDraw3DLib` exports. They add the classic Mac API Quesa lacks, from Apple's documentation:
   `Q3MacDrawContext_*`, handle, Macintosh and `FSSpec` storage, `Q3MacintoshError_Get`, `Q3XMacintoshError_Post` and
   the renderer dialog's `TQ3DialogAnchor`. They give Apple's names for the constants Quesa renamed
   (`kQ3PickDetailMaskPart`, `kQ3CSGEquationnAaBorCanD`, `kQAVendor_Mentor`) and 1.6's `kQ3AttributeTypeNumTypes`,
@@ -278,13 +279,13 @@ rebuilt for Linux; then Perry, which calls it directly. Tools/quickdraw3d-abi ho
   Apple platforms, or declared; an includer that declares its own, as Perry does, defines `QD3D_HAS_MAC_TYPES`.
   Apple's 32-bit `long`s are `TQ3Int32` and `TQ3Uns32`. `TQ3MacOSDialogEventHandler`'s signature, which the
   documentation doesn't give, is assumed to be `TQ3Boolean (*)(const EventRecord *)`. One header isn't 1.6's:
-  `QD3DHost.h`, whose one function, `Q3Host_SetPortMethods`, is how a program's own Toolbox gives Mac draw contexts
-  its windows' and ports' pixels. `check-headers.sh` compiles them as GNU C89, C99, C++98 and C++17 with every
+  `QD3DHost.h`, whose functions are how a program's own Toolbox gives Mac draw contexts its windows' and ports'
+  pixels (`Q3Host_SetPortMethods`), and the Viewer its events, cursors, menus and clipboard
+  (`Q3Host_SetViewerMethods`). `check-headers.sh` compiles them as GNU C89, C99, C++98 and C++17 with every
   warning an error.
-- **Every function exported.** All 1,086 functions the headers declare, from the start. `generate-abi.py` writes
-  `symbols.txt`, the Mach-O and ELF export lists, and a stub for each function `implemented.txt` doesn't list, which
-  posts `kQ3ErrorUnimplemented` and returns zero: `kQ3Failure`, `kQ3False`, `NULL` or 0. A function listed and
-  stubbed both fails to link.
+- **Every function exported.** All 1,211 functions the headers declare, every one implemented. `generate-abi.py`
+  writes `symbols.txt` and the Mach-O and ELF export lists, and stops at a function `SceneQuickDraw3DABI` doesn't
+  implement.
 - **Implemented.** `SceneQuickDraw3DABI`, one `@c @implementation` per function, which the compiler checks against
   its declaration in the header: the system functions (`Q3Initialize` counted, as Quesa counts it; version 1.6,
   release `0x01608000`), the Error Manager's, and all 133 math functions; objects, the class tree and whether a
@@ -306,7 +307,27 @@ rebuilt for Linux; then Perry, which calls it directly. Tools/quickdraw3d-abi ho
   picking loops, and the matrices and styles of their state; and window point, window rectangle and world ray
   picks, their hit lists and every detail 1.6 has, and shape and mesh parts. Each but the Error Manager's `_Get` and `_Post`
   starts by clearing what was last reported, and a function given an object of the wrong class posts
-  `kQ3ErrorInvalidObjectType` and fails. 1049 functions in all; 37 are stubs, all Quesa's, which QuickDraw 3D 1.6 never had.
+  `kQ3ErrorInvalidObjectType` and fails.
+- **Controllers and trackers.** `QD3DController.h`, which Quesa hasn't, is written from Apple's reference. A controller is
+  never freed: decommissioned, it leaves the list and does nothing, so a stale reference is harmless. The list's and
+  each tracker's serial numbers say what has changed. Until it's given a tracker, a controller moves the cursor
+  tracker, whose position is kept but moves no cursor: that's the program's to do.
+- **Plug-in renderers.** A class registered below `kQ3SharedTypeRenderer` draws a view's frames through its own methods,
+  in passes. Before each submit it's sent the state it has update methods for, and only what has changed. With push and
+  pop methods it keeps its own stack; without, what a pop puts back is sent again. A geometry it has no method for
+  comes as TriMeshes if it takes those, or else as triangles, lines and points; meshes always come so. A failed method
+  fails the view's call with the error it posted.
+- **Draw regions.** A plug-in draws into its draw context's one region. A double buffered context's region is a buffer in
+  the machine's byte order, copied to the pixmap or window at the frame's end; a single buffered one's is the pixmap
+  itself. `Q3XDrawRegion_GetClipRegion` and `_GetGDHandle` fail with `kQ3ErrorUnsupportedFunctionality`, having no
+  QuickDraw to ask. A curve is subdivided for the pane's height in pixels, in a window too.
+- **Custom elements.** Names, URLs and QuickTime wiring are kept on shapes and sets. Apple doesn't document how they're
+  written in a metafile, so the form used is this library's, and files Apple's made may not give theirs back.
+- **Compressed pixmap textures.** Uncompressed, JPEG and PNG images are drawn. One QuickTime compressed another way keeps
+  its data and is drawn white. `Q3CompressedPixmapTexture_CompressImage` fails with
+  `kQ3ErrorUnsupportedFunctionality`, as there's no QuickTime to compress with.
+- **Checked with Apple's plug-ins.** The SDK's Sample Renderer (C) and Simple Renderer (C++) build against the library
+  with stand-ins for the few QuickDraw calls they make, and draw. Apple's code isn't in this repository.
 - **Objects.** A handle is the engine object's address. It holds a Swift reference for each QuickDraw 3D reference
   the program holds: a function that hands out an object with a reference retains it, and `Q3Object_Dispose` gives
   up the engine's reference and the Swift one. A group position names its object's place, not its index, so it
@@ -378,11 +399,10 @@ rebuilt for Linux; then Perry, which calls it directly. Tools/quickdraw3d-abi ho
   set, NULL outside a loop. `Q3View_GetAttributeState` writes, through its data, a pointer to the value, as Apple's
   documentation and Quesa have it, or NULL for a type the view has none of; the value stays until the view's next
   call, and a surface shader's handle comes without a reference.
-- **Quesa's additions refused.** The headers still declare what Quesa added, but the C ABI is 1.6's: Quesa's values
+- **Quesa's additions refused.** The headers still name values Quesa added, but the C ABI is 1.6's: those values
   are refused (the emissive colour and metallic attributes, the remove-front backfacing style, the full-screen
   anti-alias mode, mirrored-repeat UV boundaries, the smooth cubic spot fall-off, the OpenGL, cartoon and hidden
-  line renderer types, and the TriMesh face and barycentric pick details), and its functions are stubs
-  (`Q3NondirectionalIllumination_New`, `Q3Pick_GetFaceTolerance` and the rest).
+  line renderer types, and the TriMesh face and barycentric pick details). Its functions aren't declared at all.
 - **QuickDraw 3D 1.6 over Quesa.** Where the two differ, the C ABI answers as 1.6 does. Rational points' distances,
   ratios and affine combinations take every coordinate as it is, `w` too, where Quesa divides by `w`.
   `Q3BoundingSphere_SetFromRationalPoints4D` fits the sphere as `SetFromPoints3D` does, where Quesa grows it point by
@@ -397,15 +417,27 @@ rebuilt for Linux; then Perry, which calls it directly. Tools/quickdraw3d-abi ho
   1.6.0, compatibility version 1.0.0), exporting the API and nothing else, Swift's symbols included, with its headers
   installed in `include/QuickDraw3D`. It links SceneSDL and SDL3 to draw pixmaps, so it needs `SCENE_BUILD_SDL`.
   `check-exports.sh` checks a built library's exports against `symbols.txt`.
-- **Not yet.** Nothing of 1.6's: every function it has is implemented, every one Bugdom 1.3.0 calls among them;
-  what Bugdom calls beside them (`Q3SDLDrawContext_New`, the blending and z-write transparency styles,
-  `Q3Object_SetProperty`, `Q3Object_AddElement`) is Quesa's. Not planned: Quesa's additions, path storage's
-  functions among them, which stay stubs; the Controller and Tracker (`QD3DController.h`), the Viewer, QuickTime's compressed pixmap textures, Windows draw
-  contexts and storage, a renderer plug-in's `XDrawRegion`, and 1.5's `Q3ElementClass_Register` and
-  `Q3AttributeClass_Register`. Quesa's nullability annotations are kept, but for the objects, positions and classes
-  functions return, which are `_Nullable`: QuickDraw 3D returns `NULL` from any function that fails to make or find
-  one.
+- **Viewer.** `QD3DViewer.h`, which Quesa dropped, is written from Apple's reference and its 1.6 notes, with all 57
+  `Q3Viewer` functions. Apple shipped the Viewer as a library of its own; here it's in `libQuickDraw3D`, over
+  `SceneQuickDraw3D`'s `Q3Viewer`, which a Swift program uses the same way. It draws into its port's pixels, its
+  controls with a small software painter and icons of our own. The tools move the camera, not the model, so a model is
+  written as it was read; a camera that was moved is written after it, as a view hints object more. `Q3ViewerGetView`
+  lends its view, and `Q3ViewerGetGroup` adds a reference. Everything it needs of the Toolbox is one of
+  `TQ3HostViewerMethods`' methods, any of which may be missing: without a way to follow the mouse, a drag goes on
+  through the events after the click; without a menu, the menu buttons do nothing; without a clipboard, viewers share
+  one of their own. `Q3ViewerGetPict` makes a version 2 `PICT`, which needs the method that makes handles. Functions
+  return `paramErr` with the error behind it posted, and `Q3ViewerPaste` returns `noTypeErr` for an empty clipboard.
+  Apple's two programs that show how to use it, the simplest one and the callback sample, build unchanged and run over
+  a stand-in Toolbox.
+- **Not planned.** Every function of 1.6's the headers declare is implemented, every one Bugdom 1.3.0 calls among
+  them; what Bugdom calls beside them (`Q3SDLDrawContext_New`, the blending and z-write transparency styles,
+  `Q3Object_SetProperty`, `Q3Object_AddElement`) is Quesa's. Left out of the headers: the Windows draw contexts and
+  storage (`Q3Win32DCDrawContext_*`, `Q3DDSurfaceDrawContext_*`, `Q3Win32Storage_*`) and Windows Viewer
+  (`Q3WinViewer*`), which Apple declared only when building for Windows, with its `HDC`, `HANDLE` and DirectDraw
+  types; the library doesn't build there. Quesa's nullability annotations are kept, but for the objects, positions and
+  classes functions return, which are `_Nullable`: QuickDraw 3D returns `NULL` from any function that fails to make or
+  find one.
 
 ## Not in this milestone
 
-Shadows, the cartoon renderer, and the rest of the C ABI.
+Shadows, the cartoon renderer, and Windows draw contexts, storage and Viewer.
