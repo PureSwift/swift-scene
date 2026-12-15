@@ -5,8 +5,15 @@ public final class Scene {
 
     public let rootNode: Node
 
-    /// What is drawn behind the scene: a colour or a texture.
+    /// What is drawn behind the scene: a colour, or a texture stretched over the view and dimmed by its intensity.
     public var background: MaterialProperty = .color(SIMD4(0, 0, 0, 1))
+
+    /// An environment drawn behind the scene in place of `background`, turning with the camera.
+    public var skybox: EnvironmentLighting?
+
+    /// The environment that lights the scene's physically based materials, and those alone, as SceneKit's. A scene it
+    /// lights gets no default lighting.
+    public var lightingEnvironment: EnvironmentLighting?
 
     /// A paused scene's actions wait.
     public var isPaused = false
