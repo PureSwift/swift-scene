@@ -1019,7 +1019,13 @@ public struct PhysicallyBasedMaterial: DescribedMaterial {
     public var subsurfaceWeight: SubsurfaceWeight = 0.0
     public var subsurfaceColor = SubsurfaceColor(color: .init(red: 0.8, green: 0.8, blue: 0.8, alpha: 1))
     public var subsurfaceRadius: SubsurfaceRadius = 1.0
-    public var subsurfaceRadiusScale = SubsurfaceRadiusScale()
+    /// How far each color goes, beside the others. Until it's set, it's white, but red goes twice as far as green and four
+    /// times as far as blue, as RealityKit draws it.
+    public var subsurfaceRadiusScale: SubsurfaceRadiusScale {
+        get { ownSubsurfaceRadiusScale ?? SubsurfaceRadiusScale() }
+        set { ownSubsurfaceRadiusScale = newValue }
+    }
+    private var ownSubsurfaceRadiusScale: SubsurfaceRadiusScale?
     public var subsurfaceScatterAnisotropy: SubsurfaceScatterAnisotropy = 0.0
 
     public init() {}
@@ -1038,6 +1044,23 @@ public struct PhysicallyBasedMaterial: DescribedMaterial {
         layers.specular = specular.scale
         layers.anisotropy = min(max(anisotropyLevel.scale, -1), 1)
         layers.anisotropyAngle = anisotropyAngle.scale
+        if let texture = anisotropyLevel.texture { layers.anisotropyTexture = drawn(texture) }
+        if let texture = anisotropyAngle.texture { layers.anisotropyAngleTexture = drawn(texture) }
+        if let texture = bentNormal.texture { layers.bentNormalTexture = drawn(texture) }
+        layers.occludesReflections = enableSpecularOcclusion
+        layers.subsurface = min(max(subsurfaceWeight.scale, 0), 1)
+        if layers.subsurface > 0 {
+            layers.subsurfaceColor = subsurfaceColor.color.linearComponents.xyz
+            layers.subsurfaceRadius = max(subsurfaceRadius.scale, 0)
+            layers.subsurfaceRadiusScale = ownSubsurfaceRadiusScale?.color.linearComponents.xyz
+                ?? SIMD3(1.1125, 0.4790, 0.2157) // 1, 0.5 and 0.25 of Display P3's primaries
+            layers.subsurfaceAnisotropy = min(max(subsurfaceScatterAnisotropy.scale, -1), 1)
+            if let texture = subsurfaceWeight.texture { layers.subsurfaceTexture = drawn(texture) }
+            if let texture = subsurfaceColor.texture { layers.subsurfaceColorTexture = drawn(texture) }
+            if let texture = subsurfaceRadius.texture { layers.subsurfaceRadiusTexture = drawn(texture) }
+            if let texture = subsurfaceRadiusScale.texture { layers.subsurfaceRadiusScaleTexture = drawn(texture) }
+            if let texture = subsurfaceScatterAnisotropy.texture { layers.subsurfaceAnisotropyTexture = drawn(texture) }
+        }
         if let sheen { layers.sheen = sheen.tint.linearRGBA.xyz }
         if let texture = specular.texture { layers.specularTexture = drawn(texture) }
         if let texture = sheen?.texture { layers.sheenTexture = drawn(texture) }
