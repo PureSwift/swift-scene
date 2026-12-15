@@ -5,8 +5,11 @@ public extension EnvironmentMap {
     /// (+x, −x, +y, −y, +z, −z). Seen from inside, each is upright, the front one ahead along the world's −z and the
     /// top and bottom ones as they come into view looking up and down from it. Nil when they aren't six such images.
     ///
+    /// Faces in the world's own directions, as RealityKit's, are read so when `isWorldAligned`: the fifth is behind, at +z,
+    /// the sixth ahead, and each is as Metal samples it, mirrored when seen from inside.
+    ///
     /// The map is four times as wide as a face, so it keeps the faces' detail, up to 4096 across.
-    init?(key: ResourceKey = .unique(), cubeFaces faces: [ImageBuffer]) {
+    init?(key: ResourceKey = .unique(), cubeFaces faces: [ImageBuffer], isWorldAligned: Bool = false) {
         guard faces.count == 6, let size = faces.first?.width, size > 0,
               faces.allSatisfy({ $0.width == size && $0.height == size }) else { return nil }
         let pixels = faces.map { Self.linearPixels(of: $0) }
@@ -27,12 +30,16 @@ public extension EnvironmentMap {
             return SIMD3(light.x, light.y, light.z)
         }
 
+        func place(_ d: SIMD3<Float>) -> (face: Int, u: Float, v: Float) {
+            Self.cubeCoordinates(of: isWorldAligned ? SIMD3(d.x, d.y, -d.z) : d)
+        }
+
         let image: ImageBuffer
         if isFloat {
             var bytes = [UInt8](repeating: 0, count: width * height * 16)
             bytes.withUnsafeMutableBytes { raw in
                 Self.eachDirection(width: width, height: height) { pixel, direction in
-                    let place = Self.cubeCoordinates(of: direction)
+                    let place = place(direction)
                     let light = sample(place.face, place.u, place.v)
                     raw.storeBytes(of: light.x, toByteOffset: pixel * 16, as: Float.self)
                     raw.storeBytes(of: light.y, toByteOffset: pixel * 16 + 4, as: Float.self)
@@ -53,7 +60,7 @@ public extension EnvironmentMap {
             var bytes = [UInt8](repeating: 255, count: width * height * 4)
             bytes.withUnsafeMutableBufferPointer { raw in
                 Self.eachDirection(width: width, height: height) { pixel, direction in
-                    let place = Self.cubeCoordinates(of: direction)
+                    let place = place(direction)
                     let light = sample(place.face, place.u, place.v)
                     raw[pixel * 4] = byte(light.x)
                     raw[pixel * 4 + 1] = byte(light.y)
