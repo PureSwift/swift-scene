@@ -1,6 +1,7 @@
 // QD3DDrawContext.h's Macintosh draw contexts, and QD3DHost.h, which shows them their windows' pixels.
 
 import CQuickDraw3D
+import SceneCore
 import SceneQuickDraw3D
 import Synchronization
 
@@ -30,6 +31,16 @@ final class MacDrawContext: Q3PixmapDrawContext {
         viewPort = data.viewPort
         grafPort = data.grafPort
         super.init(pixmap: .empty, data: try Q3DrawContextData(data.drawContextData))
+        rasterize = Rasterizer.snapshot
+    }
+
+    /// A viewer's, over a port that's a window too, as a window pointer was a port's on the Macintosh.
+    init(port: CGrafPtr) {
+        window = port
+        library = kQ3Mac2DLibraryQuickDraw
+        viewPort = nil
+        grafPort = port
+        super.init(pixmap: .empty)
         rasterize = Rasterizer.snapshot
     }
 
@@ -73,10 +84,43 @@ final class MacDrawContext: Q3PixmapDrawContext {
         try super.beginFrame()
     }
 
+    /// A renderer of the program's own may draw into the window without the port's pixels, so having none doesn't fail
+    /// the frame; there's just no draw region to draw into.
+    override func beginRegionFrame() throws(Q3Error) {
+        let pixels = (try? portPixmap()).flatMap { try? Q3PixmapBuffer($0) } ?? .empty
+        if pixels != pixmap { pixmap = pixels }
+    }
+
     override func endFrame() throws(Q3Error) {
         try super.endFrame()
+        tellDrawn()
+    }
+
+    /// Draws into the port's pixels as they are now, and tells the Toolbox what was drawn.
+    override func draw(_ image: ImageBuffer, x: Int, y: Int) throws(Q3Error) {
+        let pixels = try Q3PixmapBuffer(try portPixmap())
+        if pixels != pixmap { pixmap = pixels }
+        try super.draw(image, x: x, y: y)
+        tellDrawn(Q3Area(min: Q3Point2D(Float(x), Float(y)), max: Q3Point2D(Float(x + image.width), Float(y + image.height))))
+    }
+
+    override func endRegionFrame() throws(Q3Error) {
+        try super.endRegionFrame()
+        tellDrawn()
+    }
+
+    private func tellDrawn() {
+        tellDrawn(pane)
+    }
+
+    private func tellDrawn(_ pane: Q3Area) {
         guard let methods = hostPort.withLock({ $0?.methods }), let drawn = methods.drawn else { return }
-        var area = TQ3Area(pane)
+        // What's outside the pixels wasn't drawn.
+        let size = Q3Point2D(Float(pixmap.width), Float(pixmap.height))
+        let drawnPart = Q3Area(min: Q3Point2D(max(pane.min.x, 0), max(pane.min.y, 0)),
+                               max: Q3Point2D(min(pane.max.x, size.x), min(pane.max.y, size.y)))
+        guard drawnPart.min.x < drawnPart.max.x, drawnPart.min.y < drawnPart.max.y else { return }
+        var area = TQ3Area(drawnPart)
         drawn(window, grafPort, &area, methods.refCon)
     }
 }
