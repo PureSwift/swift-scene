@@ -81,4 +81,49 @@ struct EnvironmentMapTests {
         #expect(EnvironmentMap(key: key, image: image) == EnvironmentMap(key: key, image: image))
         #expect(EnvironmentMap(image: image) != EnvironmentMap(image: image))
     }
+
+    /// Six faces of one colour each: their own number, as light a sixth brighter than the last.
+    private static func face(_ index: Int, size: Int = 4, format: ImageBuffer.PixelFormat = .rgba8) -> ImageBuffer {
+        let value = Float(index + 1) / 6
+        let pixel: [UInt8] = format == .rgba8
+            ? [UInt8(value * 255), 0, 0, 255]
+            : [value, 0, 0, 1].flatMap { (channel: Float) in withUnsafeBytes(of: channel) { Array($0) } }
+        return ImageBuffer(width: size, height: size, format: format,
+                           pixels: Array(repeatElement(pixel, count: size * size).joined()))
+    }
+
+    @Test("A cube's faces are where a left-handed cube has them: the fifth ahead, the sixth behind",
+          arguments: [ImageBuffer.PixelFormat.rgba8, .rgba32Float])
+    func cubeFaces(format: ImageBuffer.PixelFormat) throws {
+        let faces = (0..<6).map { Self.face($0, format: format) }
+        let map = try #require(EnvironmentMap(cubeFaces: faces))
+        #expect(map.image.width == 256 && map.image.height == 128 && map.image.format == format)
+        let pixels = map.linearPixels()
+        let directions: [SIMD3<Float>] = [SIMD3(1, 0, 0), SIMD3(-1, 0, 0), SIMD3(0, 1, 0), SIMD3(0, -1, 0),
+                                          SIMD3(0, 0, -1), SIMD3(0, 0, 1)]
+        for (index, direction) in directions.enumerated() {
+            let place = EnvironmentMap.coordinates(of: direction)
+            let x = min(Int(place.x * 256), 255), y = min(Int(place.y * 128), 127)
+            let expected = EnvironmentMap(image: faces[index]).linearPixels()[0].x
+            #expect(abs(pixels[y * 256 + x].x - expected) < 0.01, "face \(index)")
+        }
+    }
+
+    @Test("Six faces in a row or a column are the same cube, whatever pads the rows, and nothing else is one")
+    func cubeStrips() throws {
+        let faces = (0..<6).map { Self.face($0) }
+        let map = try #require(EnvironmentMap(cubeFaces: faces))
+        let column = ImageBuffer(width: 4, height: 24, format: .rgba8, pixels: faces.flatMap { $0.pixels })
+        #expect(EnvironmentMap(cubeStrip: column)?.image == map.image)
+        var pixels: [UInt8] = []
+        for y in 0..<4 {
+            for face in faces { pixels += face.pixels[y * 16..<(y + 1) * 16] }
+            pixels += [9, 9, 9, 9]
+        }
+        let row = ImageBuffer(width: 24, height: 4, format: .rgba8, bytesPerRow: 100, pixels: pixels)
+        #expect(EnvironmentMap(cubeStrip: row)?.image == map.image)
+        #expect(EnvironmentMap(cubeStrip: faces[0]) == nil)
+        #expect(EnvironmentMap(cubeFaces: Array(faces.dropLast())) == nil)
+        #expect(EnvironmentMap(cubeFaces: faces.dropLast() + [Self.face(5, size: 8)]) == nil)
+    }
 }
