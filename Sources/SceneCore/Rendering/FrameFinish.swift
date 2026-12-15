@@ -111,6 +111,14 @@ public struct ToneCurve: Hashable, Sendable {
             let left = max(top.y - y, 0) / (top.y - end.y)
             return (top.x - (top.x - end.x) * (left > 0 ? Elementary.pow(left, 1 / shoulderPower) : 0)) / scale
         }
+
+        /// What `undo` gives for each of a linear sRGB color's channels in Display P3, where RealityKit maps tones. It may
+        /// be outside sRGB, below zero.
+        public func undo(_ color: SIMD3<Float>) -> SIMD3<Float> {
+            let x = undo(min(max(0.8224620 * color.x + 0.1775380 * color.y, 0), 1)), y = undo(min(max(0.0331942 * color.x + 0.9668058 * color.y, 0), 1))
+            let z = undo(min(max(0.0170826 * color.x + 0.0723974 * color.y + 0.9105199 * color.z, 0), 1))
+            return SIMD3(1.2249402 * x - 0.2249402 * y, 1.0420570 * y - 0.0420570 * x, 1.0982735 * z - 0.0196376 * x - 0.0786361 * y)
+        }
     }
 
     public var pieces: Pieces {
