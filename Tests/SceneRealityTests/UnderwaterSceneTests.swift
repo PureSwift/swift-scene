@@ -21,7 +21,7 @@ struct UnderwaterSceneTests {
         let scene = try UnderwaterScene(in: view, fishCount: 12, models: .procedural)
         #expect(scene.fish.count == 12)
         #expect(!scene.seaweed.isEmpty)
-        #expect(view.renderCallbacks.postProcess != nil)
+        #expect(view.renderCallbacks.postProcessPass != nil)
         let materials = view.scene.anchors.flatMap { $0.children }.compactMap {
             $0.components[ModelComponent.self]?.materials.first as? CustomMaterial
         }
