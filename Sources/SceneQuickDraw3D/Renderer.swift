@@ -15,9 +15,10 @@ open class Q3Renderer: Q3SharedObject {
 
     override open class var typeHierarchy: [Q3ObjectType] { [.shared, .renderer] }
 
-    // The interactive renderer's settings, which every renderer keeps, as Quesa's do. They start at zero. The
-    // engine draws without RAVE, so they change nothing that's drawn, but that the interactive renderer draws shadows
-    // for a program that asks for Apple's accelerator.
+    // The interactive renderer's settings, which every renderer keeps, as Quesa's do. They start at zero, but for the
+    // interactive renderer's texture filter. The engine draws without RAVE, so they change nothing that's drawn, but
+    // that the interactive renderer filters textures by its texture filter, and draws shadows for a program that asks
+    // for Apple's accelerator.
 
     /// `Q3InteractiveRenderer_SetCSGEquation`.
     public var csgEquation: UInt32 = 0 { didSet { edited() } }
@@ -29,7 +30,8 @@ open class Q3Renderer: Q3SharedObject {
     public var doubleBufferBypass = false { didSet { edited() } }
     /// `Q3InteractiveRenderer_SetRAVEContextHints`.
     public var raveContextHints: UInt32 = 0 { didSet { edited() } }
-    /// `Q3InteractiveRenderer_SetRAVETextureFilter`, which Quesa sets without marking the renderer edited.
+    /// `Q3InteractiveRenderer_SetRAVETextureFilter`, which Quesa sets without marking the renderer edited:
+    /// `kQATextureFilter_Fast` (0), `_Mid` (1) or `_Best` (2), where the interactive renderer starts.
     public var raveTextureFilter: UInt32 = 0
     /// `Q3Renderer_SetConfigurationData`: the bytes a program saved from `Q3Renderer_GetConfigurationData`, kept as
     /// given, for its settings to come back the next time it runs. The engine's renderers read nothing from them.
@@ -141,12 +143,14 @@ public final class Q3InteractiveRenderer: Q3Renderer {
     /// Whether it draws as the wireframe renderer: lines, unlit.
     let drawsWireFrame: Bool
 
-    public override init() {
-        drawsWireFrame = false
+    public override convenience init() {
+        self.init(wireFrame: false)
     }
 
     init(wireFrame: Bool) {
         drawsWireFrame = wireFrame
+        super.init()
+        raveTextureFilter = 2
     }
 
     override public class var typeHierarchy: [Q3ObjectType] { [.shared, .renderer, .interactiveRenderer] }
@@ -187,6 +191,10 @@ public final class Q3InteractiveRenderer: Q3Renderer {
     private var worldToView = Q3Matrix4x4.identity
     private var transparent: [(depth: Float, call: DrawCall)] = []
     private var overlays: [DrawCall] = []
+    /// The pass's draws, kept until its end, when what its anti-alias styles smooth is known.
+    private var pending: [RenderCommand] = []
+    /// The most samples a pixel the pass's anti-alias styles ask for, or 0 when none smooths anything.
+    private var sampleCount = 0
     private var cache: [ObjectIdentifier: CachedGeometry] = [:]
     private var usedThisFrame: Set<ObjectIdentifier> = []
 
@@ -209,6 +217,8 @@ public final class Q3InteractiveRenderer: Q3Renderer {
         worldToView = camera.worldToView
         transparent = []
         overlays = []
+        pending = []
+        sampleCount = 0
         drawContext?.encode(.setCamera(CameraUniforms(viewMatrix: camera.worldToView.engineMatrix,
                                                       projectionMatrix: camera.viewToClip.engineMatrix)))
         var instances = drawsWireFrame ? [] : lights.compactMap(Self.lightInstance)
@@ -220,10 +230,22 @@ public final class Q3InteractiveRenderer: Q3Renderer {
     }
 
     override public func endPass(_ view: Q3View) -> Q3ViewStatus {
-        for entry in transparent.sorted(by: { $0.depth < $1.depth }) { emit(entry.call) }
-        for call in overlays { emit(call) }
+        for entry in transparent.sorted(by: { $0.depth < $1.depth }) { pending.append(.draw(entry.call)) }
+        for call in overlays { pending.append(.draw(call)) }
+        // Only what asks to be smoothed is, unless nothing does: then the draw context's own samples smooth it all.
+        if sampleCount > 0 { drawContext?.setSampleCount(sampleCount) }
+        for command in pending {
+            guard case .draw(var call) = command else {
+                drawContext?.encode(command)
+                continue
+            }
+            if sampleCount == 0 { call.isAntialiased = true }
+            frameDrawCalls.append(call)
+            drawContext?.encode(.draw(call))
+        }
         transparent = []
         overlays = []
+        pending = []
         return .done
     }
 
@@ -232,20 +254,15 @@ public final class Q3InteractiveRenderer: Q3Renderer {
         cache = cache.filter { usedThisFrame.contains($0.key) && $0.value.geometry != nil }
     }
 
-    private func emit(_ call: DrawCall) {
-        frameDrawCalls.append(call)
-        drawContext?.encode(.draw(call))
-    }
-
     override public func submitGeometry(_ geometry: Q3Geometry, view: Q3View) {
         let state = drawingState(view)
         let id = ObjectIdentifier(geometry)
-        let signature = Self.signature(geometry, state)
+        let signature = Self.signature(geometry, state, textureFilter: raveTextureFilter)
         let draws: [(key: ResourceKey, mesh: MeshBuffer, material: MaterialDescriptor, transparent: Bool)]
         if let cached = cache[id], cached.signature == signature, cached.geometry === geometry {
             draws = cached.draws
         } else {
-            let builder = Q3DrawBuilder(state: state, geometrySet: geometry.attributeSet)
+            let builder = Q3DrawBuilder(state: state, geometrySet: geometry.attributeSet, textureFilter: raveTextureFilter)
             // A marker with no image draws nothing.
             let built = Self.markerPlacement(geometry) != nil ? builder.marker(geometry).map { [$0] } ?? []
                 : builder.build(geometry.decompose(view.decompositionContext))
@@ -256,9 +273,9 @@ public final class Q3InteractiveRenderer: Q3Renderer {
         if view.isUnseen {
             for draw in draws where state.castShadows && !draw.transparent && Self.markerPlacement(geometry) == nil {
                 for index in draw.mesh.submeshes.indices {
-                    drawContext?.encode(.drawShadow(DrawCall(meshKey: draw.key, mesh: draw.mesh, submeshIndex: index,
-                                                             material: draw.material,
-                                                             worldTransform: state.localToWorld.engineMatrix)))
+                    pending.append(.drawShadow(DrawCall(meshKey: draw.key, mesh: draw.mesh, submeshIndex: index,
+                                                        material: draw.material,
+                                                        worldTransform: state.localToWorld.engineMatrix)))
                 }
             }
             return
@@ -269,7 +286,8 @@ public final class Q3InteractiveRenderer: Q3Renderer {
             for draw in draws {
                 for index in draw.mesh.submeshes.indices {
                     overlays.append(DrawCall(meshKey: draw.key, mesh: draw.mesh, submeshIndex: index, material: draw.material,
-                                             worldTransform: placement, castsShadow: false, receivesShadow: false))
+                                             worldTransform: placement, castsShadow: false, receivesShadow: false,
+                                             isAntialiased: false))
                 }
             }
             return
@@ -277,24 +295,28 @@ public final class Q3InteractiveRenderer: Q3Renderer {
         let transform = state.localToWorld.engineMatrix
         for draw in draws {
             for index in draw.mesh.submeshes.indices {
+                let primitive = draw.mesh.submeshes[index].primitive
+                let isSmoothed = state.antiAlias.smooths(filled: primitive == .triangles || primitive == .triangleStrip)
+                if isSmoothed { sampleCount = max(sampleCount, state.antiAlias.sampleCount) }
                 // What's seen through casts none, as in Quesa.
                 let call = DrawCall(meshKey: draw.key, mesh: draw.mesh, submeshIndex: index, material: draw.material,
                                     worldTransform: transform, castsShadow: state.castShadows && !draw.transparent,
-                                    receivesShadow: state.receiveShadows)
+                                    receivesShadow: state.receiveShadows, isAntialiased: isSmoothed)
                 if draw.transparent {
                     let center = (draw.mesh.bounds.min + draw.mesh.bounds.max) / 2
                     let depth = (state.localToWorld * worldToView).transform(center).z
                     transparent.append((depth, call))
                 } else {
-                    emit(call)
+                    pending.append(.draw(call))
                 }
             }
         }
     }
 
     /// What a geometry's draws depend on besides the matrix they're drawn at.
-    private static func signature(_ geometry: Q3Geometry, _ state: Q3ViewState) -> Int {
+    private static func signature(_ geometry: Q3Geometry, _ state: Q3ViewState, textureFilter: UInt32) -> Int {
         var hasher = Hasher()
+        hasher.combine(textureFilter)
         hasher.combine(geometry.editIndex)
         hasher.combine(geometry.attributeSet.map(ObjectIdentifier.init))
         hasher.combine(geometry.attributeSet?.editIndex)
@@ -416,6 +438,8 @@ struct Q3DrawBuilder {
 
     let state: Q3ViewState
     let geometrySet: Q3AttributeSet?
+    /// The renderer's `raveTextureFilter`.
+    var textureFilter: UInt32 = 2
 
     struct Draw {
         var mesh: MeshBuffer
@@ -519,7 +543,7 @@ struct Q3DrawBuilder {
         material.diffuse = .color(SIMD4(1, 1, 1, 1))
         var transparent = batch.isTransparent
         if let shader = batch.shader, batch.hasUVs, state.fill == .filled {
-            material.diffuse = MaterialProperty(.texture(.image(shader.texture.imageBuffer)), sampler: shader.sampler,
+            material.diffuse = MaterialProperty(.texture(.image(shader.texture.imageBuffer)), sampler: shader.sampler(textureFilter: textureFilter),
                                                 contentsTransform: shader.contentsTransform)
             if shader.texture.hasAlpha { transparent = true }
         }
