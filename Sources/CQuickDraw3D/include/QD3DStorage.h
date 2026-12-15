@@ -84,34 +84,6 @@ extern "C" {
 
 
 //=============================================================================
-//      Constants
-//-----------------------------------------------------------------------------
-
-/*!
-	@enum		TQ3StorageOpenness
-	@discussion	Open or closed state of a storage object.  Be aware that some
-				types of storage object do not have separate open and closed
-				states, so this enumeration has 3 values.
-	@constant	kQ3StorageOpenness_Ignored
-				The storage ignores open and close commands, as in for example
-				memory storage.
-	@constant	kQ3StorageOpenness_Closed
-				The storage is currently closed.
-	@constant	kQ3StorageOpenness_Open
-				The storage is currently opened.
-*/
-typedef enum TQ3StorageOpenness QUESA_ENUM_BASE(TQ3Uns32)
-{
-	kQ3StorageOpenness_Ignored = 0,
-	kQ3StorageOpenness_Closed,
-	kQ3StorageOpenness_Open
-} TQ3StorageOpenness;
-
-
-
-
-
-//=============================================================================
 //      Function prototypes
 //-----------------------------------------------------------------------------
 /*!
@@ -213,66 +185,6 @@ Q3Storage_SetData (
 
 
 /*!
-	@function			Q3Storage_Open
-	@abstract			Open a storage for reading or writing of raw data.
-	@discussion			A file storage object must be opened before you get,
-						set, or find the size of its data.  If you are reading
-						or writing object data (e.g., 3DMF or VRML), use a File
-						object attached to the storage and open the File.  But
-						if the storage contains other binary data, such as pixel
-						data, it is more appropriate to open the storage
-						directly.
-						
-						Of course, you should close the storage after you are
-						finished reading or writing its contents.
-						
-						If you open a storage that does not need to be opened,
-						such as a memory storage or file stream storage, then
-						this function will succeed without really doing anything.
-	@param				storage		The storage object.
-	@param				forWriting	True to open for writing, false to open for
-									reading.
-	@result				Success or failure of the operation.
-*/
-Q3_EXTERN_API_C ( TQ3Status )
-Q3Storage_Open(
-	TQ3StorageObject _Nonnull             storage,
-	TQ3Boolean                    forWriting );
-
-
-
-/*!
-	@function			Q3Storage_Close
-	@abstract			Close a storage object.
-	@discussion			See Q3Storage_Open for a discussion of opening a storage
-						versus opening a file.
-	@param				storage		The storage object.
-	@result				Success or failure of the operation.
-*/
-Q3_EXTERN_API_C ( TQ3Status )
-Q3Storage_Close(
-	TQ3StorageObject _Nonnull             storage );
-
-
-
-/*!
-	@function			Q3Storage_GetOpenness
-	@abstract			Get the openness state of a storage object.
-	@discussion			Note that a storage object may be opened using
-						Q3Storage_Open or by associating a File object and
-						opening that.
-	@param				inStorage		A storage object.
-	@param				outOpenness		Receives an enumerated value indicating
-										the openness state.
-	@result				Success or failure of the operation.
-*/
-Q3_EXTERN_API_C ( TQ3Status )
-Q3Storage_GetOpenness(
-	TQ3StorageObject _Nonnull			inStorage,
-	TQ3StorageOpenness*	_Nonnull		outOpenness );
-
-
-/*!
 	@functiongroup Memory Storage
 */
 
@@ -318,32 +230,6 @@ Q3_EXTERN_API_C ( TQ3StorageObject _Nullable )
 Q3MemoryStorage_New (
     const unsigned char           * _Nullable buffer,
     TQ3Uns32                      validSize
-);
-
-
-
-/*!
- *	@function
- *		Q3MemoryStorage_NewNoCopy
- *	@abstract	Create a memory storage object, taking over ownership of
- *				previously allocated memory.
- *	@discussion	The buffer you pass in must have been allocated using
- *				Q3Memory_Allocate or Q3Memory_AllocateClear.  The storage
- *				object will take over responsibility for releasing the
- *				buffer when the storage object is disposed or grown,
- *				as appropriate.
- *
- *	@param		buffer		Pointer to a buffer in memory, previously allocated
- *							using Q3Memory_Allocate or Q3Memory_AllocateClear.
- *	@param		validSize	Number of bytes of data in the buffer.
- *	@param		bufferSize	Allocated size of the buffer.
- *	@result		The new storage object.
-*/
-Q3_EXTERN_API_C ( TQ3StorageObject _Nullable )
-Q3MemoryStorage_NewNoCopy(
-    unsigned char                 * _Nonnull buffer,
-    TQ3Uns32                      validSize,
-    TQ3Uns32                      bufferSize
 );
 
 
@@ -455,174 +341,9 @@ Q3MemoryStorage_GetBuffer (
 );
 
 
-/*!
-	@functiongroup Multiplatform Path Storage
-*/
-
-
-/*!
- *  @function
- *      Q3PathStorage_New
- *  @discussion
- *      Creates a storage object of type kQ3StorageTypePath.
- *		This type of storage is associated with a file specified by a path name,
- *		and is intended to replace the poorly-named "Unix path" storage.
- *
- *		The exact format of permissible paths is platform-dependent.  For example,
- *		on Mac OS X, the path is slash-separated and assumed to be in the UTF-8
- *		character encoding.
- *
- *		If the file does not already exist, opening the storage for writing will
- *		create it.
- *
- *      <em>This function is not available in QD3D.</em>
- *
- *  @param pathName         A NUL-terminated pathname, as might be passed to fopen.
- *  @result                 The new storage object.
- */
-
-
-
-/*!
- *  @function
- *      Q3PathStorage_New_Owned
- *  @discussion
- *  	Creates a storage object of type kQ3StorageTypePath that
- *  	will delete the associated file when the object is deleted.
- *  
- *  	This function is like Q3PathStorage_New, except that if you
- *  	create a path storage with this function, it "owns" the file.
- *  	That is, when the storage is deleted (i.e., the last
- *  	reference is disposed), the file will be unlinked.
- *  	
- *  	If you duplicate an owned path storage, then the file will
- *  	be unlinked when the last storage that owns it is deleted.
- *  	
- *  	<em>This function is not available in QD3D.</em>
- *
- *  @param pathName         A NUL-terminated pathname, as might be passed to fopen.
- *  @result                 The new storage object.
- */
-
-
-
-/*!
- *  @function
- *      Q3PathStorage_Set
- *  @discussion
- *      Changes the path associated with a path storage object.
- *
- *      <em>This function is not available in QD3D.</em>
- *
- *  @param theStorage       A path storage object.
- *  @param pathName         A NUL-terminated pathname.
- *  @result                 Success or failure of the operation.
- */
-
-
-
-/*!
- *  @function
- *      Q3PathStorage_Get
- *  @discussion
- *      Finds the path associated with a path storage object.
- *
- *		The path returned by this function could be up to 1024 bytes long.
- *		Be sure to allocate enough space for it.
- *
- *      <em>This function is not available in QD3D.</em>
- *
- *  @param theStorage       A path storage object.
- *  @param pathName         On output, the path as a NUL-terminated string.
- *  @result                 Success or failure of the operation.
- */
-
-
-/*!
-	@functiongroup Multiplatform File Stream Storage
-*/
-
-
-/*!
-	@function	Q3FileStreamStorage_New
-	@abstract	Create a storage object from a Unix-style file stream (FILE*).
-	
-	@discussion	The specified stream must remain open as long as you use the
-				storage object, and it is your responsibility to close it later.
-				Calling Q3File_OpenRead, Q3File_OpenWrite, or Q3File_Close on an
-				associated TQ3FileObject do not actually open or close the
-				stream, though they are still necessary steps when doing I/O
-				with a file stream storage object.
-				
-				<em>This function is not available in QD3D.</em>
-	
-	@param		theStream An open stream.
-	@result		The new storage object.
-*/
-Q3_EXTERN_API_C ( TQ3StorageObject _Nullable )
-Q3FileStreamStorage_New (
-    FILE* _Nonnull theStream
-);
-
-
-
-/*!
-	@function	Q3FileStreamStorage_Get
-	@discussion	Get the stream associated with the storage.
-	
-				<em>This function is not available in QD3D.</em>
-	
-	@param		theStorage		A file stream storage object.
-	@param		theStream		Receives a FILE pointer.
-	@result		Success or failure of the operation.
-*/
-Q3_EXTERN_API_C ( TQ3Status  )
-Q3FileStreamStorage_Get (
-    TQ3StorageObject _Nonnull             theStorage,
-    FILE* _Nullable *  _Nonnull                      theStream
-);
-
-
-
-/*!
-	@function	Q3FileStreamStorage_Set
-	@discussion	Set the stream associated with the storage.
-	
-				<em>This function is not available in QD3D.</em>
-	
-	@param		theStorage		A file stream storage object.
-	@param		theStream		A stream to use with the storage.
-	@result		Success or failure of the operation.
-*/
-Q3_EXTERN_API_C ( TQ3Status  )
-Q3FileStreamStorage_Set (
-    TQ3StorageObject _Nonnull             theStorage,
-    FILE* _Nonnull                        theStream
-);
-
-
-
-
-
-
-
-
-
 //=============================================================================
 //      Windows function prototypes
 //-----------------------------------------------------------------------------
-/*!
-	@functiongroup Windows Storage
-*/
-
-
-
-
-
-
-
-
-
 // Work around a HeaderDoc bug
 /*!
 	@functiongroup
@@ -738,6 +459,86 @@ Q3_EXTERN_API_C ( TQ3Status )
 Q3FSSpecStorage_Get (
     TQ3StorageObject _Nonnull     storage,
     FSSpec                        * _Nonnull fs
+);
+
+
+
+
+//=============================================================================
+//      Unix storage
+//-----------------------------------------------------------------------------
+// QuickDraw 3D's storage over a standard I/O stream and over a file a path names,
+// which Quesa dropped, as Apple's QuickDraw 3D documentation declares it.
+#include <stdio.h>
+
+/*!
+ *  @function   Q3UnixStorage_New
+ *  @discussion A new storage over a stream the program has open, and closes.
+ */
+Q3_EXTERN_API_C ( TQ3StorageObject _Nullable )
+Q3UnixStorage_New (
+    FILE                          * _Nonnull storage
+);
+
+/*!
+ *  @function   Q3UnixStorage_Set
+ *  @discussion Sets a Unix storage's stream.
+ */
+Q3_EXTERN_API_C ( TQ3Status )
+Q3UnixStorage_Set (
+    TQ3StorageObject _Nonnull     storage,
+    FILE                          * _Nonnull stdFile
+);
+
+/*!
+ *  @function   Q3UnixStorage_Get
+ *  @discussion A Unix storage's stream.
+ */
+Q3_EXTERN_API_C ( TQ3Status )
+Q3UnixStorage_Get (
+    TQ3StorageObject _Nonnull     storage,
+    FILE                          * _Nullable * _Nonnull stdFile
+);
+
+/*!
+ *  @function   Q3UnixStorage_GetType
+ *  @discussion A Unix storage's subclass: kQ3UnixStorageTypePath, or
+ *              kQ3ObjectTypeInvalid.
+ */
+Q3_EXTERN_API_C ( TQ3ObjectType )
+Q3UnixStorage_GetType (
+    TQ3StorageObject _Nonnull     storage
+);
+
+/*!
+ *  @function   Q3UnixPathStorage_New
+ *  @discussion A new storage over the file a path names, which it opens and
+ *              closes itself.
+ */
+Q3_EXTERN_API_C ( TQ3StorageObject _Nullable )
+Q3UnixPathStorage_New (
+    const char                    * _Nonnull pathName
+);
+
+/*!
+ *  @function   Q3UnixPathStorage_Set
+ *  @discussion Sets the path of a path storage that isn't open.
+ */
+Q3_EXTERN_API_C ( TQ3Status )
+Q3UnixPathStorage_Set (
+    TQ3StorageObject _Nonnull     storage,
+    const char                    * _Nonnull pathName
+);
+
+/*!
+ *  @function   Q3UnixPathStorage_Get
+ *  @discussion A path storage's path, written to a buffer of
+ *              kQ3StringMaximumLength bytes.
+ */
+Q3_EXTERN_API_C ( TQ3Status )
+Q3UnixPathStorage_Get (
+    TQ3StorageObject _Nonnull     storage,
+    char                          * _Nonnull pathName
 );
 
 
