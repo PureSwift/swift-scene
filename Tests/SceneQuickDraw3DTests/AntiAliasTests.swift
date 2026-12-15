@@ -159,10 +159,12 @@ struct AntiAliasRenderTests {
         #expect(try greys { try $0.submit(Stage.on(1)); try $0.submit(Stage.line) } > 30)
     }
 
-    /// In a frame with samples for one, the other is drawn without them.
+    /// In a frame with samples for one, the other is drawn without them, where the context can.
     @Test func whatDoesNotAskIsNot() throws {
+        let canDrawAliased = try SDLOffscreenRenderBackend().renderer.canDrawAliased
         let nothingVisible = Q3Line(Q3LineData(Stage.vertex(50, 0), Stage.vertex(51, 0)))
-        #expect(try greys { try $0.submit(Stage.on(1)); try $0.submit(nothingVisible); try $0.submit(Stage.triangle) } == 0)
+        let count = try greys { try $0.submit(Stage.on(1)); try $0.submit(nothingVisible); try $0.submit(Stage.triangle) }
+        #expect(canDrawAliased ? count == 0 : count > 30)
     }
 
     @Test func theFastFilterTakesTheNearestPixel() throws {

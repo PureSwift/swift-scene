@@ -218,8 +218,8 @@ public struct DrawCall: Hashable, Sendable {
     /// Whether others' shadows fall on it.
     public var receivesShadow: Bool
 
-    /// Whether it's smoothed by a multisampled target's samples. Only OpenGL can leave a draw out: on OpenGL ES all of
-    /// a multisampled frame is smoothed.
+    /// Whether it's smoothed by a multisampled target's samples. Only OpenGL can leave a draw out: on OpenGL ES, and
+    /// with Apple's software renderer, all of a multisampled frame is smoothed.
     public var isAntialiased: Bool
 
     public init(
