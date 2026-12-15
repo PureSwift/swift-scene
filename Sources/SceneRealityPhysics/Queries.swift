@@ -52,6 +52,8 @@ extension PhysicsSimulation {
     func cast(from origin: SIMD3<Float>, translation: SIMD3<Float>, proxy: [SIMD3<Float>]? = nil, radius: Float = 0,
               query: CollisionCastQueryType, mask: CollisionGroup) -> [CollisionCastHit] {
         synchronize()
+        let swept = placeLooseShapes()
+        defer { for record in swept { b3Body_SetTransform(record.body, b3Vec3(record.position), b3Quat(record.orientation)) } }
         let collector = CastCollector(query: query, twins: twins)
         let context = Unmanaged.passUnretained(collector).toOpaque()
         let filter = Self.queryFilter(mask: mask)
