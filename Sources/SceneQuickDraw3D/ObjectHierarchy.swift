@@ -41,6 +41,13 @@ public enum Q3ObjectHierarchy {
         var typesByName: [String: Q3ObjectType] = [:]
         var nextCustomType: Int32 = -1
 
+        /// A type for a class that's given one: the next that no class chose for itself.
+        mutating func newCustomType() -> Q3ObjectType {
+            while classes[Q3ObjectType(rawValue: nextCustomType)] != nil { nextCustomType -= 1 }
+            defer { nextCustomType -= 1 }
+            return Q3ObjectType(rawValue: nextCustomType)
+        }
+
         mutating func insert(_ info: ClassInfo) {
             classes[info.type] = info
             typesByName[info.name] = info.type
@@ -125,8 +132,7 @@ public enum Q3ObjectHierarchy {
                 guard let existing = tree.classes[type]?.element, existing == E.self else { throw .invalidObjectName }
                 return type
             }
-            let type = Q3ObjectType(rawValue: tree.nextCustomType)
-            tree.nextCustomType -= 1
+            let type = tree.newCustomType()
             let parent: Q3ObjectType = E.self is any Q3CustomAttribute.Type ? .attribute : .element
             tree.insert(ClassInfo(type: type, name: E.elementName, parent: parent, isCustom: true,
                                   make: nil, codable: nil, element: E.self, isElement: true,
@@ -138,14 +144,17 @@ public enum Q3ObjectHierarchy {
     /// Registers an element type by its name alone, for elements whose kind is known only when the program runs,
     /// as `Q3XElementClass_Register` and `Q3XAttributeClass_Register` register them: below `Attribute` when
     /// `isAttribute`, else below `Element`. `read` makes one from its data in a metafile; without it, a metafile's
-    /// element of the type is passed over. Returns the type given it; a name already taken is an error.
-    public static func register(elementNamed name: String, isAttribute: Bool,
+    /// element of the type is passed over. Returns the type given it, which is `type` when the caller chooses its
+    /// own, as QuickDraw 3D 1.5's `Q3ElementClass_Register` does; a name or type already taken is an error.
+    public static func register(elementNamed name: String, isAttribute: Bool, type ownType: Q3ObjectType? = nil,
                                 read: (@Sendable (inout Q3MetafileReader) throws(Q3Error) -> any Q3CustomElement)?)
         throws(Q3Error) -> Q3ObjectType {
         try tree.withLock { (tree: inout Tree) throws(Q3Error) -> Q3ObjectType in
             guard !name.isEmpty, tree.typesByName[name] == nil else { throw .invalidObjectName }
-            let type = Q3ObjectType(rawValue: tree.nextCustomType)
-            tree.nextCustomType -= 1
+            let type = try ownType.map { (type: Q3ObjectType) throws(Q3Error) -> Q3ObjectType in
+                guard type != .invalid, tree.classes[type] == nil else { throw .invalidObjectType }
+                return type
+            } ?? tree.newCustomType()
             tree.insert(ClassInfo(type: type, name: name, parent: isAttribute ? .attribute : .element, isCustom: true,
                                   make: nil, codable: nil, element: nil, isElement: true, readElement: read))
             return type
@@ -163,8 +172,7 @@ public enum Q3ObjectHierarchy {
         try tree.withLock { (tree: inout Tree) throws(Q3Error) -> Q3ObjectType in
             guard !name.isEmpty, tree.typesByName[name] == nil else { throw .invalidObjectName }
             guard tree.classes[parent] != nil else { throw .invalidObjectClass }
-            let type = Q3ObjectType(rawValue: tree.nextCustomType)
-            tree.nextCustomType -= 1
+            let type = tree.newCustomType()
             tree.insert(ClassInfo(type: type, name: name, parent: parent, isCustom: true, make: nil, codable: nil,
                                   element: nil, readObject: read))
             return type
@@ -223,7 +231,8 @@ public enum Q3ObjectHierarchy {
         // Shared
         for (type, name) in [(Q3ObjectType.renderer, "Renderer"), (.shape, "Shape"), (.set, "Set"), (.drawContext, "DrawContext"),
                              (.texture, "Texture"), (.storage, "Storage"), (.file, "File"), (.endGroup, "EndGroup"),
-                             (.viewHints, "ViewHints"), (.shapePart, "ShapePart"), (.string, "String")] {
+                             (.viewHints, "ViewHints"), (.shapePart, "ShapePart"), (.string, "String"),
+                             (.controllerState, "ControllerState"), (.tracker, "Tracker")] {
             add(type, name, .shared)
         }
         add(.cString, "CString", .string)
@@ -237,11 +246,14 @@ public enum Q3ObjectHierarchy {
         add(.genericDrawContext, "GenericDrawContext", .drawContext)
         add(.pixmapTexture, "PixmapTexture", .texture)
         add(.mipmapTexture, "MipmapTexture", .texture)
+        add(.compressedPixmapTexture, "CompressedPixmapTexture", .texture)
         add(.memoryStorage, "Memory", .storage)
         add(.pathStorage, "Quesa:Storage:Path", .storage)
         add(.handleStorage, "Handle", .memoryStorage)
         add(.macintoshStorage, "Macintosh", .storage)
         add(.fsSpecStorage, "FSSpec", .macintoshStorage)
+        add(.unixStorage, "Unix", .storage)
+        add(.unixPathStorage, "UnixPath", .unixStorage)
         add(.meshPart, "MeshShapePart", .shapePart)
         add(.meshFacePart, "MeshFacePart", .meshPart)
         add(.meshEdgePart, "MeshEdgePart", .meshPart)
@@ -295,6 +307,15 @@ public enum Q3ObjectHierarchy {
         add(.infoGroup, "InfoGroup", .group)
         add(.orderedDisplayGroup, "OrderedDisplayGroup", .displayGroup)
         add(.ioProxyDisplayGroup, "IOProxyDisplayGroup", .displayGroup)
+        // Apple's custom elements, with types of their own outside those programs use.
+        func add<E: Q3CustomElement>(_ element: E.Type, _ type: UInt32) {
+            tree.insert(ClassInfo(type: Q3ObjectType(rawValue: Int32(bitPattern: type)), name: E.elementName, parent: .element,
+                                  isCustom: false, make: nil, codable: nil, element: E.self, isElement: true,
+                                  readElement: { reader throws(Q3Error) in try E(from: &reader) }))
+        }
+        add(Q3NameElement.self, 0xF065_6E61)
+        add(Q3URLElement.self, 0xF065_7572)
+        add(Q3WireElement.self, 0xF065_7769)
         return tree
     }
 }
