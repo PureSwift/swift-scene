@@ -45,6 +45,8 @@ public struct Q3ObjectType: RawRepresentable, Hashable, Sendable, CustomStringCo
     public static let endGroup = Q3ObjectType("endg")
     public static let viewHints = Q3ObjectType("vwhn")
     public static let string = Q3ObjectType("strn")
+    public static let controllerState = Q3ObjectType("ctst")
+    public static let tracker = Q3ObjectType("trkr")
 
     // Strings
     public static let cString = Q3ObjectType("strc")
@@ -55,6 +57,8 @@ public struct Q3ObjectType: RawRepresentable, Hashable, Sendable, CustomStringCo
     public static let handleStorage = Q3ObjectType("hndl")
     public static let macintoshStorage = Q3ObjectType("macn")
     public static let fsSpecStorage = Q3ObjectType("macp")
+    public static let unixStorage = Q3ObjectType("uxst")
+    public static let unixPathStorage = Q3ObjectType("unix")
 
     // Renderers
     public static let genericRenderer = Q3ObjectType("gnrr")
@@ -69,6 +73,7 @@ public struct Q3ObjectType: RawRepresentable, Hashable, Sendable, CustomStringCo
     public static let genericDrawContext = Q3ObjectType("dc__")
     public static let pixmapTexture = Q3ObjectType("txpm")
     public static let mipmapTexture = Q3ObjectType("txmm")
+    public static let compressedPixmapTexture = Q3ObjectType("txcp")
 
     // Shapes
     public static let geometry = Q3ObjectType("gmtr")
