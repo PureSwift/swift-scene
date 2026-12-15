@@ -120,9 +120,9 @@ modes.
 - Alpha fog draws none, as in Quesa.
 - **Anti-aliasing.** The anti-alias style has the frame drawn with 2, 4 or 8 samples a pixel by its quality, the most
   any asks for. Its mode says whether lines, points and surfaces drawn as their edges are smoothed, or filled surfaces,
-  or both; what doesn't ask isn't, but on OpenGL ES, which can't tell draws apart. Markers never are. A frame in which
-  nothing asks is drawn as the draw context draws: a pixmap's with one sample, a window's with those it was opened
-  with, which the style can't add to.
+  or both; what doesn't ask isn't, but on OpenGL ES and with Apple's software renderer, which can't leave a draw out.
+  Markers never are, with the same exceptions. A frame in which nothing asks is drawn as the draw context draws: a
+  pixmap's with one sample, a window's with those it was opened with, which the style can't add to.
 - **Texture filter.** `Q3InteractiveRenderer_SetRAVETextureFilter` filters as Quesa does: `kQATextureFilter_Fast` takes
   the nearest pixel, `_Mid` blends those of the nearest mipmap, and `_Best` blends between mipmaps too. The renderer
   starts with the best, where Quesa's starts in the middle.
