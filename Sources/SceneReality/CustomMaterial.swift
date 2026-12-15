@@ -1,11 +1,38 @@
 import Foundation
 import SceneCore
+#if canImport(Metal)
+public import Metal
+#endif
 
 /// Why a custom material couldn't be made.
 public enum CustomMaterialError: Error, Hashable, Sendable {
     /// The library has no function by the name.
-    case functionNotFound(String)
+    case geometryModifierFunctionNotFound
+    case surfaceShaderFunctionNotFound
+
+    /// Kept: there's a surface to start from for every material here.
+    case defaultSurfaceShaderForMaterialNotFound
 }
+
+/// Where a custom material's functions run, as RealityKit's `CustomShaderStage`.
+public enum CustomShaderStage: Equatable, Hashable, Sendable {
+    case geometryModifier
+    case surfaceShader
+}
+
+#if canImport(Metal)
+/// Constants that two shaders share or don't, for comparing them.
+struct Constants: Hashable, @unchecked Sendable {
+    let values: MTLFunctionConstantValues
+
+    init(_ values: MTLFunctionConstantValues) {
+        self.values = values
+    }
+
+    static func == (lhs: Constants, rhs: Constants) -> Bool { true }
+    func hash(into hasher: inout Hasher) {}
+}
+#endif
 
 /// A physically based material whose surface, and whose vertices, GLSL functions change, as RealityKit's
 /// `CustomMaterial` does with Metal ones. The functions come from a `ShaderLibrary` and see RealityKit's parameters by
@@ -22,6 +49,30 @@ public struct CustomMaterial: DescribedMaterial {
             self.name = name
             self.library = library
         }
+
+        #if canImport(Metal)
+        /// Values for a Metal function's constants: kept, GLSL functions have their own.
+        public var constantValues: MTLFunctionConstantValues {
+            get { constants.values }
+            set { constants = Constants(newValue) }
+        }
+
+        private var constants = Constants(MTLFunctionConstantValues())
+
+        public init(named name: String, in library: ShaderLibrary, constantValues: MTLFunctionConstantValues) {
+            self.init(named: name, in: library)
+            self.constantValues = constantValues
+        }
+
+        /// A Metal function, which isn't run here: a material made with it throws that it isn't found.
+        public init(named name: String, in library: any MTLLibrary) {
+            self.init(named: name, in: ShaderLibrary(source: ""))
+        }
+
+        public init(named name: String, in library: any MTLLibrary, constantValues: MTLFunctionConstantValues) {
+            self.init(named: name, in: ShaderLibrary(source: ""), constantValues: constantValues)
+        }
+        #endif
     }
 
     /// A function that gives a model's surface its colour, roughness and the rest.
@@ -33,6 +84,30 @@ public struct CustomMaterial: DescribedMaterial {
             self.name = name
             self.library = library
         }
+
+        #if canImport(Metal)
+        /// Values for a Metal function's constants: kept, GLSL functions have their own.
+        public var constantValues: MTLFunctionConstantValues {
+            get { constants.values }
+            set { constants = Constants(newValue) }
+        }
+
+        private var constants = Constants(MTLFunctionConstantValues())
+
+        public init(named name: String, in library: ShaderLibrary, constantValues: MTLFunctionConstantValues) {
+            self.init(named: name, in: library)
+            self.constantValues = constantValues
+        }
+
+        /// A Metal function, which isn't run here: a material made with it throws that it isn't found.
+        public init(named name: String, in library: any MTLLibrary) {
+            self.init(named: name, in: ShaderLibrary(source: ""))
+        }
+
+        public init(named name: String, in library: any MTLLibrary, constantValues: MTLFunctionConstantValues) {
+            self.init(named: name, in: ShaderLibrary(source: ""), constantValues: constantValues)
+        }
+        #endif
     }
 
     /// How the surface is lit.
@@ -54,40 +129,84 @@ public struct CustomMaterial: DescribedMaterial {
         }
     }
 
-    /// Where textures are read: texture coordinates are scaled, then turned anticlockwise by the rotation in radians,
-    /// then offset. The primary transform places the material's own textures; a surface shader reads both as
+    /// Where textures are read. The primary transform places the material's own textures; a surface shader reads both as
     /// `params.uniforms.uv0_transform` and `uv1_transform`.
-    public struct TextureCoordinateTransform {
-        public var offset: SIMD2<Float>
-        public var scale: SIMD2<Float>
-        public var rotation: Float
-
-        public init(offset: SIMD2<Float> = .zero, scale: SIMD2<Float> = .one, rotation: Float = 0) {
-            self.offset = offset
-            self.scale = scale
-            self.rotation = rotation
-        }
-
-        /// The transform of texture coordinates `(u, v, 0, 1)`.
-        var matrix: Matrix4x4 {
-            let c = Elementary.cos(rotation), s = Elementary.sin(rotation)
-            return Matrix4x4(SIMD4(c * scale.x, s * scale.x, 0, 0), SIMD4(-s * scale.y, c * scale.y, 0, 0),
-                             SIMD4(0, 0, 1, 0), SIMD4(offset.x, offset.y, 0, 1))
-        }
-    }
+    public typealias TextureCoordinateTransform = MaterialParameterTypes.TextureCoordinateTransform
 
     public typealias Texture = MaterialParameters.Texture
     public typealias BaseColor = PhysicallyBasedMaterial.BaseColor
     public typealias Metallic = PhysicallyBasedMaterial.Metallic
     public typealias Roughness = PhysicallyBasedMaterial.Roughness
     public typealias EmissiveColor = PhysicallyBasedMaterial.EmissiveColor
-    public typealias Specular = PhysicallyBasedMaterial.Clearcoat
+    public typealias Specular = PhysicallyBasedMaterial.Specular
     public typealias Normal = PhysicallyBasedMaterial.Normal
     public typealias AmbientOcclusion = PhysicallyBasedMaterial.AmbientOcclusion
     public typealias Clearcoat = PhysicallyBasedMaterial.Clearcoat
-    public typealias ClearcoatRoughness = PhysicallyBasedMaterial.Clearcoat
-    public typealias Blending = MaterialBlending
-    public typealias FaceCulling = MaterialFaceCulling
+    public typealias ClearcoatRoughness = PhysicallyBasedMaterial.ClearcoatRoughness
+    public typealias ClearcoatNormal = PhysicallyBasedMaterial.ClearcoatNormal
+    public typealias Opacity = PhysicallyBasedMaterial.Opacity
+    public typealias CustomMaterialTexture = MaterialParameters.Texture
+    public typealias Blending = PhysicallyBasedMaterial.Blending
+    public typealias FaceCulling = MaterialParameterTypes.FaceCulling
+    public typealias TriangleFillMode = MaterialParameterTypes.TriangleFillMode
+
+    /// A material's functions, and how it's lit and blended, made once for any number of them.
+    public final class Program: Sendable {
+
+        public struct Descriptor: Hashable, Sendable {
+            public var lightingModel = LightingModel.lit
+            public var blendMode: MaterialParameterTypes.BlendMode?
+
+            public init() {}
+        }
+
+        public let descriptor: Descriptor
+        public let surfaceShader: SurfaceShader
+        public let geometryModifier: GeometryModifier?
+
+        /// Throws when a library hasn't a function.
+        public init(surfaceShader: SurfaceShader, geometryModifier: GeometryModifier? = nil, descriptor: Descriptor) async throws {
+            self.surfaceShader = surfaceShader
+            self.geometryModifier = geometryModifier
+            self.descriptor = descriptor
+            _ = try CustomMaterial(surfaceShader: surfaceShader, geometryModifier: geometryModifier, lightingModel: descriptor.lightingModel)
+        }
+
+        fileprivate init(_ material: CustomMaterial) {
+            surfaceShader = material.surfaceShader ?? SurfaceShader(named: "", in: ShaderLibrary(source: ""))
+            geometryModifier = material.geometryModifier
+            var descriptor = Descriptor()
+            descriptor.lightingModel = material.lightingModel
+            descriptor.blendMode = material.blendMode
+            self.descriptor = descriptor
+        }
+    }
+
+    /// Its functions and how it's lit, another's to take them up.
+    public var program: Program {
+        get { Program(self) }
+        set {
+            lightingModel = newValue.descriptor.lightingModel
+            blendMode = newValue.descriptor.blendMode
+            (surfaceShader, surfaceFunction, geometryModifier, geometryFunction) = (nil, nil, nil, nil)
+            // A program was made with functions there are.
+            try? setFunctions(surfaceShader: newValue.surfaceShader.name.isEmpty ? nil : newValue.surfaceShader,
+                              geometryModifier: newValue.geometryModifier)
+        }
+    }
+
+    public init(program: Program) {
+        lightingModel = .lit
+        self.program = program
+    }
+
+    var blendMode: MaterialParameterTypes.BlendMode?
+    public var triangleFillMode: TriangleFillMode = .fill
+    public var readsDepth = true
+    public var writesDepth = true
+
+    /// Which way the clear layer faces.
+    public var clearcoatNormal = ClearcoatNormal()
 
     public private(set) var surfaceShader: SurfaceShader?
     public private(set) var geometryModifier: GeometryModifier?
@@ -97,7 +216,7 @@ public struct CustomMaterial: DescribedMaterial {
     public var metallic: Metallic = 0.0
     public var roughness: Roughness = 1.0
     public var emissiveColor = EmissiveColor()
-    public var specular: Specular = 0.0
+    public var specular: Specular = 0.5
     public var normal = Normal()
     public var ambientOcclusion = AmbientOcclusion()
     public var clearcoat: Clearcoat = 0.0
@@ -112,6 +231,9 @@ public struct CustomMaterial: DescribedMaterial {
     /// The functions' GLSL, with what they use.
     private var surfaceFunction: String?
     private var geometryFunction: String?
+
+    fileprivate var uniforms: [CustomShaderStage: [UInt8]] = [:]
+    fileprivate var resources: [CustomShaderStage: Any] = [:]
 
     public init(surfaceShader: SurfaceShader, geometryModifier: GeometryModifier? = nil,
                 lightingModel: LightingModel) throws {
@@ -137,13 +259,13 @@ public struct CustomMaterial: DescribedMaterial {
     private mutating func setFunctions(surfaceShader: SurfaceShader?, geometryModifier: GeometryModifier?) throws {
         if let surfaceShader {
             guard let function = surfaceShader.library.function(named: surfaceShader.name) else {
-                throw CustomMaterialError.functionNotFound(surfaceShader.name)
+                throw CustomMaterialError.surfaceShaderFunctionNotFound
             }
             surfaceFunction = function
         }
         if let geometryModifier {
             guard let function = geometryModifier.library.function(named: geometryModifier.name) else {
-                throw CustomMaterialError.functionNotFound(geometryModifier.name)
+                throw CustomMaterialError.geometryModifierFunctionNotFound
             }
             geometryFunction = function
         }
@@ -166,12 +288,16 @@ public struct CustomMaterial: DescribedMaterial {
             blending = pbr.blending
             opacityThreshold = pbr.opacityThreshold
             faceCulling = pbr.faceCulling
+            clearcoatNormal = pbr.clearcoatNormal
+            triangleFillMode = pbr.triangleFillMode
+            readsDepth = pbr.readsDepth
+            writesDepth = pbr.writesDepth
         case let simple as SimpleMaterial:
             baseColor = simple.color
             metallic = simple.metallic
             roughness = simple.roughness
             faceCulling = simple.faceCulling
-            if simple.color.tint.srgbRGBA.w < 1 { blending = .transparent(opacity: 1) }
+            if simple.color.tint.srgbRGBA.w < 1 { blending = .transparent(opacity: 1.0) }
         case let unlit as UnlitMaterial:
             baseColor = unlit.color
             blending = unlit.blending
@@ -187,6 +313,7 @@ public struct CustomMaterial: DescribedMaterial {
 
     var descriptor: MaterialDescriptor {
         var pbr = PhysicallyBasedMaterial()
+        pbr.textureCoordinateTransform = textureCoordinateTransform
         pbr.baseColor = baseColor
         pbr.metallic = metallic
         pbr.roughness = roughness
@@ -199,10 +326,16 @@ public struct CustomMaterial: DescribedMaterial {
         if lightingModel == .clearcoat {
             pbr.clearcoat = clearcoat
             pbr.clearcoatRoughness = clearcoatRoughness
+            pbr.clearcoatNormal = clearcoatNormal
         }
+        pbr.specular = specular
+        pbr.secondaryTextureCoordinateTransform = secondaryTextureCoordinateTransform
         var descriptor = pbr.descriptor
         if lightingModel == .unlit { descriptor.lightingModel = .unlit }
+        MaterialDrawing(faceCulling: faceCulling, triangleFillMode: triangleFillMode, readsDepth: readsDepth, writesDepth: writesDepth,
+                        blendMode: blendMode).apply(to: &descriptor)
         let placement = textureCoordinateTransform.matrix
+        // Even those without textures: a surface shader's coordinates come placed.
         for property in [\MaterialDescriptor.diffuse, \.metalness, \.roughness, \.normal, \.ambientOcclusion,
                          \.emission] {
             descriptor[keyPath: property].contentsTransform = placement
@@ -219,7 +352,7 @@ public struct CustomMaterial: DescribedMaterial {
             // A modifier for each stage, so both stages declare the parameters.
             descriptor.shaderModifiers[.geometry] = descriptor.shaderModifiers[.geometry] ?? RealityShaderSource.prelude
             descriptor.shaderModifiers[.surface] = descriptor.shaderModifiers[.surface] ?? RealityShaderSource.prelude
-            let opacity: Float = if case .transparent(let opacity) = blending { opacity } else { 1 }
+            let opacity: Float = if case .transparent(let opacity) = blending { opacity.scale } else { 1 }
             descriptor.shaderUniforms = [
                 "realitykit_custom_parameter": .vector4(custom.value),
                 "realitykit_base_color_tint": .vector3(baseColor.tint.linearRGBA.xyz),
@@ -237,9 +370,59 @@ public struct CustomMaterial: DescribedMaterial {
                 "textures.emissive_color": .int(4),
                 "textures.custom": .int(5),
             ]
-            if let texture = custom.texture { descriptor.custom = .texture(.image(texture.resource.image)) }
+            if let texture = custom.texture { descriptor.custom = .texture(.image(texture.image)) }
         }
         return descriptor
+    }
+}
+
+public extension CustomMaterial {
+
+    /// Textures and buffers an app's uniforms point to, by the field that does.
+    struct ResourceStorage<UniformsType> {
+        private var textures: [PartialKeyPath<UniformsType>: TextureResource] = [:]
+        private var buffers: [PartialKeyPath<UniformsType>: LowLevelBuffer] = [:]
+
+        init() {}
+
+        public subscript(textureResource path: KeyPath<UniformsType, UInt64>) -> TextureResource {
+            get {
+                guard let texture = textures[path] else { preconditionFailure("No texture has been set for the field") }
+                return texture
+            }
+            set { textures[path] = newValue }
+        }
+
+        public subscript<BufferType>(buffer path: KeyPath<UniformsType, UnsafeMutablePointer<BufferType>?>) -> LowLevelBuffer? {
+            get { buffers[path] }
+            set { buffers[path] = newValue }
+        }
+    }
+
+    /// Whether uniforms can point to textures and buffers: not in GLSL.
+    static var supportsMutableUniformsResources: Bool { false }
+
+    /// Changes an app's own uniforms, zero to begin with. They're kept: a GLSL function reads `custom`'s value instead.
+    mutating func withMutableUniforms<UniformsType>(ofType type: UniformsType.Type, stage: CustomShaderStage,
+                                                    _ callback: (inout UniformsType, inout ResourceStorage<UniformsType>) -> Void) {
+        let size = MemoryLayout<UniformsType>.size
+        let kept = uniforms[stage] ?? []
+        withUnsafeTemporaryAllocation(byteCount: max(size, 1), alignment: MemoryLayout<UniformsType>.alignment) { buffer in
+            buffer.initializeMemory(as: UInt8.self, repeating: 0)
+            buffer.copyBytes(from: kept.prefix(size))
+            var storage = resources[stage] as? ResourceStorage<UniformsType> ?? ResourceStorage()
+            callback(&buffer.baseAddress!.assumingMemoryBound(to: UniformsType.self).pointee, &storage)
+            uniforms[stage] = Array(buffer.prefix(size))
+            resources[stage] = storage
+        }
+    }
+
+    /// The same for both stages.
+    mutating func withMutableUniforms<UniformsType>(ofType type: UniformsType.Type,
+                                                    _ callback: (inout UniformsType, inout ResourceStorage<UniformsType>) -> Void) {
+        withMutableUniforms(ofType: type, stage: .surfaceShader, callback)
+        uniforms[.geometryModifier] = uniforms[.surfaceShader]
+        resources[.geometryModifier] = resources[.surfaceShader]
     }
 }
 
@@ -364,12 +547,22 @@ enum RealityShaderSource {
         arguments + "\n#pragma declarations\n" + declarations + "\n#pragma body\n"
     }
 
+    /// A function that reads the material's own textures rather than others in their units, as the fragment stage has room for
+    /// sixteen in all.
+    private static func reading(_ function: String) -> String {
+        [("base_color", "u_diffuseTexture"), ("metallic", "u_metallicRoughnessTexture"), ("normal", "u_normalTexture"),
+         ("ambient_occlusion", "u_occlusionTexture"), ("emissive_color", "u_emissionTexture"), ("custom", "u_customTexture")]
+            .reduce(function) { text, texture in
+                text.replacingOccurrences(of: "\\btextures\\.\(texture.0)\\b", with: texture.1, options: .regularExpression)
+            }
+    }
+
     static func geometry(_ function: String, calling name: String) -> String {
         """
         \(arguments)
         #pragma declarations
         \(declarations)
-        \(function)
+        \(reading(function))
         #pragma body
         realitykit_geometry_parameters params;
         params.uniforms = realitykit_make_uniforms();
@@ -400,7 +593,7 @@ enum RealityShaderSource {
         \(arguments)
         #pragma declarations
         \(declarations)
-        \(function)
+        \(reading(function))
 
         // A tangent-space normal in world space, by the surface's derivatives.
         vec3 realitykit_world_normal(vec3 tangentNormal, vec3 n, vec3 position, vec2 uv) {
