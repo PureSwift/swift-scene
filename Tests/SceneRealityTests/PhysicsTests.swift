@@ -1,4 +1,7 @@
 #if canImport(SceneRealityPhysics)
+#if canImport(CoreMedia)
+import CoreMedia
+#endif
 import Foundation
 import Testing
 @testable import SceneReality
@@ -33,6 +36,68 @@ struct PhysicsTests {
         let frames = Int(seconds * 60)
         for frame in 1...frames { view.update(atTime: start + Double(frame) / 60) }
     }
+
+    #if canImport(CoreMedia)
+    @Test("A simulation given a clock goes on as the clock does, whatever the scene's updates are")
+    func clocks() throws {
+        func fall(_ rate: Double?) throws -> Float {
+            let (view, anchor) = stage(), ball = ModelEntity(mesh: .generateSphere(radius: 0.1))
+            ball.generateCollisionShapes(recursive: false)
+            ball.physicsBody = PhysicsBodyComponent()
+            anchor.addChild(ball)
+            var base: CMTimebase?
+            CMTimebaseCreateWithSourceClock(allocator: nil, sourceClock: CMClockGetHostTimeClock(), timebaseOut: &base)
+            let clock = try #require(base)
+            var settings = PhysicsSimulationComponent()
+            #expect(settings.clock === CMClockGetHostTimeClock() && settings == PhysicsSimulationComponent())
+            if rate != nil {
+                settings.clock = clock
+                #expect(settings.clock === clock && settings != PhysicsSimulationComponent())
+            }
+            anchor.components.set(settings)
+            for frame in 1...31 {
+                CMTimebaseSetTime(clock, time: CMTime(seconds: Double(frame) / 60 * (rate ?? 0), preferredTimescale: 600_000))
+                view.update(atTime: Double(frame) / 60)
+            }
+            return ball.position.y
+        }
+        let scene = try fall(nil), half = try fall(0.5)
+        #expect(try fall(0) == 0)
+        #expect(abs(try fall(1) - scene) < 0.1 && scene < -1)
+        #expect(abs(half * 4 - scene) < 0.2)
+    }
+    #endif
+
+    @Test("Casts meet shapes where they've just been moved to, but a kinematic body where its last step left it")
+    func castsAfterMoves() {
+        for mode in [nil, PhysicsBodyMode.static, .kinematic, .dynamic] {
+            let view = ARView(frame: CGRect(x: 0, y: 0, width: 100, height: 100), backend: HeadlessRenderBackend())
+            let anchor = AnchorEntity(world: .zero), box = ModelEntity(mesh: .generateBox(size: 1))
+            box.generateCollisionShapes(recursive: false)
+            if let mode {
+                var body = PhysicsBodyComponent()
+                body.mode = mode
+                body.isAffectedByGravity = false
+                box.components.set(body)
+            }
+            anchor.addChild(box)
+            view.scene.addAnchor(anchor)
+            func isThere() -> Bool { !view.scene.raycast(origin: SIMD3(0, 0, 5), direction: SIMD3(0, 0, -1)).isEmpty }
+            #expect(isThere())
+            for _ in 0..<2 {
+                box.position.x = 0.75
+                // As Apple's framework has it.
+                #expect(isThere() == (mode == .kinematic), "\(String(describing: mode))")
+                view.scene.update(deltaTime: 1 / 60)
+                #expect(!isThere())
+                box.position = .zero
+                #expect(isThere() == (mode != .kinematic), "\(String(describing: mode))")
+                view.scene.update(deltaTime: 1 / 60)
+                #expect(isThere())
+            }
+        }
+    }
+
 
     @Test("Components, filters and resources start as RealityKit's do")
     func defaults() {
@@ -493,7 +558,7 @@ struct PhysicsTests {
         box.generateCollisionShapes(recursive: false)
         anchor.addChild(box)
         let center = CGPoint(x: 8, y: 8)
-        let hits = view.hitTest(center)
+        let hits = view.hitTest(center, query: .all)
         #expect(hits.count == 1)
         #expect(abs((hits.first?.distance ?? 0) - 1.5) < 1e-3, "the default camera is 2 m back")
         #expect(view.entity(at: center) === box)
