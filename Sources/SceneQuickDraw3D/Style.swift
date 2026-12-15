@@ -75,6 +75,13 @@ public struct Q3AntiAliasStyle: Hashable, Sendable {
     }
 
     public static let `default` = Q3AntiAliasStyle(isOn: false)
+
+    /// Whether it smooths surfaces, or else lines and points, which are what surfaces draw as with an edges or points
+    /// fill style.
+    func smooths(filled: Bool) -> Bool { isOn && mode & (filled ? 2 : 1) != 0 }
+
+    /// The samples a pixel that its quality, from 0 to 1, asks for.
+    var sampleCount: Int { quality < 1 / 3 ? 2 : quality < 2 / 3 ? 4 : 8 }
 }
 
 /// `TQ3FogStyleData`.
