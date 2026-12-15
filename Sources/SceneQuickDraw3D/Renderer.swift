@@ -5,6 +5,10 @@
 import SceneCore
 
 /// `TQ3RendererObject`: what a view hands each frame, pass and geometry to.
+///
+/// A renderer of a program's own overrides these. It either encodes commands into the draw context, which draws them
+/// at the frame's end, or sets `drawsItself` and draws into the draw context's region. An error from any of them fails
+/// the view's call.
 open class Q3Renderer: Q3SharedObject {
 
     public override init() {}
@@ -33,16 +37,36 @@ open class Q3Renderer: Q3SharedObject {
     /// `Q3Renderer_IsInteractive`: whether it draws as a model is submitted, as all but the generic renderer do.
     open var isInteractive: Bool { true }
 
-    open func startFrame(_ view: Q3View, drawContext: Q3DrawContext) {}
+    /// Whether it draws its own image, rather than encoding commands for the draw context to draw: the pixels are the
+    /// draw context's `drawRegion`.
+    open var drawsItself: Bool { false }
 
-    open func startPass(_ view: Q3View, camera: Q3Camera, lights: [Q3Light]) {}
+    open func startFrame(_ view: Q3View, drawContext: Q3DrawContext) throws(Q3Error) {}
 
-    open func submitGeometry(_ geometry: Q3Geometry, view: Q3View) {}
+    open func startPass(_ view: Q3View, camera: Q3Camera, lights: [Q3Light]) throws(Q3Error) {}
 
-    /// `.retraverse` asks for the model again.
-    open func endPass(_ view: Q3View) -> Q3ViewStatus { .done }
+    open func submitGeometry(_ geometry: Q3Geometry, view: Q3View) throws(Q3Error) {}
 
-    open func endFrame(_ view: Q3View) {}
+    /// The view's state is about to be saved, and is what `view.state` says.
+    open func push(_ view: Q3View) throws(Q3Error) {}
+
+    /// The view's state is back to what it was when it was last saved.
+    open func pop(_ view: Q3View) throws(Q3Error) {}
+
+    /// Whether a box in local space may be in view, or nil for the view to say. A display group with a bounding box
+    /// that isn't is left out.
+    open func isBoundingBoxVisible(_ box: Q3BoundingBox, view: Q3View) -> Bool? { nil }
+
+    /// `.retraverse` asks for the model again. It isn't called for a cancelled pass.
+    open func endPass(_ view: Q3View) throws(Q3Error) -> Q3ViewStatus { .done }
+
+    open func endFrame(_ view: Q3View) throws(Q3Error) {}
+
+    /// The frame was cancelled, or failed, and won't be ended.
+    open func cancelFrame(_ view: Q3View) {}
+
+    /// `Q3View_Flush`: draw what's been submitted so far.
+    open func flushFrame(_ view: Q3View) throws(Q3Error) {}
 
     /// `Q3Renderer_NewFromType`.
     public static func new(ofType type: Q3ObjectType) throws(Q3Error) -> Q3Renderer {
