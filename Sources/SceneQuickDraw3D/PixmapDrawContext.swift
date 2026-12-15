@@ -31,9 +31,9 @@ public struct Q3PixmapBuffer {
     public func write(_ image: ImageBuffer, x: Int, y: Int, over: Bool, mask: Q3Bitmap? = nil) {
         precondition(image.format == .rgba8, "an RGBA image")
         let size = pixelType.bytesPerPixel
-        let columns = max(0, x)..<min(width, x + image.width)
-        let rows = max(0, y)..<min(height, y + image.height)
-        guard !columns.isEmpty else { return }
+        let right = min(width, x + image.width), bottom = min(height, y + image.height)
+        guard max(0, x) < right, max(0, y) < bottom else { return }
+        let columns = max(0, x)..<right, rows = max(0, y)..<bottom
         for row in rows {
             let line = row * rowBytes
             guard line + columns.upperBound * size <= bytes.count else { return }
@@ -56,7 +56,7 @@ public struct Q3PixmapBuffer {
         }
     }
 
-    private func read(_ at: Int) -> UInt32 {
+    func read(_ at: Int) -> UInt32 {
         let size = pixelType.bytesPerPixel
         var value: UInt32 = 0
         for i in 0..<size {
@@ -65,7 +65,7 @@ public struct Q3PixmapBuffer {
         return value
     }
 
-    private func write(_ value: UInt32, at: Int) {
+    func write(_ value: UInt32, at: Int) {
         let size = pixelType.bytesPerPixel
         for i in 0..<size {
             bytes[at + (byteOrder == .little ? i : size - 1 - i)] = UInt8(truncatingIfNeeded: value >> (8 * i))
@@ -132,6 +132,16 @@ open class Q3PixmapDrawContext: Q3DrawContext {
     public var rasterize: ((RecordedCommandBuffer) throws(Q3Error) -> ImageBuffer)?
 
     private var frame: RecordedCommandBuffer?
+    private var region: Q3DrawRegion?
+
+    /// The pane's pixels, for a renderer that draws its own image. It's the same region for as long as the draw
+    /// context lives.
+    override public var drawRegion: Q3DrawRegion? {
+        if let region { return region }
+        let made = Q3DrawRegion(self)
+        region = made
+        return made
+    }
 
     public init(pixmap: Q3PixmapBuffer, data: Q3DrawContextData = Q3DrawContextData()) {
         self.pixmap = pixmap
@@ -143,7 +153,7 @@ open class Q3PixmapDrawContext: Q3DrawContext {
     override open var size: (width: Int, height: Int) { (pixmap.width, pixmap.height) }
 
     /// The pane in whole pixels: its top left, width and height.
-    private var paneRect: (x: Int, y: Int, width: Int, height: Int) {
+    var paneRect: (x: Int, y: Int, width: Int, height: Int) {
         let pane = pane
         let x = Int(pane.min.x.rounded()), y = Int(pane.min.y.rounded())
         return (x, y, max(0, Int(pane.max.x.rounded()) - x), max(0, Int(pane.max.y.rounded()) - y))
@@ -162,6 +172,18 @@ open class Q3PixmapDrawContext: Q3DrawContext {
 
     override open func cancelFrame() {
         frame = nil
+    }
+
+    override open func draw(_ image: ImageBuffer, x: Int, y: Int) throws(Q3Error) {
+        pixmap.write(image, x: x, y: y, over: false)
+    }
+
+    override open func endRegionFrame() throws(Q3Error) {
+        region?.end()
+    }
+
+    override open func cancelRegionFrame() {
+        region?.discard()
     }
 
     override open func endFrame() throws(Q3Error) {
