@@ -65,8 +65,9 @@ import Testing
         return window
     }
 
-    private func wait(_ seconds: Double = 5, until done: () -> Bool) async throws {
-        let end = Date(timeIntervalSinceNow: seconds)
+    /// Waits until it's done, which other tests drawing on the main thread can hold up for seconds.
+    private func wait(until done: () -> Bool) async throws {
+        let end = Date(timeIntervalSinceNow: 30)
         while !done(), Date() < end { try await Task.sleep(for: .milliseconds(10)) }
     }
 
@@ -120,7 +121,7 @@ import Testing
         try await click(window, at: CGPoint(x: 4, y: 4))
         #expect(record.tapped.isEmpty)
         try await click(window, at: CGPoint(x: 100, y: 110))
-        try await wait(10) { !record.tapped.isEmpty }
+        try await wait { !record.tapped.isEmpty }
         #expect(record.tapped.count == 1 && record.tapped.first === record.box)
         let place = try #require(record.places.first)
         #expect(abs(place.x) < 0.01 && place.y > 0.05 && abs(place.z) < 0.01, "\(place)")
@@ -128,7 +129,7 @@ import Testing
         record.box.components.set(GestureComponent(TapGesture().onEnded { record.own += 1 }))
         try await click(window, at: CGPoint(x: 4, y: 4))
         try await click(window, at: CGPoint(x: 100, y: 110))
-        try await wait(10) { record.own > 0 }
+        try await wait { record.own > 0 }
         #expect(record.own == 1)
     }
 
@@ -385,10 +386,10 @@ import Testing
         let content = try #require(labels.content), entity = Entity(), count = NSApplication.shared.windows.filter(\.isVisible).count
         content.add(entity)
         entity.components.set(PresentationComponent(configuration: .popover(arrowEdge: .bottom), content: Text("Hello").padding()))
-        try await wait(3) { NSApplication.shared.windows.filter(\.isVisible).count > count }
+        try await wait { NSApplication.shared.windows.filter(\.isVisible).count > count }
         #expect(NSApplication.shared.windows.filter(\.isVisible).count == count + 1)
         entity.components[PresentationComponent.self]?.isPresented = false
-        try await wait(3) { NSApplication.shared.windows.filter(\.isVisible).count == count }
+        try await wait { NSApplication.shared.windows.filter(\.isVisible).count == count }
         #expect(NSApplication.shared.windows.filter(\.isVisible).count == count && entity.components[PresentationComponent.self]?.isPresented == false)
     }
 
@@ -423,7 +424,7 @@ import Testing
         try await drag(window, from: CGPoint(x: 100, y: 100), to: CGPoint(x: 140, y: 100))
         // As the display would, which may be asleep.
         var time = 1e6
-        try await wait(3) {
+        try await wait {
             time += 0.05
             record.content?.model.view.update(atTime: time)
             return told.last == "end"
