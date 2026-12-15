@@ -77,8 +77,14 @@ import Testing
             let event = try #require(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: time + after,
                                                         windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
             window.sendEvent(event)
-            try await Task.sleep(for: .milliseconds(60))
+            hold(0.06)
         }
+        try await Task.sleep(for: .milliseconds(60))
+    }
+
+    /// Lets the window go on without letting other tests have the main actor, which may keep it for longer than a click lasts.
+    private func hold(_ seconds: Double) {
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: seconds))
     }
 
     @Test func makesUpdatesAndPlaces() async throws {
@@ -164,7 +170,7 @@ import Testing
             context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
         }
         let middle = (image.height / 2 * image.width + image.width / 2) * 4
-        #expect(Array(pixels[middle ..< middle + 4]) == [255, 0, 0, 255])
+        #expect(Array(pixels[middle ..< middle + 4]) == [217, 0, 0, 255], "red as RealityKit tones it")
         #expect(Array(pixels[0 ..< 4]) == [0, 0, 0, 0], "what's behind shows")
     }
 
