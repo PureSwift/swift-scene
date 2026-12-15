@@ -52,7 +52,7 @@ struct ReadmeSpinSystem: System {
         #expect(seaweed.surfaceShader?.name == "tint")
 
         let view = ARView(frame: CGRect(x: 0, y: 0, width: 640, height: 480))
-        view.renderCallbacks.postProcess = ARView.PostProcessEffect(source: """
+        view.renderCallbacks.postProcessPass = ARView.PostProcessEffect(source: """
         #pragma arguments
         vec3 fogColor;
         #pragma body
@@ -63,7 +63,7 @@ struct ReadmeSpinSystem: System {
             return vec4(mix(texture(u_sourceColor, uv).rgb, fogColor, fog), 1.0);
         }
         """, uniforms: ["fogColor": .vector3([0.1, 0.25, 0.45])])
-        #expect(view.renderCallbacks.postProcess?.uniforms["fogColor"] != nil)
+        #expect(view.renderCallbacks.postProcessPass?.uniforms["fogColor"] != nil)
     }
 
     #if canImport(SceneRealityPhysics)
