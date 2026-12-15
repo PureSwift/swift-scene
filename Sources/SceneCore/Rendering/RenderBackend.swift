@@ -44,6 +44,9 @@ public struct RenderTargetDescriptor: Hashable, Sendable {
     /// A pass run over the finished frame, by backends that can; others draw the frame without it.
     public var postProcess: PostProcessPass?
 
+    /// What's done to the frame's light first, in a linear frame, by backends that can.
+    public var finish: FrameFinish?
+
     public init(width: Int, height: Int, clearColor: SIMD4<Float>? = SIMD4(0, 0, 0, 1), sampleCount: Int = 1,
                 colorSpace: ColorSpace = .linear, postProcess: PostProcessPass? = nil) {
         self.width = width
@@ -111,6 +114,73 @@ public struct LightInstance: Hashable, Sendable {
 
     /// The way it shines: its -z axis.
     public var direction: SIMD3<Float> { (-worldTransform.columns.2.xyz).normalized }
+
+    /// From the world to a spot light's projected image, where x and y are divided by w, which is above 0 in front of it.
+    public var projectionOfImage: Matrix4x4? {
+        guard light.kind == .spot, let image = light.projectedImage, let inverse = worldTransform.inverse else { return nil }
+        let half = radians(degrees: min(max(light.spotOuterAngle, 0.1), 179)) / 2
+        let across = Elementary.cos(half) / Elementary.sin(half) / 2
+        let lens = Matrix4x4(SIMD4(across, 0, 0, 0), SIMD4(0, -across, 0, 0), SIMD4(-0.5, -0.5, 0, -1), SIMD4(0, 0, 0, 0))
+        return image.contentsTransform * lens * inverse
+    }
+}
+
+/// The part of the world a draw is kept to: where it's in front of every plane, and not in front of every plane cut out.
+/// A plane is its normal and, as w, the distance along it from the origin, negated. Backends that can't clip ignore it.
+public struct ClipVolume: Hashable, Sendable {
+
+    /// The most planes of both kinds a backend clips to; those past it are ignored.
+    public static let maximumPlanes = 12
+
+    /// A point is kept when it's in front of all of them.
+    public var planes: [SIMD4<Float>]
+
+    /// A point in front of all of these isn't, when there are any.
+    public var cutOut: [SIMD4<Float>]
+
+    public init(planes: [SIMD4<Float>] = [], cutOut: [SIMD4<Float>] = []) {
+        self.planes = planes
+        self.cutOut = cutOut
+    }
+
+    /// The six planes around what's inside a box, placed by a matrix.
+    public static func planes(around box: BoundingBox, placed transform: Matrix4x4) -> [SIMD4<Float>] {
+        let local: [SIMD4<Float>] = [
+            SIMD4(1, 0, 0, -box.min.x), SIMD4(-1, 0, 0, box.max.x), SIMD4(0, 1, 0, -box.min.y),
+            SIMD4(0, -1, 0, box.max.y), SIMD4(0, 0, 1, -box.min.z), SIMD4(0, 0, -1, box.max.z),
+        ]
+        return local.map { place($0, transform) }
+    }
+
+    /// A plane moved by a matrix, its normal a unit long again.
+    public static func place(_ plane: SIMD4<Float>, _ transform: Matrix4x4) -> SIMD4<Float> {
+        let moved = (transform.inverse ?? .identity).transpose * plane
+        let length = moved.xyz.length
+        return length > 0 ? moved / length : moved
+    }
+
+    /// Whether a point's kept.
+    public func contains(_ point: SIMD3<Float>) -> Bool {
+        func isInFront(_ plane: SIMD4<Float>) -> Bool { plane.xyz.dot(point) + plane.w >= 0 }
+        return planes.allSatisfy(isInFront) && (cutOut.isEmpty || !cutOut.allSatisfy(isInFront))
+    }
+}
+
+/// The first four spherical harmonics of the light at a place: what there's as much of from every way, then what there's
+/// more of from +x, +y and +z.
+public struct ProbeLight: Hashable, Sendable {
+
+    public var constant: SIMD3<Float>
+    public var x: SIMD3<Float>
+    public var y: SIMD3<Float>
+    public var z: SIMD3<Float>
+
+    public init(constant: SIMD3<Float>, x: SIMD3<Float> = .zero, y: SIMD3<Float> = .zero, z: SIMD3<Float> = .zero) {
+        self.constant = constant
+        self.x = x
+        self.y = y
+        self.z = z
+    }
 }
 
 /// One run of a mesh with one material at one place.
@@ -132,6 +202,18 @@ public struct DrawCall: Hashable, Sendable {
 
     /// Whether it casts shadows from lights that cast them.
     public var castsShadow: Bool
+
+    /// The part of the world it's kept to; nil for all of it.
+    public var clip: ClipVolume?
+
+    /// Whether it glows, in a frame whose bloom asks which draws do.
+    public var glows = false
+
+    /// Light measured beforehand that falls on it, with what else does.
+    public var probeLight: ProbeLight?
+
+    /// Where its material's textures of `MaterialProperty.projectedChannel` are taken from: from the world to them.
+    public var projection: Matrix4x4?
 
     /// Whether others' shadows fall on it.
     public var receivesShadow: Bool
@@ -172,6 +254,11 @@ public enum RenderCommand: Hashable, Sendable {
     /// Something out of the camera's view that casts shadows into it: it isn't drawn itself. Backends that draw no
     /// shadows ignore it.
     case drawShadow(DrawCall)
+    /// Opens a world of its own behind surfaces, until the `endPortal` that matches it: what's between is drawn only
+    /// where the surfaces show, as if nothing were there but them, and it casts shadows there alone. Backends that
+    /// can't keep to the surfaces draw them and skip what's between.
+    case beginPortal([DrawCall])
+    case endPortal
 }
 
 /// What a frame's commands are recorded into. A retained scene's renderer and immediate-mode code both
