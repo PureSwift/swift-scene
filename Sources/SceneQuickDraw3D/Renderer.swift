@@ -16,7 +16,8 @@ open class Q3Renderer: Q3SharedObject {
     override open class var typeHierarchy: [Q3ObjectType] { [.shared, .renderer] }
 
     // The interactive renderer's settings, which every renderer keeps, as Quesa's do. They start at zero. The
-    // engine draws without RAVE, so none of them changes what's drawn.
+    // engine draws without RAVE, so they change nothing that's drawn, but that the interactive renderer draws shadows
+    // for a program that asks for Apple's accelerator.
 
     /// `Q3InteractiveRenderer_SetCSGEquation`.
     public var csgEquation: UInt32 = 0 { didSet { edited() } }
@@ -56,6 +57,10 @@ open class Q3Renderer: Q3SharedObject {
     /// Whether a box in local space may be in view, or nil for the view to say. A display group with a bounding box
     /// that isn't is left out.
     open func isBoundingBoxVisible(_ box: Q3BoundingBox, view: Q3View) -> Bool? { nil }
+
+    /// Whether a display group left out for being out of view is submitted all the same, for the shadows it casts into
+    /// view. The view's `isUnseen` is set while it is.
+    open var drawsUnseenShadows: Bool { false }
 
     /// `.retraverse` asks for the model again. It isn't called for a cancelled pass.
     open func endPass(_ view: Q3View) throws(Q3Error) -> Q3ViewStatus { .done }
@@ -149,6 +154,24 @@ public final class Q3InteractiveRenderer: Q3Renderer {
     /// A new renderer of the same type, as Quesa duplicates them.
     override public func duplicate() throws(Q3Error) -> Q3Object { Q3InteractiveRenderer() }
 
+    /// Whether lights that cast shadows draw them, onto what receives them: directional and spot lights, up to four,
+    /// with a render backend that draws shadows. They start off, as Quesa's do.
+    ///
+    /// Apple's renderer drew shadows only with Apple's accelerator, so a program that asks for that with
+    /// `Q3InteractiveRenderer_SetPreferences` has them too.
+    public var drawsShadows = false { didSet { edited() } }
+
+    /// Whether shadows are drawn: they're asked for, or Apple's accelerator is, by `kQAVendor_Apple` and one of
+    /// `kQAEngine_AppleHW`, `_AppleHW2` and `_AppleHW3`.
+    private var allowsShadows: Bool {
+        drawsShadows || (raveVendorID == 0 && [-1, 1, 2].contains(raveEngineID))
+    }
+
+    /// Whether a light of this pass draws shadows.
+    private var hasShadows = false
+
+    override public var drawsUnseenShadows: Bool { hasShadows }
+
     /// The state a geometry draws with: as the view has it, or as the wireframe renderer draws, which lights and
     /// shades nothing and draws surfaces as the edges of their triangles. A points fill style still draws points.
     private func drawingState(_ view: Q3View) -> Q3ViewState {
@@ -188,7 +211,12 @@ public final class Q3InteractiveRenderer: Q3Renderer {
         overlays = []
         drawContext?.encode(.setCamera(CameraUniforms(viewMatrix: camera.worldToView.engineMatrix,
                                                       projectionMatrix: camera.viewToClip.engineMatrix)))
-        drawContext?.encode(.setLights(drawsWireFrame ? [] : lights.compactMap(Self.lightInstance)))
+        var instances = drawsWireFrame ? [] : lights.compactMap(Self.lightInstance)
+        if !allowsShadows {
+            for index in instances.indices { instances[index].light.castsShadow = false }
+        }
+        hasShadows = instances.contains { $0.light.drawsShadows }
+        drawContext?.encode(.setLights(instances))
     }
 
     override public func endPass(_ view: Q3View) -> Q3ViewStatus {
@@ -225,13 +253,23 @@ public final class Q3InteractiveRenderer: Q3Renderer {
             cache[id] = CachedGeometry(signature: signature, draws: draws, geometry: geometry)
         }
         usedThisFrame.insert(id)
+        if view.isUnseen {
+            for draw in draws where state.castShadows && !draw.transparent && Self.markerPlacement(geometry) == nil {
+                for index in draw.mesh.submeshes.indices {
+                    drawContext?.encode(.drawShadow(DrawCall(meshKey: draw.key, mesh: draw.mesh, submeshIndex: index,
+                                                             material: draw.material,
+                                                             worldTransform: state.localToWorld.engineMatrix)))
+                }
+            }
+            return
+        }
         if let marker = Self.markerPlacement(geometry) {
             // On top of the scene, where its place falls on the screen, if in front of the camera.
             guard let placement = Self.screenPlacement(of: marker.location, offset: marker.offset, view: view) else { return }
             for draw in draws {
                 for index in draw.mesh.submeshes.indices {
                     overlays.append(DrawCall(meshKey: draw.key, mesh: draw.mesh, submeshIndex: index, material: draw.material,
-                                             worldTransform: placement))
+                                             worldTransform: placement, castsShadow: false, receivesShadow: false))
                 }
             }
             return
@@ -239,8 +277,10 @@ public final class Q3InteractiveRenderer: Q3Renderer {
         let transform = state.localToWorld.engineMatrix
         for draw in draws {
             for index in draw.mesh.submeshes.indices {
+                // What's seen through casts none, as in Quesa.
                 let call = DrawCall(meshKey: draw.key, mesh: draw.mesh, submeshIndex: index, material: draw.material,
-                                    worldTransform: transform)
+                                    worldTransform: transform, castsShadow: state.castShadows && !draw.transparent,
+                                    receivesShadow: state.receiveShadows)
                 if draw.transparent {
                     let center = (draw.mesh.bounds.min + draw.mesh.bounds.max) / 2
                     let depth = (state.localToWorld * worldToView).transform(center).z
