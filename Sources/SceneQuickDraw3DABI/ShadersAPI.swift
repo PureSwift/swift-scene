@@ -126,6 +126,7 @@ private func size(of texture: TQ3TextureObject) throws(Q3Error) -> (width: Int, 
     switch try object(texture, as: Q3Texture.self) {
     case let mipmap as Q3MipmapTexture: (mipmap.mipmaps.first?.width ?? 0, mipmap.mipmaps.first?.height ?? 0)
     case let pixmap as Q3PixmapTexture: (pixmap.pixmap.width, pixmap.pixmap.height)
+    case let compressed as Q3CompressedPixmapTexture: (compressed.pixmap.width, compressed.pixmap.height)
     default: (0, 0)
     }
 }
