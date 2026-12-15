@@ -104,7 +104,9 @@ public struct USDSceneDecoder: SceneAssetDecoder {
                 } else {
                     index = runtime.skeletons.count
                     indices[skin.skeleton] = index
-                    runtime.skeletons.append(try Self.skeleton(prim, node: node, stage: stage))
+                    var made = try Self.skeleton(prim, node: node, stage: stage)
+                    made.path = prim.path
+                    runtime.skeletons.append(made)
                 }
                 var base = skin.built.mesh
                 // `skel:joints`, on the prim or an ancestor, names the joints its indices count, in its own order.
@@ -144,11 +146,24 @@ public struct USDSceneDecoder: SceneAssetDecoder {
                             throw USDRead.invalid("USD blend shape target \(target) isn't a BlendShape")
                         }
                         made.blendShapes.append((try USDBlendShape(shapePrim), channels.firstIndex(of: name)))
+                        made.shapeNames.append(name)
                     }
                     made.pointIndices = skin.built.pointIndices
                 }
+                made.root = Self.root(of: skin.prim, node: skin.node, stage: stage)
                 runtime.skins.append(made)
             }
+        }
+
+        /// The node of the nearest `SkelRoot` above a prim: each prim above it has a node, as it does.
+        static func root(of prim: USDPrim, node: Node, stage: USDStage) -> Node? {
+            var path = prim.path, node: Node? = node
+            while let slash = path.lastIndex(of: "/"), slash != path.startIndex {
+                path = String(path[..<slash])
+                node = node?.parent
+                if stage.prim(at: path)?.typeName == "SkelRoot" { return node }
+            }
+            return nil
         }
 
         static func matrix(_ elements: [Double]) -> Matrix4x4 { Matrix4x4(columnMajor: elements.map(Float.init)) }
