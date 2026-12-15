@@ -125,4 +125,15 @@ import SceneCore
         }
         #expect(bytes == [0xAB, 0xAB, 0xAB, 0xAB])
     }
+
+    /// A window made smaller than what's drawn in it leaves some of that outside, or all of it.
+    @Test(arguments: [(-1, 0, 2), (3, 0, 2), (4, 0, 0), (9, 9, 0), (-2, 0, 0), (-9, -9, 0), (0, 4, 0), (2, 3, 2)])
+    func whatsOutsideThePixmapIsLeftOut(_ x: Int, _ y: Int, _ written: Int) throws {
+        var bytes = [UInt8](repeating: 0, count: 64)
+        bytes.withUnsafeMutableBytes { buffer in
+            Q3PixmapBuffer(bytes: buffer, width: 4, height: 4, rowBytes: 16, pixelType: .argb32)
+                .write(ImageBuffer(width: 2, height: 2, format: .rgba8, pixels: Array(repeating: 255, count: 16)), x: x, y: y, over: false)
+        }
+        #expect(bytes.count { $0 == 255 } == written * 4)
+    }
 }
