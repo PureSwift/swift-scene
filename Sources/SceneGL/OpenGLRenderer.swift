@@ -42,14 +42,21 @@ public final class OpenGLRenderer {
     private final class Program {
         let name: GLuint
         let modifiers: GLShaders.Modifiers
+        let loans: [GLShaders.Loan]
         var uniformLocations: [String: GLint] = [:]
-        init(name: GLuint, modifiers: GLShaders.Modifiers) {
+        init(name: GLuint, modifiers: GLShaders.Modifiers, loans: [GLShaders.Loan] = []) {
             self.name = name
             self.modifiers = modifiers
+            self.loans = loans
         }
     }
     private let standardProgram: Program
-    private var modifiedPrograms: [[ShaderModifierEntryPoint: String]: Program] = [:]
+    /// What programs differ by: a material's modifiers, and its rarer textures.
+    private struct ProgramKey: Hashable {
+        var modifiers: [ShaderModifierEntryPoint: String]
+        var loans: [GLShaders.Loan]
+    }
+    private var modifiedPrograms: [ProgramKey: Program] = [:]
     private var program: Program
 
     /// Shader modifiers that failed to compile or link, with the compiler's or linker's log. Draws whose material
@@ -178,14 +185,18 @@ public final class OpenGLRenderer {
         _ = try programResult(for: modifiers).get()
     }
 
-    private func programResult(for modifiers: [ShaderModifierEntryPoint: String]) -> Result<Program, GLError> {
-        if modifiers.isEmpty || dialect == .openGLES20 { return .success(standardProgram) }
-        if let known = modifiedPrograms[modifiers] { return .success(known) }
+    private func programResult(
+        for modifiers: [ShaderModifierEntryPoint: String], loans: [GLShaders.Loan] = []
+    ) -> Result<Program, GLError> {
+        if modifiers.isEmpty && loans.isEmpty || dialect == .openGLES20 { return .success(standardProgram) }
+        let key = ProgramKey(modifiers: modifiers, loans: loans)
+        if let known = modifiedPrograms[key] { return .success(known) }
         if let error = shaderModifierErrors[modifiers] { return .failure(error) }
         let parsed = GLShaders.Modifiers(modifiers)
         do {
-            let made = Program(name: try Self.makeProgram(gl, dialect: dialect, derivatives: hasDerivatives, modifiers: parsed), modifiers: parsed)
-            modifiedPrograms[modifiers] = made
+            let made = Program(name: try Self.makeProgram(gl, dialect: dialect, derivatives: hasDerivatives, modifiers: parsed, loans: loans),
+                               modifiers: parsed, loans: loans)
+            modifiedPrograms[key] = made
             return .success(made)
         } catch {
             shaderModifierErrors[modifiers] = error
@@ -285,7 +296,7 @@ public final class OpenGLRenderer {
         var clearColor = target.clearColor
         if destination != nil, let clear = clearColor, let tonePieces {
             // A plain background is shown as its colour is.
-            clearColor = SIMD4(tonePieces.undo(min(clear.x, 1)), tonePieces.undo(min(clear.y, 1)), tonePieces.undo(min(clear.z, 1)), clear.w)
+            clearColor = SIMD4(tonePieces.undo(SIMD3(min(clear.x, 1), min(clear.y, 1), min(clear.z, 1))), clear.w)
         }
         drawCommands(of: frame, clearColor: clearColor)
         isFrameOfLight = false
@@ -461,7 +472,7 @@ public final class OpenGLRenderer {
 
     private func draw(_ call: DrawCall, camera: CameraUniforms) {
         // A material whose shader modifiers don't compile is not drawn; the error is in `shaderModifierErrors`.
-        guard case .success(let next) = programResult(for: call.material.shaderModifiers) else { return }
+        guard case .success(let next) = programResult(for: call.material.shaderModifiers, loans: GLShaders.loans(for: call.material)) else { return }
         use(next)
         var call = call
         let wire = (isWireframe && call.material.readsFromDepthBuffer) || call.material.isWireframe
@@ -599,12 +610,30 @@ public final class OpenGLRenderer {
             bind(layers.clearcoatNormalTexture, unit: 12, name: "ClearcoatNormal")
             bind(layers.specularTexture, unit: 13, name: "Specular")
             bind(layers.sheenTexture, unit: 14, name: "Sheen")
+            for loan in program.loans {
+                let property = loan.texture.property(in: layers)
+                gl.activeTexture(GLConstant.texture0 + GLenum(loan.unit))
+                if case .texture(let source) = property.contents, let texture = textureResource(for: source, sampler: property.sampler) {
+                    gl.bindTexture(GLConstant.texture2D, texture.name)
+                }
+                setMatrix("u_" + loan.texture.name + "Transform", property.contentsTransform)
+                uniform("u_" + loan.texture.name + "Channel") { gl.uniform1i($0, GLint(property.mappingChannel)) }
+            }
         }
         if let layers {
             uniform("u_specularLevel") { gl.uniform1f($0, layers.specular) }
             setVector3("u_sheen", [layers.sheen])
             uniform("u_anisotropy") { gl.uniform1f($0, layers.anisotropy) }
             uniform("u_anisotropyAngle") { gl.uniform1f($0, layers.anisotropyAngle) }
+            uniform("u_occludesReflections") { gl.uniform1i($0, layers.occludesReflections ? 1 : 0) }
+            uniform("u_subsurface") { gl.uniform1f($0, layers.subsurface) }
+            if layers.subsurface > 0 {
+                setVector3("u_subsurfaceColor", [layers.subsurfaceColor])
+                uniform("u_subsurfaceRadius") { gl.uniform1f($0, layers.subsurfaceRadius) }
+                setVector3("u_subsurfaceRadiusScale", [layers.subsurfaceRadiusScale])
+                uniform("u_subsurfaceAnisotropy") { gl.uniform1f($0, layers.subsurfaceAnisotropy) }
+                uniform("u_subsurfaceColorGamma") { gl.uniform1f($0, textureGamma(layers.subsurfaceColorTexture)) }
+            }
         }
         uniform("u_toneMode") { gl.uniform1i($0, material.isToneMapped ? toneModes.mapped : toneModes.unmapped) }
         gl.activeTexture(GLConstant.texture0)
@@ -1178,13 +1207,13 @@ public final class OpenGLRenderer {
     // MARK: Program
 
     private static func makeProgram(
-        _ gl: GLFunctions, dialect: GLDialect, derivatives: Bool, modifiers: GLShaders.Modifiers
+        _ gl: GLFunctions, dialect: GLDialect, derivatives: Bool, modifiers: GLShaders.Modifiers, loans: [GLShaders.Loan] = []
     ) throws(GLError) -> GLuint {
         let vertex = try compile(gl, GLConstant.vertexShader, GLShaders.header(dialect, stage: .vertex) + GLShaders.vertex(modifiers))
         let fragment: GLuint
         do {
             fragment = try compile(gl, GLConstant.fragmentShader,
-                                   GLShaders.header(dialect, stage: .fragment, derivatives: derivatives) + GLShaders.fragment(modifiers))
+                                   GLShaders.header(dialect, stage: .fragment, derivatives: derivatives) + GLShaders.fragment(modifiers, loans: loans))
         } catch {
             gl.deleteShader(vertex)
             throw error
