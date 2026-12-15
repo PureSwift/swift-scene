@@ -30,6 +30,11 @@ public final class OpenGLRenderer {
     /// Whether the context is OpenGL ES.
     public var isES: Bool { dialect.isES }
 
+    /// Whether a draw that isn't anti-aliased can go without a multisampled target's samples. OpenGL ES has no switch
+    /// for it, and Apple's software renderer, which a Mac without a GPU draws with, ignores OpenGL's: there they
+    /// smooth every draw.
+    public var canDrawAliased: Bool { !isES && renderer != "Apple Software Renderer" }
+
     let gl: GLFunctions
 
     /// What an OpenGL ES 2.0 context has beyond its core: `dFdx` and `dFdy` in fragment shaders, 32-bit indices, and
@@ -510,7 +515,7 @@ public final class OpenGLRenderer {
         }
         uniform("u_receivesShadow") { gl.uniform1i($0, call.receivesShadow ? 1 : 0) }
         // On already, as a context starts, for all but a draw that isn't smoothed.
-        let isAliased = !call.isAntialiased && !isES
+        let isAliased = !call.isAntialiased && canDrawAliased
         if isAliased { gl.disable(GLConstant.multisample) }
         drawGeometry(call)
         if isAliased { gl.enable(GLConstant.multisample) }
