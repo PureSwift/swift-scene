@@ -360,6 +360,8 @@ enum GLShaders {
         // How much of the light each map's shadows keep out.
         uniform float u_shadowOpacity[MAX_SHADOWS];
         uniform float u_shadowTexel;
+        // Whether shadows fall on this draw.
+        uniform int u_receivesShadow;
 
         // How much of a light reaches a point: the share of 3 × 3 looks around it in its map that find nothing nearer
         // the light. Outside the map, all of it.
@@ -617,7 +619,7 @@ enum GLShaders {
                     }
                     #ifdef HAS_SHADOWS
                     int shadowMap = u_lightShadow[i];
-                    if (shadowMap >= 0 && attenuation > 0.0) {
+                    if (u_receivesShadow != 0 && shadowMap >= 0 && attenuation > 0.0) {
                         attenuation *= shadowFactor(shadowMap, v_worldPosition, normalize(v_normal), l,
                                                     length(u_lightPosition[i] - v_worldPosition));
                     }
