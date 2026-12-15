@@ -490,6 +490,7 @@ struct ArchiveReader {
             default: throw invalid("spot falloff", &input)
             }
             falloff = .reciprocal(constant: constant, linear: linear, quadratic: quadratic, spot: spot)
+        case 3: falloff = .windowed
         default: throw invalid("falloff model", &input)
         }
         return LightDescriptor(
