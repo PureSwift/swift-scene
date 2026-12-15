@@ -21,6 +21,17 @@ public typealias simd_quatf = Quaternion
 /// A 4×4 matrix of columns, as `simd_float4x4`. Unlike simd's, `inverse` is optional: nil for a singular matrix.
 public typealias simd_float4x4 = Matrix4x4
 
+/// Three columns of three, as `simd_float3x3`.
+public struct simd_float3x3: Equatable, Sendable {
+    public var columns: (SIMD3<Float>, SIMD3<Float>, SIMD3<Float>)
+
+    public init(columns: (SIMD3<Float>, SIMD3<Float>, SIMD3<Float>)) {
+        self.columns = columns
+    }
+
+    public static func == (lhs: simd_float3x3, rhs: simd_float3x3) -> Bool { lhs.columns == rhs.columns }
+}
+
 /// `simd_float4x4`'s shorter name, which RealityKit's API uses.
 public typealias float4x4 = Matrix4x4
 
