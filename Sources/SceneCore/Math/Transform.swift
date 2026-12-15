@@ -7,6 +7,11 @@ public struct Transform: Hashable, Sendable {
 
     public var translation: SIMD3<Float>
 
+    /// No change.
+    public init() {
+        self.init(scale: SIMD3(repeating: 1), rotation: .identity, translation: .zero)
+    }
+
     public init(
         scale: SIMD3<Float> = SIMD3(repeating: 1),
         rotation: Quaternion = .identity,
