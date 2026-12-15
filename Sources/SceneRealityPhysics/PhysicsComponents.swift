@@ -1,5 +1,8 @@
 import Foundation
 import SceneCore
+#if canImport(CoreMedia)
+public import CoreMedia
+#endif
 @_spi(SceneRealityEngine) import SceneReality
 
 // MARK: - Groups and filters
@@ -185,6 +188,20 @@ public struct PhysicsSimulationComponent: Component, Equatable {
     /// How hard the solver works: position iterations set Box3D's sub-steps, a default 6 giving its 4, and velocity
     /// iterations its restitution passes, a default 1 giving its 2; each scales with them.
     public var solverIterations = SolverIterations()
+
+    #if canImport(CoreMedia)
+    var ownClock: CMClockOrTimebase?
+
+    /// What it simulates by. Until it's given one it goes on as the scene's updates do, and this is the host's clock.
+    public var clock: CMClockOrTimebase {
+        get { ownClock ?? CMClockGetHostTimeClock() }
+        set { ownClock = newValue }
+    }
+
+    public static func == (a: PhysicsSimulationComponent, b: PhysicsSimulationComponent) -> Bool {
+        a.gravity == b.gravity && a.collisionOptions == b.collisionOptions && a.solverIterations == b.solverIterations && a.ownClock === b.ownClock
+    }
+    #endif
 
     public init() {}
 
