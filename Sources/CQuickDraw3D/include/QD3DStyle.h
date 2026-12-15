@@ -208,8 +208,6 @@ typedef enum TQ3OrientationStyle QUESA_ENUM_BASE(TQ3Uns32) {
  *
  *  @constant kQ3AntiAliasModeMaskEdges         Apply anti-aliasing to wireframe objects.
  *  @constant kQ3AntiAliasModeMaskFilled        Apply anti-aliasing to filled objects.
- *  @constant kQ3AntiAliasModeMaskFullScreen    Apply global anti-aliasing (e.g., FSAA).
- *                                              <em>This feature is not available in QD3D.</em>
  */
 typedef enum TQ3AntiAliasModeMasks QUESA_ENUM_BASE(TQ3Uns32) {
     kQ3AntiAliasModeMaskEdges                   = (1 << 0),
@@ -714,68 +712,6 @@ Q3PickPartsStyle_Set (
     TQ3StyleObject _Nonnull               pickPartsObject,
     TQ3PickParts                  parts
 );
-
-/*!
-	@functiongroup Cast Shadows
-*/
-
-
-/*!
- *  @function
- *      Q3CastShadowsStyle_New
- *  @discussion
- *      Create a cast shadows style.
- *      
- *      <em>This function is not available in QD3D.</em>
- *
- *  @param castShadows      The cast shadows style data.
- *  @result                 The new cast shadows style.
- */
-
-
-
-/*!
- *  @function
- *      Q3CastShadowsStyle_Submit
- *  @discussion
- *      Submit a cast shadows style to a view.
- *      
- *      <em>This function is not available in QD3D.</em>
- *
- *  @param castShadows      The cast shadows style data.
- *  @param view             The view to submit the style to.
- *  @result                 Success or failure of the operation.
- */
-
-
-
-/*!
- *  @function
- *      Q3CastShadowsStyle_Get
- *  @discussion
- *      Get the data from a cast shadows style.
- *      
- *      <em>This function is not available in QD3D.</em>
- *
- *  @param styleObject      The style to query.
- *  @param castShadows      Receives the data from the style.
- *  @result                 Success or failure of the operation.
- */
-
-
-
-/*!
- *  @function
- *      Q3CastShadowsStyle_Set
- *  @discussion
- *      Set the data for a cast shadows style.
- *      
- *      <em>This function is not available in QD3D.</em>
- *
- *  @param styleObject      The style to update.
- *  @param castShadows      The new data for the style.
- *  @result                 Success or failure of the operation.
- */
 
 /*!
 	@functiongroup Receive Shadows
@@ -1365,83 +1301,6 @@ Q3FogStyle_SetData (
     TQ3StyleObject _Nonnull               styleObject,
     const TQ3FogStyleData         * _Nonnull data
 );
-
-
-/*!
-	@functiongroup Line Width
-*/
-
-/*!
- *  @function
- *      Q3LineWidthStyle_New
- *  @discussion
- *      Create a line width style.
- *      
- *      <em>This function is not available in QD3D.</em>
- *
- *  @param inWidth          New line width in pixels.
- *  @result                 The new line width style.
- */
-
-
-
-/*!
- *  @function
- *      Q3LineWidthStyle_Submit
- *  @discussion
- *      Submit a line width style to a view.
- *      
- *      <em>This function is not available in QD3D.</em>
- *
- *  @param inWidth          New line width in pixels.
- *  @param view             The view to submit the style to.
- *  @result                 Success or failure of the operation.
- */
-
-
-
-/*!
- *  @function
- *      Q3LineWidthStyle_GetData
- *  @discussion
- *      Get width from a line width style.
- *      
- *      <em>This function is not available in QD3D.</em>
- *
- *  @param styleObject      The style to query.
- *  @param outWidth         Receives the data from the style.
- *  @result                 Success or failure of the operation.
- */
-
-
-
-/*!
- *  @function
- *      Q3LineWidthStyle_SetData
- *  @discussion
- *      Set the width for a line width style.
- *      
- *      <em>This function is not available in QD3D.</em>
- *
- *  @param styleObject      The style to update.
- *  @param inWidth          The new line width for the style.
- *  @result                 Success or failure of the operation.
- */
-
-
-
-/*!
-	@functiongroup Depth Range
-*/
-
-
-/*!
-	@functiongroup Depth Compare
-*/
-
-/*!
-	@functiongroup Write Switch
-*/
 
 
 // Work around a HeaderDoc bug
