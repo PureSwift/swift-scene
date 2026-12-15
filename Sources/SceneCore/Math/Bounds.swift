@@ -11,6 +11,11 @@ public struct BoundingBox: Hashable, Sendable {
         self.max = max
     }
 
+    /// The empty box.
+    public init() {
+        self = .empty
+    }
+
     /// The box around nothing, which any point's union replaces.
     public static let empty = BoundingBox(min: SIMD3(repeating: .infinity), max: SIMD3(repeating: -.infinity))
 
@@ -53,8 +58,19 @@ public struct BoundingBox: Hashable, Sendable {
         return box
     }
 
+    public func union(_ point: SIMD3<Float>) -> BoundingBox {
+        var box = self
+        box.formUnion(point)
+        return box
+    }
+
     public func contains(_ point: SIMD3<Float>) -> Bool {
         all(point .>= min) && all(point .<= max)
+    }
+
+    /// Whether the whole of another box is inside.
+    public func contains(_ other: BoundingBox) -> Bool {
+        !other.isEmpty && contains(other.min) && contains(other.max)
     }
 
     public func intersects(_ other: BoundingBox) -> Bool {
@@ -72,6 +88,17 @@ public struct BoundingBox: Hashable, Sendable {
             result.max += pointwiseMax(a, b)
         }
         return result
+    }
+
+    /// Makes it the box around this one moved by a matrix.
+    public mutating func transform(by transform: Matrix4x4) {
+        self = transformed(by: transform)
+    }
+
+    /// How far a point is from the box, squared: 0 inside it.
+    public func distanceSquared(toPoint point: SIMD3<Float>) -> Float {
+        let away = pointwiseMax(pointwiseMax(min - point, point - max), .zero)
+        return away.lengthSquared
     }
 
     /// The smallest sphere around the box.
