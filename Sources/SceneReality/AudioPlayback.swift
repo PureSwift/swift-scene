@@ -3,6 +3,7 @@ import SceneCore
 import SceneSDL
 #if canImport(AVFAudio)
 import AVFAudio
+import CoreAudio
 #endif
 
 /// A level that goes over to another in a time.
