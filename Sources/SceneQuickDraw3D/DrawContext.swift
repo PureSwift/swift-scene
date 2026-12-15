@@ -69,6 +69,23 @@ open class Q3DrawContext: Q3SharedObject {
     /// Drops the frame without drawing it, as a cancelled rendering loop does.
     open func cancelFrame() {}
 
+    /// Draws an RGBA image outside any frame, its top left at a point of the window, as a `Q3Viewer` draws its
+    /// controls. A context whose pixels can't be written draws nothing.
+    open func draw(_ image: ImageBuffer, x: Int, y: Int) throws(Q3Error) {}
+
+    /// `Q3XDrawContext_GetDrawRegion`: where a renderer that draws its own image draws it, or nil when the draw
+    /// context has no pixels to give.
+    public var drawRegion: Q3DrawRegion? { nil }
+
+    /// Starts a frame a renderer draws itself, into the draw region or by means of its own.
+    open func beginRegionFrame() throws(Q3Error) {}
+
+    /// Ends a frame a renderer drew itself.
+    open func endRegionFrame() throws(Q3Error) {}
+
+    /// Drops a frame a renderer was drawing itself.
+    open func cancelRegionFrame() {}
+
     /// The target the frame is drawn into, with its clear colour. QuickDraw 3D's colours are drawn as they are,
     /// with no gamma, so the target is in the display color space.
     public var renderTarget: RenderTargetDescriptor {
