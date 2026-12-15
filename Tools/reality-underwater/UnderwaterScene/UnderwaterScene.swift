@@ -63,7 +63,7 @@ public final class UnderwaterScene {
         }
 
         view.environment.background = .color(Material.Color(red: 0.01, green: 0.08, blue: 0.17, alpha: 1))
-        view.renderCallbacks.postProcess = UnderwaterShaders.waterPass
+        view.renderCallbacks.postProcessPass = UnderwaterShaders.waterPass
 
         root = AnchorEntity(world: .zero)
         threat = Entity()
