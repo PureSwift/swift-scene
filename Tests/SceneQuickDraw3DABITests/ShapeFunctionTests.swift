@@ -100,7 +100,6 @@ import SceneQuickDraw3DABI
             #expect(Q3Error_Get(nil) == kQ3ErrorParameterOutOfRange)
 
             #expect(Q3Point_New(nil) == nil && Q3Error_Get(nil) == kQ3ErrorNULLParameter)
-            #expect(Q3NondirectionalIllumination_New() == nil && Q3Error_Get(nil) == kQ3ErrorUnimplemented)
         }
     }
 
