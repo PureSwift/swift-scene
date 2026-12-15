@@ -228,14 +228,28 @@ jumps there; dynamic bodies move their nodes. Box3D filters collisions both ways
 one's `collisionBitMask` takes the other's category, and contacts are reported only between bodies that collide.
 `didUpdate`, fields, rolling friction, charge, set moments of inertia, velocity factors and vehicles aren't there yet.
 
-What draws differently from SceneKit, for now: `lightingEnvironment` lights as an ambient light of its mean colour;
-`multiply` tints the diffuse colour before lighting; animations start and stop without blending; fog and reflections
-are kept but not drawn; scene time doesn't loop or go back. Directional and spot lights that cast shadows draw them
-with the OpenGL backends as RealityKit's do, below, from nodes that cast them, in view or not, and by
-`shadowColor`'s alpha, `shadowBias` and `maximumShadowDistance`; every `shadowMode` draws as `.forward`, and
-`shadowRadius`, `shadowSampleCount` and `shadowMapSize` are kept but not used. A scene archive doesn't keep these
-shadow settings, only whether a light casts shadows. The replicator, slider, IK
-and avoid-occluder constraints are not there yet.
+`SCNScene.background` takes a colour, a cube map or any other image. A cube map is an array of six square images, an
+image of the six in a row or a column, or a latitude and longitude image twice as wide as it's tall, held in memory
+or read from a PNG, JPEG, Radiance or OpenEXR file. It's drawn as a skybox, turned by `contentsTransform`; any other
+image is stretched over the view. `lightingEnvironment` takes a cube map too, and lights physically based materials by
+it, and those alone, with reflections as sharp as they're smooth. Cubes and images face the way they do in Apple's
+SceneKit, whose renderings the tests' colours are from:
+
+```swift
+let sky = URL(fileURLWithPath: "sunset.hdr")
+scene.background.contents = sky
+scene.lightingEnvironment.contents = sky
+scene.lightingEnvironment.intensity = 1.5
+```
+
+What draws differently from SceneKit, for now: only the OpenGL backends draw skyboxes and light by environment, and on
+OpenGL ES 2.0 only diffuse light; `multiply` tints the diffuse colour before lighting; animations start and stop
+without blending; fog and materials' `reflective` are kept but not drawn; scene time doesn't loop or go back.
+Directional and spot lights that cast shadows draw them with the OpenGL backends as RealityKit's do, below, from nodes
+that cast them, in view or not, and by `shadowColor`'s alpha, `shadowBias` and `maximumShadowDistance`; every
+`shadowMode` draws as `.forward`, and `shadowRadius`, `shadowSampleCount` and `shadowMapSize` are kept but not used. A
+scene archive doesn't keep these shadow settings, only whether a light casts shadows, nor the lighting environment or
+a background of six images. The replicator, slider, IK and avoid-occluder constraints are not there yet.
 
 ## RealityKit
 
@@ -504,7 +518,8 @@ The file loader resolves local file URLs only; decoder closures can implement ot
 The first glTF animation plays automatically. Retrieve `GLTFSceneRuntime` from `scene.systems` to select a clip via
 `animationIndex`, seek with `time`, change `speed`, or disable looping. Setting `animationIndex = nil` retains the
 pose while skinning continues; `scene.isPaused` pauses updates. CPU skinning prioritizes portability over large-rig
-throughput. The GL renderer uses approximate metallic-roughness lighting, lit by environment maps where RealityKit asks for them.
+throughput. The GL renderer uses approximate metallic-roughness lighting, lit by environment maps where RealityKit or
+SceneKit code asks for them.
 
 The readers are bounded implementations, not complete replacements for every vendor extension: required glTF
 extensions other than `KHR_materials_unlit`, `KHR_materials_emissive_strength`, `KHR_texture_transform` and `KHR_lights_punctual` (including compressed geometry), additional joint sets and texture channels beyond UV1 are rejected.
