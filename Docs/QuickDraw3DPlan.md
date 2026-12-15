@@ -117,8 +117,19 @@ modes.
 - Quesa never applies trim loops, and Apple's documentation doesn't say which side is kept: the patch keeps what
   lies left of each loop (counter-clockwise loops keep their inside, clockwise ones cut holes), and all of it but
   the holes when no loop runs counter-clockwise.
-- Alpha fog draws none, as in Quesa. Anti-aliasing and cast and receive shadows are kept in the view state but
-  don't change drawing.
+- Alpha fog draws none, as in Quesa. Anti-aliasing is kept in the view state but doesn't change drawing.
+
+**Shadows** are the engine's shadow maps: the first four directional and spot lights that cast shadows draw them, not
+on OpenGL ES 2.0, and point lights draw none.
+
+- They're off until asked for, though the default view's light and a metafile's lights cast them. Apple's
+  documentation has the interactive renderer draw them only with Apple's accelerator, and Quesa's has a property for
+  them that starts off. `Q3InteractiveRenderer.drawsShadows` turns them on in Swift; in C,
+  `Q3InteractiveRenderer_SetPreferences` does, with `kQAVendor_Apple` and any of its engines but the software one.
+  `kQAVendor_BestChoice` doesn't, as it left the choice to the machine.
+- The receive shadows style says what they fall on, and Quesa's cast shadows style what casts them. Points, lines,
+  markers and what's seen through cast none, as in Quesa.
+- A display group left out for being out of view still casts its shadows into it.
 
 ## Phase 4: picking
 
@@ -440,4 +451,4 @@ rebuilt for Linux; then Perry, which calls it directly. Tools/quickdraw3d-abi ho
 
 ## Not in this milestone
 
-Shadows, the cartoon renderer, and Windows draw contexts, storage and Viewer.
+Point lights' shadows, the cartoon renderer, and Windows draw contexts, storage and Viewer.

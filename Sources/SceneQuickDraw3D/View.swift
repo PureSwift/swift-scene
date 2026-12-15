@@ -107,6 +107,8 @@ public final class Q3View: Q3Object {
     public var allowsGroupCulling = true
     /// Whether the geometry being submitted was made for the one call, as `submitImmediate` says.
     public private(set) var isImmediate = false
+    /// Whether what's being submitted is out of view, and only its shadows are to be drawn.
+    public private(set) var isUnseen = false
     /// Whether the frame's end has been told already, by an asynchronous renderer.
     private var toldEndFrame = false
     /// Whether the submitting loop under way has been cancelled, by `cancel()` or an idle method.
@@ -305,6 +307,18 @@ public final class Q3View: Q3Object {
         groupPath.append((group, position))
         defer { groupPath.removeLast() }
         try submit(object)
+    }
+
+    /// Submits what's in a display group that's out of view for its shadows, if the renderer draws them. Its state is
+    /// its own, as if it were left out, whether the group is inline or not.
+    func submitUnseen(_ objects: () throws(Q3Error) -> Void) throws(Q3Error) {
+        guard mode == .drawing, renderer?.drawsUnseenShadows == true else { return }
+        let outer = isUnseen
+        isUnseen = true
+        defer { isUnseen = outer }
+        try push()
+        try objects()
+        try pop()
     }
 
     /// `Q3Push_Submit`.
