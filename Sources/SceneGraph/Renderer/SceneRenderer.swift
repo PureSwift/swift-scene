@@ -14,7 +14,7 @@ public final class SceneRenderer<Backend: RenderBackend> {
     /// The node seen from; the scene's first camera when nil, or a default one framing the scene.
     public var pointOfView: Node?
 
-    /// Lights a scene that has none, from the point of view.
+    /// Lights a scene that has neither lights nor a lighting environment, from the point of view.
     public var autoenablesDefaultLighting = false
 
     /// Skips geometry wholly outside the camera's view.
@@ -48,6 +48,7 @@ public final class SceneRenderer<Backend: RenderBackend> {
         let (seconds, attoseconds) = scene.time.components
         camera.time = Float(Double(seconds) + Double(attoseconds) * 1e-18)
         commands.setCamera(camera)
+        encodeBackground(of: scene, camera: camera, into: &commands)
         let lights = lights(in: scene, camera: camera)
         commands.setLights(lights)
         let frustum = isFrustumCullingEnabled ? camera.frustum : nil
@@ -67,16 +68,64 @@ public final class SceneRenderer<Backend: RenderBackend> {
         for call in unseenCasters ?? [] {
             commands.drawShadow(call)
         }
+        // Set only for the draws it lights, and only when that changes.
+        var isEnvironmentSet = false
+        var isAmbientSet = false
+        func draw(_ call: DrawCall) {
+            if let environment = scene.lightingEnvironment {
+                let isLit = call.material.lightingModel == .physicallyBased
+                if isLit != isEnvironmentSet {
+                    commands.setEnvironment(isLit ? environment : nil)
+                    isEnvironmentSet = isLit
+                }
+                // With no other light, what the environment doesn't light shows its whole colour, as in SceneKit.
+                if lights.isEmpty, isAmbientSet == isLit {
+                    commands.setLights(isLit ? [] : [LightInstance(light: LightDescriptor(kind: .ambient), worldTransform: .identity)])
+                    isAmbientSet = !isLit
+                }
+            }
+            commands.draw(call)
+        }
         for order in layers.keys.sorted() {
             let layer = layers[order]!
             for call in layer.opaque {
-                commands.draw(call)
+                draw(call)
             }
             // Further first: view space looks down -z.
             for item in layer.translucent.sorted(by: { $0.depth < $1.depth }) {
-                commands.draw(item.call)
+                draw(item.call)
             }
         }
+        // A caller's own commands after the scene's aren't lit by it.
+        if isEnvironmentSet { commands.setEnvironment(nil) }
+    }
+
+    // MARK: Background
+
+    /// The scene's skybox, or its background's texture over the whole view. The target is already cleared to a colour.
+    private func encodeBackground(of scene: Scene, camera: CameraUniforms, into commands: inout Backend.CommandBuffer) {
+        if let skybox = scene.skybox {
+            commands.drawBackground(skybox)
+            return
+        }
+        guard case .texture = scene.background.contents else { return }
+        var material = MaterialDescriptor(lightingModel: .unlit)
+        material.diffuse = scene.background
+        material.alphaMode = .opaque
+        material.isDoubleSided = true
+        material.readsFromDepthBuffer = false
+        material.writesToDepthBuffer = false
+        // Laid out in clip space, so it covers the view whatever the camera.
+        commands.setCamera(CameraUniforms(viewMatrix: .identity, projectionMatrix: .identity))
+        commands.draw(DrawCall(
+            meshKey: nil,
+            mesh: .plane(width: 2, height: 2),
+            submeshIndex: 0,
+            material: material,
+            worldTransform: .identity,
+            castsShadow: false
+        ))
+        commands.setCamera(camera)
     }
 
     // MARK: Camera
@@ -95,7 +144,7 @@ public final class SceneRenderer<Backend: RenderBackend> {
                 lights.append(LightInstance(light: light.descriptor, worldTransform: node.worldTransform))
             }
         }
-        if lights.isEmpty, autoenablesDefaultLighting {
+        if lights.isEmpty, autoenablesDefaultLighting, scene.lightingEnvironment == nil {
             // An omni light at the eye, and a little ambient light.
             let eye = camera.viewMatrix.inverse ?? .identity
             lights.append(LightInstance(light: LightDescriptor(kind: .omni), worldTransform: eye))
