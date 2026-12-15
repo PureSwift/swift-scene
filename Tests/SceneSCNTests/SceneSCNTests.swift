@@ -318,21 +318,58 @@ private struct TestColor: SCNColorContents {
 
 @Suite struct SCNSceneTests {
 
-    @Test func lightingEnvironmentLightsAsAmbient() throws {
+    private func image(_ width: Int, _ height: Int, _ color: [UInt8] = [255, 255, 255, 255]) -> ImageBuffer {
+        ImageBuffer(width: width, height: height, format: .rgba8, pixels: Array(repeatElement(color, count: width * height).joined()))
+    }
+
+    @Test func lightingEnvironmentTakesWhatSceneKitTakesAsACubeMap() throws {
         let scene = SCNScene()
-        // Half sky, half ground: the light is their mean, linear.
-        scene.lightingEnvironment.contents = ImageBuffer(width: 1, height: 2, format: .rgba8,
-                                                         pixels: [255, 255, 255, 255, 0, 0, 0, 255])
-        scene.lightingEnvironment.intensity = 1.5
-        var ambient: [Light] = []
-        scene.sceneGraphScene.rootNode.enumerateHierarchy { node, _ in
-            if let light = node.light, light.kind == .ambient { ambient.append(light) }
+        let property = scene.lightingEnvironment
+        #expect(scene.sceneGraphScene.lightingEnvironment == nil)
+        // Latitude and longitude, a row, a column and six faces light; a colour, other images and five faces don't.
+        for contents in [image(4, 2), image(12, 2), image(2, 12), Array(repeating: image(2, 2), count: 6)] as [Any] {
+            property.contents = contents
+            #expect(scene.sceneGraphScene.lightingEnvironment != nil)
         }
-        let light = try #require(ambient.first)
-        #expect(close(light.color, SIMD3(repeating: 0.5)))
-        #expect(light.intensity == 1500)
-        // It isn't a node SceneKit code sees.
-        #expect(scene.rootNode.childNodes.isEmpty)
+        for contents in [SIMD4<Float>(1, 1, 1, 1), image(2, 2), image(4, 3), Array(repeating: image(2, 2), count: 5),
+                         "no such file"] as [Any] {
+            property.contents = contents
+            #expect(scene.sceneGraphScene.lightingEnvironment == nil)
+        }
+        // It's no node, for SceneKit code or beneath it.
+        #expect(scene.sceneGraphScene.rootNode.children.isEmpty)
+    }
+
+    @Test func lightingEnvironmentKeepsItsMapWhileItsSettingsChange() throws {
+        let scene = SCNScene()
+        let property = scene.lightingEnvironment
+        property.contents = image(4, 2)
+        let first = try #require(scene.sceneGraphScene.lightingEnvironment)
+        property.intensity = 1.5
+        property.contentsTransform = SCNMatrix4MakeRotation(1, 0, 1, 0)
+        let second = try #require(scene.sceneGraphScene.lightingEnvironment)
+        #expect(second.map == first.map && second.intensity == 1.5 && second.rotation == first.rotation)
+        // The same image behind the scene is the same map, which the transform does turn.
+        scene.background.contents = image(4, 2)
+        scene.background.contentsTransform = SCNMatrix4MakeRotation(1, 0, 1, 0)
+        let skybox = try #require(scene.sceneGraphScene.skybox)
+        #expect(skybox.map == first.map && skybox.rotation != first.rotation)
+        scene.background.contents = nil
+        #expect(scene.sceneGraphScene.skybox == nil)
+        #expect(scene.sceneGraphScene.lightingEnvironment?.map == first.map)
+    }
+
+    @Test func anImageThatIsNoCubeMapIsAFlatBackground() {
+        let scene = SCNScene()
+        scene.background.contents = image(4, 3)
+        #expect(scene.sceneGraphScene.skybox == nil)
+        #expect(scene.sceneGraphScene.background.contents == .texture(.image(image(4, 3))))
+        scene.background.contents = "no such file"
+        #expect(scene.sceneGraphScene.background.contents == .none)
+        // A scene made elsewhere has its background read too.
+        let made = Scene()
+        made.background = .texture(.image(image(4, 2)))
+        #expect(SCNScene(wrapping: made).sceneGraphScene.skybox != nil)
     }
 
     @Test func backgroundReachesTheScene() {
