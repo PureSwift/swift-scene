@@ -114,11 +114,26 @@ enum GLConstant {
     static let colorAttachment0: GLenum = 0x8CE0
     static let depthAttachment: GLenum = 0x8D00
     static let depthComponent24: GLenum = 0x81A6
+    static let depth24Stencil8: GLenum = 0x88F0
+    static let depthStencil: GLenum = 0x84F9
+    static let unsignedInt24_8: GLenum = 0x84FA
+    static let stencilAttachment: GLenum = 0x8D20
+    static let stencil: GLenum = 0x1802
+    static let attachmentObjectType: GLenum = 0x8CD0
+    static let attachmentStencilSize: GLenum = 0x8217
+    static let stencilBufferBit: GLbitfield = 0x400
+    static let stencilTest: GLenum = 0x0B90
+    static let keep: GLenum = 0x1E00
+    static let increment: GLenum = 0x1E02
+    static let decrement: GLenum = 0x1E03
+    static let equal: GLenum = 0x0202
+    static let always: GLenum = 0x0207
     static let depthComponent16: GLenum = 0x81A5
     static let depthComponent: GLenum = 0x1902
     static let drawFramebufferBinding: GLenum = 0x8CA6
     static let framebufferComplete: GLenum = 0x8CD5
     static let maxSamples: GLenum = 0x8D57
+    static let samples: GLenum = 0x80A9
 
     static let vendor: GLenum = 0x1F00
     static let renderer: GLenum = 0x1F01
@@ -146,6 +161,10 @@ struct GLFunctions {
     let depthMask: @convention(c) (GLboolean) -> Void
     let colorMask: @convention(c) (GLboolean, GLboolean, GLboolean, GLboolean) -> Void
     let depthFunc: @convention(c) (GLenum) -> Void
+    let stencilFunc: @convention(c) (GLenum, GLint, GLuint) -> Void
+    let stencilOp: @convention(c) (GLenum, GLenum, GLenum) -> Void
+    /// `glDepthRangef` under OpenGL ES, `glDepthRange` elsewhere.
+    let depthRange: (GLfloat, GLfloat) -> Void
     let cullFace: @convention(c) (GLenum) -> Void
     let frontFace: @convention(c) (GLenum) -> Void
     let blendFunc: @convention(c) (GLenum, GLenum) -> Void
@@ -215,6 +234,7 @@ struct GLFunctions {
     let deleteFramebuffers: @convention(c) (GLsizei, UnsafePointer<GLuint>?) -> Void
     let checkFramebufferStatus: @convention(c) (GLenum) -> GLenum
     let framebufferRenderbuffer: @convention(c) (GLenum, GLenum, GLenum, GLuint) -> Void
+    let getFramebufferAttachmentParameteriv: @convention(c) (GLenum, GLenum, GLenum, UnsafeMutablePointer<GLint>?) -> Void
     let framebufferTexture2D: @convention(c) (GLenum, GLenum, GLenum, GLuint, GLint) -> Void
     /// Not in OpenGL ES 2.0.
     let blitFramebuffer: (@convention(c) (GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLbitfield, GLenum) -> Void)?
@@ -243,6 +263,15 @@ struct GLFunctions {
         depthMask = try load("glDepthMask")
         colorMask = try load("glColorMask")
         depthFunc = try load("glDepthFunc")
+        stencilFunc = try load("glStencilFunc")
+        stencilOp = try load("glStencilOp")
+        if dialect.isES {
+            let range: @convention(c) (GLfloat, GLfloat) -> Void = try load("glDepthRangef")
+            depthRange = { range($0, $1) }
+        } else {
+            let range: @convention(c) (Double, Double) -> Void = try load("glDepthRange")
+            depthRange = { range(Double($0), Double($1)) }
+        }
         cullFace = try load("glCullFace")
         frontFace = try load("glFrontFace")
         blendFunc = try load("glBlendFunc")
@@ -304,6 +333,7 @@ struct GLFunctions {
         deleteFramebuffers = try load("glDeleteFramebuffers")
         checkFramebufferStatus = try load("glCheckFramebufferStatus")
         framebufferRenderbuffer = try load("glFramebufferRenderbuffer")
+        getFramebufferAttachmentParameteriv = try load("glGetFramebufferAttachmentParameteriv")
         framebufferTexture2D = try load("glFramebufferTexture2D")
         blitFramebuffer = try loadAfterES2("glBlitFramebuffer")
         genRenderbuffers = try load("glGenRenderbuffers")
