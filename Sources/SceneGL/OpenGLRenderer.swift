@@ -58,6 +58,20 @@ public final class OpenGLRenderer {
 
     /// Runs frames' post-process passes.
     private lazy var postProcessor = GLPostProcessor(gl: gl, isES: isES)
+    /// Whether the last frame's light was kept, to be read back.
+    private var keepsLight = false
+    /// Whether what's drawn goes into the finisher's framebuffer of linear light, and now, its one of display colours.
+    private var isFrameOfLight = false
+    private var isBlendingAsShown = false
+    private lazy var finisher = GLFrameFinisher(gl: gl, isES: isES)
+
+    /// What the frame's colours are written with: 1 where they're finished afterwards.
+    private var outputGamma: Float = 1
+    /// The frame's tone curve, and how the surfaces it's for and those it isn't have it applied, as `u_toneMode`.
+    private var tonePieces: ToneCurve.Pieces?
+    private var toneModes: (mapped: GLint, unmapped: GLint) = (0, 0)
+    /// Whether what doesn't glow is drawn black.
+    private var drawsGlowingOnly = false
     private lazy var environments = GLEnvironment(gl: gl, dialect: dialect)
     private var frameEnvironment: EnvironmentLighting?
     private lazy var shadows = GLShadows(gl: gl, dialect: dialect)
@@ -152,6 +166,7 @@ public final class OpenGLRenderer {
         modifiedPrograms.removeAll()
         shaderModifierErrors.removeAll()
         postProcessor.releaseResources()
+        finisher.releaseResources()
         environments.releaseResources()
         shadows.releaseResources()
     }
@@ -184,13 +199,24 @@ public final class OpenGLRenderer {
         program = next
         gl.useProgram(next.name)
         uniform("u_diffuseTexture") { gl.uniform1i($0, 0) }
-        uniform("u_gamma") { gl.uniform1f($0, frameGamma) }
+        setFrameColors()
         setMatrix("u_viewProjection", frameCamera.viewProjectionMatrix)
         setVector3("u_cameraPosition", [frameCamera.position])
         setVector4("u_eye", frameCamera.eye)
         setLights(frameLights)
         setEnvironment(frameEnvironment)
         if !next.modifiers.isEmpty { setSceneKitFrame(frameCamera) }
+    }
+
+    private func setFrameColors() {
+        uniform("u_gamma") { gl.uniform1f($0, frameGamma) }
+        uniform("u_outputGamma") { gl.uniform1f($0, outputGamma) }
+        guard let tonePieces else { return }
+        GLShaders.setTone(tonePieces, gl) { name in
+            var found: GLint = -1
+            uniform(name) { found = $0 }
+            return found
+        }
     }
 
     /// SceneKit's `scn_frame` buffer, for a program with shader modifiers.
@@ -226,20 +252,89 @@ public final class OpenGLRenderer {
     public func draw(_ frame: RecordedCommandBuffer) {
         frameNumber += 1
         let target = frame.target
+        keepsLight = false
         // The lights' shadow maps, before the frame they shade.
         shadows.render(frame) { drawGeometry($0) }
         shadows.bind()
-        gl.viewport(0, 0, GLsizei(target.width), GLsizei(target.height))
-        gl.depthMask(GLConstant.true_)
         // Linear colours are written as sRGB; display colours as they are.
         frameGamma = target.colorSpace == .linear ? 2.2 : 1
-        if let clear = target.clearColor {
-            let gamma = frameGamma
+        outputGamma = frameGamma
+        tonePieces = nil
+        toneModes = (0, 0)
+        var destination: GLuint?
+        var hasGlowing = false
+        if let finish = target.finish, target.colorSpace == .linear, finish.toneCurve != nil || finish.bloom != nil || finish.keepsLight {
+            tonePieces = finish.toneCurve?.pieces
+            destination = dialect == .openGLES20 ? nil : finisher.begin(width: target.width, height: target.height, samples: target.sampleCount)
+            if destination != nil {
+                outputGamma = 1
+                toneModes = tonePieces == nil ? (0, 0) : (0, 1)
+                if finish.bloom?.isScoped == true, finisher.beginGlowing() {
+                    hasGlowing = true
+                    drawsGlowingOnly = true
+                    drawCommands(of: frame, clearColor: SIMD4(0, 0, 0, 1))
+                    drawsGlowingOnly = false
+                }
+                gl.bindFramebuffer(GLConstant.framebuffer, finisher.drawn)
+                isFrameOfLight = true
+            } else {
+                // Without room for more light than shows, each surface's is fitted as it's drawn, and nothing glows.
+                toneModes = tonePieces == nil ? (0, 0) : (2, 0)
+            }
+        }
+        var clearColor = target.clearColor
+        if destination != nil, let clear = clearColor, let tonePieces {
+            // A plain background is shown as its colour is.
+            clearColor = SIMD4(tonePieces.undo(min(clear.x, 1)), tonePieces.undo(min(clear.y, 1)), tonePieces.undo(min(clear.z, 1)), clear.w)
+        }
+        drawCommands(of: frame, clearColor: clearColor)
+        isFrameOfLight = false
+        // The next frame clears every channel.
+        gl.colorMask(GLConstant.true_, GLConstant.true_, GLConstant.true_, GLConstant.true_)
+        if let destination, let finish = target.finish {
+            finisher.end(into: destination, finish: finish, gamma: frameGamma, hasGlowing: hasGlowing)
+            keepsLight = finish.keepsLight
+            program = standardProgram
+            gl.useProgram(standardProgram.name)
+        }
+        // OpenGL ES 2.0 can't copy the frame to read it from.
+        if let pass = target.postProcess, dialect != .openGLES20 {
+            postProcessor.run(pass, width: target.width, height: target.height, camera: frameCamera,
+                              hasStencil: destination != nil || hasStencil(), depthFrom: destination == nil ? nil : finisher.drawn)
+            // The pass leaves its own program current.
+            program = standardProgram
+            gl.useProgram(standardProgram.name)
+        }
+        evictUnused()
+    }
+
+    /// Starts or ends blending as display colours, in a frame of light.
+    private func blendAsShown(_ isOn: Bool) {
+        guard isOn != isBlendingAsShown else { return }
+        if isOn {
+            guard finisher.beginShown() else { return }
+        } else {
+            finisher.endShown(gamma: frameGamma)
+            gl.useProgram(program.name)
+        }
+        isBlendingAsShown = isOn
+        outputGamma = isOn ? frameGamma : 1
+        setFrameColors()
+    }
+
+    /// Clears the framebuffer that's bound and draws a frame's commands into it.
+    private func drawCommands(of frame: RecordedCommandBuffer, clearColor: SIMD4<Float>?) {
+        let target = frame.target
+        gl.viewport(0, 0, GLsizei(target.width), GLsizei(target.height))
+        gl.depthMask(GLConstant.true_)
+        gl.colorMask(GLConstant.true_, GLConstant.true_, GLConstant.true_, GLConstant.true_)
+        if let clear = clearColor {
+            let gamma = outputGamma
             func encode(_ c: Float) -> Float { gamma == 1 ? c : Elementary.pow(max(c, 0), 1 / gamma) }
             gl.clearColor(encode(clear.x), encode(clear.y), encode(clear.z), clear.w)
-            gl.clear(GLConstant.colorBufferBit | GLConstant.depthBufferBit)
+            gl.clear(GLConstant.colorBufferBit | GLConstant.depthBufferBit | GLConstant.stencilBufferBit)
         } else {
-            gl.clear(GLConstant.depthBufferBit)
+            gl.clear(GLConstant.depthBufferBit | GLConstant.stencilBufferBit)
         }
         program = standardProgram
         gl.useProgram(standardProgram.name)
@@ -249,14 +344,22 @@ public final class OpenGLRenderer {
             polygonMode(GLConstant.frontAndBack, isWireframe ? GLConstant.line : GLConstant.fill)
         }
         uniform("u_diffuseTexture") { gl.uniform1i($0, 0) }
-        uniform("u_gamma") { gl.uniform1f($0, frameGamma) }
+        setFrameColors()
 
         frameCamera = CameraUniforms(viewMatrix: .identity, projectionMatrix: .identity)
         frameLights = []
         setLights([])
         frameEnvironment = nil
         setEnvironment(nil)
+        var portals: [[DrawCall]] = []
+        // How many portals deep what's skipped is, when there's no stencil to keep it to them.
+        var skipped = 0
         for command in frame.commands {
+            if skipped > 0 {
+                if case .beginPortal = command { skipped += 1 }
+                if case .endPortal = command { skipped -= 1 }
+                continue
+            }
             switch command {
             case .setCamera(let uniforms):
                 frameCamera = uniforms
@@ -273,27 +376,87 @@ public final class OpenGLRenderer {
             case .drawBackground(let environment):
                 // OpenGL ES 2.0 has no float textures to draw it from.
                 guard dialect != .openGLES20 else { continue }
-                environments.drawBackground(environment, camera: frameCamera, gamma: frameGamma, frame: frameNumber)
+                var environment = environment
+                if drawsGlowingOnly { environment.intensity = 0 }
+                environments.drawBackground(environment, camera: frameCamera, gamma: outputGamma, frame: frameNumber)
                 // The background leaves its own program current.
                 gl.useProgram(program.name)
             case .draw(let call):
+                if isFrameOfLight { blendAsShown(call.material.isBlendedAsShown) }
                 draw(call, camera: frameCamera)
             case .drawShadow:
                 // In the shadow maps already, and nowhere else.
                 continue
+            case .beginPortal(let surfaces):
+                blendAsShown(false)
+                if portals.count < 255, hasStencil() {
+                    openPortal(surfaces, depth: portals.count)
+                    portals.append(surfaces)
+                } else {
+                    for surface in surfaces { draw(surface, camera: frameCamera) }
+                    skipped = 1
+                }
+            case .endPortal:
+                blendAsShown(false)
+                if let surfaces = portals.popLast() { closePortal(surfaces, depth: portals.count) }
             }
         }
+        blendAsShown(false)
+        if !portals.isEmpty { gl.disable(GLConstant.stencilTest) }
         gl.bindVertexArray?(0)
-        // The next frame clears every channel.
-        gl.colorMask(GLConstant.true_, GLConstant.true_, GLConstant.true_, GLConstant.true_)
-        // OpenGL ES 2.0 can't copy the frame to read it from.
-        if let pass = target.postProcess, dialect != .openGLES20 {
-            postProcessor.run(pass, width: target.width, height: target.height, camera: frameCamera)
-            // The pass leaves its own program current.
-            program = standardProgram
-            gl.useProgram(standardProgram.name)
+    }
+
+    /// Whether the framebuffer drawn into has a stencil. OpenGL ES 2.0 isn't asked, and makes do without.
+    private func hasStencil() -> Bool {
+        guard dialect != .openGLES20 else { return false }
+        var framebuffer: GLint = 0, type: GLint = 0, size: GLint = 0
+        gl.getIntegerv(GLConstant.drawFramebufferBinding, &framebuffer)
+        let attachment = framebuffer == 0 ? GLConstant.stencil : GLConstant.stencilAttachment
+        gl.getFramebufferAttachmentParameteriv(GLConstant.drawFramebuffer, attachment, GLConstant.attachmentObjectType, &type)
+        guard type != 0 else { return false }
+        gl.getFramebufferAttachmentParameteriv(GLConstant.drawFramebuffer, attachment, GLConstant.attachmentStencilSize, &size)
+        return size > 0
+    }
+
+    /// Draws a portal's surfaces where they show, counts them in the stencil, and clears the depth there, for what's
+    /// behind them to be drawn as if nothing else were there.
+    private func openPortal(_ surfaces: [DrawCall], depth: Int) {
+        gl.enable(GLConstant.stencilTest)
+        gl.stencilFunc(GLConstant.equal, GLint(depth), 0xFF)
+        gl.stencilOp(GLConstant.keep, GLConstant.keep, GLConstant.increment)
+        for var surface in surfaces {
+            surface.material.writesToDepthBuffer = false
+            draw(surface, camera: frameCamera)
         }
-        evictUnused()
+        gl.stencilFunc(GLConstant.equal, GLint(depth + 1), 0xFF)
+        gl.stencilOp(GLConstant.keep, GLConstant.keep, GLConstant.keep)
+        gl.depthFunc(GLConstant.always)
+        // As far as depth goes: their own place doesn't matter, only where they're in view.
+        gl.depthRange(1, 1)
+        drawDepth(of: surfaces)
+        gl.depthRange(0, 1)
+        gl.depthFunc(GLConstant.lessOrEqual)
+    }
+
+    /// Puts a portal's surfaces' own depth over what's behind them, so what's drawn next is in front of it or hidden.
+    private func closePortal(_ surfaces: [DrawCall], depth: Int) {
+        gl.stencilFunc(GLConstant.equal, GLint(depth + 1), 0xFF)
+        gl.stencilOp(GLConstant.keep, GLConstant.keep, GLConstant.decrement)
+        gl.depthFunc(GLConstant.always)
+        drawDepth(of: surfaces)
+        gl.depthFunc(GLConstant.lessOrEqual)
+        gl.stencilFunc(GLConstant.equal, GLint(depth), 0xFF)
+        gl.stencilOp(GLConstant.keep, GLConstant.keep, GLConstant.keep)
+        if depth == 0 { gl.disable(GLConstant.stencilTest) }
+    }
+
+    private func drawDepth(of surfaces: [DrawCall]) {
+        for var surface in surfaces {
+            surface.material.readsFromDepthBuffer = true
+            surface.material.writesToDepthBuffer = true
+            surface.material.writesToColorBuffer = false
+            draw(surface, camera: frameCamera)
+        }
     }
 
     private func draw(_ call: DrawCall, camera: CameraUniforms) {
@@ -301,7 +464,7 @@ public final class OpenGLRenderer {
         guard case .success(let next) = programResult(for: call.material.shaderModifiers) else { return }
         use(next)
         var call = call
-        let wire = isWireframe && call.material.readsFromDepthBuffer
+        let wire = (isWireframe && call.material.readsFromDepthBuffer) || call.material.isWireframe
         if let polygonMode = gl.polygonMode {
             polygonMode(GLConstant.frontAndBack, wire ? GLConstant.line : GLConstant.fill)
         } else if wire, call.submesh.primitive == .triangles || call.submesh.primitive == .triangleStrip {
@@ -315,7 +478,25 @@ public final class OpenGLRenderer {
         setMatrix("u_model", call.worldTransform)
         setMatrix("u_normalMatrix", call.worldTransform.normalMatrix)
         if !program.modifiers.isEmpty { setSceneKitNode(call.worldTransform, camera: camera) }
-        setMaterial(call.material, opacity: call.opacity)
+        var material = call.material
+        if drawsGlowingOnly, !call.glows {
+            // It hides what glows behind it, and gives no light itself.
+            material.lightingModel = .unlit
+            material.diffuse.contents = .color(SIMD4(0, 0, 0, material.diffuse.color?.w ?? 1))
+            material.diffuseFactor = SIMD4(0, 0, 0, material.diffuseFactor.w)
+            material.emission = MaterialProperty()
+            material.emissionFactor = .zero
+        }
+        setMaterial(material, opacity: call.opacity)
+        uniform("u_hasProbe") { gl.uniform1i($0, call.probeLight == nil ? 0 : 1) }
+        if let probe = call.probeLight { setVector3("u_probe", [probe.constant, probe.x, probe.y, probe.z]) }
+        uniform("u_isProjected") { gl.uniform1i($0, call.projection == nil ? 0 : 1) }
+        if let projection = call.projection { setMatrix("u_textureProjection", projection) }
+        GLShaders.setClip(call.clip, gl) { name in
+            var found: GLint = -1
+            uniform(name) { found = $0 }
+            return found
+        }
         uniform("u_receivesShadow") { gl.uniform1i($0, call.receivesShadow ? 1 : 0) }
         drawGeometry(call)
     }
@@ -377,6 +558,14 @@ public final class OpenGLRenderer {
         }
         diffuse = SIMD4(diffuse.xyz * material.diffuse.intensity, diffuse.w) * material.diffuseFactor
         setVector4("u_diffuse", diffuse)
+        // Floats are light; bytes are display colours.
+        func textureGamma(_ property: MaterialProperty) -> Float {
+            if case .texture(.image(let image)) = property.contents, image.format == .rgba32Float { return 1 }
+            return frameGamma
+        }
+        uniform("u_diffuseGamma") { gl.uniform1f($0, textureGamma(material.diffuse)) }
+        uniform("u_emissionGamma") { gl.uniform1f($0, textureGamma(material.emission)) }
+        uniform("u_sheenGamma") { gl.uniform1f($0, material.layers.map { textureGamma($0.sheenTexture) } ?? frameGamma) }
         uniform("u_hasDiffuseTexture") { gl.uniform1i($0, texture == nil ? 0 : 1) }
         gl.activeTexture(GLConstant.texture0)
         gl.bindTexture(GLConstant.texture2D, texture?.name ?? whiteTexture)
@@ -400,6 +589,24 @@ public final class OpenGLRenderer {
         bind(material.ambientOcclusion, unit: 3, name: "Occlusion")
         bind(material.emission, unit: 4, name: "Emission")
         if !program.modifiers.isEmpty { bind(material.custom, unit: 5, name: "Custom") }
+        let layers = material.layers
+        uniform("u_hasLayers") { gl.uniform1i($0, layers == nil ? 0 : 1) }
+        // OpenGL ES 2.0 has too few texture units for the layers' textures.
+        if let layers, dialect != .openGLES20 {
+            bind(layers.opacityTexture, unit: 9, name: "Opacity")
+            bind(layers.clearcoatTexture, unit: 10, name: "Clearcoat")
+            bind(layers.clearcoatRoughnessTexture, unit: 11, name: "ClearcoatRoughness")
+            bind(layers.clearcoatNormalTexture, unit: 12, name: "ClearcoatNormal")
+            bind(layers.specularTexture, unit: 13, name: "Specular")
+            bind(layers.sheenTexture, unit: 14, name: "Sheen")
+        }
+        if let layers {
+            uniform("u_specularLevel") { gl.uniform1f($0, layers.specular) }
+            setVector3("u_sheen", [layers.sheen])
+            uniform("u_anisotropy") { gl.uniform1f($0, layers.anisotropy) }
+            uniform("u_anisotropyAngle") { gl.uniform1f($0, layers.anisotropyAngle) }
+        }
+        uniform("u_toneMode") { gl.uniform1i($0, material.isToneMapped ? toneModes.mapped : toneModes.unmapped) }
         gl.activeTexture(GLConstant.texture0)
         uniform("u_normalScale") { gl.uniform1f($0, material.normal.intensity) }
         uniform("u_occlusionStrength") { gl.uniform1f($0, material.ambientOcclusion.intensity) }
@@ -534,10 +741,33 @@ public final class OpenGLRenderer {
         uniform("u_shadowTexel") { gl.uniform1f($0, shadows.texelSize) }
     }
 
+    /// The unit of the image a light shines through.
+    private static let lightImageUnit: GLint = 15
+
+    /// The first light that shines through an image, and the image.
+    private func setProjectedImage(of lights: [LightInstance]) {
+        guard shadows.isSupported else { return }
+        let index = lights.firstIndex { $0.projectionOfImage != nil }
+        uniform("u_lightImageIndex") { gl.uniform1i($0, GLint(index ?? -1)) }
+        uniform("u_lightImage") { gl.uniform1i($0, Self.lightImageUnit) }
+        guard let index, let matrix = lights[index].projectionOfImage, let image = lights[index].light.projectedImage,
+              case .texture(let source) = image.contents else { return }
+        gl.activeTexture(GLConstant.texture0 + GLenum(Self.lightImageUnit))
+        let texture = textureResource(for: source, sampler: image.sampler)
+        gl.bindTexture(GLConstant.texture2D, texture?.name ?? whiteTexture)
+        gl.activeTexture(GLConstant.texture0)
+        setMatrix("u_lightImageMatrix", matrix)
+        // Floats are light already.
+        var isLight = false
+        if case .image(let buffer) = source { isLight = buffer.format == .rgba32Float }
+        uniform("u_lightImageGamma") { gl.uniform1f($0, isLight ? 1 : 2.2) }
+    }
+
     private func setLights(_ lights: [LightInstance]) {
         let lights = Array(lights.prefix(GLShaders.maxLights))
         uniform("u_lightCount") { gl.uniform1i($0, GLint(lights.count)) }
         setShadows(for: lights)
+        setProjectedImage(of: lights)
         guard !lights.isEmpty else { return }
         let types: [GLint] = lights.map {
             switch $0.light.kind {
@@ -552,6 +782,7 @@ public final class OpenGLRenderer {
             switch $0.light.falloffModel {
             case .legacy: 0
             case .inverseSquare: 1
+            case .windowed: 3
             case .reciprocal: 2
             }
         }
@@ -929,6 +1160,7 @@ public final class OpenGLRenderer {
 
     /// The framebuffer's pixels, rows from the top: for screenshots and tests, not every frame.
     public func readPixels(width: Int, height: Int) -> ImageBuffer {
+        if keepsLight, let kept = finisher.readKept(width: width, height: height) { return kept }
         var bottomUp = [UInt8](repeating: 0, count: width * height * 4)
         gl.pixelStorei(GLConstant.packAlignment, 1)
         bottomUp.withUnsafeMutableBytes {
