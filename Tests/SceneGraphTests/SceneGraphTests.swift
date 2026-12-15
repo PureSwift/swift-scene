@@ -373,6 +373,77 @@ private func isClose(_ a: SIMD3<Float>, _ b: SIMD3<Float>, tolerance: Float = 1e
         #expect(lights.first?.count == 2)
     }
 
+    @Test func environmentsLightPhysicallyBasedDrawsAlone() throws {
+        let image = ImageBuffer(width: 2, height: 1, format: .rgba8, pixels: [255, 255, 255, 255, 0, 0, 0, 255])
+        let environment = EnvironmentLighting(map: EnvironmentMap(image: image))
+        func box(_ model: LightingModel) -> Node {
+            let geometry = Geometry.box()
+            geometry.materials = [Material(MaterialDescriptor(lightingModel: model))]
+            return Node(geometry: geometry)
+        }
+        let scene = Scene { box(.lambert); box(.physicallyBased); box(.blinn) }
+        let renderer = SceneRenderer(backend: HeadlessRenderBackend(), scene: scene)
+        renderer.autoenablesDefaultLighting = true
+        /// The lighting model of each draw with whether the environment is set for it, and the lights it's lit by.
+        func draws() throws -> (lit: [LightingModel: Bool], lights: [LightingModel: [LightDescriptor.Kind]], isLeftSet: Bool) {
+            try renderer.render(target: RenderTargetDescriptor(width: 100, height: 100))
+            var current: EnvironmentLighting?
+            var lit: [LightingModel: Bool] = [:], lights: [LightingModel: [LightDescriptor.Kind]] = [:], kinds: [LightDescriptor.Kind] = []
+            for command in try #require(renderer.backend.lastFrame).commands {
+                switch command {
+                case .setEnvironment(let environment): current = environment
+                case .setLights(let set): kinds = set.map(\.light.kind)
+                case .draw(let call):
+                    lit[call.material.lightingModel] = current == environment
+                    lights[call.material.lightingModel] = kinds
+                default: continue
+                }
+            }
+            return (lit, lights, current != nil)
+        }
+        #expect(try draws().lit == [.lambert: false, .physicallyBased: false, .blinn: false])
+        #expect(try draws().lights[.physicallyBased] == [.omni, .ambient])
+        scene.lightingEnvironment = environment
+        let frame = try draws()
+        #expect(frame.lit == [.lambert: false, .physicallyBased: true, .blinn: false])
+        // No default lighting beside it; what it doesn't light shows its whole colour.
+        #expect(frame.lights == [.lambert: [.ambient], .physicallyBased: [], .blinn: [.ambient]] && !frame.isLeftSet)
+        // With a light of the scene's, that's all the light the others get.
+        let sun = Node()
+        sun.light = Light(LightDescriptor(kind: .directional))
+        scene.rootNode.addChild(sun)
+        #expect(try draws().lights == [.lambert: [.directional], .physicallyBased: [.directional], .blinn: [.directional]])
+    }
+
+    @Test func backgroundsAreDrawnFirst() throws {
+        let image = ImageBuffer(width: 2, height: 1, format: .rgba8, pixels: [255, 255, 255, 255, 0, 0, 0, 255])
+        let scene = Scene { Node(geometry: .box()) }
+        let renderer = SceneRenderer(backend: HeadlessRenderBackend(), scene: scene)
+        func commands() throws -> [RenderCommand] {
+            try renderer.render(target: RenderTargetDescriptor(width: 100, height: 100))
+            return try #require(renderer.backend.lastFrame).commands
+        }
+        let plain = try commands()
+        scene.background = .texture(.image(image))
+        let textured = try commands()
+        // The scene's camera, one of its own for the image, and the scene's again.
+        let cameras = textured.compactMap { if case .setCamera(let camera) = $0 { camera } else { nil } }
+        #expect(cameras.count == 3 && cameras[0] == cameras[2] && cameras[1].viewMatrix == .identity)
+        let call = try #require(textured.compactMap { if case .draw(let call) = $0 { call } else { nil } }.first)
+        #expect(call.material.diffuse.contents == .texture(.image(image)) && !call.castsShadow)
+        #expect(!call.material.writesToDepthBuffer && !call.material.readsFromDepthBuffer)
+        #expect(textured.count == plain.count + 3)
+        // A skybox takes its place.
+        let environment = EnvironmentLighting(map: EnvironmentMap(image: image))
+        scene.skybox = environment
+        let sky = try commands()
+        #expect(sky.count == plain.count + 1)
+        guard case .drawBackground(environment) = sky[1] else {
+            Issue.record("No skybox after the camera")
+            return
+        }
+    }
+
     @Test func hitTestFindsNearest() {
         let scene = makeScene()
         let hits = scene.hitTest(Ray(origin: SIMD3(0, 0, 10), direction: SIMD3(0, 0, -1)))
