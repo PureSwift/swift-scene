@@ -3,16 +3,23 @@ import SceneCore
 import SceneGraph
 
 /// The shape a model draws, as RealityKit's `MeshResource`: a SceneCore mesh, with a part for each material index.
-public final class MeshResource: @unchecked Sendable {
+public final class MeshResource: Resource, @unchecked Sendable {
 
     private let lock = NSLock()
     private var storedMesh: SceneCore.MeshBuffer
     private var storedKey = ResourceKey.unique()
+    private var storedContents: Contents?
+    private var storedDeformation: MeshDeformation?
+    private var storedRanges: [MeshPartRange]?
+
+    /// The low-level mesh it draws, and that mesh's revision when it was last read.
+    private var followed: (mesh: LowLevelMesh, revision: UInt64)?
 
     /// The mesh the backends draw.
     public var mesh: SceneCore.MeshBuffer {
         lock.lock()
         defer { lock.unlock() }
+        refresh()
         return storedMesh
     }
 
@@ -29,10 +36,90 @@ public final class MeshResource: @unchecked Sendable {
         self.storedMesh = mesh
     }
 
+    /// A mesh of contents: models drawn at each of their instances, or once each where there are none.
+    public convenience init(from contents: Contents) throws {
+        var contents = contents
+        if contents.instances.isEmpty {
+            contents.instances = MeshInstanceCollection(contents.models.map { Instance(id: "\($0.id)_instance", model: $0.id) })
+        }
+        let made = try contents.makeMesh()
+        self.init(mesh: made.mesh)
+        storedContents = contents
+        storedDeformation = made.deformation
+        storedRanges = made.ranges
+    }
+
+    public static func generate(from contents: Contents) throws -> MeshResource {
+        try MeshResource(from: contents)
+    }
+
+    /// The models, parts and skeletons it was made of; for a shape, those its mesh amounts to.
+    public var contents: Contents {
+        lock.lock()
+        defer { lock.unlock() }
+        refresh()
+        return storedContents ?? Contents(storedMesh)
+    }
+
+    /// The low-level mesh it was made from.
+    public var lowLevelMesh: LowLevelMesh? {
+        lock.lock()
+        defer { lock.unlock() }
+        return followed?.mesh
+    }
+
+    func follow(_ mesh: LowLevelMesh) {
+        lock.lock()
+        defer { lock.unlock() }
+        followed = (mesh, mesh.revision)
+    }
+
+    /// Reads a low-level mesh again when it's changed. The lock is held.
+    private func refresh() {
+        guard let (mesh, revision) = followed, mesh.revision != revision else { return }
+        followed = (mesh, mesh.revision)
+        storedMesh = mesh.makeMesh()
+        storedKey.revision &+= 1
+    }
+
+    /// What its entity's weights and poses do to it.
+    var deformation: MeshDeformation? {
+        lock.lock()
+        defer { lock.unlock() }
+        return storedDeformation
+    }
+
+    /// Where its parts' vertices are. A shape's vertices are all one part's, as RealityKit's shapes have them.
+    var partRanges: [MeshPartRange] {
+        lock.lock()
+        defer { lock.unlock() }
+        refresh()
+        return storedRanges ?? [MeshPartRange(model: "MeshModel", instance: "MeshModel-0", part: "MeshPart", vertices: 0 ..< storedMesh.vertexCount, transform: .identity)]
+    }
+
+    /// A part's place among its model's.
+    public func meshPartIndex(modelID: String, partID: String) -> Int? {
+        contents.models[modelID]?.parts.firstIndex { $0.id == partID }
+    }
+
+    /// Replaces what everything using the resource draws.
+    public func replace(with content: Contents) throws {
+        let new = try MeshResource(from: content)
+        lock.lock()
+        defer { lock.unlock() }
+        storedRanges = new.storedRanges
+        storedMesh = new.storedMesh
+        storedContents = new.storedContents
+        followed = nil
+        storedDeformation = new.storedDeformation
+        storedKey.revision &+= 1
+    }
+
     /// The key a backend keeps the mesh's buffers by; its revision changes with the mesh.
     var key: ResourceKey {
         lock.lock()
         defer { lock.unlock() }
+        refresh()
         return storedKey
     }
 
@@ -40,15 +127,24 @@ public final class MeshResource: @unchecked Sendable {
     func replace(with mesh: SceneCore.MeshBuffer) {
         lock.lock()
         defer { lock.unlock() }
+        storedRanges = nil
         storedMesh = mesh
+        storedContents = nil
+        followed = nil
+        storedDeformation = nil
         storedKey.revision &+= 1
     }
 
-    /// A built-in shape, with every part using the first material.
+    /// A built-in shape, as one part unless each of its parts is to have a material of its own.
+    /// A capsule standing along y, as collision shapes are.
+    @_spi(SceneRealityEngine) public static func generateCapsule(height: Float, radius: Float) -> MeshResource {
+        primitive(.capsule(capRadius: radius, height: height))
+    }
+
     private static func primitive(_ primitive: Primitive, oneMaterial: Bool = true) -> MeshResource {
         var mesh = primitive.makeMesh()
-        if oneMaterial {
-            for index in mesh.submeshes.indices { mesh.submeshes[index].materialIndex = 0 }
+        if oneMaterial, let first = mesh.submeshes.first, let last = mesh.submeshes.last {
+            mesh.submeshes = [Submesh(range: first.range.lowerBound..<last.range.upperBound, materialIndex: 0)]
         }
         return MeshResource(mesh: mesh)
     }
@@ -104,40 +200,22 @@ public final class MeshResource: @unchecked Sendable {
     }
 
     public convenience init(from descriptors: [MeshDescriptor]) throws {
-        try self.init(mesh: MeshDescriptor.combine(descriptors))
+        var contents = Contents()
+        for (index, descriptor) in descriptors.enumerated() {
+            var id = descriptor.name.isEmpty ? "MeshModel" : descriptor.name
+            if contents.models[id] != nil { id += "[\(index)]" }
+            contents.models.insert(Model(id: id, parts: try descriptor.parts()))
+            contents.instances.insert(Instance(id: "\(id)-0", model: id))
+        }
+        try self.init(from: contents)
     }
 }
 
-// MARK: - Mesh buffers
-
-/// A mesh attribute's values, one per vertex, as RealityKit's `MeshBuffer`.
-public struct MeshBuffer<Element>: Sequence {
-
-    public let elements: [Element]
-
-    public init<S: Sequence>(_ elements: S) where S.Element == Element {
-        self.elements = Array(elements)
-    }
-
-    public var count: Int { elements.count }
-
-    public func makeIterator() -> IndexingIterator<[Element]> {
-        elements.makeIterator()
-    }
-}
-
-/// The attributes a mesh descriptor takes, as RealityKit's `MeshBuffers`.
-public enum MeshBuffers {
-    public typealias Positions = MeshBuffer<SIMD3<Float>>
-    public typealias Normals = MeshBuffer<SIMD3<Float>>
-    public typealias Tangents = MeshBuffer<SIMD3<Float>>
-    public typealias Bitangents = MeshBuffer<SIMD3<Float>>
-    public typealias TextureCoordinates = MeshBuffer<SIMD2<Float>>
-}
+// MARK: - Mesh descriptors
 
 /// One part of a mesh to make, as RealityKit's `MeshDescriptor`: its positions, the other attributes it has, its faces,
 /// and the material each face takes.
-public struct MeshDescriptor {
+public struct MeshDescriptor: MeshBufferContainer {
 
     /// How the positions make faces.
     public enum Primitives {
@@ -156,13 +234,15 @@ public struct MeshDescriptor {
     }
 
     public var name: String
-    public var positions: MeshBuffers.Positions
-    /// Made from the faces where not given.
-    public var normals: MeshBuffers.Normals?
-    public var tangents: MeshBuffers.Tangents?
-    public var bitangents: MeshBuffers.Bitangents?
-    /// 0, 0 at an image's bottom left, as RealityKit's.
-    public var textureCoordinates: MeshBuffers.TextureCoordinates?
+    private var storage = MeshBufferStorage()
+    public var buffers: [MeshBuffers.Identifier: AnyMeshBuffer] { storage.buffers }
+    public var blendShapeNames: [String] { storage.blendShapeNames }
+
+    public subscript<S: MeshBufferSemantic>(semantic: S) -> MeshBuffer<S.Element>? {
+        get { storage[semantic] }
+        set { storage[semantic] = newValue }
+    }
+
     public var primitives: Primitives?
     public var materials: Materials = .allFaces(0)
 
@@ -171,31 +251,33 @@ public struct MeshDescriptor {
         positions = MeshBuffers.Positions([])
     }
 
-    /// The faces as triangles of vertex indices, with each triangle's face number.
-    func triangles() throws -> [(SIMD3<Int>, face: Int)] {
+    /// A triangle: its corners' vertices, their places among the primitives' indices, and its face's number.
+    struct Triangle {
+        var vertices: SIMD3<Int>
+        var corners: SIMD3<Int>
+        var face: Int
+    }
+
+    func triangles() throws -> [Triangle] {
         let count = positions.count
-        var triangles: [(SIMD3<Int>, face: Int)] = []
-        func check(_ index: UInt32) throws -> Int {
-            guard Int(index) < count else {
+        var triangles: [Triangle] = []
+        var face = 0
+        func fan(_ indices: [UInt32], _ range: Range<Int>, corner: Int) throws {
+            for index in indices[range] where Int(index) >= count {
                 throw RealityKitError.invalidMesh("\(name): index \(index) past \(count) positions")
             }
-            return Int(index)
-        }
-        func fan(_ polygon: ArraySlice<UInt32>, face: Int) throws {
-            let indices = try polygon.map(check)
-            guard indices.count >= 3 else { return }
-            for i in 1..<(indices.count - 1) {
-                triangles.append((SIMD3(indices[0], indices[i], indices[i + 1]), face))
+            for i in range.dropFirst().dropLast() {
+                triangles.append(Triangle(vertices: SIMD3(Int(indices[range.lowerBound]), Int(indices[i]), Int(indices[i + 1])),
+                                          corners: SIMD3(range.lowerBound, i, i + 1) &+ corner, face: face))
             }
+            face += 1
         }
-        var face = 0
-        func groups(_ indices: [UInt32], of size: Int) throws {
+        func groups(_ indices: [UInt32], of size: Int, corner: Int = 0) throws {
             guard indices.count % size == 0 else {
                 throw RealityKitError.invalidMesh("\(name): \(indices.count) indices aren't whole faces of \(size)")
             }
             for start in stride(from: 0, to: indices.count, by: size) {
-                try fan(indices[start..<start + size], face: face)
-                face += 1
+                try fan(indices, start..<start + size, corner: corner)
             }
         }
         switch primitives {
@@ -205,69 +287,96 @@ public struct MeshDescriptor {
             try groups(indices, of: 3)
         case let .trianglesAndQuads(tris, quads):
             try groups(tris, of: 3)
-            try groups(quads, of: 4)
+            try groups(quads, of: 4, corner: tris.count)
         case let .polygons(counts, indices):
             var start = 0
             for count in counts.map(Int.init) {
                 guard start + count <= indices.count else {
                     throw RealityKitError.invalidMesh("\(name): polygon counts run past \(indices.count) indices")
                 }
-                try fan(indices[start..<start + count], face: face)
-                face += 1
+                try fan(indices, start..<start + count, corner: 0)
                 start += count
             }
         }
         return triangles
     }
 
-    /// The descriptors as one mesh: their vertices one after another, a submesh for each material index.
-    static func combine(_ descriptors: [MeshDescriptor]) throws -> SceneCore.MeshBuffer {
-        var positions: [SIMD3<Float>] = []
-        var normals: [SIMD3<Float>] = []
-        var uvs: [SIMD2<Float>] = []
-        var byMaterial: [Int: [Int]] = [:]
-        let hasUVs = descriptors.contains { $0.textureCoordinates != nil }
-        for descriptor in descriptors {
-            let count = descriptor.positions.count
-            for (buffer, label) in [(descriptor.normals?.count, "normals"), (descriptor.textureCoordinates?.count, "texture coordinates")] {
-                if let buffer, buffer != count {
-                    throw RealityKitError.invalidMesh("\(descriptor.name): \(buffer) \(label) for \(count) positions")
+    /// A part for each material its faces take. Values given for each face, or each corner of one, are given to
+    /// vertices of their own.
+    func parts() throws -> [MeshResource.Part] {
+        let triangles = try triangles()
+        let faces = (triangles.last?.face ?? -1) + 1
+        let corners = (triangles.map { $0.corners.max() }.max() ?? -1) + 1
+        var isShared = true
+        for (id, buffer) in buffers {
+            let needed = switch buffer.rate {
+            case .vertex: positions.count
+            case .face: faces
+            case .faceVarying: corners
+            }
+            guard buffer.rate == .vertex ? buffer.count == needed : buffer.count >= needed else {
+                throw RealityKitError.invalidMesh("\(name): \(buffer.count) values of \(id.name) for \(needed)")
+            }
+            if buffer.rate != .vertex { isShared = false }
+        }
+        var byMaterial: [Int: [Triangle]] = [:]
+        for triangle in triangles {
+            let material: Int
+            switch materials {
+            case .allFaces(let index): material = Int(index)
+            case .perFace(let indices):
+                guard triangle.face < indices.count else {
+                    throw RealityKitError.invalidMesh("\(name): no material for face \(triangle.face)")
                 }
+                material = Int(indices[triangle.face])
             }
-            let base = positions.count
-            let triangles = try descriptor.triangles()
-            positions += descriptor.positions.elements
-            normals += descriptor.normals?.elements ?? smoothNormals(descriptor.positions.elements, triangles.map(\.0))
-            if hasUVs {
-                // RealityKit's v runs up; swift-scene's, as SceneKit's, down.
-                uvs += descriptor.textureCoordinates?.elements.map { SIMD2($0.x, 1 - $0.y) }
-                    ?? Array(repeating: .zero, count: count)
-            }
-            for (triangle, face) in triangles {
-                let material: Int
-                switch descriptor.materials {
-                case .allFaces(let index): material = Int(index)
-                case .perFace(let indices):
-                    guard face < indices.count else {
-                        throw RealityKitError.invalidMesh("\(descriptor.name): no material for face \(face)")
+            byMaterial[material, default: []].append(triangle)
+        }
+        var made = self
+        if made.normals == nil {
+            made.normals = MeshBuffers.Normals(Self.smoothNormals(positions.elements, triangles.map(\.vertices)))
+        }
+        return byMaterial.keys.sorted().enumerated().map { order, material in
+            let triangles = byMaterial[material]!
+            var part = MeshResource.Part(id: order == 0 ? name : "\(name)[\(order)]", materialIndex: material)
+            // Which vertex, corner and face each of the part's vertices is.
+            var vertices: [(vertex: Int, corner: Int, face: Int)] = []
+            var indices: [UInt32] = []
+            var known: [Int: UInt32] = [:]
+            for triangle in triangles {
+                for i in 0..<3 {
+                    if isShared, let index = known[triangle.vertices[i]] {
+                        indices.append(index)
+                    } else {
+                        known[triangle.vertices[i]] = UInt32(vertices.count)
+                        indices.append(UInt32(vertices.count))
+                        vertices.append((triangle.vertices[i], triangle.corners[i], triangle.face))
                     }
-                    material = Int(indices[face])
                 }
-                byMaterial[material, default: []] += [base + triangle.x, base + triangle.y, base + triangle.z]
             }
+            func copy<S: MeshBufferSemantic>(_ semantic: S) {
+                guard let buffer = made[semantic] else { return }
+                part[semantic] = MeshBuffer(vertices.map { place in
+                    switch buffer.rate {
+                    case .vertex: buffer.elements[place.vertex]
+                    case .face: buffer.elements[place.face]
+                    case .faceVarying: buffer.elements[place.corner]
+                    }
+                })
+            }
+            copy(MeshBuffers.positions)
+            copy(MeshBuffers.normals)
+            copy(MeshBuffers.tangents)
+            copy(MeshBuffers.bitangents)
+            for index in 0..<8 { copy(MeshBuffers.textureCoordinates(index)) }
+            for (index, semantic) in [(2, MeshBuffers.uv2), (3, MeshBuffers.uv3), (4, MeshBuffers.uv4), (5, MeshBuffers.uv5),
+                                      (6, MeshBuffers.uv6), (7, MeshBuffers.uv7)] where part[MeshBuffers.textureCoordinates(index)] == nil {
+                copy(semantic)
+            }
+            for name in blendShapeNames { copy(MeshBuffers.blendShapeOffsets(named: name)) }
+            part.triangleIndices = MeshBuffers.TriangleIndices(indices)
+            return part
         }
-        var indices: [Int] = []
-        var submeshes: [Submesh] = []
-        for material in byMaterial.keys.sorted() {
-            let part = byMaterial[material]!
-            submeshes.append(Submesh(range: indices.count..<indices.count + part.count, materialIndex: material))
-            indices += part
-        }
-        var streams = [VertexStream(semantic: .position, vectors: positions),
-                       VertexStream(semantic: .normal, vectors: normals)]
-        if hasUVs { streams.append(VertexStream(semantic: .textureCoordinate(0), vectors: uvs)) }
-        return SceneCore.MeshBuffer(vertexCount: positions.count, streams: streams, indices: IndexBuffer(indices),
-                                    submeshes: submeshes)
     }
 
     /// Each vertex's normal: the area-weighted sum of its faces', of unit length.
