@@ -153,15 +153,16 @@ import SceneQuickDraw3DABI
             #expect(Q3Renderer_IsInteractive(renderer) == kQ3True)
             #expect(Q3Renderer_HasModalConfigure(renderer) == kQ3False)
 
-            // The settings a game makes are kept, though nothing draws with RAVE.
+            // The settings a game makes are kept, though nothing draws with RAVE. Textures start with the best filter.
+            var filter = kQATextureFilter_Fast
+            #expect(Q3InteractiveRenderer_GetRAVETextureFilter(renderer, &filter) == kQ3Success && filter == kQATextureFilter_Best)
             #expect(Q3InteractiveRenderer_SetRAVEContextHints(renderer, 3) == kQ3Success)
-            #expect(Q3InteractiveRenderer_SetRAVETextureFilter(renderer, kQATextureFilter_Best) == kQ3Success)
+            #expect(Q3InteractiveRenderer_SetRAVETextureFilter(renderer, kQATextureFilter_Mid) == kQ3Success)
             #expect(Q3InteractiveRenderer_SetDoubleBufferBypass(renderer, kQ3True) == kQ3Success)
             var hints: TQ3Uns32 = 0
-            var filter = kQATextureFilter_Fast
             var bypass = kQ3False
             #expect(Q3InteractiveRenderer_GetRAVEContextHints(renderer, &hints) == kQ3Success && hints == 3)
-            #expect(Q3InteractiveRenderer_GetRAVETextureFilter(renderer, &filter) == kQ3Success && filter == kQATextureFilter_Best)
+            #expect(Q3InteractiveRenderer_GetRAVETextureFilter(renderer, &filter) == kQ3Success && filter == kQATextureFilter_Mid)
             #expect(Q3InteractiveRenderer_GetDoubleBufferBypass(renderer, &bypass) == kQ3Success && bypass == kQ3True)
             var count: TQ3Uns32 = 9
             #expect(Q3InteractiveRenderer_CountRAVEDrawContexts(renderer, &count) == kQ3Success && count == 0)

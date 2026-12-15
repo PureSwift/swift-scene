@@ -127,6 +127,8 @@ enum GLConstant {
 
     static let none: GLenum = 0
     static let polygonOffsetFill: GLenum = 0x8037
+    /// OpenGL's alone: OpenGL ES always uses a multisampled framebuffer's samples.
+    static let multisample: GLenum = 0x809D
     static let textureCompareMode: GLenum = 0x884C
     static let textureCompareFunc: GLenum = 0x884D
     static let compareRefToTexture: GLenum = 0x884E

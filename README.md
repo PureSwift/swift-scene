@@ -705,6 +705,10 @@ renderer's `drawsShadows` is set. In C, `Q3InteractiveRenderer_SetPreferences` a
 (`kQAVendor_Apple` and `kQAEngine_AppleHW`) sets them going, as only it drew them. The cast and receive shadows styles
 say what casts them and what they fall on.
 
+The anti-alias style smooths what's drawn under it into a pixmap: lines, surfaces or both, with more samples a pixel
+the higher its quality. In a window, it uses the samples the window was opened with. The renderer's `raveTextureFilter`
+says how textures are filtered, from the nearest pixel to blending between mipmaps, where it starts.
+
 Matrices act on row vectors, as QuickDraw 3D's do; `Q3Matrix4x4.engineMatrix` gives SceneCore's column-vector
 matrix. Tests check the math against QuickDraw 3D 1.6's output from Quesa's math test, cameras against Quesa's
 matrices, the submit and picking loops through the headless backend, 3DMF round trips in every encoding and, with

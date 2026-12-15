@@ -136,6 +136,10 @@ public struct DrawCall: Hashable, Sendable {
     /// Whether others' shadows fall on it.
     public var receivesShadow: Bool
 
+    /// Whether it's smoothed by a multisampled target's samples. Only OpenGL can leave a draw out: on OpenGL ES all of
+    /// a multisampled frame is smoothed.
+    public var isAntialiased: Bool
+
     public init(
         meshKey: ResourceKey?,
         mesh: MeshBuffer,
@@ -144,7 +148,8 @@ public struct DrawCall: Hashable, Sendable {
         worldTransform: Matrix4x4,
         opacity: Float = 1,
         castsShadow: Bool = true,
-        receivesShadow: Bool = true
+        receivesShadow: Bool = true,
+        isAntialiased: Bool = true
     ) {
         self.meshKey = meshKey
         self.mesh = mesh
@@ -154,6 +159,7 @@ public struct DrawCall: Hashable, Sendable {
         self.opacity = opacity
         self.castsShadow = castsShadow
         self.receivesShadow = receivesShadow
+        self.isAntialiased = isAntialiased
     }
 
     public var submesh: Submesh { mesh.submeshes[submeshIndex] }
@@ -177,6 +183,9 @@ public enum RenderCommand: Hashable, Sendable {
 /// What a frame's commands are recorded into. A retained scene's renderer and immediate-mode code both
 /// encode into one, and its backend draws what it holds.
 public protocol FrameCommandBuffer {
+
+    /// What the frame is drawn into, which can be changed until the frame ends.
+    var target: RenderTargetDescriptor { get set }
 
     mutating func encode(_ command: RenderCommand)
 }

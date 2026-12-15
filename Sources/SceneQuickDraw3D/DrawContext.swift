@@ -63,6 +63,9 @@ open class Q3DrawContext: Q3SharedObject {
     /// Records a command into the frame.
     open func encode(_ command: RenderCommand) {}
 
+    /// Has the frame under way drawn with so many samples a pixel, for a renderer that smooths it.
+    open func setSampleCount(_ count: Int) {}
+
     /// Draws the frame.
     open func endFrame() throws(Q3Error) {}
 
@@ -134,6 +137,11 @@ public final class Q3BackendDrawContext<Backend: RenderBackend>: Q3DrawContext {
 
     override public func encode(_ command: RenderCommand) {
         commands?.encode(command)
+    }
+
+    /// A backend that draws into a window keeps the window's samples.
+    override public func setSampleCount(_ count: Int) {
+        commands?.target.sampleCount = count
     }
 
     override public func cancelFrame() {

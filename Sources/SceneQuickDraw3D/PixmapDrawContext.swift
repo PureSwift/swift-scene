@@ -170,6 +170,10 @@ open class Q3PixmapDrawContext: Q3DrawContext {
         frame?.encode(command)
     }
 
+    override open func setSampleCount(_ count: Int) {
+        frame?.target.sampleCount = count
+    }
+
     override open func cancelFrame() {
         frame = nil
     }
