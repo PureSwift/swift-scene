@@ -4,6 +4,16 @@ import SceneReality
 
 public extension MeshResource {
 
+    /// The system's font at its usual size: RealityKit's own on tvOS, which names none.
+    @usableFromInline
+    internal static var defaultTextFont: Font {
+        #if os(tvOS)
+        .systemFont(ofSize: 16)
+        #else
+        .systemFont(ofSize: Font.systemFontSize)
+        #endif
+    }
+
     /// Text as a solid: the glyphs' outlines from FreeType, filled front and back and walled between, `extrusionDepth`
     /// deep about z = 0, as RealityKit makes it. Sizes are the font's points taken as metres.
     ///
@@ -12,7 +22,7 @@ public extension MeshResource {
     /// below it are left out. The front, back and walls are each a part, all with the first material. Where no font
     /// can be read the mesh is empty.
     static func generateText(_ string: String, extrusionDepth: Float = 0.25,
-                             font: MeshResource.Font = .systemFont(ofSize: MeshResource.Font.systemFontSize),
+                             font: MeshResource.Font = MeshResource.defaultTextFont,
                              containerFrame: CGRect = .zero, alignment: CTTextAlignment = .left,
                              lineBreakMode: CTLineBreakMode = .byTruncatingTail) -> MeshResource {
         MeshResource(mesh: TextMesh.make(string, extrusionDepth: extrusionDepth, font: font, frame: containerFrame,
