@@ -317,7 +317,11 @@ public final class OpenGLRenderer {
         if !program.modifiers.isEmpty { setSceneKitNode(call.worldTransform, camera: camera) }
         setMaterial(call.material, opacity: call.opacity)
         uniform("u_receivesShadow") { gl.uniform1i($0, call.receivesShadow ? 1 : 0) }
+        // On already, as a context starts, for all but a draw that isn't smoothed.
+        let isAliased = !call.isAntialiased && !isES
+        if isAliased { gl.disable(GLConstant.multisample) }
         drawGeometry(call)
+        if isAliased { gl.enable(GLConstant.multisample) }
     }
 
     /// Binds a draw's mesh and draws its run, with whatever program and uniforms are set.
