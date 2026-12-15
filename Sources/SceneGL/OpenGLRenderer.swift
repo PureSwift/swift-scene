@@ -514,7 +514,7 @@ public final class OpenGLRenderer {
         }
         let maps = shadows.shadows
         guard !maps.isEmpty else { return }
-        let matrices = maps.flatMap(\.matrix.columnMajorElements)
+        let matrices = maps.flatMap { $0.matrix.columnMajorElements }
         uniform("u_shadowMatrix") { location in
             matrices.withUnsafeBufferPointer { gl.uniformMatrix4fv(location, GLsizei(maps.count), GLConstant.false_, $0.baseAddress) }
         }
