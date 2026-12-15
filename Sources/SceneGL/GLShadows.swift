@@ -67,8 +67,8 @@ final class GLShadows {
             case .setCamera(let uniforms):
                 if camera == nil { camera = uniforms }
             case .setLights(let set):
-                for light in set where light.light.castsShadow && !lights.contains(light) { lights.append(light) }
-            case .draw(let call):
+                for light in set where light.light.drawsShadows && !lights.contains(light) { lights.append(light) }
+            case .draw(let call), .drawShadow(let call):
                 guard call.castsShadow, call.submesh.primitive == .triangles || call.submesh.primitive == .triangleStrip,
                       !call.mesh.bounds.isEmpty else { continue }
                 casters.append(call)

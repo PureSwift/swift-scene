@@ -335,6 +335,33 @@ private func isClose(_ a: SIMD3<Float>, _ b: SIMD3<Float>, tolerance: Float = 1e
         #expect(frame.drawCalls.allSatisfy { $0.meshKey != nil })
     }
 
+    @Test func castersOutOfViewAreKeptForShadowsAlone() throws {
+        let scene = makeScene()
+        let renderer = SceneRenderer(backend: HeadlessRenderBackend(), scene: scene)
+        let target = RenderTargetDescriptor(width: 640, height: 480)
+        func shadowCalls() throws -> [DrawCall] {
+            try renderer.render(target: target)
+            let frame = try #require(renderer.backend.lastFrame)
+            #expect(frame.drawCalls.count == 7)
+            return frame.commands.compactMap { if case .drawShadow(let call) = $0 { call } else { nil } }
+        }
+        let light = Light(kind: .directional)
+        scene.rootNode.addChild(Node(name: "sun").light(light))
+        #expect(try shadowCalls().isEmpty)
+        light.castsShadow = true
+        // The sphere behind the camera, but not the hidden one.
+        #expect(try shadowCalls().map(\.worldTransform.translation.z) == [50])
+        try #require(scene.rootNode.childNode(named: "behind")).castsShadow = false
+        #expect(try shadowCalls().isEmpty)
+        try #require(scene.rootNode.childNode(named: "box")).castsShadow = false
+        _ = try shadowCalls()
+        #expect(renderer.backend.lastFrame?.drawCalls.filter(\.castsShadow).count == 1)
+        // An omni light's shadows aren't drawn.
+        try #require(scene.rootNode.childNode(named: "behind")).castsShadow = true
+        light.kind = .omni
+        #expect(try shadowCalls().isEmpty)
+    }
+
     @Test func noCameraFramesScene() throws {
         let scene = Scene { Node(geometry: .box(width: 4, height: 4, length: 4)) }
         let renderer = SceneRenderer(backend: HeadlessRenderBackend(), scene: scene)

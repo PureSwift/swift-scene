@@ -26,7 +26,7 @@ public struct ShadowProjection: Hashable, Sendable {
     /// casts shadows in the world; nil when the light casts none or nothing it could shade is in reach.
     public static func make(for light: LightInstance, camera: CameraUniforms, casters: BoundingBox,
                             resolution: Int) -> ShadowProjection? {
-        guard light.light.castsShadow, !casters.isEmpty, resolution > 0 else { return nil }
+        guard light.light.drawsShadows, !casters.isEmpty, resolution > 0 else { return nil }
         switch light.light.kind {
         case .directional:
             return directional(light, camera: camera, casters: casters, resolution: Float(resolution))

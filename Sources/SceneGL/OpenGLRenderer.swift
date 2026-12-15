@@ -278,6 +278,9 @@ public final class OpenGLRenderer {
                 gl.useProgram(program.name)
             case .draw(let call):
                 draw(call, camera: frameCamera)
+            case .drawShadow:
+                // In the shadow maps already, and nowhere else.
+                continue
             }
         }
         gl.bindVertexArray?(0)
@@ -511,7 +514,7 @@ public final class OpenGLRenderer {
         }
         let maps = shadows.shadows
         guard !maps.isEmpty else { return }
-        let matrices = maps.flatMap(\.matrix.columnMajorElements)
+        let matrices = maps.flatMap { $0.matrix.columnMajorElements }
         uniform("u_shadowMatrix") { location in
             matrices.withUnsafeBufferPointer { gl.uniformMatrix4fv(location, GLsizei(maps.count), GLConstant.false_, $0.baseAddress) }
         }
@@ -522,6 +525,10 @@ public final class OpenGLRenderer {
         let offsets = maps.flatMap { [$0.offset.x, $0.offset.y] }
         uniform("u_shadowOffset") { location in
             offsets.withUnsafeBufferPointer { gl.uniform2fv(location, GLsizei(maps.count), $0.baseAddress) }
+        }
+        let opacities = maps.map { min(max($0.light.light.shadowOpacity, 0), 1) }
+        uniform("u_shadowOpacity") { location in
+            opacities.withUnsafeBufferPointer { gl.uniform1fv(location, GLsizei(maps.count), $0.baseAddress) }
         }
         uniform("u_shadowTexel") { gl.uniform1f($0, shadows.texelSize) }
     }

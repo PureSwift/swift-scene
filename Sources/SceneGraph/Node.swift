@@ -53,6 +53,9 @@ public final class Node {
     /// opaque geometry draws before translucent.
     public var renderingOrder = 0
 
+    /// Whether the node's geometry casts shadows from lights that cast them; those below it have their own say.
+    public var castsShadow = true
+
     /// The particle systems emitting from the node. A system may emit from several nodes, each with its own particles.
     public var particleSystems: [ParticleSystem] = [] {
         didSet {
@@ -315,6 +318,7 @@ public final class Node {
         copy.visibility = visibility
         copy.eulerAnglesAsSet = eulerAnglesAsSet
         copy.renderingOrder = renderingOrder
+        copy.castsShadow = castsShadow
         copy.particleSystems = particleSystems
         for child in children {
             copy.addChild(child.clone())

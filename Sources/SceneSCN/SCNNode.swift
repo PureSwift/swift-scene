@@ -120,7 +120,6 @@ public final class SCNNode: NSObject, NSCopying {
         storedGeometry = original.storedGeometry
         storedLight = original.storedLight
         storedCamera = original.storedCamera
-        castsShadow = original.castsShadow
         particleSystemWrappers = original.particleSystemWrappers
         super.init()
         // SceneGraph clones children in order; any the SceneKit tree doesn't know of are at the end.
@@ -432,8 +431,11 @@ public final class SCNNode: NSObject, NSCopying {
         set { sceneGraphNode.categoryBitMask = newValue }
     }
 
-    /// Kept, not drawn yet.
-    public var castsShadow = true
+    /// Whether the node's own geometry, not its children's, casts shadows.
+    public var castsShadow: Bool {
+        get { sceneGraphNode.castsShadow }
+        set { sceneGraphNode.castsShadow = newValue }
+    }
 
     /// A paused node's animations and actions, and those below it, wait.
     public var isPaused: Bool {

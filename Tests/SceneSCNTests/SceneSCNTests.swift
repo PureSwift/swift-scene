@@ -154,6 +154,37 @@ private struct TestColor: SCNColorContents {
     }
 }
 
+@Suite struct SCNShadowTests {
+
+    @Test func shadowSettingsReachTheLightAndCopy() throws {
+        let light = SCNLight()
+        // Apple's defaults.
+        #expect(!light.castsShadow && light.shadowBias == 1 && light.maximumShadowDistance == 100)
+        #expect(light.shadowColor as? SIMD4<Float> == SIMD4(0, 0, 0, 1))
+        #expect(light.sceneGraphLight.descriptor.shadowMaximumDistance == 100)
+        #expect(light.sceneGraphLight.descriptor.shadowOpacity == 1)
+        light.shadowColor = SIMD4<Float>(1, 0, 0, 0.25)
+        light.shadowBias = 2
+        light.maximumShadowDistance = 30
+        for light in [light, try #require(light.copy() as? SCNLight)] {
+            let descriptor = light.sceneGraphLight.descriptor
+            #expect(descriptor.shadowOpacity == 0.25 && descriptor.shadowDepthBias == 2)
+            #expect(descriptor.shadowMaximumDistance == 30)
+            #expect(light.shadowColor as? SIMD4<Float> == SIMD4(1, 0, 0, 0.25))
+        }
+        light.maximumShadowDistance = .infinity
+        #expect(light.sceneGraphLight.descriptor.shadowMaximumDistance == 0 && light.maximumShadowDistance == .infinity)
+    }
+
+    @Test func clonesKeepWhetherTheyCastShadows() {
+        let node = SCNNode()
+        #expect(node.castsShadow)
+        node.castsShadow = false
+        #expect(!node.clone().castsShadow)
+        #expect(!node.sceneGraphNode.clone().castsShadow)
+    }
+}
+
 @Suite struct SCNGeometryTests {
 
     @Test func sourcesAndElementsMakeAMesh() {

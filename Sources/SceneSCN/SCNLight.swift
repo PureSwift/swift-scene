@@ -2,8 +2,8 @@ import Foundation
 import SceneCore
 import SceneGraph
 
-/// A light, as SceneKit's `SCNLight`, over a SceneGraph `Light`. Shadows are kept but not drawn yet, and `.IES`,
-/// `.probe` and `.area` lights light nothing.
+/// A light, as SceneKit's `SCNLight`, over a SceneGraph `Light`. Directional and spot lights cast shadows;
+/// `.IES`, `.probe` and `.area` lights light nothing.
 public final class SCNLight: NSObject, NSCopying {
 
     public struct LightType: RawRepresentable, Hashable, Sendable {
@@ -36,8 +36,11 @@ public final class SCNLight: NSObject, NSCopying {
 
     private var storedColor: Any
 
+    private var storedShadowColor: Any
+
     public override convenience init() {
         self.init(wrapping: Light(LightDescriptor(kind: .omni)))
+        sceneGraphLight.shadowMaximumDistance = 100
     }
 
     /// The SceneKit face of a SceneGraph light, which it shares.
@@ -46,6 +49,7 @@ public final class SCNLight: NSObject, NSCopying {
         storedType = LightType(light.kind)
         storedColor = SIMD4(light.color, 1)
         storedIntensity = light.intensity
+        storedShadowColor = SIMD4<Float>(0, 0, 0, light.shadowOpacity)
         super.init()
     }
 
@@ -58,7 +62,7 @@ public final class SCNLight: NSObject, NSCopying {
         copy.shadowMode = shadowMode
         copy.shadowRadius = shadowRadius
         copy.shadowSampleCount = shadowSampleCount
-        copy.shadowColor = shadowColor
+        copy.storedShadowColor = storedShadowColor
         copy.shadowMapSize = shadowMapSize
         copy.categoryBitMask = categoryBitMask
         return copy
@@ -137,11 +141,33 @@ public final class SCNLight: NSObject, NSCopying {
         set { sceneGraphLight.spotOuterAngle = Float(newValue) }
     }
 
-    // Kept, not drawn yet.
+    /// Black by default. Its alpha is how much of the light a shadow keeps out; the rest of it isn't used, as
+    /// SceneKit's forward shadow mode doesn't.
+    public var shadowColor: Any {
+        get { storedShadowColor }
+        set {
+            storedShadowColor = newValue
+            sceneGraphLight.shadowOpacity = linearColor(newValue)?.w ?? 1
+        }
+    }
+
+    /// How far a shadow is pushed from what casts it, to keep a surface from shadowing itself: 1 by default.
+    public var shadowBias: CGFloat {
+        get { CGFloat(sceneGraphLight.shadowDepthBias) }
+        set { sceneGraphLight.shadowDepthBias = Float(newValue) }
+    }
+
+    /// How far from the point of view a directional light's shadows reach: 100 by default, and infinity for as far
+    /// as whatever casts them.
+    public var maximumShadowDistance: CGFloat {
+        get { sceneGraphLight.shadowMaximumDistance > 0 ? CGFloat(sceneGraphLight.shadowMaximumDistance) : .infinity }
+        set { sceneGraphLight.shadowMaximumDistance = newValue.isFinite ? max(Float(newValue), .leastNormalMagnitude) : 0 }
+    }
+
+    // Kept, not used: shadows draw as `.forward` ones do.
     public var shadowMode: ShadowMode = .forward
     public var shadowRadius: CGFloat = 3
     public var shadowSampleCount: Int = 0
-    public var shadowColor: Any = SIMD4<Float>(0, 0, 0, 0.5)
     public var shadowMapSize = CGSize(width: 0, height: 0)
     public var categoryBitMask = -1
 }

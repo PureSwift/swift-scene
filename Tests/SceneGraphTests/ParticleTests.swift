@@ -466,5 +466,6 @@ import SceneCore
         #expect(draws.first?.material.lightingModel == .unlit)
         #expect(draws.first?.material.writesToDepthBuffer == false)
         #expect(draws.first?.material.blendMode == .add)
+        #expect(draws.first?.castsShadow == false)
     }
 }
