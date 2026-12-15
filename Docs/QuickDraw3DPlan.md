@@ -117,7 +117,15 @@ modes.
 - Quesa never applies trim loops, and Apple's documentation doesn't say which side is kept: the patch keeps what
   lies left of each loop (counter-clockwise loops keep their inside, clockwise ones cut holes), and all of it but
   the holes when no loop runs counter-clockwise.
-- Alpha fog draws none, as in Quesa. Anti-aliasing is kept in the view state but doesn't change drawing.
+- Alpha fog draws none, as in Quesa.
+- **Anti-aliasing.** The anti-alias style has the frame drawn with 2, 4 or 8 samples a pixel by its quality, the most
+  any asks for. Its mode says whether lines, points and surfaces drawn as their edges are smoothed, or filled surfaces,
+  or both; what doesn't ask isn't, but on OpenGL ES, which can't tell draws apart. Markers never are. A frame in which
+  nothing asks is drawn as the draw context draws: a pixmap's with one sample, a window's with those it was opened
+  with, which the style can't add to.
+- **Texture filter.** `Q3InteractiveRenderer_SetRAVETextureFilter` filters as Quesa does: `kQATextureFilter_Fast` takes
+  the nearest pixel, `_Mid` blends those of the nearest mipmap, and `_Best` blends between mipmaps too. The renderer
+  starts with the best, where Quesa's starts in the middle.
 
 **Shadows** are the engine's shadow maps: the first four directional and spot lights that cast shadows draw them, not
 on OpenGL ES 2.0, and point lights draw none.
