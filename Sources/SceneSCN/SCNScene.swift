@@ -20,8 +20,7 @@ public enum SCNSceneSource {
 
 /// A scene, as SceneKit's `SCNScene`, over a SceneGraph `Scene`: a tree of nodes, and what is drawn behind them.
 ///
-/// `lightingEnvironment` lights the scene as an ambient light of the environment's average colour, until swift-scene
-/// lights from environment maps. Fog is kept but not drawn.
+/// Fog is kept but not drawn.
 public final class SCNScene: NSObject {
 
     /// The scene in swift-scene's terms, for a renderer.
@@ -29,14 +28,22 @@ public final class SCNScene: NSObject {
 
     public let rootNode: SCNNode
 
-    /// A colour or an image drawn behind everything.
+    /// What is drawn behind everything: a colour, a cube map drawn as a skybox, which `contentsTransform` turns, or any
+    /// other image, stretched over the view.
+    ///
+    /// A cube map is, as in SceneKit, an array of six square images of one size (right, left, top, bottom, front and
+    /// back), an image of the six in a row or a column, or a latitude and longitude image twice as wide as it's tall.
+    /// An image here or in the array can also be a file: its URL, its path, or its name in the main bundle.
     public let background: SCNMaterialProperty
 
-    /// What lights the scene from all around; see the type's notes.
+    /// The cube map, as `background` takes one, that lights the scene's physically based materials, and those alone.
+    /// While there is one, a renderer adds no default lighting. As in SceneKit, a colour or any other image gives no
+    /// light, and `contentsTransform` doesn't turn it.
     public let lightingEnvironment: SCNMaterialProperty
 
-    /// The ambient light standing in for `lightingEnvironment`, in the SceneGraph tree but not the SceneKit one.
-    private let environmentLight = Node(name: "lightingEnvironment")
+    /// What each property's contents were last read as.
+    private var backgroundContents = EnvironmentContents()
+    private var lightingContents = EnvironmentContents()
 
     /// Nodes of their own for systems added to the scene, in the SceneGraph tree but not the SceneKit one.
     var particleEmitters: [SCNNode] = []
@@ -54,14 +61,13 @@ public final class SCNScene: NSObject {
         background = SCNMaterialProperty(scene.background)
         lightingEnvironment = SCNMaterialProperty(MaterialProperty())
         super.init()
-        background.didChange = { [unowned self] property in
-            sceneGraphScene.background = property.materialProperty
+        background.didChange = { [unowned self] _ in
+            updateBackground()
         }
         lightingEnvironment.didChange = { [unowned self] _ in
-            updateEnvironmentLight()
+            updateLightingEnvironment()
         }
-        environmentLight.light = Light(LightDescriptor(kind: .ambient, intensity: 0))
-        scene.rootNode.addChild(environmentLight)
+        if case .texture = scene.background.contents, scene.skybox == nil { updateBackground() }
         scene.systems.append(AnimationSystem(root: rootNode, scene: self))
     }
 
@@ -133,7 +139,11 @@ public final class SCNScene: NSObject {
             rootNode.addChildNode(wrapped)
             first = first ?? wrapped
         }
-        sceneGraphScene.background = loaded.background
+        if case .texture = loaded.background.contents {
+            background.copyState(from: SCNMaterialProperty(loaded.background))
+        } else {
+            sceneGraphScene.background = loaded.background
+        }
         for case let runtime as USDSceneRuntime in loaded.systems {
             let duration = (runtime.endTimeCode - runtime.startTimeCode) / runtime.timeCodesPerSecond
             guard duration > 0, duration.isFinite, let first else { continue }
@@ -161,41 +171,35 @@ public final class SCNScene: NSObject {
     public var fogDensityExponent: CGFloat = 1
     public var fogColor: Any = SIMD4<Float>(1, 1, 1, 1)
 
-    private func updateEnvironmentLight() {
-        let property = lightingEnvironment.materialProperty
-        let color: SIMD4<Float>? = switch property.contents {
-        case .none: nil
-        case .color(let color): color
-        case .scalar(let value): SIMD4(value, value, value, 1)
-        case .texture(.image(let image)): Self.averageColor(image)
-        case .texture: SIMD4(1, 1, 1, 1)
+    private func updateBackground() {
+        backgroundContents.read(background, sharing: lightingContents)
+        var property = background.materialProperty
+        sceneGraphScene.skybox = backgroundContents.map.map {
+            EnvironmentLighting(map: $0, intensity: property.intensity,
+                                rotation: Self.rotation(of: property.contentsTransform) * backgroundContents.rotation)
         }
-        environmentLight.light?.color = (color ?? .zero).xyz
-        environmentLight.light?.intensity = color == nil ? 0 : 1000 * property.intensity
+        // A file's image as it was read; one that can't be is no background.
+        if case .texture = property.contents {
+            property.contents = backgroundContents.images.first.map { .texture(.image($0)) } ?? .none
+        }
+        sceneGraphScene.background = property
     }
 
-    /// An image's mean colour, linear.
-    static func averageColor(_ image: ImageBuffer) -> SIMD4<Float> {
-        let channels: (r: Int, g: Int, b: Int)? = switch image.format {
-        case .rgba8, .rgb8: (0, 1, 2)
-        case .bgra8: (2, 1, 0)
-        case .argb8: (1, 2, 3)
-        default: nil
+    private func updateLightingEnvironment() {
+        lightingContents.read(lightingEnvironment, sharing: backgroundContents)
+        sceneGraphScene.lightingEnvironment = lightingContents.map.map {
+            EnvironmentLighting(map: $0, intensity: lightingEnvironment.materialProperty.intensity,
+                                rotation: lightingContents.rotation)
         }
-        guard let channels, image.width > 0, image.height > 0 else { return SIMD4(1, 1, 1, 1) }
-        var sum = SIMD3<Float>.zero
-        let bytes = image.format.bytesPerPixel
-        for row in 0..<image.height {
-            for column in 0..<image.width {
-                let base = row * image.bytesPerRow + column * bytes
-                sum += SIMD3(
-                    linear(Float(image.pixels[base + channels.r]) / 255),
-                    linear(Float(image.pixels[base + channels.g]) / 255),
-                    linear(Float(image.pixels[base + channels.b]) / 255)
-                )
-            }
-        }
-        return SIMD4(sum / Float(image.width * image.height), 1)
+    }
+
+    /// How a transform turns, without its scale.
+    private static func rotation(of transform: Matrix4x4) -> Quaternion {
+        guard transform != .identity else { return .identity }
+        let (x, y, z, _) = transform.columns
+        guard x.xyz.length > 0, y.xyz.length > 0, z.xyz.length > 0 else { return .identity }
+        return Quaternion(rotationMatrix: Matrix4x4(SIMD4(x.xyz.normalized, 0), SIMD4(y.xyz.normalized, 0),
+                                                    SIMD4(z.xyz.normalized, 0), SIMD4(0, 0, 0, 1)))
     }
 }
 
