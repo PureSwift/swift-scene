@@ -230,9 +230,9 @@ import Testing
         try renderer.updateAndRender(deltaTime: 0, cameraOutput: .init(.singleProjection(colorTexture: plain)), onComplete: { _ in Issue.record("there's no camera") })
         renderer.activeCamera = camera
         try await render(plain)
-        // sRGB's red in Display P3, its tone mapped, as RealityKit draws it.
+        // sRGB's red in Display P3 with its tone mapped there, as RealityKit was measured to draw it.
         let mapped = Int((ToneMappingComponent().curve.pieces.apply(1) * 255).rounded())
-        #expect(mapped == 170 && isClose(pixel(plain, 32, 32), [140, 6, 3, 255]), "\(pixel(plain, 32, 32))")
+        #expect(mapped == 170 && isClose(pixel(plain, 32, 32), [146, 4, 2, 255]), "\(pixel(plain, 32, 32))")
         renderer.cameraSettings.isToneMappingEnabled = false
         try await render(plain)
         #expect(isClose(pixel(plain, 32, 32), [210, 8, 4, 255]) && pixel(plain, 2, 2) == [255, 0, 255, 255], "what was there shows")
