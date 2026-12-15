@@ -700,6 +700,11 @@ terms, markers draw their bitmaps and pixmaps on top of the scene pixel for pixe
 trim loops, and fog fades surfaces by distance through a fragment shader modifier. `Q3WireFrameRenderer` draws the
 same through the same backend, but unlit and with lines only, surfaces as the edges of their triangles.
 
+Directional and spot lights that cast shadows draw them, up to four and not on OpenGL ES 2.0, once the interactive
+renderer's `drawsShadows` is set. In C, `Q3InteractiveRenderer_SetPreferences` asking for Apple's accelerator
+(`kQAVendor_Apple` and `kQAEngine_AppleHW`) sets them going, as only it drew them. The cast and receive shadows styles
+say what casts them and what they fall on.
+
 Matrices act on row vectors, as QuickDraw 3D's do; `Q3Matrix4x4.engineMatrix` gives SceneCore's column-vector
 matrix. Tests check the math against QuickDraw 3D 1.6's output from Quesa's math test, cameras against Quesa's
 matrices, the submit and picking loops through the headless backend, 3DMF round trips in every encoding and, with
