@@ -133,6 +133,9 @@ public struct DrawCall: Hashable, Sendable {
     /// Whether it casts shadows from lights that cast them.
     public var castsShadow: Bool
 
+    /// Whether others' shadows fall on it.
+    public var receivesShadow: Bool
+
     public init(
         meshKey: ResourceKey?,
         mesh: MeshBuffer,
@@ -140,7 +143,8 @@ public struct DrawCall: Hashable, Sendable {
         material: MaterialDescriptor,
         worldTransform: Matrix4x4,
         opacity: Float = 1,
-        castsShadow: Bool = true
+        castsShadow: Bool = true,
+        receivesShadow: Bool = true
     ) {
         self.meshKey = meshKey
         self.mesh = mesh
@@ -149,6 +153,7 @@ public struct DrawCall: Hashable, Sendable {
         self.worldTransform = worldTransform
         self.opacity = opacity
         self.castsShadow = castsShadow
+        self.receivesShadow = receivesShadow
     }
 
     public var submesh: Submesh { mesh.submeshes[submeshIndex] }
