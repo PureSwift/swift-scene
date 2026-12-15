@@ -81,6 +81,28 @@ struct PixmapDrawingTests {
         #expect(abs(corner.r - 64) <= 1, "\(corner)")
     }
 
+    /// The anti-alias style smooths the triangle's edges, red into blue, and only when it's on and for surfaces.
+    @Test func theAntiAliasStyleSmoothsEdges() throws {
+        func blends(_ style: TQ3AntiAliasStyleData?) throws -> Int {
+            var pixels = [UInt8](repeating: 0, count: width * height * 4)
+            try pixels.withUnsafeMutableBytes { bytes in
+                try draw(into: argb32(bytes)) { view in
+                    guard var style else { return }
+                    #expect(Q3AntiAliasStyle_Submit(&style, view) == kQ3Success)
+                }
+            }
+            return (0..<width * height).count { i in
+                let red = pixel(pixels, x: i % width, y: i / width).r
+                return red > 8 && red < 247
+            }
+        }
+        let filled = kQ3AntiAliasModeMaskFilled.rawValue, edges = kQ3AntiAliasModeMaskEdges.rawValue
+        #expect(try blends(nil) == 0)
+        #expect(try blends(TQ3AntiAliasStyleData(state: kQ3Off, mode: filled, quality: 1)) == 0)
+        #expect(try blends(TQ3AntiAliasStyleData(state: kQ3On, mode: edges, quality: 1)) == 0)
+        #expect(try blends(TQ3AntiAliasStyleData(state: kQ3On, mode: filled, quality: 1)) > 10)
+    }
+
     // MARK: Helpers
 
     private func argb32(_ bytes: UnsafeMutableRawBufferPointer) -> TQ3Pixmap {
@@ -93,7 +115,8 @@ struct PixmapDrawingTests {
     private func draw(into pixmap: TQ3Pixmap, pane: TQ3Area? = nil,
                       clear: TQ3DrawContextClearImageMethod = kQ3ClearMethodWithColor,
                       background: TQ3ColorARGB = TQ3ColorARGB(a: 1, r: 0, g: 0, b: 1),
-                      colour: TQ3ColorRGB = TQ3ColorRGB(r: 1, g: 0, b: 0)) throws {
+                      colour: TQ3ColorRGB = TQ3ColorRGB(r: 1, g: 0, b: 0),
+                      style: (TQ3ViewObject) -> Void = { _ in }) throws {
         var contextData = TQ3PixmapDrawContextData(
             drawContextData: TQ3DrawContextData(clearImageMethod: clear,
                                                 clearImageColor: background,
@@ -131,6 +154,7 @@ struct PixmapDrawingTests {
         var matrix = TQ3Matrix4x4()
         var status: TQ3ViewStatus
         repeat {
+            style(view)
             #expect(Q3Object_Submit(triangle, view) == kQ3Success)
             #expect(Q3View_GetWorldToFrustumMatrixState(view, &matrix) == kQ3Success)
             #expect(Q3View_GetFrustumToWindowMatrixState(view, &matrix) == kQ3Success)
