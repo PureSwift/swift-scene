@@ -119,8 +119,13 @@ public final class Q3TextureShader: Q3SurfaceShader {
         texture.dispose()
     }
 
-    /// The texture's sampler: its boundaries, and mipmapping as Quesa's renderer sets it.
-    public var sampler: TextureSampler {
+    /// The texture's sampler: its boundaries, filtered as Quesa's renderer does with the best texture filter.
+    public var sampler: TextureSampler { sampler(textureFilter: 2) }
+
+    /// The texture's sampler with a renderer's texture filter, by Quesa's terms: `kQATextureFilter_Fast` (0) takes the
+    /// nearest pixel, `_Best` (2) blends between mipmaps, and anything else, `_Mid` (1) among them, between pixels of
+    /// the nearest mipmap.
+    func sampler(textureFilter: UInt32) -> TextureSampler {
         func wrap(_ boundary: Q3ShaderUVBoundary) -> TextureWrapMode {
             switch boundary {
             case .wrap: .repeat
@@ -128,8 +133,10 @@ public final class Q3TextureShader: Q3SurfaceShader {
             case .mirrorRepeat: .mirror
             }
         }
-        return TextureSampler(wrapS: wrap(uBoundary), wrapT: wrap(vBoundary), minificationFilter: .linear,
-                              magnificationFilter: .linear, mipFilter: .linear)
+        let filter: TextureFilterMode = textureFilter == 0 ? .nearest : .linear
+        return TextureSampler(wrapS: wrap(uBoundary), wrapT: wrap(vBoundary), minificationFilter: filter,
+                              magnificationFilter: filter,
+                              mipFilter: textureFilter == 0 ? .none : textureFilter == 2 ? .linear : .nearest)
     }
 
     /// The UV transform as a contents transform on the engine's coordinates, whose v runs down.
