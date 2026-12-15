@@ -41,3 +41,34 @@ typedef struct TQ3DialogAnchor {
 // last CSG equation, and RAVE vendor 3.
 #define kQ3CSGEquationnAaBorCanD                kQ3CSGEquationnAaBorCanB
 #define kQAVendor_Mentor                        kQAVendor_DesignMark
+
+
+
+
+//=============================================================================
+//      QuickDraw 3D 1.5's frame control
+//-----------------------------------------------------------------------------
+// QuickDraw 3D 1.5's calls to flush and finish a renderer's frames, which 1.6
+// moved to the view as Q3View_Flush and Q3View_Sync.
+
+/*!
+ *  @function   Q3Renderer_Flush
+ *  @discussion Starts the renderer drawing what it has queued, as
+ *              Q3View_Flush does.
+ */
+Q3_EXTERN_API_C ( TQ3Status )
+Q3Renderer_Flush (
+    TQ3RendererObject _Nonnull    renderer,
+    TQ3ViewObject _Nonnull        view
+);
+
+/*!
+ *  @function   Q3Renderer_Sync
+ *  @discussion Waits until the renderer has finished drawing, as Q3View_Sync
+ *              does.
+ */
+Q3_EXTERN_API_C ( TQ3Status )
+Q3Renderer_Sync (
+    TQ3RendererObject _Nonnull    renderer,
+    TQ3ViewObject _Nonnull        view
+);
