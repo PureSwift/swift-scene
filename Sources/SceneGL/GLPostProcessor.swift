@@ -20,6 +20,8 @@ final class GLPostProcessor {
     private var depthTexture: GLuint = 0
     private var width = 0
     private var height = 0
+    /// Whether the depth copied has a stencil with it: the formats have to match for it to be copied.
+    private var hasStencil = false
     /// An empty vertex array: the triangle's corners come from the vertex index.
     private var vertexArray: GLuint = 0
 
@@ -28,21 +30,22 @@ final class GLPostProcessor {
         self.isES = isES
     }
 
-    /// Runs the pass into the framebuffer bound for drawing; the context must be current.
-    func run(_ pass: PostProcessPass, width: Int, height: Int, camera: CameraUniforms) {
+    /// Runs the pass into the framebuffer bound for drawing, whose depth may be another's; the context must be current.
+    func run(_ pass: PostProcessPass, width: Int, height: Int, camera: CameraUniforms, hasStencil: Bool, depthFrom depthSource: GLuint? = nil) {
         // OpenGL ES 2.0 can't copy the frame.
         guard let blitFramebuffer = gl.blitFramebuffer else { return }
         guard width > 0, height > 0, var program = program(for: pass.source) else { return }
         var bound: GLint = 0
         gl.getIntegerv(GLConstant.drawFramebufferBinding, &bound)
         let target = GLuint(bitPattern: bound)
-        guard prepareTextures(width: width, height: height) else { return }
+        guard prepareTextures(width: width, height: height, hasStencil: hasStencil) else { return }
 
         // Colour and depth separately: a window's depth may not match, and then only colour is copied.
         gl.bindFramebuffer(GLConstant.readFramebuffer, target)
         gl.bindFramebuffer(GLConstant.drawFramebuffer, framebuffer)
         let w = GLint(width), h = GLint(height)
         blitFramebuffer(0, 0, w, h, 0, 0, w, h, GLConstant.colorBufferBit, GLConstant.nearest)
+        if let depthSource { gl.bindFramebuffer(GLConstant.readFramebuffer, depthSource) }
         blitFramebuffer(0, 0, w, h, 0, 0, w, h, GLConstant.depthBufferBit, GLConstant.nearest)
         _ = gl.getError()
         gl.bindFramebuffer(GLConstant.framebuffer, target)
@@ -111,11 +114,12 @@ final class GLPostProcessor {
     }
 
     /// The textures the frame is copied into, made or remade for its size.
-    private func prepareTextures(width: Int, height: Int) -> Bool {
-        if framebuffer != 0, self.width == width, self.height == height { return true }
+    private func prepareTextures(width: Int, height: Int, hasStencil: Bool) -> Bool {
+        if framebuffer != 0, self.width == width, self.height == height, self.hasStencil == hasStencil { return true }
         releaseTextures()
         self.width = width
         self.height = height
+        self.hasStencil = hasStencil
         func texture(internalFormat: GLenum, format: GLenum, type: GLenum, filter: GLenum) -> GLuint {
             var name: GLuint = 0
             gl.genTextures(1, &name)
@@ -130,8 +134,9 @@ final class GLPostProcessor {
         }
         colorTexture = texture(internalFormat: GLConstant.rgba8, format: GLConstant.rgba, type: GLConstant.unsignedByte,
                                filter: GLConstant.linear)
-        depthTexture = texture(internalFormat: GLConstant.depthComponent24, format: GLConstant.depthComponent,
-                               type: GLConstant.unsignedInt, filter: GLConstant.nearest)
+        depthTexture = texture(internalFormat: hasStencil ? GLConstant.depth24Stencil8 : GLConstant.depthComponent24,
+                               format: hasStencil ? GLConstant.depthStencil : GLConstant.depthComponent,
+                               type: hasStencil ? GLConstant.unsignedInt24_8 : GLConstant.unsignedInt, filter: GLConstant.nearest)
         gl.bindTexture(GLConstant.texture2D, 0)
         var previous: GLint = 0
         gl.getIntegerv(GLConstant.drawFramebufferBinding, &previous)
@@ -139,6 +144,9 @@ final class GLPostProcessor {
         gl.bindFramebuffer(GLConstant.framebuffer, framebuffer)
         gl.framebufferTexture2D(GLConstant.framebuffer, GLConstant.colorAttachment0, GLConstant.texture2D, colorTexture, 0)
         gl.framebufferTexture2D(GLConstant.framebuffer, GLConstant.depthAttachment, GLConstant.texture2D, depthTexture, 0)
+        if hasStencil {
+            gl.framebufferTexture2D(GLConstant.framebuffer, GLConstant.stencilAttachment, GLConstant.texture2D, depthTexture, 0)
+        }
         let complete = gl.checkFramebufferStatus(GLConstant.framebuffer) == GLConstant.framebufferComplete
         gl.bindFramebuffer(GLConstant.framebuffer, GLuint(bitPattern: previous))
         if !complete { releaseTextures() }
