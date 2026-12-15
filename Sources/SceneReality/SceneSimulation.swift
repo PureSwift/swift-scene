@@ -7,6 +7,13 @@ import Foundation
 public protocol SceneSimulation: AnyObject {
     init(scene: Scene)
     func update(deltaTime: TimeInterval)
+
+    /// What shows it, when a view's asked to.
+    @_spi(SceneRealityEngine) var debugShapes: [DebugShape] { get }
+}
+
+public extension SceneSimulation {
+    @_spi(SceneRealityEngine) var debugShapes: [DebugShape] { [] }
 }
 
 /// A component whose entities a simulation looks after: storing one in an entity starts the simulation in every
