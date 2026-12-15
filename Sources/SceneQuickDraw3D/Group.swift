@@ -199,7 +199,12 @@ open class Q3DisplayGroup: Q3Group {
         guard state.contains(.isDrawn) else { return }
         // A group that isn't picked is left out of picking, but still drawn.
         if view.mode == .picking, !state.contains(.isPicked) { return }
-        if state.contains(.useBoundingBox), view.allowsGroupCulling, let boundingBox, view.isCulled(boundingBox) { return }
+        if state.contains(.useBoundingBox), view.allowsGroupCulling, let boundingBox, view.isCulled(boundingBox) {
+            // Out of view, it may still cast shadows into it.
+            return try view.submitUnseen { () throws(Q3Error) in
+                for (position, object) in objects.enumerated() { try view.submit(object, in: self, at: position) }
+            }
+        }
         let isInline = state.contains(.isInline)
         if !isInline { try view.push() }
         for (position, object) in objects.enumerated() { try view.submit(object, in: self, at: position) }
