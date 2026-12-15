@@ -539,6 +539,9 @@ public enum Q3ErrorManager {
         store.state.withLock { $0.errors.get() }
     }
 
+    /// The latest error posted since the last clearing, left for `error()` to report.
+    public static var postedError: Q3Error? { store.state.withLock { $0.errors.report?.latest } }
+
     /// `Q3Warning_Get`.
     public static func warning() -> Report<Q3Warning>? {
         store.state.withLock { $0.warnings.get() }
