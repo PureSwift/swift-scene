@@ -194,6 +194,7 @@ struct EnvironmentRenderTests {
     @Test("A skybox fills the background: sky above the horizon, ground below")
     func background() throws {
         let view = ARView(frame: CGRect(x: 0, y: 0, width: 64, height: 64), backend: try SDLOffscreenRenderBackend(profile: .core))
+        view.mapsTones = false
         view.environment.background = .skybox(try EnvironmentResource(equirectangular: skyImage(sky: sky, ground: ground)))
         let image = try #require(view.renderFrame(atTime: 0))
         let top = pixel(image, x: 32, y: 4), bottom = pixel(image, x: 32, y: 60)
