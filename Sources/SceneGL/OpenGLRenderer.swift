@@ -316,6 +316,7 @@ public final class OpenGLRenderer {
         setMatrix("u_normalMatrix", call.worldTransform.normalMatrix)
         if !program.modifiers.isEmpty { setSceneKitNode(call.worldTransform, camera: camera) }
         setMaterial(call.material, opacity: call.opacity)
+        uniform("u_receivesShadow") { gl.uniform1i($0, call.receivesShadow ? 1 : 0) }
         drawGeometry(call)
     }
 
