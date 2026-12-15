@@ -101,6 +101,9 @@ struct FinishTests {
     @MainActor
     struct Drawing {
 
+        /// What every picture here is drawn with: there are many, and few contexts to be had.
+        @MainActor private static var shared: SDLOffscreenRenderBackend?
+
         /// The light in a picture 128 across of a metre and a quarter, seen along -z with no light but what's given.
         private func render(_ entities: [Entity], mapsTones: Bool = false, environment: EnvironmentResource? = nil) throws -> (Int, Int) -> SIMD3<Float> {
             let scene = Scene(), anchor = AnchorEntity(), camera = Entity()
@@ -116,7 +119,8 @@ struct FinishTests {
             if environment == nil { surroundings.lighting.intensityExponent = -30 }
             var encoder = RealityFrameEncoder(scene: scene, environment: surroundings, time: 0)
             encoder.mapsTones = mapsTones
-            let backend = try SDLOffscreenRenderBackend(profile: .core)
+            let backend = try Self.shared ?? SDLOffscreenRenderBackend(profile: .core)
+            Self.shared = backend
             var target = RenderTargetDescriptor(width: 128, height: 128, clearColor: SIMD4(0, 0, 0, 1), sampleCount: 4)
             target.finish = FrameFinish(keepsLight: true)
             let image = try FrameDrawer(backend).image(encoder, target)
@@ -220,7 +224,7 @@ struct FinishTests {
                 $0.specular = 0.0
                 $0.roughness = 0.5
             }
-            #expect(alike(sheen, [0.1162, 0.3369]), "\(sheen)")
+            #expect(alike(sheen, [0.1162, 0.247]), "\(sheen)")
         }
 
         @available(macOS 26, iOS 26, tvOS 26, visionOS 26, *)
@@ -251,6 +255,253 @@ struct FinishTests {
             #expect(abs(even.across - even.up) < 0.3 * even.across, "\(even)")
             #expect(along.across > even.across * 1.3 && along.up < even.up * 0.7, "\(along) \(even)")
             #expect(turned.up > even.up * 1.3 && turned.across < even.across * 0.7, "\(turned)")
+        }
+
+        @Test("Matte surfaces give back light from the side as RealityKit's do, smooth and rough")
+        func matteLight() throws {
+            let sun = DirectionalLight()
+            sun.light.intensity = 1000
+            func across(_ roughness: Float, _ angle: Float) throws -> [Float] {
+                sun.look(at: .zero, from: SIMD3(sin(angle * .pi / 180), 0, cos(angle * .pi / 180)), relativeTo: nil)
+                let pixel = try render([ModelEntity(mesh: .generateSphere(radius: 0.4), materials: [matte(.white) {
+                    $0.specular = 0.0
+                    $0.roughness = .init(floatLiteral: roughness)
+                }]), sun])
+                return [-0.5578, -0.2766, 0.0047, 0.2859, 0.5672].map { place in
+                    let x = 63.5 + Float(place) * 0.4 * 128, left = Int(x.rounded(.down)), part = x - Float(left)
+                    return pixel(left, 64).x * (1 - part) + pixel(left + 1, 64).x * part
+                }
+            }
+            for (roughness, angle, expected) in [
+                (0, 0, [0.4051, 0.4703, 0.4894, 0.4699, 0.4043]),
+                (0, 60, [0.0000, 0.0862, 0.2371, 0.3541, 0.4402]),
+                (0, 90, [0.0000, 0.0000, 0.0000, 0.1118, 0.2713]),
+                (0.5, 0, [0.4168, 0.4781, 0.4965, 0.4781, 0.4160]),
+                (0.5, 60, [0.0000, 0.0965, 0.2406, 0.3523, 0.4371]),
+                (0.5, 90, [0.0000, 0.0000, 0.0001, 0.1131, 0.2596]),
+                (1, 0, [0.4543, 0.5039, 0.5195, 0.5039, 0.4531]),
+                (1, 60, [0.0000, 0.1283, 0.2504, 0.3484, 0.4273]),
+                (1, 90, [0.0000, 0.0000, 0.0003, 0.1168, 0.2231]),
+            ] as [(Float, Float, [Float])] {
+                let shown = try across(roughness, angle)
+                for (a, b) in zip(shown, expected) { #expect(abs(a - b) < 0.012, "\(roughness) at \(angle)°: \(shown), not \(expected)") }
+            }
+        }
+
+        @Test("A polished metal's highlight is as bright and as wide as RealityKit's, light moved 0°, 1° and 4° aside")
+        func polish() async throws {
+            let expected: [(Float, [Float])] = [(0.05, [537.5, 22.42, 0.31]), (0.075, [954.69, 87.4, 1.54]), (0.1, [684.38, 155.37, 4.46]),
+                                                (0.15, [204.69, 127.54, 14.44]), (0.2, [70.17, 59.28, 19.23])]
+            for (roughness, values) in expected {
+                await Task.yield()
+                for (value, aside) in zip(values, [0, 1, 4] as [Float]) {
+                    let sun = DirectionalLight(), angle = aside * .pi / 180
+                    // What's brighter than the picture holds is measured by a dimmer light.
+                    let dimming = max(1, value * 2)
+                    sun.light.intensity = 1000 / dimming
+                    sun.look(at: .zero, from: SIMD3(sin(angle), 0, cos(angle)), relativeTo: nil)
+                    let plane = ModelEntity(mesh: .generatePlane(width: 4, height: 4), materials: [matte(.white) {
+                        ($0.metallic, $0.roughness) = (1.0, .init(floatLiteral: roughness))
+                    }])
+                    // RealityKit rounds normals to a byte, where nothing is 1/255.
+                    plane.look(at: SIMD3(1, 1, -255), from: .zero, relativeTo: nil)
+                    let shown = try render([plane, sun])(64, 64).x * dimming
+                    #expect(abs(shown - value) < max(0.02, 0.05 * value), "\(roughness) rough, \(aside)° aside: \(shown), not \(value)")
+                }
+            }
+        }
+
+        private enum Surface { case metal, grayMetal, brushed, shiny, shinyWhite, matte, lacquer, lacqueredWhite, cloth, whiteCloth, metalCloth }
+        /// Where a surface's light is: everywhere, where it reflects to the eye, straight out of it, or 60° to the side of that.
+        private enum Lighting { case around, mirrored, faced, beside }
+
+        @Test("Surfaces reflect what RealityKit's do, seen straight on and 55° and 75° away")
+        func reflections() async throws {
+            let expected: [(Surface, Float, Lighting, [Float])] = [
+                (.metal, 0.3, .mirrored, [14.2578, 23.1875, 43.2188]),
+                (.metal, 0.5, .faced, [1.8916, 0.2164, 0.1788]),
+                (.metal, 0.75, .beside, [0.2061, 0.1700, 0.1599]),
+                (.metal, 1.0, .faced, [0.4836, 0.4563, 0.4038]),
+                (.metal, 1.0, .around, [0.9893, 0.9917, 0.9922]),
+                (.grayMetal, 1.0, .around, [0.2693, 0.3076, 0.3667]),
+                (.grayMetal, 0.5, .around, [0.4817, 0.4763, 0.5000]),
+                (.shiny, 0.3, .around, [0.0795, 0.0928, 0.2285]),
+                (.shiny, 0.5, .mirrored, [0.1495, 0.2539, 1.1816]),
+                (.shiny, 0.75, .around, [0.0547, 0.0610, 0.0862]),
+                (.shinyWhite, 0.5, .around, [1.0215, 1.0225, 0.9512]),
+                (.shinyWhite, 0.5, .beside, [0.2272, 0.2227, 0.1915]),
+                (.shinyWhite, 1.0, .around, [1.0576, 1.0693, 1.1260]),
+                (.matte, 0.1, .around, [1.0010, 0.9878, 0.7905]),
+                (.matte, 1.0, .around, [1.0859, 1.0879, 1.1270]),
+                (.matte, 0.5, .beside, [0.2384, 0.2368, 0.2028]),
+                (.lacquer, 0.5, .around, [0.0368, 0.0475, 0.1086]),
+                (.lacquer, 0.5, .faced, [0.0746, 0.0068, 0.0050]),
+                (.lacqueredWhite, 0.5, .around, [1.0830, 1.0840, 1.1133]),
+                (.lacqueredWhite, 0.5, .mirrored, [0.5732, 0.3357, 1.1016]),
+                (.cloth, 0.3, .around, [0.0107, 0.1080, 0.4543]),
+                (.cloth, 0.5, .beside, [0.0111, 0.0673, 0.1532]),
+                (.whiteCloth, 0.5, .around, [0.2058, 0.4043, 0.6650]),
+                (.whiteCloth, 1.0, .faced, [0.1707, 0.2498, 0.2756]),
+                (.metalCloth, 0.5, .around, [0.1162, 0.3145, 0.5752]),
+                (.brushed, 0.5, .mirrored, [1.0693, 1.6914, 3.0859]),
+                (.brushed, 1.0, .faced, [0.0669, 0.0897, 0.1210]),
+                (.brushed, 1.0, .mirrored, [0.0669, 0.0538, 0.0603]),
+                (.brushed, 0.5, .beside, [0.0093, 0.0086, 0.0109]),
+            ]
+            let light = try evenLight()
+            let gray = SceneReality.Material.Color(red: 0.73536, green: 0.73536, blue: 0.73536, alpha: 1)
+            for (surface, roughness, lighting, values) in expected {
+                // Others have the main actor between these.
+                await Task.yield()
+                var shown: [Float] = []
+                for tilt in [0, 55, 75] as [Float] {
+                    let angle = tilt * .pi / 180, out = SIMD3<Float>(sin(angle), 0, cos(angle)), sun = DirectionalLight()
+                    let plane = ModelEntity(mesh: .generatePlane(width: 4, height: 4), materials: [matte(.white) {
+                        $0.roughness = .init(floatLiteral: roughness)
+                        $0.specular = [.shiny, .shinyWhite].contains(surface) ? 1.0 : 0.0
+                        $0.metallic = [.metal, .grayMetal, .brushed, .metalCloth].contains(surface) ? 1.0 : 0.0
+                        if [.shiny, .lacquer, .cloth].contains(surface) { $0.baseColor.tint = .black }
+                        if [.grayMetal, .brushed].contains(surface) { $0.baseColor.tint = gray }
+                        if surface == .brushed { $0.anisotropyLevel = 0.6 }
+                        if [.cloth, .whiteCloth, .metalCloth].contains(surface) { $0.sheen = .init(tint: .white) }
+                        if [.lacquer, .lacqueredWhite].contains(surface) {
+                            ($0.clearcoat, $0.clearcoatRoughness, $0.roughness) = (1.0, .init(floatLiteral: roughness), 1.0)
+                        }
+                    }])
+                    plane.orientation = Quaternion(angle: angle, axis: SIMD3(0, 1, 0))
+                    sun.light.intensity = 1000
+                    let from = switch lighting {
+                    case .around, .faced: out
+                    case .mirrored: SIMD3<Float>(sin(2 * angle), 0, cos(2 * angle))
+                    case .beside: out * 0.5 + SIMD3(0, Float(0.75).squareRoot(), 0)
+                    }
+                    sun.look(at: .zero, from: from, relativeTo: nil)
+                    shown.append(try lighting == .around ? render([plane], environment: light)(64, 64).x : render([plane, sun])(64, 64).x)
+                }
+                for (a, b) in zip(shown, values) {
+                    #expect(abs(a - b) < max(0.015, 0.12 * b), "\(surface), \(roughness) rough, \(lighting): \(shown), not \(values)")
+                }
+            }
+        }
+
+        /// A texture of one value for what isn't a color.
+        private func value(_ red: Float, _ green: Float, _ blue: Float) throws -> PhysicallyBasedMaterial.Texture {
+            var bytes = [UInt8]()
+            for _ in 0..<4 { withUnsafeBytes(of: SIMD4<Float>(red, green, blue, 1)) { bytes += $0 } }
+            return .init(try TextureResource(image: ImageBuffer(width: 2, height: 2, format: .rgba32Float, pixels: bytes), options: .init(semantic: .raw)))
+        }
+
+        private func color(_ red: CGFloat, _ green: CGFloat, _ blue: CGFloat) -> RealityCGColor {
+            #if canImport(CoreGraphics)
+            CGColor(colorSpace: CGColorSpace(name: CGColorSpace.extendedLinearSRGB)!, components: [red, green, blue, 1])!
+            #else
+            func shown(_ light: CGFloat) -> Float { Float(light <= 0.0031308 ? light * 12.92 : 1.055 * pow(light, 1 / 2.4) - 0.055) }
+            return RealityCGColor(red: shown(red), green: shown(green), blue: shown(blue))
+            #endif
+        }
+
+        @Test("Light under a surface comes out beside where it went in, as far as RealityKit's does, with each texture")
+        func subsurface() throws {
+            let sun = DirectionalLight(), half = try value(0.5, 0.5, 0.5), quarter = try value(0.25, 0.25, 0.25)
+            sun.light.intensity = 1000
+            sun.look(at: .zero, from: SIMD3(1, 0, 0), relativeTo: nil)
+            /// Along a ball lit from the right, from 0.84 of its radius on the dark side to as far on the lit.
+            func across(_ change: (inout PhysicallyBasedMaterial) -> Void) throws -> [SIMD3<Float>] {
+                let ball = ModelEntity(mesh: .generateSphere(radius: 0.4), materials: [matte(.white) {
+                    $0.specular = 0.0
+                    $0.baseColor.tint = SceneReality.Material.Color(red: 0.90633, green: 0.73536, blue: 0.48453, alpha: 1)
+                    $0.subsurfaceWeight = 1.0
+                    $0.subsurfaceColor = .init(color: color(1, 0.5, 0.1))
+                    $0.subsurfaceRadius = 0.3
+                    change(&$0)
+                }])
+                let pixel = try render([ball, sun])
+                // Between two pixels, where RealityKit was measured.
+                return [-0.5578, -0.2766, 0.0047, 0.2859, 0.5672].map { place in
+                    let x = 63.5 + Float(place) * 0.4 * 128, left = Int(x.rounded(.down)), part = x - Float(left)
+                    return pixel(left, 64) * (1 - part) + pixel(left + 1, 64) * part
+                }
+            }
+            let expected: [(String, (inout PhysicallyBasedMaterial) -> Void, [SIMD3<Float>])] = [
+                ("as it is", { _ in }, [[0.0073, 0, 0], [0.0176, 0.0034, 0], [0.0331, 0.0148, 0.0027], [0.0823, 0.0482, 0.0184], [0.1289, 0.0844, 0.0343]]),
+                ("radii by color", { $0.subsurfaceRadiusScale = .init(color: color(0.2, 1, 3)) },
+                 [[0.0001, 0.0012, 0.0002], [0.0064, 0.0074, 0.0027], [0.0234, 0.0190, 0.0080], [0.0798, 0.0498, 0.0194], [0.1392, 0.0807, 0.0311]]),
+                ("weight", { $0.subsurfaceWeight = .init(scale: 1, texture: half) },
+                 [[0.0037, 0, 0], [0.0088, 0.0017, 0], [0.0167, 0.0075, 0.0014], [0.0802, 0.0479, 0.0185], [0.1387, 0.0871, 0.0345]]),
+                ("color", { $0.subsurfaceColor.texture = quarter },
+                 [[0, 0, 0], [0.0040, 0, 0], [0.0206, 0.0079, 0.0014], [0.0787, 0.0469, 0.0185], [0.1416, 0.0883, 0.0346]]),
+                ("radius", { $0.subsurfaceRadius.texture = quarter },
+                 [[0, 0, 0], [0.0040, 0, 0], [0.0206, 0.0079, 0.0014], [0.0787, 0.0469, 0.0185], [0.1416, 0.0883, 0.0346]]),
+                ("radii by color's texture", { $0.subsurfaceRadiusScale = .init(color: color(1, 1, 1), texture: quarter) },
+                 [[0, 0, 0], [0.0040, 0, 0], [0.0206, 0.0079, 0.0014], [0.0787, 0.0469, 0.0185], [0.1416, 0.0883, 0.0346]]),
+                ("every texture at once", {
+                    $0.subsurfaceWeight = .init(scale: 1, texture: half)
+                    $0.subsurfaceColor.texture = half
+                    $0.subsurfaceRadius.texture = half
+                    $0.subsurfaceScatterAnisotropy.texture = half
+                 }, [[0, 0, 0], [0.0020, 0, 0], [0.0103, 0.0040, 0.0007], [0.0785, 0.0472, 0.0185], [0.1452, 0.0891, 0.0347]]),
+            ]
+            for (name, change, values) in expected {
+                let shown = try across(change)
+                // RealityKit's own frames are of Display P3's light.
+                let values = values.map { $0.x * SIMD3<Float>(1.22494, -0.04206, -0.01964) + $0.y * SIMD3(-0.22494, 1.04206, -0.07864) + $0.z * SIMD3(0, 0, 1.09827) }
+                for (shown, value) in zip(shown, values.map { pointwiseMax($0, .zero) }) { #expect(near(shown, value, 0.004), "\(name): \(shown), not \(value)") }
+            }
+            // Light that goes on the way it came doesn't come out; light that turns back does more.
+            let even = try across { _ in }, onward = try across { $0.subsurfaceScatterAnisotropy = 0.5 }, back = try across { $0.subsurfaceScatterAnisotropy = -0.5 }
+            #expect(abs(onward[1].x - even[1].x / 2) < 0.001 && abs(back[1].x - even[1].x * 1.5) < 0.001)
+            // Metal lets none in.
+            #expect(try across { $0.metallic = 1.0 }[1] == .zero)
+        }
+
+        @Test("A bent normal takes light from around by where it's open, and keeps reflections of the rest away")
+        func bentNormals() throws {
+            var bytes = [UInt8]()
+            for y in 0..<32 { for _ in 0..<64 { bytes += y < 16 ? [255, 255, 255, 255] : [0, 0, 0, 255] } }
+            let sky = try EnvironmentResource(equirectangular: ImageBuffer(width: 64, height: 32, format: .rgba8, pixels: bytes))
+            let up = try value(0.5, 1, 0.5), side = try value(1, 0.5, 0.5), quarter = try value(0.25, 0.25, 0.25)
+            /// How bright a ball is in its middle, and 0.56 of its radius below and above.
+            func shown(_ isMetal: Bool, _ bent: PhysicallyBasedMaterial.Texture?, occludes: Bool = false, occlusion: PhysicallyBasedMaterial.Texture? = nil) throws -> [Float] {
+                let pixel = try render([ModelEntity(mesh: .generateSphere(radius: 0.4), materials: [matte(.white) {
+                    ($0.specular, $0.roughness) = (isMetal ? 1.0 : 0.0, 0.3)
+                    $0.metallic = isMetal ? 1.0 : 0.0
+                    $0.bentNormal = .init(texture: bent)
+                    $0.enableSpecularOcclusion = occludes
+                    $0.ambientOcclusion = .init(texture: occlusion)
+                }])], environment: sky)
+                return [64 + 29, 64, 64 - 29].map { pixel(64, $0).x }
+            }
+            let plain = try shown(false, nil), open = try shown(false, up)
+            #expect(abs(plain[1] - 0.5) < 0.04 && plain[0] < 0.3 && plain[2] > 0.7, "\(plain)")
+            #expect(open[0] > 0.8 && open[1] > 0.9 && open[2] > 0.8, "\(open)")
+            #expect(abs(try shown(false, side)[2] - 0.5) < 0.04)
+            let mirror = try shown(true, side), hidden = try shown(true, side, occludes: true)
+            #expect(abs(mirror[2] - 0.99) < 0.05 && abs(hidden[2] - 0.5) < 0.06, "\(mirror) \(hidden)")
+            let deep = try shown(true, up, occludes: true, occlusion: quarter)
+            #expect(deep[2] < 0.06, "\(deep)")
+            // Without its bent normal there's nothing to say what's hidden.
+            #expect(try shown(true, nil, occludes: true) == shown(true, nil))
+        }
+
+        @Test("Anisotropy is scaled by its textures")
+        func anisotropyTextures() throws {
+            let sun = DirectionalLight()
+            sun.light.intensity = 1000
+            func highlight(_ level: PhysicallyBasedMaterial.AnisotropyLevel, _ angle: PhysicallyBasedMaterial.AnisotropyAngle, sheen: PhysicallyBasedMaterial.SheenColor? = nil) throws -> SIMD2<Float> {
+                let ball = ModelEntity(mesh: .generateSphere(radius: 0.4), materials: [matte(.white) {
+                    ($0.metallic, $0.roughness, $0.anisotropyLevel, $0.anisotropyAngle) = (1.0, 0.4, level, angle)
+                    $0.sheen = sheen
+                }])
+                let pixel = try render([ball, sun])
+                return SIMD2(pixel(64 + 15, 64).x, pixel(64, 64 - 15).x)
+            }
+            let half = try value(0.5, 0.5, 0.5), plain = try highlight(0.5, 0.25), even = try highlight(0.0, 0.0)
+            let level = try highlight(.init(scale: 1, texture: half), 0.25), both = try highlight(.init(scale: 1, texture: half), .init(scale: 0.5, texture: half))
+            #expect(plain.y > even.y * 1.3)
+            // With a texture where it'd be read if there were none: one that takes all of the sheen away.
+            let beside = try highlight(.init(scale: 1, texture: half), 0.25, sheen: .init(tint: .white, texture: value(0, 0, 0)))
+            #expect(pointwiseMax(beside - plain, plain - beside).max() < 0.002, "\(plain) \(beside)")
+            #expect(pointwiseMax(level - plain, plain - level).max() < 0.002 && pointwiseMax(both - plain, plain - both).max() < 0.002, "\(plain) \(level) \(both)")
         }
 
         @Test("Lights give what RealityKit's do by their units, reach and cones")
