@@ -32,10 +32,12 @@ side by side; SceneReality reads files and makes its primitives through SceneGra
 | --- | --- |
 | `SceneCore` | `Matrix4x4`, `Quaternion`, `Transform`, bounds, rays and frusta; polygon `Triangulation` with holes; the sparse-set `EntityStore`; `MeshBuffer`, `MaterialDescriptor`, light and camera descriptors; the `RenderBackend` and `FrameCommandBuffer` protocols |
 | `SceneGraph` | `Scene`, `Node`, `Geometry` and the built-in primitives, `QuadricSurface` (QuickDraw 3D's ellipsoids, cones, cylinders, disks and tori), `NURBSPatch` and `NURBSCurve`, `Material`, `Light`, `Camera`, `Action`, `Transaction`, `SceneRenderer`, `@NodeBuilder` and `addChildren`, `OrbitCamera` |
-| `SceneReality` | RealityKit's API over the `EntityStore`: `Entity` and its components, `ModelEntity`, `AnchorEntity`, lights and cameras, `System`s and `EntityQuery`, scene events, `MeshResource` (generated or from `MeshDescriptor`s), `SimpleMaterial`, `UnlitMaterial`, `PhysicallyBasedMaterial` and `CustomMaterial` (GLSL), `TextureResource`, animations and their playback controllers, `ParticleEmitterComponent`, skyboxes and image-based lighting from `EnvironmentResource`s, loading entities and their animations from USD and the formats above, and `ARView` drawing through any backend, with GLSL post-processing; checked against Apple's framework |
-| `SceneRealityPhysics` | RealityKit's physics over Physics3D, in its own module so SceneReality needs no physics: `CollisionComponent` and `ShapeResource`, `PhysicsBodyComponent`, `PhysicsMotionComponent`, `PhysicsMaterialResource`, collision groups and filters, `CollisionEvents`, `Scene.raycast` and `convexCast`, `ARView.hitTest`, and the character controller; checked against Apple's framework |
+| `SceneReality` | RealityKit's API over the `EntityStore`: `Entity` and its components, `ModelEntity`, `AnchorEntity`, lights and cameras, `System`s and `EntityQuery`, scene events, `MeshResource` (generated or from `MeshDescriptor`s), `SimpleMaterial`, `UnlitMaterial`, `PhysicallyBasedMaterial` and `CustomMaterial` (GLSL), `TextureResource`, animations and their playback controllers, `ParticleEmitterComponent`, skyboxes and image-based lighting from `EnvironmentResource`s, mesh contents, skeletons, blend shapes, deformers and inverse kinematics, low-level meshes, textures and buffers, `ShaderGraphMaterial`s, portals, Gaussian splats, video, sound, entity actions, animation graphs and behaviour trees, navigation meshes, loading entities, their rigs and animations from USD and the formats above and writing them to USD, `RealityRenderer`, and `ARView` drawing through any backend, with GLSL post-processing; AR's types, which say the hardware isn't available; checked against Apple's framework |
+| `SceneRealityPhysics` | RealityKit's physics over Physics3D, in its own module so SceneReality needs no physics: `CollisionComponent` and `ShapeResource`, `PhysicsBodyComponent`, `PhysicsMotionComponent`, `PhysicsMaterialResource`, collision groups and filters, `CollisionEvents`, `Scene.raycast` and `convexCast`, `ARView.hitTest`, joints, force effects, and the character controller; checked against Apple's framework |
 | `SceneRealityText` | RealityKit's `MeshResource.generateText`, in its own module so SceneReality needs no font libraries: glyph outlines from FreeType (over [PureSwift/swift-freetype](https://github.com/PureSwift/swift-freetype)), fonts found by [PureSwift/FontConfig](https://github.com/PureSwift/FontConfig) or CoreText, set in lines and frames and extruded; checked against Apple's framework |
-| `RealityKit` | `SceneReality`, `SceneRealityPhysics` and `SceneRealityText`, re-exported, on platforms without Apple's RealityKit. Not built on a Mac, where `import RealityKit` is Apple's framework and the `RealityKit` product is those three |
+| `SceneRealityUI` | `RealityView` and its gestures, cameras and effects, views attached to entities, popovers from them, picking entities up with a `ManipulationComponent`, and `Model3D`, where there's SwiftUI |
+| `SceneRealityComputeGraph` | RealityKit's `ComputeGraphComponent`, where there's Apple's ComputeGraph framework (macOS 27 and its like), which runs the graphs |
+| `RealityKit` | `SceneReality`, `SceneRealityPhysics` and `SceneRealityText`, re-exported, on platforms without Apple's RealityKit. Not built on a Mac, where `import RealityKit` is Apple's framework and the `RealityKit` product is those three and the two above |
 | `SceneFormats` | `ThreeDMFDecoder`: QuickDraw 3D metafiles, binary (either byte order, parsed with [apple/swift-binary-parsing](https://github.com/apple/swift-binary-parsing)) and text, ported from Quesa — geometry, attributes, textures, lights, cameras, view hints and styles; `WavefrontOBJDecoder` and `MTLDecoder`: Wavefront OBJ and material libraries; `PNGDecoder` (over [PureSwift/swift-png](https://github.com/PureSwift/swift-png)) and `TextureImageLoader` for PNG/JPEG textures via [PureSwift/swift-jpeg](https://github.com/PureSwift/swift-jpeg); `GLTFDecoder` for glTF/GLB with animation and CPU skinning, `ColladaDecoder`, `SCNArchiveDecoder`, and `SceneAssetFile` for local resources and dependency tracking |
 | `SceneUSD` | Pure-Swift USDA and USDC (Crate) reading and writing, USDZ I/O, and composition of sublayers, inherits, variants, references, payloads and specializes, with instancing, layer offsets and value clips; scene import with time-sampled animation, UsdSkel skinning, every UsdLux light type and display colors; static triangle export |
 | `SceneModel` | *(in progress)* A Swift-first Model I/O: assets, meshes, materials, textures and animation with Model I/O's conventions, the engine under Perry's Model I/O provider. So far: the data model, mesh generators and operations, OBJ, PLY, STL and USD import and export, textures, skeletons and animation, baking, voxels, light probes and photometric lights, each checked against recorded Model I/O output. Like everything it links, it imports FoundationEssentials at most; see [the plan](Docs/ModelIOPlan.md) |
@@ -298,10 +300,20 @@ Animations play on entities in a scene, which moves them on before its systems r
 and `playAnimation` with `FromToByAnimation`, `SampledAnimation`, `OrbitAnimation`, `AnimationGroup` and
 `AnimationView` definitions, or `AnimationResource.sequence`, `group` and `repeat`. They time as RealityKit's do, with
 delays, speeds, trims, repeats (plain, autoreversing and cumulative) and Core Animation's timing curves. They animate
-transforms and opacity, on the entity or on one a `BindTarget` path names. `AnimationPlaybackController` pauses,
+transforms, opacity, joints, blend shape weights, parameters, material values and IK targets, on the entity or on one
+a `BindTarget` path names. `AnimationPlaybackController` pauses,
 resumes, seeks and stops them, and the scene posts `AnimationEvents` as they start, loop, complete and are stopped. A
 USD stage's time samples and skinning, and each glTF animation, become `availableAnimations` of the file's entity,
-played by posing the file's nodes as SceneUSD and SceneFormats play them and copying the poses onto the entities.
+played by posing the file's nodes as SceneUSD and SceneFormats play them and copying the poses onto the entities. A USD
+`SkelRoot` becomes one `ModelEntity`, as RealityKit makes it, with a model for each mesh its skeletons move: its
+`jointTransforms` and `blendWeights` are the file's animation's to change, or an app's, and a `GeometricPin` on a
+joint goes where the joint does.
+
+A `MeshDeformerComponent` changes a model's vertices before it's drawn: by its poses and blend shapes, or by an app's
+own `MeshDeformer`, on the CPU or in a Metal encoder. A `NavigationMeshResource` is made of triangles as Recast makes
+them, with areas, flags and off-mesh connections, and `NavigationController` finds paths over it as Detour does; both
+are ported to Swift, and give RealityKit's polygons and paths for the same surfaces. A `GaussianSplatComponent` draws a
+cloud of splats, sorted from the camera, with up to three degrees of spherical harmonics.
 
 Animations on the same value blend. Each frame, lower blend layers go first (a definition's `blendLayer` plus
 `playAnimation`'s `blendLayerOffset`), then, on a layer, the animations that started first, and each mixes its value
@@ -310,7 +322,13 @@ over what's beneath by its weight: the controller's `blendFactor`, times how far
 in over what it replaces, which stops as it finishes; `.replace(applyToAllLayers: false)` replaces only those on its
 layer, and `.compose` none. A paused animation holds its pose under or over the others.
 
-`ARView` isn't a view class, as with `SCNView`: the UI toolkit hosting it calls `renderFrame(atTime:)` once per display
+Frames are finished as RealityKit's are: their tones are mapped by its curve, or a `ToneMappingComponent`'s, but for what
+a material shows as it is; what a `BloomComponent` is on glows; and decals are laid over what's in their boxes. Light
+probes light what's near them, and spot lights shine through a `ProjectiveTexture`. `RealityRenderer` writes linear
+Display P3, and keeps light brighter than white in a texture of floats.
+
+`ARView` is a view where there's AppKit or UIKit, drawing itself while it's in a window, and `SceneRealityUI`'s
+`RealityView` shows entities among SwiftUI's. Elsewhere what hosts it calls `renderFrame(atTime:)` once per display
 refresh, which runs the scene's systems, draws and reads the frame back, or `drawFrame(atTime:)`, which draws into
 the backend's own target, such as an `SDLRenderBackend`'s window, without reading it back. It draws offscreen with OpenGL through SceneSDL's
 `SDLOffscreenRenderBackend`, or `ARView(frame:backend:)` draws with any other backend. Without a camera entity it
@@ -343,7 +361,7 @@ let tapped = view.entity(at: CGPoint(x: 320, y: 240))
 
 `Scene.raycast` and `convexCast` find collision shapes along a ray or a swept shape, all, the nearest or any one, in
 groups a mask picks. `ARView.hitTest`, `entity(at:)` and `entities(at:)` cast through a point in the view, measured
-from its top left. `moveCharacter(by:deltaTime:relativeTo:collisionHandler:)` slides a character controller's
+from its top left, or on a Mac from its bottom left, as `NSView` does. `moveCharacter(by:deltaTime:relativeTo:collisionHandler:)` slides a character controller's
 capsule along what it meets, telling which of its sides touched, and `CharacterControllerStateComponent` keeps its
 velocity and whether it's on the ground.
 
@@ -376,13 +394,13 @@ seaweed.custom.value = [0.2, 0.8, 0.3, 1]
 | `params.material_constants` | `base_color_tint`, `opacity_scale`, `roughness_scale`, `metallic_scale`, `emissive_color`, `specular_scale` |
 | `textures` | samplers: `base_color`, `metallic`, `normal`, `ambient_occlusion`, `emissive_color`, `custom` |
 
-`ARView.renderCallbacks.postProcess` is a GLSL pass over each finished frame, where RealityKit's is a closure that
+`ARView.renderCallbacks.postProcessPass` is a GLSL pass over each finished frame, where RealityKit's is a closure that
 encodes Metal work. It defines `vec4 postProcess(vec2 uv)` and reads the frame from `u_sourceColor` and
 `u_sourceDepth`, with `u_projection`, `u_inverseProjection`, `u_time`, `u_resolution`, and uniforms of its own under
 `#pragma arguments`:
 
 ```swift
-view.renderCallbacks.postProcess = ARView.PostProcessEffect(source: """
+view.renderCallbacks.postProcessPass = ARView.PostProcessEffect(source: """
 #pragma arguments
 vec3 fogColor;
 #pragma body
@@ -438,6 +456,11 @@ draw:
 swift run reality-underwater
 ```
 
+`Tools/realitykit-parity/run.sh` compares the API with Apple's, from the compiler's symbol graphs of each: every
+public symbol of RealityKit 27 for macOS, and with `PLATFORM=ios` or `PLATFORM=visionos` for those, that isn't deprecated
+has its like here, by name and argument labels. That says code using it compiles, not that it all draws: what doesn't is
+below. `--overloads` lists where Apple has more forms of one than there are here, which a generic one stands for.
+
 `Tools/realitykit-oracle` runs the scenarios in `Tests/SceneRealityTests/Scenarios` against Apple's RealityKit on a
 Mac and records what they observe; the tests compare SceneReality with that on every platform. Covered: transforms
 and conversions between entities, `look(at:)`, generated mesh bounds, `visualBounds`, component and material
@@ -446,18 +469,40 @@ defaults, raycasts, rays through a view and its hit tests, particle emitter defa
 text is laid out.
 
 What differs from RealityKit, for now:
-- There's no AR. Only `.world` anchors place their entities; other targets are kept, and their entities stay at the
-  origin.
+- There's no AR. Its types are all here to write code with, and say the hardware isn't available: `isSupported` is
+  false, sessions and trackers fail, and nothing is ever found or captured. Only `.world` anchors place their entities;
+  other targets are kept, and their entities stay at the origin, not anchored.
+- Kept, not drawn: motion blur, depth of field and camera grain, which match a device camera's, and of a physically based
+  material its bent normals, its light beneath the surface and its anisotropy's textures. Grounding shadows aren't drawn,
+  as RealityKit draws none on a Mac.
+- Light was fitted to what RealityKit 27 draws on a Mac, and differs by up to a tenth where it grazes a surface. Anisotropy
+  at its fullest spreads a highlight where RealityKit's narrows to a needle. Decals are laid on every entity, whatever
+  their `receiverEntities`. A surface is lit through one spot light's image at most.
+- An `ARView`'s `debugOptions` draw collision shapes' edges and the axes of the world and its anchors, but no statistics.
+- Only the OpenGL backends map tones, bloom, lay decals and shine images, the last not on OpenGL ES 2.0.
 - Without an environment to light by, an ambient and a directional light, scaled by the intensity exponent, stand in
   for RealityKit's default lighting. Environments are read at run time, not compiled, and only the OpenGL backends draw
   skyboxes and light by environment.
 - Only the OpenGL backends draw clearcoat and `OcclusionMaterial`, which shows the view's background, not a camera
   feed, and keeps `receivesDynamicLighting` without using it.
-- Blended values are written into components, so a value stays where the animations left it, and separate animated
-  values are kept but not used. Transitions and blend-outs are linear. A loaded file's skinned or morphed mesh doesn't
-  blend: the animation with at least half its weight shows its own. Animations animate transforms and opacity; joint
-  transforms, parameters, material values and blend shape weights are not animated, nor are skeletal poses outside
-  loaded files.
+- Blended values are written into components, so a value stays where the animations left it. Transitions and blend-outs
+  are linear. A loaded glTF file's skinned or morphed mesh doesn't blend, and has no `jointTransforms`: the animation
+  with at least half its weight shows its own. A USD blend shape's in-betweens aren't used.
+- Meshes are deformed on the CPU, and what a deformer does on the GPU is read back. Subdivision does nothing. Splats are
+  sorted and laid out on the CPU.
+- What RealityKit has for a headset alone is seen on a flat screen. A view attached to an entity is drawn
+  again as it changes, and its controls can be used in a `RealityView`, but not on tvOS, nor in an `ARView` without one;
+  images and videos are seen by one eye, `.mono`, and no depth is made for them. `RealityView`s and `Model3D`s that aren't
+  given a camera are seen at 1360 points a metre. Entities are picked up with the pointer, whose `Inertia` and sounds
+  aren't used. Surroundings aren't blended with or docked into.
+- Compute graphs need Apple's ComputeGraph framework, so there are none off its platforms, or before macOS 27. An
+  output's wireframe, render order and depth settings aren't used.
+- Shader graphs' nodes that aren't drawn read as their inputs' defaults, and `undrawnNodes` names them.
+- Behaviour trees are read from JSON of swift-scene's own shape, as Apple documents none for theirs.
+- Sound files are WAV and AIFF without compression, but on Apple's platforms, where Core Audio reads them. They're read
+  whole, and a spatial sound is placed by its level in each of two channels, not by how ears hear.
+- `RealityRenderer`, video and Metal post-processing need Metal, and their frames are drawn with OpenGL and copied.
+- `.reality` files aren't read, and Metal's shader libraries aren't run: a `CustomMaterial` made with one throws.
 - Touches between bodies that don't move by the simulation, which `PhysicsSimulationComponent`'s collision options
   ask for, are found by sensor twins of the static or kinematic shapes, and told of as a trigger's are: where the
   entities are, without an impulse. A collision shape without a body counts as kinematic, or static when its
@@ -472,13 +517,10 @@ What differs from RealityKit, for now:
 - A character without shapes or a body of its own is a kinematic capsule that bodies meet and are pushed by; it's
   taken to turn only about its up vector. A sphere or capsule its entity scales unevenly becomes a hull of points on
   its surface; a capsule scaled alike across its axis stays one, its caps round.
-- On a Mac, Apple's `ARView` measures points from its bottom left, as `NSView` does; SceneReality's measure from the
-  top left everywhere, as on iOS.
 - Directional and spot lights with a `Shadow` cast shadows in the OpenGL backends, but not on OpenGL ES 2.0: a map
   each, up to four, 1024 texels square, looked up over 3 × 3 texels. A directional light's covers what the camera
   sees out to its maximum distance; a spot light's, its cone out to its range. Point lights and particles cast none,
-  and `DynamicLightShadowComponent` keeps an entity and those below it from casting them. Grounding shadows aren't
-  drawn.
+  and `DynamicLightShadowComponent` keeps an entity and those below it from casting them.
 - Custom materials and post-processing are GLSL rather than Metal, and only the OpenGL backends run them.
   `prepareWithDevice` is never called.
 - Lit particles are lit diffuse only, on the side the camera sees. Each emission cycle draws its own durations, up to
