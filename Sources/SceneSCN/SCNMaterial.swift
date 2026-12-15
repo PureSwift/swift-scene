@@ -89,6 +89,9 @@ public final class SCNMaterialProperty: NSObject {
 
     private var storedContents: Any?
 
+    /// Moves on each time the contents are set, so an owner needn't read an image again when only a setting changes.
+    private(set) var contentsVersion = 0
+
     /// Told of every change, by whatever owns the property.
     var didChange: ((SCNMaterialProperty) -> Void)?
 
@@ -117,6 +120,7 @@ public final class SCNMaterialProperty: NSObject {
         get { storedContents }
         set {
             storedContents = newValue
+            contentsVersion += 1
             let contents = materialContents(newValue)
             let translucent = Self.hasTranslucentImage(contents)
             update {
@@ -186,6 +190,7 @@ public final class SCNMaterialProperty: NSObject {
     /// Takes another property's contents and settings, as they are.
     func copyState(from other: SCNMaterialProperty) {
         storedContents = other.storedContents
+        contentsVersion += 1
         borderColor = other.borderColor
         update { $0 = other.materialProperty }
     }

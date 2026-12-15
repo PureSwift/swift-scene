@@ -3,20 +3,46 @@ import SceneCore
 #if canImport(SceneSDL)
 import SceneSDL
 #endif
+#if canImport(Metal)
+public import Metal
+#endif
+#if canImport(ARKit) && os(iOS)
+public import ARKit
+#endif
 #if canImport(AppKit) && !targetEnvironment(macCatalyst)
-import AppKit
-#elseif canImport(UIKit)
-import UIKit
+public import AppKit
+
+/// What `ARView` is a kind of: AppKit's view on a Mac.
+public typealias ARViewBase = NSView
+#elseif canImport(UIKit) && !os(watchOS)
+public import UIKit
+
+/// What `ARView` is a kind of: UIKit's view.
+public typealias ARViewBase = UIView
+#else
+/// What `ARView` is a kind of: a place and a size, where there's no UI toolkit to have a view of.
+@MainActor
+open class ARViewBase {
+
+    /// Its place and size in points, which frames are drawn at.
+    open var frame: CGRect
+
+    open var bounds: CGRect { CGRect(origin: .zero, size: frame.size) }
+
+    public init(frame: CGRect) {
+        self.frame = frame
+    }
+}
 #endif
 
-/// Shows a scene, as RealityKit's `ARView`, without AR: it isn't a view of a UI toolkit, but draws frames its host asks
-/// for, through a render backend.
+/// Shows a scene, as RealityKit's `ARView`, without AR. On Apple's platforms it's a view, which draws itself while it's
+/// in a window; anywhere, it draws the frames its host asks for, through a render backend.
 ///
 /// Each frame, `renderFrame(atTime:)` runs the scene's systems and `SceneEvents.Update` subscribers with the time since
 /// the last frame, then draws the scene from its first active camera entity, or from the origin down -z without one.
 /// Use it on the main actor, from the thread SDL's video runs on when its backend is SDL's.
 @MainActor
-open class ARView {
+open class ARView: ARViewBase {
 
     /// Whether the view shows the device's camera and tracks the world: here, never.
     public enum CameraMode: Sendable {
@@ -26,6 +52,8 @@ open class ARView {
 
     /// What's drawn behind the scene and lights it, as RealityKit's `ARView.Environment`.
     public struct Environment {
+
+        public typealias Color = Material.Color
 
         public struct Background {
             enum Kind {
@@ -83,13 +111,69 @@ open class ARView {
             }
         }
 
+        /// How sounds carry on in the room around the scene, where no `ReverbComponent` says.
+        public enum Reverb: Hashable, Sendable {
+
+            public enum Preset: CaseIterable, Hashable, Sendable {
+                case smallRoom
+                case mediumRoom
+                case largeRoom
+                case mediumHall
+                case largeHall
+                case cathedral
+            }
+
+            case noReverb
+            case preset(Preset)
+
+            /// The room the device is in, which can't be told here: none.
+            public static var automatic: Reverb { .noReverb }
+
+            /// The reverberation it's played with.
+            var reverb: SceneReality.Reverb? {
+                switch self {
+                case .noReverb: nil
+                case .preset(.smallRoom): .preset(.smallRoom)
+                case .preset(.mediumRoom): .preset(.mediumRoomTreated)
+                case .preset(.largeRoom): .preset(.largeRoom)
+                case .preset(.mediumHall): .preset(.concertHall)
+                case .preset(.largeHall): .preset(.veryLargeRoom)
+                case .preset(.cathedral): .preset(.cathedral)
+                }
+            }
+        }
+
+        /// What the shape of the surroundings is for: kept, as it isn't known here.
+        public struct SceneUnderstanding: Sendable {
+
+            public struct Options: OptionSet, Sendable {
+                public let rawValue: UInt32
+                public init(rawValue: UInt32) { self.rawValue = rawValue }
+                public static let occlusion = Options(rawValue: 1 << 0)
+                public static let receivesLighting = Options(rawValue: 1 << 1)
+                public static let collision = Options(rawValue: 1 << 2)
+                public static let physics = Options(rawValue: 1 << 3)
+                public static let `default`: Options = []
+            }
+
+            public var options = Options.default
+        }
+
+        public var sceneUnderstanding = SceneUnderstanding()
         public var background: Background = .color(.black)
         public var lighting = ImageBasedLight()
+        public var reverb = Reverb.noReverb
 
         /// The environment lighting entities that receive no image-based light of their own.
         var sceneLighting: EnvironmentLighting? { lighting.lighting(skybox: background.skybox) }
 
         public init() {}
+
+        public init(background: Background, lighting: ImageBasedLight, reverb: Reverb) {
+            self.background = background
+            self.lighting = lighting
+            self.reverb = reverb
+        }
     }
 
     /// Kept: swift-scene draws what it can whatever these ask.
@@ -102,49 +186,63 @@ open class ARView {
         public static let disableGroundingShadows = RenderOptions(rawValue: 1 << 3)
         public static let disableCameraGrain = RenderOptions(rawValue: 1 << 4)
         public static let disableAREnvironmentLighting = RenderOptions(rawValue: 1 << 5)
+        public static let disableFaceMesh = RenderOptions(rawValue: 1 << 6)
+        public static let disablePersonOcclusion = RenderOptions(rawValue: 1 << 7)
     }
 
-    /// Kept: nothing is drawn for them.
+    /// What's drawn over a scene to look into it: the edges of collision shapes, and the axes of the world and its anchors.
+    /// The rest are kept: there's nothing sensed to show, and statistics aren't written.
     public struct DebugOptions: OptionSet, Sendable {
         public let rawValue: Int
         public init(rawValue: Int) { self.rawValue = rawValue }
+        public static let none: DebugOptions = []
         public static let showPhysics = DebugOptions(rawValue: 1 << 0)
         public static let showStatistics = DebugOptions(rawValue: 1 << 1)
         public static let showAnchorOrigins = DebugOptions(rawValue: 1 << 2)
         public static let showAnchorGeometry = DebugOptions(rawValue: 1 << 3)
         public static let showWorldOrigin = DebugOptions(rawValue: 1 << 4)
+        public static let showFeaturePoints = DebugOptions(rawValue: 1 << 5)
+        public static let showSceneUnderstanding = DebugOptions(rawValue: 1 << 6)
     }
 
     public let scene = Scene()
 
-    /// Its place and size in points, which frames are drawn at.
-    public var frame: CGRect
-
-    public var bounds: CGRect { CGRect(origin: .zero, size: frame.size) }
-
     /// Always `.nonAR` here, whatever it's set to.
     public var cameraMode: CameraMode = .nonAR
 
-    public var environment = Environment()
+    public var environment = Environment() {
+        didSet { scene.viewReverb = environment.reverb.reverb }
+    }
 
     public var renderOptions: RenderOptions = []
 
     public var debugOptions: DebugOptions = []
 
-    /// Pixels per point.
+    #if !canImport(UIKit) || os(watchOS)
+    /// Pixels per point: its window's, once it's in one.
     public var contentScaleFactor: CGFloat = 1
+    #endif
 
-    /// What runs around each frame's drawing. RealityKit's `postProcess` is a closure that encodes Metal work; here it
-    /// is a GLSL pass the OpenGL backends run over the finished frame.
+    /// What runs around each frame's drawing. RealityKit's `postProcess` encodes Metal work over the finished frame;
+    /// `postProcessPass` is its like for every platform, GLSL that the OpenGL backends run where they draw.
     public struct RenderCallbacks {
-        /// Kept, never called: there's no Metal device.
-        public var prepareWithDevice: ((Any) -> Void)?
-        /// A pass over each finished frame, reading its colour and depth; nil draws the frame as it is.
-        public var postProcess: PostProcessEffect?
+        #if canImport(Metal)
+        /// Called once, with the device `postProcess` works on, before its first frame.
+        public var prepareWithDevice: ((any MTLDevice) -> Void)?
 
-        public init(prepareWithDevice: ((Any) -> Void)? = nil, postProcess: PostProcessEffect? = nil) {
-            self.prepareWithDevice = prepareWithDevice
-            self.postProcess = postProcess
+        /// Encodes work that makes the target from a finished frame's colour and depth. The frame is drawn with OpenGL,
+        /// so it's copied to Metal and back, and its depth drawn apart: a `postProcessPass` costs far less. It runs for
+        /// frames that are read back, as a view in a window's are, not for those `drawFrame` leaves in a backend's target.
+        public var postProcess: ((PostProcessContext) -> Void)?
+        #endif
+
+        /// A pass over each finished frame, reading its colour and depth; nil draws the frame as it is.
+        public var postProcessPass: PostProcessEffect?
+
+        public init() {}
+
+        public init(postProcessPass: PostProcessEffect?) {
+            self.postProcessPass = postProcessPass
         }
     }
 
@@ -152,7 +250,29 @@ open class ARView {
     public typealias PostProcessEffect = PostProcessPass
 
     /// What runs around each frame's drawing; set it again to change a pass's uniforms between frames.
-    public var renderCallbacks = RenderCallbacks()
+    public var renderCallbacks = RenderCallbacks() {
+        didSet {
+            #if canImport(Metal)
+            if oldValue.prepareWithDevice == nil, renderCallbacks.prepareWithDevice != nil { hasPreparedDevice = false }
+            #endif
+        }
+    }
+
+    #if canImport(Metal)
+    private var hasPreparedDevice = false
+
+    /// An effect run over each frame after `renderCallbacks`, as a `RealityView`'s is.
+    @_spi(SceneRealityEngine) public var postProcessEffect: (any SceneReality.PostProcessEffect)? {
+        didSet { hasPreparedEffect = false }
+    }
+    private var hasPreparedEffect = false
+    #endif
+
+    /// The entity whose axes and scale gravity goes by, as it does the world's without one.
+    public var physicsOrigin: Entity? {
+        get { scene.physicsOrigin }
+        set { scene.physicsOrigin = newValue }
+    }
 
     /// Makes the drawer when it's first needed: an SDL backend needs SDL's video started first.
     private var makeDrawer: (() -> FrameDrawer)?
@@ -167,20 +287,54 @@ open class ARView {
 
     /// A view drawing offscreen with OpenGL through SDL, whose video must be started before the first frame. Where SDL
     /// isn't built in, or no context can be made, frames are drawn nowhere and come back nil.
-    public init(frame: CGRect = .zero, cameraMode: CameraMode = .nonAR, automaticallyConfigureSession: Bool = true) {
-        self.frame = frame
+    public convenience init(frame: CGRect = .zero, cameraMode: CameraMode, automaticallyConfigureSession: Bool = true) {
+        self.init(frame: frame)
+        self.automaticallyConfigureSession = automaticallyConfigureSession
+    }
+
+    /// Kept: there's no session to configure.
+    public var automaticallyConfigureSession = true
+
+    #if canImport(AppKit) || (canImport(UIKit) && !os(watchOS))
+    public required override init(frame frameRect: CGRect) {
+        super.init(frame: frameRect)
         makeDrawer = Self.defaultDrawer
+        prepareToShow()
+    }
+
+    public required init?(coder decoder: NSCoder) {
+        super.init(coder: decoder)
+        makeDrawer = Self.defaultDrawer
+        prepareToShow()
+    }
+
+    /// What draws it while it's in a window.
+    var showing: ViewShowing?
+
+    #if canImport(ARKit) && os(iOS)
+    /// A session that isn't run: AR isn't supported.
+    open dynamic lazy var session = ARSession()
+    #endif
+    #else
+    public required override init(frame: CGRect) {
+        super.init(frame: frame)
+        makeDrawer = Self.defaultDrawer
+    }
+    #endif
+
+    public convenience init() {
+        self.init(frame: .zero)
     }
 
     /// A view drawing with a backend: frames go to its target.
-    public init<Backend: RenderBackend>(frame: CGRect, backend: Backend) {
-        self.frame = frame
+    public convenience init<Backend: RenderBackend>(frame: CGRect, backend: Backend) {
+        self.init(frame: frame)
         drawer = FrameDrawer(backend)
     }
 
     /// A view drawing with a backend that can read frames back.
-    public init<Backend: SnapshotRenderBackend>(frame: CGRect, backend: Backend) {
-        self.frame = frame
+    public convenience init<Backend: SnapshotRenderBackend>(frame: CGRect, backend: Backend) {
+        self.init(frame: frame)
         drawer = FrameDrawer(backend)
     }
 
@@ -231,20 +385,50 @@ open class ARView {
         _ = try draw(read: false)
     }
 
-    /// The scene as it is drawn into memory, without moving it on; nil when the backend can't read frames back. RealityKit
-    /// gives an `NSImage` or `UIImage`; here it's an `ImageBuffer`.
-    public func snapshot(saveToHDR: Bool, completion: @escaping (ImageBuffer?) -> Void) {
-        completion(try? draw(read: true))
+    #if canImport(AppKit) && !targetEnvironment(macCatalyst)
+    public typealias Image = NSImage
+    #elseif canImport(UIKit) && !os(watchOS)
+    public typealias Image = UIImage
+    #else
+    public typealias Image = ImageBuffer
+    #endif
+
+    /// The scene as it is drawn into memory, without moving it on; nil when the backend can't read frames back. Where
+    /// there's no UI toolkit to have an image of, it's an `ImageBuffer`, which `snapshot()` gives everywhere.
+    public func snapshot(saveToHDR: Bool, completion: @escaping (_ image: Image?) -> Void) {
+        #if canImport(AppKit) || (canImport(UIKit) && !os(watchOS))
+        completion(snapshot()?.cgImage.map(image(of:)))
+        #else
+        completion(snapshot())
+        #endif
     }
+
+    /// The scene's pixels, without moving it on; nil when the backend can't read frames back.
+    public func snapshot() -> ImageBuffer? {
+        try? draw(read: true)
+    }
+
+    /// How many samples each pixel's edges are smoothed over.
+    @_spi(SceneRealityEngine) public var sampleCount = 1
+
+    /// Whether what's behind the view shows where nothing's drawn.
+    @_spi(SceneRealityEngine) public var isBackgroundClear = false
 
     /// The target frames are drawn into: the frame's size in pixels, cleared to the background.
     var target: RenderTargetDescriptor {
         RenderTargetDescriptor(
             width: max(Int((frame.width * contentScaleFactor).rounded()), 1),
             height: max(Int((frame.height * contentScaleFactor).rounded()), 1),
-            clearColor: environment.background.clearColor,
-            postProcess: renderCallbacks.postProcess
+            clearColor: isBackgroundClear ? .zero : environment.background.clearColor,
+            sampleCount: sampleCount,
+            postProcess: renderCallbacks.postProcessPass
         )
+    }
+
+    /// Where its scene's sounds are heard from; nil for its camera.
+    public var audioListener: Entity? {
+        get { scene.audio.listener }
+        set { scene.audio.listener = newValue }
     }
 
     /// Where the view sees from: its camera entity's world transform, or the default camera's, 2 m back from the origin
@@ -253,15 +437,71 @@ open class ARView {
         encoder.cameraPlacement
     }
 
-    /// The ray from the camera through a point in the view, in points from its top left, in world space: nil for a
-    /// view with no area.
-    public func ray(through screenPoint: CGPoint) -> (origin: SIMD3<Float>, direction: SIMD3<Float>)? {
+    /// Whether points count up from the view's bottom left, as AppKit's do, or down from its top left.
+    static var pointsGoUp: Bool {
+        #if canImport(AppKit) && !targetEnvironment(macCatalyst)
+        true
+        #else
+        false
+        #endif
+    }
+
+    /// The camera the view is seen through: nil for a view with no area.
+    private var viewCamera: CameraUniforms? {
         guard bounds.width > 0, bounds.height > 0 else { return nil }
-        let uniforms = encoder.cameraUniforms(aspectRatio: Float(bounds.width / bounds.height))
-        guard let unproject = uniforms.projectionMatrix.inverse,
+        return encoder.cameraUniforms(aspectRatio: Float(bounds.width / bounds.height))
+    }
+
+    /// Where a point in the world is in the view, in points from its bottom left on a Mac and its top left elsewhere.
+    /// What's behind the camera has a place too, across its middle from where it would be in front. Nil for a point at
+    /// the camera's depth, and for a view with no area.
+    public func project(_ point: SIMD3<Float>) -> CGPoint? {
+        guard let camera = viewCamera else { return nil }
+        let clip = camera.projectionMatrix * (camera.viewMatrix * SIMD4<Float>(point.x, point.y, point.z, 1))
+        guard clip.w != 0 else { return nil }
+        let x = (clip.x / clip.w + 1) / 2, y = (clip.y / clip.w + 1) / 2
+        return CGPoint(x: CGFloat(x) * bounds.width, y: CGFloat(Self.pointsGoUp ? y : 1 - y) * bounds.height)
+    }
+
+    /// A point's place on the near plane, in the camera's space, for a camera that sees a rectangle.
+    public func unproject(_ point: CGPoint, viewport: CGRect) -> SIMD3<Float>? {
+        guard viewport.width > 0, viewport.height > 0 else { return nil }
+        let camera = encoder.cameraUniforms(aspectRatio: Float(viewport.width / viewport.height))
+        let x = Float((point.x - viewport.minX) / viewport.width), y = Float((point.y - viewport.minY) / viewport.height)
+        guard let unproject = camera.projectionMatrix.inverse else { return nil }
+        let near = unproject * SIMD4<Float>(x * 2 - 1, Self.pointsGoUp ? y * 2 - 1 : 1 - y * 2, -1, 1)
+        return near.w == 0 ? nil : SIMD3(near.x, near.y, near.z) / near.w
+    }
+
+    /// Where a point in the view falls on a plane, in world space: a plane through the transform's origin that its y
+    /// axis is normal to. Nil when the ray through the point doesn't meet it.
+    public func unproject(_ point: CGPoint, ontoPlane planeTransform: Matrix4x4) -> SIMD3<Float>? {
+        unproject(point, ontoPlane: planeTransform, relativeToCamera: false)
+    }
+
+    /// The same, for a plane placed in the world or, if `relativeToCamera`, in the camera's space.
+    public func unproject(_ point: CGPoint, ontoPlane planeTransform: Matrix4x4, relativeToCamera: Bool) -> SIMD3<Float>? {
+        guard let ray = ray(through: point) else { return nil }
+        return Self.place(of: ray, on: relativeToCamera ? cameraTransform.matrix * planeTransform : planeTransform)
+    }
+
+    /// Where a ray meets a plane ahead of it.
+    @_spi(SceneRealityEngine) public static func place(of ray: (origin: SIMD3<Float>, direction: SIMD3<Float>), on plane: Matrix4x4) -> SIMD3<Float>? {
+        let normal = plane.transformDirection(SIMD3(0, 1, 0))
+        let facing = normal.dot(ray.direction)
+        guard abs(facing) > 1e-7 else { return nil }
+        let distance = normal.dot(plane.translation - ray.origin) / facing
+        return distance > 0 ? ray.origin + ray.direction * distance : nil
+    }
+
+    /// The ray from the camera through a point in the view, in points from its bottom left on a Mac and its top left
+    /// elsewhere, in world space: nil for a view with no area.
+    public func ray(through screenPoint: CGPoint) -> (origin: SIMD3<Float>, direction: SIMD3<Float>)? {
+        guard let uniforms = viewCamera, let unproject = uniforms.projectionMatrix.inverse,
               let cameraToWorld = uniforms.viewMatrix.inverse else { return nil }
         let x = Float(screenPoint.x / bounds.width) * 2 - 1
-        let y = 1 - Float(screenPoint.y / bounds.height) * 2
+        let up = Float(screenPoint.y / bounds.height) * 2 - 1
+        let y = Self.pointsGoUp ? up : -up
         // The point on the near plane, in the camera's space, where the camera is the origin: so it's the direction,
         // with no far plane, which may be infinite, to unproject.
         let near = unproject * SIMD4<Float>(x, y, -1, 1)
@@ -270,20 +510,61 @@ open class ARView {
         return (cameraToWorld.transformPoint(.zero), direction)
     }
 
+    /// Whether bright and dark parts are fitted to a display, as they are in RealityKit's views.
+    var mapsTones = true
+
     /// The frame's commands, as the backend is given them.
     var encoder: RealityFrameEncoder {
-        RealityFrameEncoder(scene: scene, environment: environment, time: Float(sceneTime))
+        var encoder = RealityFrameEncoder(scene: scene, environment: environment, time: Float(sceneTime))
+        encoder.mapsTones = mapsTones
+        encoder.debugOptions = debugOptions
+        return encoder
     }
 
     private func draw(read: Bool) throws(RenderError) -> ImageBuffer? {
         let drawer = frameDrawer
         let encoder = encoder
         if read, let reader = drawer.read {
-            return try reader(encoder, target)
+            let frame = try reader(encoder, target)
+            #if canImport(Metal)
+            if renderCallbacks.postProcess != nil || postProcessEffect != nil {
+                return try postProcessed(frame, encoder, reader)
+            }
+            #endif
+            return frame
         }
         try drawer.draw(encoder, target)
         return nil
     }
+
+    #if canImport(Metal)
+    /// A finished frame, after the Metal work over it.
+    private func postProcessed(
+        _ frame: ImageBuffer, _ encoder: RealityFrameEncoder,
+        _ reader: (RealityFrameEncoder, RenderTargetDescriptor) throws(RenderError) -> ImageBuffer
+    ) throws(RenderError) -> ImageBuffer {
+        guard let metal = MetalFrames.shared else { return frame }
+        var depthTarget = target
+        depthTarget.postProcess = MetalFrames.depthPass
+        let depth = try reader(encoder, depthTarget)
+        let projection = encoder.cameraUniforms(aspectRatio: depthTarget.aspectRatio).projectionMatrix
+        if let prepare = renderCallbacks.prepareWithDevice, !hasPreparedDevice {
+            hasPreparedDevice = true
+            prepare(metal.device)
+        }
+        var frame = frame
+        if let process = renderCallbacks.postProcess {
+            frame = metal.process(frame, depth: depth, projection: projection, time: sceneTime) { process(PostProcessContext($0)) } ?? frame
+        }
+        if var effect = postProcessEffect {
+            if !hasPreparedEffect { effect.prepare(for: metal.device) }
+            frame = metal.process(frame, depth: depth, projection: projection, time: sceneTime) { effect.postProcess(context: $0) } ?? frame
+            postProcessEffect = effect
+            hasPreparedEffect = true
+        }
+        return frame
+    }
+    #endif
 }
 
 /// Draws encoded frames with whichever backend a view was given.
@@ -296,6 +577,8 @@ final class FrameDrawer {
 
     init<Backend: RenderBackend>(_ backend: Backend) {
         draw = { encoder, target throws(RenderError) in
+            var target = target
+            target.finish = encoder.finish(keepingLight: target.finish?.keepsLight == true)
             var commands = try backend.beginFrame(target: target)
             encoder.encode(target: target, into: &commands)
             try backend.endFrame(commands)
@@ -305,11 +588,15 @@ final class FrameDrawer {
 
     init<Backend: SnapshotRenderBackend>(_ backend: Backend) {
         draw = { encoder, target throws(RenderError) in
+            var target = target
+            target.finish = encoder.finish(keepingLight: target.finish?.keepsLight == true)
             var commands = try backend.beginFrame(target: target)
             encoder.encode(target: target, into: &commands)
             try backend.endFrame(commands)
         }
         read = { encoder, target throws(RenderError) in
+            var target = target
+            target.finish = encoder.finish(keepingLight: target.finish?.keepsLight == true)
             var commands = try backend.beginFrame(target: target)
             encoder.encode(target: target, into: &commands)
             return try backend.snapshot(commands)
@@ -317,4 +604,10 @@ final class FrameDrawer {
     }
 
     var canRead: Bool { read != nil }
+
+    /// A frame, or an error where it can't be read back.
+    func image(_ encoder: RealityFrameEncoder, _ target: RenderTargetDescriptor) throws -> ImageBuffer {
+        guard let read else { throw RealityKitError.unsupported("Frames can't be read back") }
+        return try read(encoder, target)
+    }
 }

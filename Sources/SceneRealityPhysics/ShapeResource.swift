@@ -1,6 +1,9 @@
 import Foundation
 import SceneCore
 import SceneReality
+#if canImport(ARKit) && (os(iOS) || os(visionOS))
+public import ARKit
+#endif
 
 /// A collision shape, as RealityKit's `ShapeResource`: a box, sphere, capsule, convex hull or static mesh, or several,
 /// each placed in the shape's space. Capsules stand along y, their height including their caps.
@@ -362,3 +365,20 @@ public struct PhysicsMassProperties: Equatable, Sendable {
             && lhs.centerOfMass.orientation == rhs.centerOfMass.orientation
     }
 }
+
+#if canImport(ARKit) && (os(iOS) || os(visionOS))
+public extension ShapeResource {
+
+    #if os(iOS)
+    /// Throws that there's no hardware for it: no surroundings are scanned here.
+    nonisolated static func generateStaticMesh(from meshAnchor: ARMeshAnchor) async throws -> ShapeResource {
+        throw RealityKitError.unsupported("The hardware isn't available")
+    }
+    #else
+    /// Throws that there's no hardware for it: no surroundings are scanned here.
+    nonisolated static func generateStaticMesh(from meshAnchor: MeshAnchor) async throws -> ShapeResource {
+        throw RealityKitError.unsupported("The hardware isn't available")
+    }
+    #endif
+}
+#endif

@@ -430,6 +430,7 @@ struct ArchiveEncoder {
         switch light.falloffModel {
         case .legacy: body.u8(0)
         case .inverseSquare: body.u8(1)
+        case .windowed: body.u8(3)
         case let .reciprocal(constant, linear, quadratic, spot):
             body.u8(2)
             body.f32(constant)

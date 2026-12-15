@@ -38,7 +38,9 @@ let package = Package(
         .library(name: "SceneReality", targets: ["SceneReality"]),
         .library(name: "SceneRealityPhysics", targets: ["SceneRealityPhysics"]),
         .library(name: "SceneRealityText", targets: ["SceneRealityText"]),
-        .library(name: "RealityKit", targets: buildsRealityKitModule ? ["RealityKit"] : ["SceneReality", "SceneRealityPhysics", "SceneRealityText"]),
+        .library(name: "SceneRealityUI", targets: ["SceneRealityUI"]),
+        .library(name: "SceneRealityComputeGraph", targets: ["SceneRealityComputeGraph"]),
+        .library(name: "RealityKit", targets: buildsRealityKitModule ? ["RealityKit"] : ["SceneReality", "SceneRealityPhysics", "SceneRealityText", "SceneRealityUI", "SceneRealityComputeGraph"]),
         .library(name: "SceneFormats", targets: ["SceneFormats"]),
         .library(name: "SceneUSD", targets: ["SceneUSD"]),
         .library(name: "USDKit", targets: ["USDKit"]),
@@ -114,6 +116,18 @@ let package = Package(
                 .product(name: "FreeTypeSwift", package: "swift-freetype"),
                 .product(name: "FontConfig", package: "FontConfig"),
             ],
+            swiftSettings: swiftSettings
+        ),
+        // RealityKit's SwiftUI: RealityView and gestures on entities. Empty where there's no SwiftUI.
+        .target(
+            name: "SceneRealityUI",
+            dependencies: ["SceneReality", "SceneRealityPhysics", "SceneCore"],
+            swiftSettings: swiftSettings
+        ),
+        // RealityKit's compute graphs, over Apple's ComputeGraph framework. Empty where there's none.
+        .target(
+            name: "SceneRealityComputeGraph",
+            dependencies: ["SceneReality", "SceneCore"],
             swiftSettings: swiftSettings
         ),
         // Asset codecs, XML scenes, animation, skinning, and shared resource loading: 3DMF, OBJ, glTF, Collada, SCN.
@@ -389,7 +403,7 @@ let package = Package(
         .testTarget(
             name: "SceneRealityTests",
             dependencies: [
-                "SceneReality", "SceneRealityPhysics", "SceneRealityText", "SceneCore", "SceneGraph", "SceneUSD",
+                "SceneReality", "SceneRealityPhysics", "SceneRealityText", "SceneRealityUI", "SceneRealityComputeGraph", "SceneCore", "SceneGraph", "SceneUSD",
                 // Draws RealityKit scenes through the OpenGL backend.
                 "SceneSDL",
                 // The underwater demo's scene, drawn whole.

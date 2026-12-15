@@ -59,29 +59,44 @@ final class GLShadows {
         shadows = []
         guard isSupported, error == nil else { return }
         var camera: CameraUniforms?
-        var lights: [LightInstance] = []
-        var casters: [DrawCall] = []
-        var bounds = BoundingBox.empty
+        // The frame's own world, and those seen through portals: what's in one casts shadows there alone.
+        struct World {
+            var lights: [LightInstance] = []
+            var casters: [DrawCall] = []
+            var bounds = BoundingBox.empty
+        }
+        var worlds = [World()], open = [0]
         for command in frame.commands {
             switch command {
             case .setCamera(let uniforms):
                 if camera == nil { camera = uniforms }
             case .setLights(let set):
-                for light in set where light.light.drawsShadows && !lights.contains(light) { lights.append(light) }
+                let world = open[open.count - 1]
+                for light in set where light.light.drawsShadows && !worlds[world].lights.contains(light) {
+                    worlds[world].lights.append(light)
+                }
             case .draw(let call), .drawShadow(let call):
                 guard call.castsShadow, call.submesh.primitive == .triangles || call.submesh.primitive == .triangleStrip,
                       !call.mesh.bounds.isEmpty else { continue }
-                casters.append(call)
-                bounds.formUnion(call.mesh.bounds.transformed(by: call.worldTransform))
+                let world = open[open.count - 1]
+                worlds[world].casters.append(call)
+                worlds[world].bounds.formUnion(call.mesh.bounds.transformed(by: call.worldTransform))
+            case .beginPortal:
+                open.append(worlds.count)
+                worlds.append(World())
+            case .endPortal:
+                if open.count > 1 { open.removeLast() }
             case .setEnvironment, .drawBackground:
                 continue
             }
         }
-        guard let camera, !casters.isEmpty else { return }
+        guard let camera else { return }
         let resolution = Self.tileResolution
         let share = 1 / Float(Self.columns)
-        for light in lights where shadows.count < Self.maxShadows {
-            guard let projection = ShadowProjection.make(for: light, camera: camera, casters: bounds,
+        var casters: [[DrawCall]] = []
+        for (world, light) in worlds.flatMap({ world in world.lights.map { (world, $0) } }) where shadows.count < Self.maxShadows {
+            guard !world.casters.isEmpty,
+                  let projection = ShadowProjection.make(for: light, camera: camera, casters: world.bounds,
                                                          resolution: resolution) else { continue }
             let column = shadows.count % Self.columns, row = shadows.count / Self.columns
             let origin = SIMD2(Float(column), Float(row)) * share
@@ -90,6 +105,7 @@ final class GLShadows {
                 * Matrix4x4(scale: SIMD3(share / 2, share / 2, 0.5))
             let half = 0.5 / Float(resolution * Self.columns)
             let bias = max(light.light.shadowDepthBias, 0)
+            casters.append(world.casters)
             shadows.append(Shadow(light: light, matrix: toTile * projection.viewProjection,
                                   tile: SIMD4(origin.x + half, origin.y + half, origin.x + share - half, origin.y + share - half),
                                   offset: SIMD2(projection.texelSize * 1.5 * bias, projection.isPerspective ? 1 : 0),
@@ -119,8 +135,9 @@ final class GLShadows {
             gl.viewport(GLint(index % Self.columns * resolution), GLint(index / Self.columns * resolution),
                         GLsizei(resolution), GLsizei(resolution))
             setMatrix("u_viewProjection", shadow.projection.viewProjection)
-            for call in casters {
+            for call in casters[index] {
                 setMatrix("u_model", call.worldTransform)
+                setClip(call.clip)
                 drawGeometry(call)
             }
         }
@@ -197,13 +214,20 @@ final class GLShadows {
             in vec3 a_position;
             uniform mat4 u_viewProjection;
             uniform mat4 u_model;
+            out vec3 v_worldPosition;
             void main() {
-                gl_Position = u_viewProjection * u_model * vec4(a_position, 1.0);
+                vec4 world = u_model * vec4(a_position, 1.0);
+                v_worldPosition = world.xyz;
+                gl_Position = u_viewProjection * world;
             }
             """)
         let fragment: GLuint
         do {
-            fragment = try OpenGLRenderer.compile(gl, GLConstant.fragmentShader, header + "void main() {}\n")
+            fragment = try OpenGLRenderer.compile(gl, GLConstant.fragmentShader, header + """
+                in vec3 v_worldPosition;
+                \(GLShaders.clipping)
+                void main() { if (isClipped(v_worldPosition)) discard; }
+                """)
         } catch {
             gl.deleteShader(vertex)
             throw error
@@ -226,14 +250,19 @@ final class GLShadows {
         return name
     }
 
+    private func location(_ name: String) -> GLint {
+        if let known = locations[name] { return known }
+        let location = gl.getUniformLocation(program, name)
+        locations[name] = location
+        return location
+    }
+
+    private func setClip(_ clip: ClipVolume?) {
+        GLShaders.setClip(clip, gl, location: location)
+    }
+
     private func setMatrix(_ name: String, _ matrix: Matrix4x4) {
-        let location: GLint
-        if let known = locations[name] {
-            location = known
-        } else {
-            location = gl.getUniformLocation(program, name)
-            locations[name] = location
-        }
+        let location = location(name)
         guard location >= 0 else { return }
         let elements = matrix.columnMajorElements
         elements.withUnsafeBufferPointer { gl.uniformMatrix4fv(location, 1, GLConstant.false_, $0.baseAddress) }

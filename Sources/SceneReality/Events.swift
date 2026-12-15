@@ -21,8 +21,65 @@ extension EntityEvent {
     @MainActor public var otherEventEntity: Entity? { nil }
 }
 
+/// What happens to entities' components in a scene, as RealityKit's `ComponentEvents`.
+public enum ComponentEvents {
+
+    /// An entity in the scene was given a component, or an entity with one joined it.
+    public struct DidAdd: ComponentEvent {
+        public let entity: Entity
+        public let componentType: any Component.Type
+    }
+
+    /// A component's entity began to take part in the scene: it joined it enabled, or was enabled there.
+    public struct DidActivate: ComponentEvent {
+        public let entity: Entity
+        public let componentType: any Component.Type
+    }
+
+    /// A component was set again.
+    public struct DidChange: ComponentEvent {
+        public let entity: Entity
+        public let componentType: any Component.Type
+    }
+
+    /// A component's entity is about to stop taking part.
+    public struct WillDeactivate: ComponentEvent {
+        public let entity: Entity
+        public let componentType: any Component.Type
+    }
+
+    /// A component is about to go, or its entity to leave the scene.
+    public struct WillRemove: ComponentEvent {
+        public let entity: Entity
+        public let componentType: any Component.Type
+    }
+}
+
+/// An event about one of an entity's components, which a subscription can ask for by type.
+protocol ComponentEvent: EntityEvent {
+    var entity: Entity { get }
+    var componentType: any Component.Type { get }
+}
+
+extension ComponentEvent {
+    @MainActor public var eventEntity: Entity? { entity }
+}
+
 /// Events a scene sends, as RealityKit's `SceneEvents`.
 public enum SceneEvents {
+
+    /// How well the device's place is known has changed. Never sent here: it isn't tracked.
+    public struct TrackingStateUpdate: Event, Sendable {
+        public enum State: Hashable, Sendable {
+            case tracked
+            /// Which way it faces is known, but not where it is.
+            case orientationTracked
+            case untracked
+        }
+
+        public let previous: State
+        public let current: State
+    }
 
     /// Sent once per update, after the scene's systems have run.
     public struct Update: Event {
@@ -41,6 +98,25 @@ public enum SceneEvents {
     public struct WillRemoveEntity: EntityEvent {
         public let entity: Entity
         public var eventEntity: Entity? { entity }
+    }
+
+    /// Sent for each entity that begins to take part in the scene: it joins enabled, or is enabled there.
+    public struct DidActivateEntity: EntityEvent {
+        public let entity: Entity
+        public var eventEntity: Entity? { entity }
+    }
+
+    /// Sent for each entity about to stop taking part: about to leave, or just disabled.
+    public struct WillDeactivateEntity: EntityEvent {
+        public let entity: Entity
+        public var eventEntity: Entity? { entity }
+    }
+
+    /// Sent when an entity in the scene gets a parent.
+    public struct DidReparentEntity: EntityEvent {
+        public let child: Entity
+        public let previousParent: Entity?
+        public var eventEntity: Entity? { child }
     }
 
     /// Sent when an anchor joins or leaves the scene, which here anchors it or lets it go.
@@ -103,12 +179,33 @@ public struct EventSubscription: Cancellable {
 
     private let cancelAction: @MainActor @Sendable () -> Void
 
-    init(_ cancel: @escaping @MainActor @Sendable () -> Void) {
+    /// Subscribes again, to another scene.
+    private let resubscribe: @MainActor (Scene) -> Void
+
+    init(_ cancel: @escaping @MainActor @Sendable () -> Void, resubscribe: @escaping @MainActor (Scene) -> Void = { _ in }) {
         cancelAction = cancel
+        self.resubscribe = resubscribe
+    }
+
+    /// Hears the same events from another scene as well. Cancelling it stops both.
+    @MainActor
+    public func subscribe(to scene: Scene) {
+        resubscribe(scene)
     }
 
     public func cancel() {
         let action = cancelAction
         MainActor.assumeIsolated { action() }
+    }
+}
+
+extension Cancellable {
+
+    /// Keeps it until the entity is disabled or leaves its scene, and cancels it then, as RealityKit's: at once when
+    /// the entity isn't active.
+    @MainActor
+    public func storeWhileEntityActive(_ entity: Entity) {
+        guard entity.isActive else { return cancel() }
+        entity.activeSubscriptions.append(self)
     }
 }

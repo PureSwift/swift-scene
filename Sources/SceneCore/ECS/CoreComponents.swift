@@ -54,18 +54,33 @@ public struct Visibility: Hashable, Sendable {
     }
 }
 
+/// A world matrix an entity's transform is relative to in place of its parent's: where it's attached, whatever it's
+/// inside. Exported, as ``LocalTransform`` is.
+@export(interface)
+public struct AttachedSpace: Hashable, Sendable {
+
+    public var matrix: Matrix4x4
+
+    public init(_ matrix: Matrix4x4) {
+        self.matrix = matrix
+    }
+}
+
 public extension EntityStore {
 
     /// The entity's transform in world space: each parent's local transform times its own, up the chain.
-    /// An entity with no local transform counts as the identity; the chain stops at a parent that is gone.
+    /// An entity with no local transform counts as the identity; the chain stops at a parent that is gone, or at an
+    /// entity attached to a space of its own.
     func worldMatrix(of entity: EntityID) -> Matrix4x4 {
         var matrix = self[LocalTransform.self, entity]?.matrix ?? .identity
+        if let space = self[AttachedSpace.self, entity] { return space.matrix * matrix }
         var current = self[Parent.self, entity]?.entity
         var depth = 0
         while let parent = current, isAlive(parent), depth < 1 << 16 {
             if let local = self[LocalTransform.self, parent] {
                 matrix = local.matrix * matrix
             }
+            if let space = self[AttachedSpace.self, parent] { return space.matrix * matrix }
             current = self[Parent.self, parent]?.entity
             depth += 1
         }

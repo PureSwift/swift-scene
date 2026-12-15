@@ -199,6 +199,19 @@ enum GLShaders {
         return "{\n" + source.body + "\n}"
     }
 
+    /// The material's textures, for a geometry modifier to read: only the fragment stage has them otherwise, and one that isn't
+    /// read takes no room.
+    private static func materialSamplers(for modifier: ShaderModifierSource?) -> String {
+        guard modifier != nil else { return "" }
+        return """
+        uniform sampler2D u_diffuseTexture;
+        uniform sampler2D u_metallicRoughnessTexture;
+        uniform sampler2D u_normalTexture;
+        uniform sampler2D u_occlusionTexture;
+        uniform sampler2D u_emissionTexture;
+        """
+    }
+
     static func vertex(_ modifiers: Modifiers) -> String {
         """
         in vec3 a_position;
@@ -230,6 +243,7 @@ enum GLShaders {
         };
 
         \(sceneKitBuiltins(modifiers))
+        \(materialSamplers(for: modifiers.geometry))
 
         \(Modifiers.globals([modifiers.geometry]))
 
@@ -254,7 +268,289 @@ enum GLShaders {
         """
     }
 
-    static func fragment(_ modifiers: Modifiers) -> String {
+    /// A frame's tone curve and what undoes it, channel by channel of Display P3's: see `ToneCurve.Pieces`. What's undone
+    /// may be outside sRGB, below zero, and is itself again once it's toned.
+    static let toneFunctions = """
+        // Between sRGB's primaries and Display P3's, where RealityKit works out how far each color goes.
+        const mat3 toWide = mat3(0.8224620, 0.0331942, 0.0170826, 0.1775380, 0.9668058, 0.0723974, 0.0, 0.0, 0.9105199);
+        const mat3 fromWide = mat3(1.2249402, -0.0420570, -0.0196376, -0.2249402, 1.0420570, -0.0786361, 0.0, 0.0, 1.0982735);
+
+        uniform vec4 u_toneEnds;
+        uniform vec4 u_toneTop;
+        uniform vec4 u_tonePowers;
+
+        float toneChannel(float light) {
+            float x = light * u_toneTop.z;
+            if (x < u_toneEnds.x) return u_toneEnds.y * pow(x / u_toneEnds.x, u_tonePowers.x) * u_toneTop.w;
+            if (x < u_toneEnds.z) return (u_tonePowers.z * x + u_tonePowers.w) * u_toneTop.w;
+            float left = max(u_toneTop.x - x, 0.0) / (u_toneTop.x - u_toneEnds.z);
+            return (u_toneTop.y - (u_toneTop.y - u_toneEnds.w) * pow(left, u_tonePowers.y)) * u_toneTop.w;
+        }
+
+        float undoneToneChannel(float value) {
+            float y = value / u_toneTop.w;
+            if (y < u_toneEnds.y) return u_toneEnds.x * pow(y / u_toneEnds.y, 1.0 / u_tonePowers.x) / u_toneTop.z;
+            if (y < u_toneEnds.w) return (y - u_tonePowers.w) / u_tonePowers.z / u_toneTop.z;
+            float left = max(u_toneTop.y - y, 0.0) / (u_toneTop.y - u_toneEnds.w);
+            return (u_toneTop.x - (u_toneTop.x - u_toneEnds.z) * pow(left, 1.0 / u_tonePowers.y)) / u_toneTop.z;
+        }
+
+        vec3 tone(vec3 light) {
+            light = max(toWide * light, vec3(0.0));
+            return max(fromWide * vec3(toneChannel(light.r), toneChannel(light.g), toneChannel(light.b)), vec3(0.0));
+        }
+
+        vec3 undoneTone(vec3 value) {
+            value = toWide * value;
+            return fromWide * vec3(undoneToneChannel(value.r), undoneToneChannel(value.g), undoneToneChannel(value.b));
+        }
+        """
+
+    /// Sets `toneFunctions`' uniforms in the current program.
+    static func setTone(_ pieces: ToneCurve.Pieces, _ gl: GLFunctions, location: (String) -> GLint) {
+        func set(_ name: String, _ v: [Float]) {
+            let location = location(name)
+            if location >= 0 { v.withUnsafeBufferPointer { gl.uniform4fv(location, 1, $0.baseAddress) } }
+        }
+        set("u_toneEnds", [pieces.start.x, pieces.start.y, pieces.end.x, pieces.end.y])
+        set("u_toneTop", [pieces.top.x, pieces.top.y, pieces.scale, pieces.gain])
+        set("u_tonePowers", [pieces.toePower, pieces.shoulderPower, pieces.slope, pieces.intercept])
+    }
+
+    /// How RealityKit's physically based surfaces reflect, as measured: highlights as a share of a light's, whose unit
+    /// lights a matte white surface to white.
+    static let layerFunctions = """
+        // The split-sum approximation: Karis's fit of the BRDF's scale and bias for the specular colour.
+        vec2 splitSum(float r, float nv) {
+            vec4 q = r * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
+            float a = min(q.x * q.x, exp2(-9.28 * nv)) * q.x + q.y;
+            return vec2(-1.04, 1.04) * a + q.zw;
+        }
+
+        // How much light a matte surface gives off for light from everywhere, seen at an angle, by Hammon's model; what's
+        // left of light after one bounce, `kept`, and all that bounces more.
+        vec3 matteAlbedo(vec3 albedo, vec3 kept, float r, float nv) {
+            float a = r * r, away = 1.0 - nv;
+            float once = mix(1.0 - pow(away, 5.0), 0.72 + 0.143 * away * away * away * away, a);
+            return albedo * (kept * once + albedo * 0.3641 * a);
+        }
+
+        // Light a highlight's facets keep from getting out at once: as Smith's model has it, seen at an angle, and on average.
+        float facetLoss(float r, float c) {
+            float q = max(r, 0.05);
+            vec4 m = vec4(1.0, sqrt(c), c, c * c) * mat4(
+                -0.2544, 0.4205, -3.0239, 1.3412,
+                -47.8211, 135.4135, -103.0094, 19.9457,
+                89.4151, -275.3346, 236.1714, -54.5572,
+                -44.8294, 147.9678, -137.1479, 34.9502);
+            return exp(min(dot(m, vec4(1.0 / q, q * q, q * q * q, q * q * q * q)), 0.0));
+        }
+
+        float averageLoss(float r) {
+            return max(r * r * (-0.2574 + r * (2.0756 - 1.2266 * r)), 0.0);
+        }
+
+        // How much light from everywhere a highlight gives off: for its color head on, and for its color at the edge.
+        vec2 highlightAlbedo(float r, float nv) {
+            vec4 m = vec4(1.0, sqrt(nv), nv, nv * nv * nv * nv) * mat4(
+                0.1353, -0.0130, -6.5765, -5.7966,
+                -5.3652, 26.6844, -22.7305, -27.2058,
+                5.7694, -90.2490, 112.9931, 20.1717,
+                -3.9736, 67.6629, -96.3244, 19.5676);
+            float edge = exp(min(dot(m, vec4(1.0, r, r * r, r * r * r)), 0.0));
+            return vec2(max(1.0 - facetLoss(r, nv) - edge, 0.0), edge);
+        }
+
+        // Light that gets out of a highlight's facets after more bounces, by Kulla and Conty: for light from everywhere,
+        // and from one way.
+        vec3 bouncedHighlight(vec3 head, vec3 edge, float r, float nv) {
+            float loss = averageLoss(r);
+            vec3 average = head + (edge - head) / 21.0;
+            return average * average * (1.0 - loss) / (1.0 - average * loss) * facetLoss(r, nv);
+        }
+
+        vec3 bouncedHighlight(vec3 head, vec3 edge, float r, float nl, float nv) {
+            float loss = averageLoss(r);
+            return loss < 1e-3 ? vec3(0.0) : bouncedHighlight(head, edge, r, nv) * facetLoss(r, nl) / loss * nl * 0.9476;
+        }
+
+        // The same for light from one way, by Hammon's model, whose unit lights a matte white surface to white. Rough
+        // surfaces give back less than his where the light and the eye are on either side of the surface's normal.
+        vec3 matteReflection(vec3 albedo, vec3 kept, float r, float nl, float nv, float lv) {
+            float facing = max(0.5 + 0.5 * lv, 1e-4), nh = min((nl + nv) / (2.0 * sqrt(facing)), 1.0), side = lv - nl * nv;
+            float rough = facing * (0.9 - 0.4 * facing) * (0.5 + nh) / nh * (1.0 + (side > 0.0 ? 0.14 : -0.43) * side * side);
+            float smoothly = 1.05 * (1.0 - pow(1.0 - nl, 5.0)) * (1.0 - pow(1.0 - nv, 5.0));
+            float a = r * r;
+            return 0.9526 * albedo * (kept * mix(smoothly, rough, a) + albedo * 0.3641 * a);
+        }
+
+        // Light that gets under a surface and out beside where it went in, as the light blurred over a sphere: a
+        // spherical Gaussian's, by Hill's fit of what it lights.
+        float blurredLight(float nl, float reach) {
+            float sharpness = 1.0 / reach, e = exp(-sharpness), e2 = e * e;
+            float scale = 1.0 + 2.0 * e2 - reach, bias = (e - e2) * reach - e2;
+            float x = sqrt(max(reach - 2.0 * e2, 0.0)), x0 = 0.36 * nl, x1 = x * 0.6944444, sum = x0 + x1;
+            float y = abs(x0) <= x1 ? sum * sum / x : clamp(nl, 0.0, 1.0);
+            return (scale * y + bias) / (1.0 - e2);
+        }
+
+        // How much of a reflection's cone is in the cone light gets in by, which a bent normal is the middle of.
+        float openness(vec3 middle, vec3 reflected, float occlusion, float roughness) {
+            float open = acos(sqrt(clamp(1.0 - occlusion, 0.0, 1.0)));
+            float cone = acos(exp2(-3.321928 * roughness * roughness));
+            float between = acos(clamp(dot(middle, reflected), -1.0, 1.0)), least = abs(open - cone);
+            return smoothstep(0.0, 1.0, 1.0 - clamp((between - least) / max(open + cone - least, 1e-4), 0.0, 1.0));
+        }
+
+        // GGX's highlight, stretched along a tangent, times the light's angle and RealityKit's light unit.
+        float highlight(vec3 n, vec3 tangent, vec3 v, vec3 l, vec3 h, float roughness, float anisotropy) {
+            float a = max(roughness * roughness, 0.002);
+            float nl = clamp(dot(n, l), 1e-4, 1.0), nv = clamp(abs(dot(n, v)), 1e-4, 1.0), nh = clamp(dot(n, h), 0.0, 1.0);
+            // Hammon's approximation of how Smith's facets hide each other.
+            float d, visible = 0.5 / max(mix(2.0 * nl * nv, nl + nv, a), 1e-5);
+            if (anisotropy != 0.0 && dot(tangent, tangent) > 0.0) {
+                float stretch = anisotropy * abs(anisotropy), along = a * (1.0 + stretch), across = a * (1.0 - stretch);
+                // Stretched all the way there's no width to see.
+                if (min(along, across) < 1e-3 * a) return 0.0;
+                vec3 side = cross(n, tangent);
+                float ht = dot(h, tangent) / along, hb = dot(h, side) / across;
+                float e = ht * ht + hb * hb + nh * nh;
+                d = 1.0 / (3.14159265 * along * across * e * e);
+                // Stretched, they hide each other as Smith has it.
+                visible = 0.5 / max(nl * length(vec3(along * dot(v, tangent), across * dot(v, side), nv))
+                    + nv * length(vec3(along * dot(l, tangent), across * dot(l, side), nl)), 1e-5);
+            } else {
+                // Without subtracting from 1 what's close to it.
+                vec3 nxh = cross(n, h);
+                float e = nh * nh + dot(nxh, nxh) / (a * a);
+                d = 1.0 / (3.14159265 * a * a * e * e);
+            }
+            return d * visible * nl * 2.977;
+        }
+
+        // Cloth's shine, by Estevez and Kulla's distribution and Neubelt's visibility.
+        float sheenHighlight(vec3 n, vec3 h, float nl, float nv, float roughness) {
+            float p = 1.0 / max(roughness * roughness, 0.005);
+            float s = length(cross(n, h));
+            float d = (2.0 + p) * pow(max(s, 1e-4), p) / 6.28318531;
+            return d * nl * 2.977 / (4.0 * max(nl + nv - nl * nv, 1e-3));
+        }
+
+        // How much of even light from all around it gives off, seen at an angle.
+        float sheenLight(float roughness, float nv) {
+            float r = max(roughness, 0.1);
+            vec4 m = vec4(1.0, sqrt(nv), nv, nv * nv) * mat4(
+                0.0345, -0.5281, -0.6832, 0.9578,
+                0.3738, 1.9904, -3.2048, -2.4425,
+                -1.0335, -3.0606, 7.1408, 1.2757,
+                0.1122, 2.4556, -3.8518, 0.2574);
+            return exp(min(dot(m, vec4(1.0 / r, 1.0 / sqrt(r), sqrt(r), r * r * r)), 0.5));
+        }
+        """
+
+    /// Sets `clipping`'s uniforms in the current program.
+    static func setClip(_ clip: ClipVolume?, _ gl: GLFunctions, location: (String) -> GLint) {
+        let planes = (clip?.planes ?? []).prefix(ClipVolume.maximumPlanes)
+        let cutOut = (clip?.cutOut ?? []).prefix(ClipVolume.maximumPlanes - planes.count)
+        gl.uniform1i(location("u_clipCount"), GLint(planes.count))
+        gl.uniform1i(location("u_clipCutOutCount"), GLint(cutOut.count))
+        let values = (planes + cutOut).flatMap { [$0.x, $0.y, $0.z, $0.w] }
+        guard !values.isEmpty else { return }
+        values.withUnsafeBufferPointer { gl.uniform4fv(location("u_clipPlanes"), GLsizei(values.count / 4), $0.baseAddress) }
+    }
+
+    /// `isClipped`, for both the standard program and the shadow maps'.
+    static let clipping = """
+        // The part of the world the draw's kept to: the first planes it's in front of, and the rest, cut out.
+        uniform int u_clipCount;
+        uniform int u_clipCutOutCount;
+        uniform vec4 u_clipPlanes[\(ClipVolume.maximumPlanes)];
+
+        bool isClipped(vec3 p) {
+            bool isCutOut = u_clipCutOutCount > 0;
+            for (int i = 0; i < \(ClipVolume.maximumPlanes); i++) {
+                if (i >= u_clipCount + u_clipCutOutCount) break;
+                float d = dot(u_clipPlanes[i].xyz, p) + u_clipPlanes[i].w;
+                if (i < u_clipCount) { if (d < 0.0) return true; }
+                else if (d < 0.0) isCutOut = false;
+            }
+            return isCutOut;
+        }
+        """
+
+    /// A texture few materials have, read through the sampler of another that the material hasn't: there are no more than
+    /// sixteen to a program.
+    enum LentTexture: Int, CaseIterable {
+        case bentNormal, anisotropy, anisotropyAngle, subsurface, subsurfaceColor, subsurfaceRadius, subsurfaceRadiusScale,
+             subsurfaceAnisotropy
+
+        var name: String {
+            switch self {
+            case .bentNormal: "bentNormal"
+            case .anisotropy: "anisotropy"
+            case .anisotropyAngle: "anisotropyAngle"
+            case .subsurface: "subsurface"
+            case .subsurfaceColor: "subsurfaceColor"
+            case .subsurfaceRadius: "subsurfaceRadius"
+            case .subsurfaceRadiusScale: "subsurfaceRadiusScale"
+            case .subsurfaceAnisotropy: "subsurfaceAnisotropy"
+            }
+        }
+
+        func property(in layers: SurfaceLayers) -> MaterialProperty {
+            switch self {
+            case .bentNormal: layers.bentNormalTexture
+            case .anisotropy: layers.anisotropyTexture
+            case .anisotropyAngle: layers.anisotropyAngleTexture
+            case .subsurface: layers.subsurfaceTexture
+            case .subsurfaceColor: layers.subsurfaceColorTexture
+            case .subsurfaceRadius: layers.subsurfaceRadiusTexture
+            case .subsurfaceRadiusScale: layers.subsurfaceRadiusScaleTexture
+            case .subsurfaceAnisotropy: layers.subsurfaceAnisotropyTexture
+            }
+        }
+    }
+
+    /// A texture and whose sampler it's read through.
+    struct Loan: Hashable {
+        var texture: LentTexture
+        var sampler: String
+        var unit: GLint
+    }
+
+    /// Which samplers a material's rarer textures are read through, the first that are free; past them there's none.
+    static func loans(for material: MaterialDescriptor) -> [Loan] {
+        guard let layers = material.layers else { return [] }
+        func isTexture(_ property: MaterialProperty) -> Bool {
+            if case .texture = property.contents { return true }
+            return false
+        }
+        let wanted = LentTexture.allCases.filter { isTexture($0.property(in: layers)) }
+        guard !wanted.isEmpty else { return [] }
+        let lenders: [(MaterialProperty, String, GLint)] = [
+            (layers.sheenTexture, "sheen", 14), (layers.specularTexture, "specular", 13), (layers.clearcoatNormalTexture, "clearcoatNormal", 12),
+            (layers.clearcoatRoughnessTexture, "clearcoatRoughness", 11), (layers.clearcoatTexture, "clearcoat", 10),
+            (layers.opacityTexture, "opacity", 9), (material.emission, "emission", 4), (material.ambientOcclusion, "occlusion", 3),
+            (material.normal, "normal", 2), (material.metalness, "metallicRoughness", 1),
+        ]
+        return zip(wanted, lenders.filter { !isTexture($0.0) }).map { Loan(texture: $0, sampler: $1.1, unit: $1.2) }
+    }
+
+    private static func declarations(of loans: [Loan]) -> String {
+        loans.map { loan in
+            let name = loan.texture.name
+            return """
+            #define HAS_\(name)
+            #define u_\(name)Texture u_\(loan.sampler)Texture
+            uniform int u_\(name)Channel;
+            uniform mat4 u_\(name)Transform;
+            """
+        }.joined(separator: "\n")
+    }
+
+    static func fragment(_ modifiers: Modifiers, loans: [Loan] = []) -> String {
+        // A surface modifier may turn the normal; a bent one it leaves.
+        let openNormal = loans.contains { $0.texture == .bentNormal } ? "openNormal" : "normalize(_surface.normal)"
         let lighting: String
         if let custom = modifiers.lightingModel {
             lighting = block(custom)
@@ -283,6 +579,8 @@ enum GLShaders {
         in vec4 v_color;
         in vec4 v_tangent;
 
+        \(clipping)
+
         // 0 physically based, 1 Blinn, 2 Phong, 3 Lambert, 4 unlit.
         uniform int u_lightingModel;
         uniform vec4 u_diffuse;
@@ -300,6 +598,65 @@ enum GLShaders {
         // The eye in homogeneous world coordinates: w 0 for an orthographic camera, whose eye is a direction.
         uniform vec4 u_eye;
         uniform float u_gamma;
+        // What the result is written with: 1 for a frame that's finished later.
+        uniform float u_outputGamma;
+        // What textures' colours are decoded by: 1 for those of light.
+        uniform float u_diffuseGamma;
+        uniform float u_emissionGamma;
+        uniform float u_sheenGamma;
+        // How the frame's tone curve applies: 0 not at all, 1 later, to the whole frame, and this isn't to show it, so
+        // it's undone beforehand, 2 here and now.
+        uniform int u_toneMode;
+        \(toneFunctions)
+
+        // What more a physically based surface has, shaded as RealityKit shades it.
+        uniform int u_hasLayers;
+        uniform float u_specularLevel;
+        uniform vec3 u_sheen;
+        uniform float u_anisotropy;
+        uniform float u_anisotropyAngle;
+        #ifndef ENVIRONMENT_DIFFUSE_ONLY
+        uniform int u_hasOpacityTexture;
+        uniform sampler2D u_opacityTexture;
+        uniform int u_opacityChannel;
+        uniform mat4 u_opacityTransform;
+        uniform int u_hasClearcoatTexture;
+        uniform sampler2D u_clearcoatTexture;
+        uniform int u_clearcoatChannel;
+        uniform mat4 u_clearcoatTransform;
+        uniform int u_hasClearcoatRoughnessTexture;
+        uniform sampler2D u_clearcoatRoughnessTexture;
+        uniform int u_clearcoatRoughnessChannel;
+        uniform mat4 u_clearcoatRoughnessTransform;
+        uniform int u_hasClearcoatNormalTexture;
+        uniform sampler2D u_clearcoatNormalTexture;
+        uniform int u_clearcoatNormalChannel;
+        uniform mat4 u_clearcoatNormalTransform;
+        uniform int u_hasSpecularTexture;
+        uniform sampler2D u_specularTexture;
+        uniform int u_specularChannel;
+        uniform mat4 u_specularTransform;
+        uniform int u_hasSheenTexture;
+        uniform sampler2D u_sheenTexture;
+        uniform int u_sheenChannel;
+        uniform mat4 u_sheenTransform;
+        #endif
+        uniform int u_occludesReflections;
+        uniform float u_subsurface;
+        uniform vec3 u_subsurfaceColor;
+        uniform float u_subsurfaceRadius;
+        uniform vec3 u_subsurfaceRadiusScale;
+        uniform float u_subsurfaceAnisotropy;
+        uniform float u_subsurfaceColorGamma;
+        \(declarations(of: loans))
+
+        // Light measured beforehand, as four harmonics: as much from every way, then more from +x, +y and +z.
+        uniform int u_hasProbe;
+        uniform vec3 u_probe[4];
+
+        // From the world to a texture laid over it.
+        uniform mat4 u_textureProjection;
+        uniform int u_isProjected;
         uniform int u_alphaMode;
         uniform float u_alphaCutoff;
         uniform int u_diffuseChannel;
@@ -324,6 +681,7 @@ enum GLShaders {
         uniform mat4 u_emissionTransform;
 
         vec2 uv(int channel) {
+            if (channel == \(MaterialProperty.projectedChannel)) return (u_textureProjection * vec4(v_worldPosition, 1.0)).xy;
             return channel == 1 ? v_textureCoordinate1 : v_textureCoordinate;
         }
 
@@ -346,6 +704,13 @@ enum GLShaders {
         uniform vec3 u_lightAttenuation[MAX_LIGHTS];
         // The cosines of a spot's inner and outer half angles.
         uniform vec2 u_lightSpot[MAX_LIGHTS];
+        #ifdef HAS_SHADOWS
+        // The light that shines through an image, -1 for none, and from the world to the image.
+        uniform int u_lightImageIndex;
+        uniform sampler2D u_lightImage;
+        uniform mat4 u_lightImageMatrix;
+        uniform float u_lightImageGamma;
+        #endif
 
         #ifdef HAS_SHADOWS
         #define MAX_SHADOWS \(GLShadows.maxShadows)
@@ -448,19 +813,63 @@ enum GLShaders {
             vec4 color;
         };
 
+        \(layerFunctions)
+
         \(sceneKitBuiltins(modifiers))
 
         \(Modifiers.globals([modifiers.surface, modifiers.lightingModel, modifiers.fragment]))
 
+        // The way the texture's u goes along a surface facing `n`, and, as w, which side of it v goes; w 0 for none.
+        vec4 tangentFrame(vec3 n, int channel) {
+            bool supplied = channel != \(MaterialProperty.projectedChannel) && dot(v_tangent.xyz, v_tangent.xyz) > 1e-8;
+            vec3 t = v_tangent.xyz;
+            float side = v_tangent.w;
+            #ifdef HAS_DERIVATIVES
+            // Texture placement does not change the mesh's tangent frame. Use the original UVs for both supplied and
+            // derivative-based tangent spaces.
+            vec2 st = uv(channel);
+            vec3 q1 = dFdx(v_worldPosition), q2 = dFdy(v_worldPosition);
+            vec2 st1 = dFdx(st), st2 = dFdy(st);
+            float determinant = st1.x * st2.y - st1.y * st2.x;
+            if (!supplied) {
+                if (abs(determinant) <= 1e-8) return vec4(0.0);
+                t = (q1 * st2.y - q2 * st1.y) / determinant;
+                // Tangent-space +Y points toward the image's top (decreasing V), as glTF and UsdPreviewSurface define
+                // it: cross(n, t) for unmirrored UVs, whose determinant is negative in window space.
+                side = -sign(determinant);
+            }
+            #else
+            // Without derivatives, only a mesh's own tangents give a tangent frame.
+            if (!supplied) return vec4(0.0);
+            #endif
+            return vec4(normalize(t - n * dot(n, t)), side);
+        }
+
+        vec3 bumped(vec3 n, vec3 sampleNormal, int channel) {
+            vec4 t = tangentFrame(n, channel);
+            if (t.w == 0.0) return n;
+            return normalize(mat3(t.xyz, normalize(cross(n, t.xyz)) * t.w, n) * sampleNormal);
+        }
+
         void main() {
+            float projectedEdge = 1.0;
+            #ifdef HAS_DERIVATIVES
+            if (u_isProjected != 0) {
+                // A projected image's edges are smooth. Before what's outside is cut, past which there are no derivatives.
+                vec2 place = uv(\(MaterialProperty.projectedChannel));
+                vec2 edge = smoothstep(vec2(0.0), vec2(2.0), min(place, 1.0 - place) / max(fwidth(place), vec2(1e-6)));
+                projectedEdge = edge.x * edge.y;
+            }
+            #endif
+            if (isClipped(v_worldPosition)) discard;
             vec4 base = u_diffuse * v_color;
             vec2 diffuseUV = transformedUV(u_diffuseChannel, u_diffuseTransform);
             if (u_hasDiffuseTexture != 0) {
                 vec4 texel = texture(u_diffuseTexture, diffuseUV);
-                base *= vec4(pow(texel.rgb, vec3(u_gamma)), texel.a);
+                base *= vec4(pow(texel.rgb, vec3(u_diffuseGamma)), texel.a);
             }
             vec3 emission = u_emission;
-            if (u_hasEmissionTexture != 0) emission *= pow(texture(u_emissionTexture, transformedUV(u_emissionChannel, u_emissionTransform)).rgb, vec3(u_gamma));
+            if (u_hasEmissionTexture != 0) emission *= pow(texture(u_emissionTexture, transformedUV(u_emissionChannel, u_emissionTransform)).rgb, vec3(u_emissionGamma));
             float metalness = u_metalness;
             float roughness = u_roughness;
             if (u_hasMetallicRoughnessTexture != 0) {
@@ -473,34 +882,9 @@ enum GLShaders {
 
             vec3 n = normalize(v_normal);
             if (u_hasNormalTexture != 0) {
-                #ifdef HAS_DERIVATIVES
-                // Texture placement does not change the mesh's tangent frame. Use the
-                // original UVs for both supplied and derivative-based tangent spaces.
-                vec2 st = uv(u_normalChannel);
-                vec3 q1 = dFdx(v_worldPosition), q2 = dFdy(v_worldPosition);
-                vec2 st1 = dFdx(st), st2 = dFdy(st);
-                float determinant = st1.x * st2.y - st1.y * st2.x;
-                if (dot(v_tangent.xyz, v_tangent.xyz) > 1e-8 || abs(determinant) > 1e-8) {
-                    bool supplied = dot(v_tangent.xyz, v_tangent.xyz) > 1e-8;
-                    vec3 t = supplied ? v_tangent.xyz : (q1 * st2.y - q2 * st1.y) / determinant;
-                    t = normalize(t - n * dot(n, t));
-                    // Tangent-space +Y points toward the image's top (decreasing V), as glTF and UsdPreviewSurface
-                    // define it: cross(n, t) for unmirrored UVs, whose determinant is negative in window space.
-                    vec3 b = normalize(cross(n, t)) * (supplied ? v_tangent.w : -sign(determinant));
-                    vec3 sampleNormal = texture(u_normalTexture, transformedUV(u_normalChannel, u_normalTransform)).xyz * 2.0 - 1.0;
-                    sampleNormal.xy *= u_normalScale;
-                    n = normalize(mat3(t, b, n) * sampleNormal);
-                }
-                #else
-                // Without derivatives, only a mesh's own tangents give a tangent frame.
-                if (dot(v_tangent.xyz, v_tangent.xyz) > 1e-8) {
-                    vec3 t = normalize(v_tangent.xyz - n * dot(n, v_tangent.xyz));
-                    vec3 b = normalize(cross(n, t)) * v_tangent.w;
-                    vec3 sampleNormal = texture(u_normalTexture, transformedUV(u_normalChannel, u_normalTransform)).xyz * 2.0 - 1.0;
-                    sampleNormal.xy *= u_normalScale;
-                    n = normalize(mat3(t, b, n) * sampleNormal);
-                }
-                #endif
+                vec3 sampleNormal = texture(u_normalTexture, transformedUV(u_normalChannel, u_normalTransform)).xyz * 2.0 - 1.0;
+                sampleNormal.xy *= u_normalScale;
+                n = bumped(n, sampleNormal, u_normalChannel);
             }
             if (u_isDoubleSided != 0) {
                 #ifdef HAS_DERIVATIVES
@@ -524,6 +908,8 @@ enum GLShaders {
             _surface.normal = n;
             _surface.position = v_worldPosition;
             _surface.view = normalize(u_cameraPosition - v_worldPosition);
+            // RealityKit's surfaces are seen by an orthographic camera the same way all over.
+            if (u_hasLayers != 0) _surface.view = normalize(u_eye.xyz - v_worldPosition * u_eye.w);
             _surface.shininess = u_shininess;
             _surface.metalness = metalness;
             _surface.roughness = roughness;
@@ -531,9 +917,67 @@ enum GLShaders {
             _surface.diffuseTexcoord = diffuseUV;
             _surface.clearCoat = u_clearcoat;
             _surface.clearCoatRoughness = u_clearcoatRoughness;
+            bool hasLayers = u_hasLayers != 0 && u_lightingModel == 0;
+            float specularLevel = u_specularLevel;
+            vec3 sheen = u_sheen;
+            float coverage = 1.0;
+            vec3 coatNormal = n;
+            vec3 openNormal = n;
+            float anisotropy = u_anisotropy, anisotropyAngle = u_anisotropyAngle, subsurface = u_subsurface;
+            #ifdef HAS_bentNormal
+            openNormal = normalize(v_normal);
+            if (dot(openNormal, n) < 0.0) openNormal = -openNormal;
+            openNormal = bumped(openNormal, texture(u_bentNormalTexture, transformedUV(u_bentNormalChannel, u_bentNormalTransform)).xyz * 2.0 - 1.0, u_bentNormalChannel);
+            #endif
+            #ifdef HAS_anisotropy
+            anisotropy *= texture(u_anisotropyTexture, transformedUV(u_anisotropyChannel, u_anisotropyTransform)).r;
+            #endif
+            #ifdef HAS_anisotropyAngle
+            anisotropyAngle *= texture(u_anisotropyAngleTexture, transformedUV(u_anisotropyAngleChannel, u_anisotropyAngleTransform)).r;
+            #endif
+            #ifdef HAS_subsurface
+            subsurface *= texture(u_subsurfaceTexture, transformedUV(u_subsurfaceChannel, u_subsurfaceTransform)).r;
+            #endif
+            vec3 subsurfaceReach = vec3(0.0);
+            if (subsurface > 0.0) {
+                vec3 reachColor = u_subsurfaceColor, reachScale = u_subsurfaceRadiusScale;
+                float reachRadius = u_subsurfaceRadius, onward = u_subsurfaceAnisotropy;
+                #ifdef HAS_subsurfaceColor
+                reachColor *= pow(texture(u_subsurfaceColorTexture, transformedUV(u_subsurfaceColorChannel, u_subsurfaceColorTransform)).rgb, vec3(u_subsurfaceColorGamma));
+                #endif
+                #ifdef HAS_subsurfaceRadius
+                reachRadius *= texture(u_subsurfaceRadiusTexture, transformedUV(u_subsurfaceRadiusChannel, u_subsurfaceRadiusTransform)).r;
+                #endif
+                #ifdef HAS_subsurfaceRadiusScale
+                reachScale *= texture(u_subsurfaceRadiusScaleTexture, transformedUV(u_subsurfaceRadiusScaleChannel, u_subsurfaceRadiusScaleTransform)).rgb;
+                #endif
+                #ifdef HAS_subsurfaceAnisotropy
+                onward *= texture(u_subsurfaceAnisotropyTexture, transformedUV(u_subsurfaceAnisotropyChannel, u_subsurfaceAnisotropyTransform)).r;
+                #endif
+                subsurfaceReach = clamp(toWide * reachColor * (toWide * reachScale) * reachRadius, 1e-4, 1.0);
+                subsurface *= 1.0 - onward;
+            }
+            #ifndef ENVIRONMENT_DIFFUSE_ONLY
+            if (u_hasLayers != 0) {
+                if (u_hasOpacityTexture != 0) coverage = texture(u_opacityTexture, transformedUV(u_opacityChannel, u_opacityTransform)).r;
+                if (u_hasClearcoatTexture != 0) _surface.clearCoat *= texture(u_clearcoatTexture, transformedUV(u_clearcoatChannel, u_clearcoatTransform)).r;
+                if (u_hasClearcoatRoughnessTexture != 0) _surface.clearCoatRoughness *= texture(u_clearcoatRoughnessTexture, transformedUV(u_clearcoatRoughnessChannel, u_clearcoatRoughnessTransform)).r;
+                if (u_hasSpecularTexture != 0) specularLevel *= texture(u_specularTexture, transformedUV(u_specularChannel, u_specularTransform)).r;
+                if (u_hasSheenTexture != 0) sheen *= pow(texture(u_sheenTexture, transformedUV(u_sheenChannel, u_sheenTransform)).rgb, vec3(u_sheenGamma));
+                if (_surface.clearCoat > 0.0) {
+                    // The lacquer is smooth over what's beneath it, but for bumps of its own.
+                    coatNormal = normalize(v_normal);
+                    if (dot(coatNormal, n) < 0.0) coatNormal = -coatNormal;
+                    if (u_hasClearcoatNormalTexture != 0) {
+                        coatNormal = bumped(coatNormal, texture(u_clearcoatNormalTexture, transformedUV(u_clearcoatNormalChannel, u_clearcoatNormalTransform)).xyz * 2.0 - 1.0, u_clearcoatNormalChannel);
+                    }
+                }
+            }
+            #endif
             \(block(modifiers.surface))
 
-            float alpha = _surface.diffuse.a * u_opacity;
+            coverage *= projectedEdge;
+            float alpha = _surface.diffuse.a * u_opacity * coverage;
             if (u_alphaMode == 1) alpha = 1.0;
             if (u_alphaMode == 2) {
                 if (alpha < u_alphaCutoff) discard;
@@ -549,10 +993,31 @@ enum GLShaders {
                 float exponent = max(_surface.shininess * 128.0, 1.0);
                 if (u_lightingModel == 0) {
                     diffuseColor = _surface.diffuse.rgb * (1.0 - _surface.metalness);
-                    specularColor = mix(vec3(0.04), _surface.diffuse.rgb, _surface.metalness);
+                    specularColor = mix(vec3(hasLayers ? 0.08 * specularLevel : 0.04), _surface.diffuse.rgb, _surface.metalness);
                     float r = clamp(_surface.roughness, 0.05, 1.0);
                     exponent = clamp(2.0 / (r * r * r * r) - 2.0, 1.0, 2048.0);
                 }
+                // For RealityKit's shading: how the highlights lie, and how much of the matte light gets past them.
+                float nv = clamp(abs(dot(_surface.normal, _surface.view)), 1e-4, 1.0);
+                vec3 edgeColor = vec3(clamp(dot(specularColor, vec3(16.5)), 0.0, 1.0));
+                vec2 split = hasLayers ? highlightAlbedo(clamp(_surface.roughness, 0.0, 1.0), nv) : vec2(0.0);
+                vec3 tangent = vec3(0.0);
+                if (hasLayers) {
+                    if (anisotropy != 0.0) {
+                        vec4 frame = tangentFrame(_surface.normal, 0);
+                        if (frame.w != 0.0) {
+                            float angle = anisotropyAngle * 6.28318531;
+                            tangent = frame.xyz * cos(angle) + cross(_surface.normal, frame.xyz) * frame.w * sin(angle);
+                        }
+                    }
+                }
+                float sheenReach = max(sheen.r, max(sheen.g, sheen.b));
+                // What sheen and highlights leave for what's beneath them.
+                float underSheen = 1.0 - clamp(sheenReach, 0.0, 1.0);
+                vec3 kept = max(1.0 - specularColor - sheenReach, vec3(0.0));
+                vec3 beneath = vec3(0.0);
+                vec3 sheenSum = vec3(0.0);
+                vec3 scattered = vec3(0.0);
                 vec3 ambientLight = _surface.ambient.rgb;
                 vec3 ambientReflection = vec3(0.0);
                 SCNShaderLightingContribution _lightingContribution;
@@ -578,12 +1043,19 @@ enum GLShaders {
                     if (type == 1) {
                         l = -u_lightDirection[i];
                     } else {
-                        vec3 toLight = u_lightPosition[i] - v_worldPosition;
+                        vec3 toLight = u_lightPosition[i] - _surface.position;
                         float d = length(toLight);
                         l = toLight / max(d, 1e-5);
                         vec3 a = u_lightAttenuation[i];
                         int falloff = u_lightFalloff[i];
-                        if (falloff == 1) {
+                        if (falloff == 3) {
+                            attenuation = pow(max(d, 1e-5), -a.z);
+                            if (a.y > 0.0) {
+                                float fraction = d / a.y;
+                                float left = clamp(1.0 - fraction * fraction * fraction * fraction, 0.0, 1.0);
+                                attenuation *= left * left;
+                            }
+                        } else if (falloff == 1) {
                             attenuation = 1.0 / max(d * d, 1e-10);
                             if (a.y > 0.0) {
                                 float fraction = d / a.y;
@@ -596,7 +1068,7 @@ enum GLShaders {
                         }
                         if (type == 3) {
                             float c = dot(-l, u_lightDirection[i]);
-                            if (falloff == 1) {
+                            if (falloff == 1 || falloff == 3) {
                                 float cone = clamp((c - u_lightSpot[i].y) / max(u_lightSpot[i].x - u_lightSpot[i].y, 0.001), 0.0, 1.0);
                                 attenuation *= cone * cone;
                             } else if (falloff == 2) {
@@ -620,22 +1092,62 @@ enum GLShaders {
                     #ifdef HAS_SHADOWS
                     int shadowMap = u_lightShadow[i];
                     if (u_receivesShadow != 0 && shadowMap >= 0 && attenuation > 0.0) {
-                        attenuation *= shadowFactor(shadowMap, v_worldPosition, normalize(v_normal), l,
-                                                    length(u_lightPosition[i] - v_worldPosition));
+                        attenuation *= shadowFactor(shadowMap, _surface.position, normalize(v_normal), l,
+                                                    length(u_lightPosition[i] - _surface.position));
                     }
                     #endif
                     SCNShaderLight _light;
                     _light.direction = l;
                     _light.intensity = u_lightColor[i] * attenuation;
-        \(lighting)
-                    if (hasClearcoat && dot(_surface.normal, _light.direction) > 0.0) {
-                        vec3 h = normalize(_light.direction + _surface.view);
-                        clearcoatLight += _light.intensity * pow(max(dot(_surface.normal, h), 0.0), clearcoatExponent);
+                    #ifdef HAS_SHADOWS
+                    if (i == u_lightImageIndex) {
+                        vec4 place = u_lightImageMatrix * vec4(_surface.position, 1.0);
+                        vec2 at = place.xy / max(place.w, 1e-6);
+                        bool isInside = place.w > 0.0 && all(greaterThanEqual(at, vec2(0.0))) && all(lessThanEqual(at, vec2(1.0)));
+                        _light.intensity *= isInside ? pow(max(textureLod(u_lightImage, at, 0.0).rgb, vec3(0.0)), vec3(u_lightImageGamma)) : vec3(0.0);
                     }
+                    #endif
+        \(modifiers.lightingModel == nil ? """
+                    if (hasLayers) {
+                        float nl = dot(_surface.normal, l);
+                        if (subsurface > 0.0) {
+                            vec3 spread = vec3(blurredLight(nl, subsurfaceReach.r), blurredLight(nl, subsurfaceReach.g), blurredLight(nl, subsurfaceReach.b));
+                            scattered += toWide * _light.intensity * (spread - max(nl, 0.0));
+                        }
+                        if (nl > 0.0) {
+                            vec3 h = normalize(l + _surface.view);
+                            float rough = clamp(_surface.roughness, 0.0, 1.0), faced = max(dot(h, l), 0.0);
+                            nl = min(nl, 1.0);
+                            vec3 fresnel = specularColor + (edgeColor - specularColor) * pow(1.0 - faced, 5.0);
+                            vec3 given = matteReflection(diffuseColor, kept, rough, nl, nv, dot(l, _surface.view)) * nl;
+                            given += (highlight(_surface.normal, tangent, _surface.view, l, h, _surface.roughness, anisotropy) * fresnel
+                                + (anisotropy == 0.0 ? bouncedHighlight(specularColor, edgeColor, rough, nl, nv) : vec3(0.0))) * underSheen;
+                            given += sheen * sheenHighlight(_surface.normal, h, nl, nv, _surface.roughness);
+                            // The lacquer over it takes what it reflects.
+                            if (hasClearcoat) given *= 1.0 - clamp(_surface.clearCoat, 0.0, 1.0) * (0.04 + 0.96 * pow(1.0 - faced, 5.0));
+                            beneath += _light.intensity * given;
+                        }
+                    } else {
+            """ : "{")
+        \(lighting)
+                    }
+                    if (hasClearcoat && dot(coatNormal, _light.direction) > 0.0) {
+                        vec3 h = normalize(_light.direction + _surface.view);
+                        if (hasLayers) {
+                            clearcoatLight += _light.intensity * highlight(coatNormal, vec3(0.0), _surface.view, _light.direction, h, _surface.clearCoatRoughness, 0.0)
+                                * (0.04 + 0.96 * pow(1.0 - max(dot(h, _light.direction), 0.0), 5.0));
+                        } else {
+                            clearcoatLight += _light.intensity * pow(max(dot(coatNormal, h), 0.0), clearcoatExponent);
+                        }
+                    }
+                }
+                if (u_hasProbe != 0) {
+                    vec3 n = \(openNormal);
+                    ambientLight += max(u_probe[0] + u_probe[1] * n.x + u_probe[2] * n.y + u_probe[3] * n.z, vec3(0.0)) * (hasLayers ? 0.3315 : 0.36);
                 }
                 if (u_hasEnvironment != 0) {
                     vec3 n = normalize(_surface.normal);
-                    ambientLight += environmentDiffuse(n, u_environmentHarmonics, u_environmentRotation) * u_environmentIntensity;
+                    ambientLight += environmentDiffuse(\(openNormal), u_environmentHarmonics, u_environmentRotation) * u_environmentIntensity;
                     #ifndef ENVIRONMENT_DIFFUSE_ONLY
                     // A physically based surface reflects the environment, blurred by its roughness, by the split-sum
                     // approximation: Karis's fit of the BRDF's scale and bias for the specular colour.
@@ -644,21 +1156,54 @@ enum GLShaders {
                         float r = clamp(_surface.roughness, 0.0, 1.0);
                         vec3 reflected = reflect(-v, n);
                         vec3 light = environmentLight(environmentUV(reflected, u_environmentRotation), r * u_environmentLevels);
-                        float nv = max(dot(n, v), 0.0);
-                        vec4 q = r * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
-                        float a = min(q.x * q.x, exp2(-9.28 * nv)) * q.x + q.y;
-                        vec2 scaleBias = vec2(-1.04, 1.04) * a + q.zw;
-                        ambientReflection += light * u_environmentIntensity * (specularColor * scaleBias.x + scaleBias.y);
+                        vec2 scaleBias = hasLayers ? split : splitSum(r, max(dot(n, v), 0.0));
+                        vec3 reflectance = specularColor * scaleBias.x + (hasLayers ? edgeColor : vec3(1.0)) * scaleBias.y;
+                        if (hasLayers) {
+                            // What a rough surface bounces more than once isn't lost.
+                            reflectance += bouncedHighlight(specularColor, edgeColor, r, nv);
+                            reflectance *= underSheen;
+                            sheenSum += environmentDiffuse(n, u_environmentHarmonics, u_environmentRotation) * u_environmentIntensity * sheenLight(r, nv);
+                        }
+                        #ifdef HAS_bentNormal
+                        if (u_occludesReflections != 0) reflectance *= openness(openNormal, reflected, _surface.ambientOcclusion, r);
+                        #endif
+                        ambientReflection += light * u_environmentIntensity * reflectance;
                     }
                     #endif
                 }
+                if (hasLayers) {
+                    // What's lit from all around, under the lacquer, and what each light gives.
+                    float rough = clamp(_surface.roughness, 0.0, 1.0);
+                    vec3 taken = specularColor + sheenReach, average = min(taken + (1.0 - taken) / 21.0, vec3(1.0)) * step(1e-4, taken);
+                    vec3 left = max(kept - average * average / (1.0 - average * averageLoss(rough)) * facetLoss(rough, nv), vec3(0.0));
+                    vec3 around = (ambientLight * matteAlbedo(diffuseColor, left, rough, nv) + ambientReflection) * _surface.ambientOcclusion
+                        + sheenSum * sheen;
+                    vec3 under = fromWide * (toWide * diffuseColor * scattered) * (0.4821 * subsurface) + _lightingContribution.diffuse * diffuseColor + _lightingContribution.specular;
+                    if (hasClearcoat) {
+                        float coat = clamp(_surface.clearCoat, 0.0, 1.0), coatRoughness = clamp(_surface.clearCoatRoughness, 0.0, 1.0);
+                        vec3 n = normalize(coatNormal), v = normalize(_surface.view);
+                        vec2 coatSplit = highlightAlbedo(coatRoughness, clamp(abs(dot(n, v)), 1e-4, 1.0));
+                        float coatShare = 0.04 * coatSplit.x + coatSplit.y;
+                        around *= 1.0 - coat * coatShare;
+                        under *= 1.0 - coat * 0.04;
+                        #ifndef ENVIRONMENT_DIFFUSE_ONLY
+                        if (u_hasEnvironment != 0) {
+                            around += coat * coatShare * u_environmentIntensity
+                                * environmentLight(environmentUV(reflect(-v, n), u_environmentRotation), coatRoughness * u_environmentLevels);
+                        }
+                        #endif
+                        under += clearcoatLight * coat;
+                    }
+                    color = around + beneath + under + _surface.emission.rgb;
+                } else {
                 color = (ambientLight * diffuseColor + ambientReflection) * _surface.ambientOcclusion
                     + _lightingContribution.diffuse * diffuseColor + _lightingContribution.specular * specularColor
                     + _surface.emission.rgb;
+                }
                 // The clear layer reflects by Schlick's Fresnel term for a varnish (4% head on), and what's beneath
                 // shows through the rest.
-                if (hasClearcoat) {
-                    vec3 n = normalize(_surface.normal);
+                if (hasClearcoat && !hasLayers) {
+                    vec3 n = normalize(coatNormal);
                     vec3 v = normalize(_surface.view);
                     float fresnel = 0.04 + 0.96 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
                     vec3 coat = clearcoatLight;
@@ -677,7 +1222,10 @@ enum GLShaders {
             SCNShaderOutput _output;
             _output.color = vec4(color, alpha);
             \(block(modifiers.fragment))
-            o_color = vec4(pow(max(_output.color.rgb, vec3(0.0)), vec3(1.0 / u_gamma)), _output.color.a);
+            vec3 shown = max(_output.color.rgb, vec3(0.0));
+            if (u_toneMode == 1) shown = undoneTone(min(shown, vec3(1.0)));
+            if (u_toneMode == 2) shown = min(tone(shown), vec3(1.0));
+            o_color = vec4(sign(shown) * pow(abs(shown), vec3(1.0 / u_outputGamma)), _output.color.a);
         }
         """
     }

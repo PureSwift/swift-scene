@@ -6,18 +6,18 @@ public struct QueryPredicate<Value>: Sendable {
     init(_ test: @escaping @MainActor @Sendable (Value) -> Bool) {
         self.test = test
     }
+}
 
-    public static func && (lhs: QueryPredicate, rhs: QueryPredicate) -> QueryPredicate {
-        QueryPredicate { lhs.test($0) && rhs.test($0) }
-    }
+public func && <Value>(left: QueryPredicate<Value>, right: QueryPredicate<Value>) -> QueryPredicate<Value> {
+    QueryPredicate { left.test($0) && right.test($0) }
+}
 
-    public static func || (lhs: QueryPredicate, rhs: QueryPredicate) -> QueryPredicate {
-        QueryPredicate { lhs.test($0) || rhs.test($0) }
-    }
+public func || <Value>(left: QueryPredicate<Value>, right: QueryPredicate<Value>) -> QueryPredicate<Value> {
+    QueryPredicate { left.test($0) || right.test($0) }
+}
 
-    public static prefix func ! (predicate: QueryPredicate) -> QueryPredicate {
-        QueryPredicate { !predicate.test($0) }
-    }
+public prefix func ! <Value>(operand: QueryPredicate<Value>) -> QueryPredicate<Value> {
+    QueryPredicate { !operand.test($0) }
 }
 
 public extension QueryPredicate where Value == Entity {
@@ -38,7 +38,16 @@ public struct EntityQuery: Sendable {
 
     let predicate: QueryPredicate<Entity>
 
-    public init(where predicate: QueryPredicate<Entity> = .all) {
+    /// Whether it's for an entity.
+    @_spi(SceneRealityEngine) @MainActor
+    public func selects(_ entity: Entity) -> Bool { predicate.test(entity) }
+
+    /// Every entity.
+    public init() {
+        predicate = .all
+    }
+
+    public init(where predicate: QueryPredicate<Entity>) {
         self.predicate = predicate
     }
 }
@@ -48,8 +57,14 @@ public struct QueryResult<Item>: Sequence {
 
     let items: [Item]
 
-    public func makeIterator() -> IndexingIterator<[Item]> {
-        items.makeIterator()
+    public struct Iterator: IteratorProtocol {
+        var items: IndexingIterator<[Item]>
+
+        public mutating func next() -> Item? { items.next() }
+    }
+
+    public func makeIterator() -> Iterator {
+        Iterator(items: items.makeIterator())
     }
 
     public var underestimatedCount: Int { items.count }

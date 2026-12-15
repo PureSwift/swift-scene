@@ -18,8 +18,32 @@ protocol Interpolable: AnimatableData {
 }
 
 extension Interpolable {
-    @MainActor static func read(_ target: ResolvedBindTarget, on entity: Entity) -> Self? { nil }
-    @MainActor static func write(_ value: Self, to target: ResolvedBindTarget, on entity: Entity) {}
+    @MainActor static func read(_ target: ResolvedBindTarget, on entity: Entity) -> Self? {
+        readParameter(target, on: entity)
+    }
+    @MainActor static func write(_ value: Self, to target: ResolvedBindTarget, on entity: Entity) {
+        writeParameter(value, to: target, on: entity)
+    }
+
+    /// The entity's value for a parameter's target; nil for another target, or a parameter without one.
+    @MainActor static func readParameter(_ target: ResolvedBindTarget, on entity: Entity) -> Self? {
+        switch target {
+        case .parameter(let name), .animatedParameter(let name): entity.parameterValues[name] as? Self
+        default: entity.animatedValue(target) as? Self
+        }
+    }
+
+    @MainActor static func writeParameter(_ value: Self, to target: ResolvedBindTarget, on entity: Entity) {
+        if entity.setAnimatedValue(value, target) { return }
+        guard let value = value as? any BindableData else { return }
+        switch target {
+        case .parameter(let name): entity.parameterValues[name] = value
+        case .animatedParameter(let name):
+            if entity.parameterValues[name] == nil { entity.parameterValues[name] = value }
+            entity.animatedParameterValues[name] = value
+        default: return
+        }
+    }
 }
 
 extension Float: Interpolable {
@@ -28,11 +52,11 @@ extension Float: Interpolable {
     static func difference(from a: Float, to b: Float) -> Float { b - a }
 
     @MainActor static func read(_ target: ResolvedBindTarget, on entity: Entity) -> Float? {
-        target == .opacity ? (entity.components[OpacityComponent.self]?.opacity ?? 1) : nil
+        target == .opacity ? (entity.components[OpacityComponent.self]?.opacity ?? 1) : readParameter(target, on: entity)
     }
 
     @MainActor static func write(_ value: Float, to target: ResolvedBindTarget, on entity: Entity) {
-        guard target == .opacity else { return }
+        guard target == .opacity else { return writeParameter(value, to: target, on: entity) }
         entity.components.set(OpacityComponent(opacity: value))
     }
 }
@@ -88,11 +112,11 @@ extension Transform: Interpolable {
     }
 
     @MainActor static func read(_ target: ResolvedBindTarget, on entity: Entity) -> Transform? {
-        target == .transform ? entity.transform : nil
+        target == .transform ? entity.transform : readParameter(target, on: entity)
     }
 
     @MainActor static func write(_ value: Transform, to target: ResolvedBindTarget, on entity: Entity) {
-        guard target == .transform else { return }
+        guard target == .transform else { return writeParameter(value, to: target, on: entity) }
         entity.transform = value
     }
 }
@@ -223,6 +247,17 @@ public struct BindPath: Equatable, Sendable {
         case transform
         case jointTransforms
         case opacity
+        case blendShapeWeights
+        case blendShapeWeightsAtIndex(_ index: Int = 0)
+        case blendShapeWeightsWithID(_ id: BlendShapeWeightsData.ID)
+        case billboardBlendFactor
+        case skeletalPose(_ id: SkeletalPose.ID)
+        case rootMotion
+        case material(_ index: Int)
+        case materialParameter(_ name: String)
+        case ikSolver(_ id: IKComponent.Solver.ID?)
+        case ikConstraintTarget(_ id: IKComponent.Constraint.ID)
+        case ikConstraintLookAtTarget(_ id: IKComponent.Constraint.ID)
     }
 
     public internal(set) var parts: [Part]
@@ -244,6 +279,15 @@ public enum BindTarget: Equatable, Sendable {
     case parameter(String)
     case path(BindPath)
     case opacity
+    case blendShapeWeights
+    case blendShapeWeightsAtIndex(_ index: Int = 0)
+    case blendShapeWeightsWithID(_ id: BlendShapeWeightsData.ID)
+    case billboardBlendFactor
+    case skeletalPose(_ id: String)
+    case rootMotion
+
+    /// A material of the entity the animation plays on, whose values are its bind targets.
+    public static func material(_ index: Int) -> MaterialPath { MaterialPath(parts: [.material(index)]) }
 
     /// The entity with the name below the one the animation plays on.
     public static func entity(_ name: String) -> EntityPath { EntityPath(parts: [.entity(name)]) }
@@ -264,6 +308,75 @@ public enum BindTarget: Equatable, Sendable {
         public var opacity: BindTarget { .path(BindPath(parts + [.opacity])) }
         public func parameter(_ name: String) -> BindTarget { .path(BindPath(parts + [.parameter(name)])) }
         public var `self`: BindTarget { .path(BindPath(parts)) }
+        public var rootMotion: BindTarget { .path(BindPath(parts + [.rootMotion])) }
+        public var billboardBlendFactor: BindTarget { .path(BindPath(parts + [.billboardBlendFactor])) }
+        public func blendShapeWeights() -> BindTarget { .path(BindPath(parts + [.blendShapeWeights])) }
+        public func blendShapeWeightsAtIndex(_ index: Int = 0) -> BindTarget {
+            .path(BindPath(parts + [.blendShapeWeightsAtIndex(index)]))
+        }
+        public func blendShapeWeightsWithID(_ id: BlendShapeWeightsData.ID) -> BindTarget {
+            .path(BindPath(parts + [.blendShapeWeightsWithID(id)]))
+        }
+        public func skeletalPose(_ name: SkeletalPose.ID) -> BindTarget {
+            .path(BindPath(parts + [.skeletalPose(name)]))
+        }
+        public func material(_ index: Int) -> MaterialPath { MaterialPath(parts: parts + [.material(index)]) }
+        public func ikSolver(_ id: IKComponent.Solver.ID? = nil) -> IkSolverPath {
+            IkSolverPath(parts: parts + [.ikSolver(id)])
+        }
+    }
+
+    /// A path to a material, whose values are its bind targets: each a `Float`, or for a colour a `SIMD4<Float>` or
+    /// `SIMD3<Float>`, in linear light.
+    public struct MaterialPath: Equatable, Sendable {
+        var parts: [BindPath.Part]
+
+        private func parameter(_ name: String) -> BindTarget {
+            .path(BindPath(parts + [.materialParameter(name)]))
+        }
+
+        public var baseColorTint: BindTarget { parameter("baseColorTint") }
+        public var roughnessScale: BindTarget { parameter("roughnessScale") }
+        public var metallicScale: BindTarget { parameter("metallicScale") }
+        public var specularScale: BindTarget { parameter("specularScale") }
+        public var sheenTint: BindTarget { parameter("sheenTint") }
+        public var clearcoatScale: BindTarget { parameter("clearcoatScale") }
+        public var clearcoatRoughnessScale: BindTarget { parameter("clearcoatRoughnessScale") }
+        public var anisotropyLevelScale: BindTarget { parameter("anisotropyLevelScale") }
+        public var anisotropyAngleScale: BindTarget { parameter("anisotropyAngleScale") }
+        public var emissiveColor: BindTarget { parameter("emissiveColor") }
+        public var emissiveIntensity: BindTarget { parameter("emissiveIntensity") }
+        public var opacityThreshold: BindTarget { parameter("opacityThreshold") }
+        public var customValue: BindTarget { parameter("customValue") }
+        public var textureCoordinate: TextureCoordinateTransformPath {
+            TextureCoordinateTransformPath(parts: parts, name: "textureCoordinate")
+        }
+        public var secondaryTextureCoordinate: TextureCoordinateTransformPath {
+            TextureCoordinateTransformPath(parts: parts, name: "secondaryTextureCoordinate")
+        }
+    }
+
+    /// A path to where a material's textures are put.
+    public struct TextureCoordinateTransformPath: Equatable, Sendable {
+        var parts: [BindPath.Part]
+        var name: String
+
+        public var offset: BindTarget { .path(BindPath(parts + [.materialParameter(name + ".offset")])) }
+    }
+
+    /// A path to an inverse kinematics solver, whose constraints' targets are its bind targets.
+    public struct IkSolverPath: Equatable, Sendable {
+        var parts: [BindPath.Part]
+
+        /// Where the joint should be: a `Transform`.
+        public func constraintTarget(_ constraintName: String) -> BindTarget {
+            .path(BindPath(parts + [.ikConstraintTarget(.init(constraintName))]))
+        }
+
+        /// What the joint should look at: a `SIMD3<Float>`.
+        public func constraintLookAtTarget(_ constraintName: String) -> BindTarget {
+            .path(BindPath(parts + [.ikConstraintLookAtTarget(.init(constraintName))]))
+        }
     }
 
     /// A path to a scene.
@@ -281,8 +394,26 @@ public enum BindTarget: Equatable, Sendable {
 enum ResolvedBindTarget: Hashable {
     case transform
     case opacity
+    case parameter(String)
+    /// A parameter's animated value, kept apart from its base.
+    case animatedParameter(String)
+    /// The joints of a pose, the first for nil.
+    case joints(pose: String?)
+    case blendShapes(BlendShapePlace)
+    case billboardBlendFactor
+    /// Where a skeleton's root would be had it moved instead of its entity.
+    case rootMotion
+    case material(Int, String)
+    case constraintTarget(solver: IKComponent.Solver.ID?, IKComponent.Constraint.ID)
+    case constraintLookAt(solver: IKComponent.Solver.ID?, IKComponent.Constraint.ID)
     case implied
     case unsupported
+}
+
+/// Which of an entity's sets of blend shape weights.
+enum BlendShapePlace: Hashable {
+    case index(Int)
+    case id(String)
 }
 
 extension BindTarget {
@@ -294,10 +425,19 @@ extension BindTarget {
         case .internal: return (entity, .implied)
         case .transform: return (entity, .transform)
         case .opacity: return (entity, .opacity)
-        case .jointTransforms, .parameter: return (entity, .unsupported)
+        case .parameter(let name): return (entity, .parameter(name))
+        case .jointTransforms: return (entity, .joints(pose: nil))
+        case .skeletalPose(let id): return (entity, .joints(pose: id))
+        case .blendShapeWeights: return (entity, .blendShapes(.index(0)))
+        case .blendShapeWeightsAtIndex(let index): return (entity, .blendShapes(.index(index)))
+        case .blendShapeWeightsWithID(let id): return (entity, .blendShapes(.id(id)))
+        case .billboardBlendFactor: return (entity, .billboardBlendFactor)
+        case .rootMotion: return (entity, .rootMotion)
         case .path(let path):
             var current = entity
             var target = ResolvedBindTarget.implied
+            var material = 0
+            var solver: IKComponent.Solver.ID?
             for part in path.parts {
                 switch part {
                 case .scene(let name):
@@ -310,7 +450,23 @@ extension BindTarget {
                     current = found
                 case .transform: target = .transform
                 case .opacity: target = .opacity
-                case .parameter, .jointTransforms: target = .unsupported
+                case .parameter(let name): target = .parameter(name)
+                case .jointTransforms: target = .joints(pose: nil)
+                case .skeletalPose(let id): target = .joints(pose: id)
+                case .blendShapeWeights: target = .blendShapes(.index(0))
+                case .blendShapeWeightsAtIndex(let index): target = .blendShapes(.index(index))
+                case .blendShapeWeightsWithID(let id): target = .blendShapes(.id(id))
+                case .billboardBlendFactor: target = .billboardBlendFactor
+                case .rootMotion: target = .rootMotion
+                case .material(let index):
+                    material = index
+                    target = .unsupported
+                case .materialParameter(let name): target = .material(material, name)
+                case .ikSolver(let id):
+                    solver = id
+                    target = .unsupported
+                case .ikConstraintTarget(let id): target = .constraintTarget(solver: solver, id)
+                case .ikConstraintLookAtTarget(let id): target = .constraintLookAt(solver: solver, id)
                 }
             }
             return (current, target)
@@ -446,6 +602,7 @@ public struct FromToByAnimation<Value: AnimatableData>: AnimationDefinition {
     public var fromValue: Value?
     public var toValue: Value?
     public var byValue: Value?
+    var mask = AnimationMask()
 
     public init(name: String = "", from: Value? = nil, to: Value? = nil, by: Value? = nil, duration: TimeInterval = 1.0,
                 timing: AnimationTimingFunction = .linear, isAdditive: Bool = false, bindTarget: BindTarget? = nil,
@@ -496,6 +653,8 @@ public struct SampledAnimation<Value: AnimatableData>: AnimationDefinition {
     public var offset: TimeInterval
     public var delay: TimeInterval
     public var speed: Float
+
+    var mask = AnimationMask()
 
     public var start: TimeInterval { 0 }
     public var end: TimeInterval { duration }

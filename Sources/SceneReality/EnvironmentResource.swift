@@ -1,6 +1,9 @@
 import Foundation
 import SceneCore
 import SceneFormats
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// A skybox and the light it gives, as RealityKit's `EnvironmentResource`: an equirectangular image, drawn behind a
 /// view as `ARView.Environment.Background.skybox`, and lighting what's in front through
@@ -9,15 +12,27 @@ import SceneFormats
 /// RealityKit compiles a `.skybox` folder's image into the app; here the folder is read at run time. Images are
 /// Radiance `.hdr` or OpenEXR `.exr`, for light brighter than white, or PNG or JPEG, read as sRGB. Where RealityKit
 /// takes a `CGImage`, this takes an `ImageBuffer`.
-public final class EnvironmentResource: @unchecked Sendable {
+public final class EnvironmentResource: Resource, @unchecked Sendable {
 
     public let name: String
 
     let map: EnvironmentMap
 
-    init(name: String, image: ImageBuffer) {
+    /// What's drawn behind a scene, when it isn't what lights it.
+    private var background: EnvironmentMap?
+
+    var sky: EnvironmentMap { background ?? map }
+
+    private let lock = NSLock()
+    private var cube: TextureResource?
+
+    init(name: String, map: EnvironmentMap) {
         self.name = name
-        map = EnvironmentMap(image: image)
+        self.map = map
+    }
+
+    convenience init(name: String, image: ImageBuffer) {
+        self.init(name: name, map: EnvironmentMap(image: image))
     }
 
     /// The image extensions read, in the order a name without one tries them.
@@ -64,6 +79,105 @@ public final class EnvironmentResource: @unchecked Sendable {
     }
 
     /// Where a name's environment is in a bundle.
+    /// How an environment is made. The sampling quality, the size of its reflections and its compression are kept: light
+    /// is filtered from the whole image here.
+    public struct CreateOptions: Hashable, Sendable {
+
+        public enum SamplingQuality: Hashable, Sendable {
+            case fast, normal, high, veryHigh
+        }
+
+        public var skyboxMode: SkyboxMode = .preserve
+        public var samplingQuality: SamplingQuality
+        public var specularCubeDimension: Int?
+        public var compression: Compression
+
+        public init(samplingQuality: SamplingQuality = .fast, specularCubeDimension: Int? = nil, compression: Compression = .default) {
+            self.samplingQuality = samplingQuality
+            self.specularCubeDimension = specularCubeDimension
+            self.compression = compression
+        }
+
+        public init(skyboxMode: SkyboxMode, samplingQuality: SamplingQuality = .fast, specularCubeDimension: Int? = nil,
+                    compression: Compression = .default) {
+            self.init(samplingQuality: samplingQuality, specularCubeDimension: specularCubeDimension, compression: compression)
+            self.skyboxMode = skyboxMode
+        }
+    }
+
+    /// Whether an environment keeps the image it's made from, to draw behind a scene. It's always kept here.
+    public struct SkyboxMode: Hashable, Sendable {
+        private let keeps: Bool
+
+        public static var discard: SkyboxMode { SkyboxMode(keeps: false) }
+        public static var preserve: SkyboxMode { SkyboxMode(keeps: true) }
+    }
+
+    public typealias Compression = TextureResource.Compression
+
+    public convenience init(equirectangular image: ImageBuffer, withName name: String? = nil, options: CreateOptions) throws {
+        try self.init(equirectangular: image, withName: name)
+    }
+
+    /// An environment of a cube texture's faces.
+    public convenience init(cube cubeTexture: TextureResource, options: CreateOptions) throws {
+        let faces = cubeTexture.images
+        guard cubeTexture.textureType == .typeCube, let map = EnvironmentMap(cubeFaces: faces, isWorldAligned: true) else {
+            throw RealityKitError.unreadable("A texture that isn't a cube")
+        }
+        self.init(name: "", map: map)
+        cube = cubeTexture
+    }
+
+    /// An environment of cubes made already. What's reflected is drawn, and lights surfaces that aren't glossy too: the
+    /// diffuse cube is kept, as light is filtered here.
+    public convenience init(skybox skyboxTexture: TextureResource?, specular specularTexture: TextureResource,
+                            diffuse diffuseTexture: TextureResource) throws {
+        guard diffuseTexture.textureType == .typeCube else { throw RealityKitError.unreadable("A texture that isn't a cube") }
+        try self.init(cube: specularTexture, options: CreateOptions())
+        if let skyboxTexture {
+            guard let sky = EnvironmentMap(cubeFaces: skyboxTexture.images, isWorldAligned: true) else {
+                throw RealityKitError.unreadable("A texture that isn't a cube")
+            }
+            background = sky
+            cube = skyboxTexture
+        }
+    }
+
+    public convenience init(named name: String, in bundle: Bundle? = nil, skyboxMode: SkyboxMode) async throws {
+        try await self.init(named: name, in: bundle)
+    }
+
+    #if canImport(CoreGraphics)
+    public convenience init(equirectangular cgImage: CGImage, options: CreateOptions) async throws {
+        try self.init(equirectangular: ImageBuffer(cgImage, semantic: .hdrColor))
+    }
+
+    public convenience init(equirectangular cgImage: CGImage, options: CreateOptions) throws {
+        try self.init(equirectangular: ImageBuffer(cgImage, semantic: .hdrColor))
+    }
+
+    public convenience init(equirectangular cgImage: CGImage, withName resourceName: String? = nil) async throws {
+        try self.init(equirectangular: ImageBuffer(cgImage, semantic: .hdrColor), withName: resourceName)
+    }
+
+    public static func generate(fromEquirectangular cgImage: CGImage, withName resourceName: String? = nil) throws -> EnvironmentResource {
+        try EnvironmentResource(equirectangular: ImageBuffer(cgImage, semantic: .hdrColor), withName: resourceName)
+    }
+    #endif
+
+    /// What's drawn behind a scene, as a cube's faces.
+    public var skybox: TextureResource {
+        lock.lock()
+        defer { lock.unlock() }
+        if let cube { return cube }
+        let image = sky.image
+        let made = TextureResource(TextureResource.Storage(CubeFaces.make(from: image, size: max(image.width / 4, 1)), type: .typeCube,
+                                                           options: .init(semantic: .hdrColor)), semantic: .hdrColor)
+        cube = made
+        return made
+    }
+
     static func url(named name: String, in bundle: Bundle) throws -> URL {
         let file = name as NSString
         if !file.pathExtension.isEmpty,

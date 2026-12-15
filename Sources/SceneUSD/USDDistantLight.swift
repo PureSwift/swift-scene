@@ -14,7 +14,7 @@ enum USDDistantLight {
     ///   distances) throws unless `approximating`, which writes the light without them.
     static func prim(_ light: Light, approximating: Bool = false) throws(SceneFormatError) -> (type: String, schemas: [String], attributes: [String]) {
         let l = light.descriptor
-        if l.kind == .omni || l.kind == .spot, l.falloffModel != .inverseSquare, !approximating {
+        if l.kind == .omni || l.kind == .spot, l.falloffModel != .inverseSquare, l.falloffModel != .windowed, !approximating {
             throw .unsupported("USD point and spot lights require inverse-square falloff")
         }
         guard approximating || (l.attenuationStartDistance == 0 && l.attenuationEndDistance == 0 && l.attenuationFalloffExponent == 2) else {

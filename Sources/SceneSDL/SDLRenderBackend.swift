@@ -62,6 +62,7 @@ public final class SDLRenderBackend: SnapshotRenderBackend {
                 try SDL.glSetAttribute(.contextMinorVersion, 0)
             }
             try SDL.glSetAttribute(.depthSize, 24)
+            try SDL.glSetAttribute(.stencilSize, 8)
             if sampleCount > 1 {
                 try SDL.glSetAttribute(.multisampleBuffers, 1)
                 try SDL.glSetAttribute(.multisampleSamples, sampleCount)
@@ -163,4 +164,7 @@ private extension GLAttribute {
 
     /// `SDL_GL_DEPTH_SIZE`, which the wrapper doesn't name: its place in `SDL_GLAttr`.
     static var depthSize: GLAttribute { GLAttribute(rawValue: 6) }
+
+    /// `SDL_GL_STENCIL_SIZE`, the next.
+    static var stencilSize: GLAttribute { GLAttribute(rawValue: 7) }
 }

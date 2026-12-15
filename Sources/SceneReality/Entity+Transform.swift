@@ -8,10 +8,18 @@ extension Entity {
     public var transform: Transform {
         get { store[LocalTransform.self, entityID]?.transform ?? .identity }
         set {
+            ImplicitChanges.recording?.willChange(Transform.self, of: self)
             if store.modify(LocalTransform.self, of: entityID, { $0.transform = newValue }) == nil {
                 store[LocalTransform.self, entityID] = LocalTransform(transform: newValue)
             }
+            transformDidChange()
         }
+    }
+
+    private func transformDidChange() {
+        observation?.didChange(\.transform)
+        guard let scene, scene.hasSubscribers(to: ComponentEvents.DidChange.self) else { return }
+        scene.post(ComponentEvents.DidChange(entity: self, componentType: Transform.self))
     }
 
     public var position: SIMD3<Float> {
@@ -45,9 +53,16 @@ extension Entity {
         entity?.worldMatrix ?? .identity
     }
 
-    /// The matrix from the scene's space to its parent's.
+    /// The matrix from the scene's space to the one its transform is in: its parent's, unless it's attached.
     private var parentInverse: Matrix4x4 {
-        parent.map { $0.worldMatrix.inverse ?? .identity } ?? .identity
+        if let attachedSpace { return attachedSpace.inverse ?? .identity }
+        return parent.map { $0.worldMatrix.inverse ?? .identity } ?? .identity
+    }
+
+    /// The space of the pin it's attached to, which its transform is relative to in place of its parent's.
+    var attachedSpace: Matrix4x4? {
+        get { store[AttachedSpace.self, entityID]?.matrix }
+        set { store[AttachedSpace.self, entityID] = newValue.map(AttachedSpace.init) }
     }
 
     // MARK: Relative to another entity
@@ -151,7 +166,23 @@ extension Entity {
     /// scale.
     public func look(at target: SIMD3<Float>, from position: SIMD3<Float>, upVector: SIMD3<Float> = SIMD3(0, 1, 0),
                      relativeTo referenceEntity: Entity?) {
-        let view = Matrix4x4.lookAt(eye: position, target: target, up: upVector)
+        look(at: target, from: position, upVector: upVector, relativeTo: referenceEntity, forward: .negativeZ)
+    }
+
+    /// Which way an entity faces.
+    public enum ForwardDirection: Hashable, Sendable {
+        /// As cameras and lights do.
+        case negativeZ
+        /// As characters and USD models do.
+        case positiveZ
+    }
+
+    /// Places the entity and turns its forward direction to the target, keeping its scale.
+    public func look(at target: SIMD3<Float>, from position: SIMD3<Float>, upVector: SIMD3<Float> = SIMD3(0, 1, 0),
+                     relativeTo referenceEntity: Entity?, forward: ForwardDirection = .negativeZ) {
+        // Looking along +z at the target is looking along -z at the point as far behind.
+        let seen = forward == .negativeZ ? target : position * 2 - target
+        let view = Matrix4x4.lookAt(eye: position, target: seen, up: upVector)
         let placed = view.inverse ?? Matrix4x4(translation: position)
         let world = Self.worldMatrix(of: referenceEntity) * placed
         let kept = scale
@@ -170,7 +201,12 @@ extension Entity {
         func add(_ entity: Entity) {
             if excludeInactive, !entity.isEnabledInHierarchy { return }
             if let model = entity.components[ModelComponent.self] {
-                bounds.formUnion(model.mesh.bounds.transformed(by: toReference * entity.worldMatrix))
+                let own = entity.components[MeshInstancesComponent.self]?.bounds(of: model.mesh.bounds) ?? model.mesh.bounds
+                bounds.formUnion(own.transformed(by: toReference * entity.worldMatrix))
+            }
+            if let splats = entity.components[GaussianSplatComponent.self]?.splatResource {
+                splats.refresh()
+                if !splats.bounds.isEmpty { bounds.formUnion(splats.bounds.transformed(by: toReference * entity.worldMatrix)) }
             }
             if recursive { entity.childList.forEach(add) }
         }

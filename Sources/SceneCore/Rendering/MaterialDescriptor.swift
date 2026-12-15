@@ -176,6 +176,10 @@ public struct MaterialProperty: Hashable, Sendable {
     /// Which texture coordinate channel a texture is laid out by.
     public var mappingChannel: Int
 
+    /// The channel of a texture that's laid over the world, by its draw's `projection`, rather than by the mesh's own
+    /// coordinates.
+    public static let projectedChannel = 2
+
     /// How a texture is laid over the texture coordinates.
     public var contentsTransform: Matrix4x4
 
@@ -226,6 +230,58 @@ public enum BlendMode: Hashable, Sendable {
     case multiply
     /// No blending.
     case replace
+}
+
+/// What more a physically based surface has, shaded as RealityKit shades it: matte light by the energy-preserving
+/// Oren-Nayar model, and highlights by GGX. Textures multiply the colours and values with them, by their red channel for
+/// a value.
+public struct SurfaceLayers: Hashable, Sendable {
+
+    /// How strongly what isn't metal reflects: 0.5 is 4% head on.
+    public var specular: Float = 0.5
+    public var specularTexture = MaterialProperty()
+
+    /// The soft shine of cloth, seen across it.
+    public var sheen: SIMD3<Float> = .zero
+    public var sheenTexture = MaterialProperty()
+
+    /// How much highlights stretch along the surface's tangent, and how far that's turned, in whole turns.
+    public var anisotropy: Float = 0
+    public var anisotropyAngle: Float = 0
+    public var anisotropyTexture = MaterialProperty()
+    public var anisotropyAngleTexture = MaterialProperty()
+
+    /// Which way most of the light from all around comes from, in the surface's tangent space, where something near
+    /// keeps the rest away.
+    public var bentNormalTexture = MaterialProperty()
+
+    /// Whether the bent normal also keeps reflections of what's hidden away.
+    public var occludesReflections = false
+
+    /// How much of the light that gets in under the surface comes out beside where it went in: wax, skin, marble.
+    public var subsurface: Float = 0
+    public var subsurfaceTexture = MaterialProperty()
+
+    /// How far it goes by color: a channel of 0 comes out where it went in.
+    public var subsurfaceColor = SIMD3<Float>(repeating: 1)
+    public var subsurfaceColorTexture = MaterialProperty()
+    public var subsurfaceRadius: Float = 1
+    public var subsurfaceRadiusTexture = MaterialProperty()
+    public var subsurfaceRadiusScale = SIMD3<Float>(repeating: 1)
+    public var subsurfaceRadiusScaleTexture = MaterialProperty()
+
+    /// Whether it goes on the way it came, above 0, or turns back, below.
+    public var subsurfaceAnisotropy: Float = 0
+    public var subsurfaceAnisotropyTexture = MaterialProperty()
+
+    /// How much of what's behind the surface it hides.
+    public var opacityTexture = MaterialProperty()
+
+    public var clearcoatTexture = MaterialProperty()
+    public var clearcoatRoughnessTexture = MaterialProperty()
+    public var clearcoatNormalTexture = MaterialProperty()
+
+    public init() {}
 }
 
 /// A material, as a value every renderer reads the same way.
@@ -298,11 +354,28 @@ public struct MaterialDescriptor: Hashable, Sendable {
     /// what was drawn before.
     public var writesToColorBuffer = true
 
+    /// Whether only its triangles' edges are drawn.
+    public var isWireframe = false
+
     /// A clear layer over a physically based surface, 0 to 1: a second, sharper reflection, as car paint's lacquer.
     public var clearcoat: Float = 0
 
     /// How rough the clear layer is, 0 to 1.
     public var clearcoatRoughness: Float = 0
+
+    /// What more a physically based surface has, for RealityKit's shading; nil for plain metallic-roughness.
+    public var layers: SurfaceLayers? {
+        get { storedLayers.first }
+        set { storedLayers = newValue.map { [$0] } ?? [] }
+    }
+    /// One or none, kept apart: they're big, and materials are passed about by value on threads with small stacks.
+    private var storedLayers: [SurfaceLayers] = []
+
+    /// Whether a frame's tone curve applies to it. One it doesn't is shown as its colour is, to 1.
+    public var isToneMapped = true
+
+    /// Whether it's blended over what's behind as display colours, not light: as RealityKit's splats are.
+    public var isBlendedAsShown = false
 
     public init(
         name: String? = nil,

@@ -39,6 +39,7 @@ public final class USDSceneRuntime: SceneSystem {
 
     struct Skeleton {
         var node: Node
+        var path = ""
         var joints: [String]
         var parents: [Int?]
         var inverseBinds: [Matrix4x4]
@@ -57,6 +58,10 @@ public final class USDSceneRuntime: SceneSystem {
         /// The mesh's blend shapes, each with its index among the animation's, and each vertex's point.
         var blendShapes: [(shape: USDBlendShape, channel: Int?)] = []
         var pointIndices: [Int] = []
+        /// The node of the `SkelRoot` it's below, if it's below one.
+        var root: Node?
+        /// The blend shapes' names, in order.
+        var shapeNames: [String] = []
     }
 
     var transforms: [TransformTrack] = []
@@ -122,6 +127,16 @@ public final class USDSceneRuntime: SceneSystem {
 
     /// Each joint's skel-space transform × inverse bind transform.
     func skinningTransforms(_ skeleton: Skeleton, at timeCode: Double) -> [Matrix4x4] {
+        let locals = Self.localTransforms(skeleton, at: timeCode)
+        var world = [Matrix4x4](repeating: .identity, count: locals.count)
+        for index in locals.indices {
+            world[index] = skeleton.parents[index].map { world[$0] * locals[index] } ?? locals[index]
+        }
+        return zip(world, skeleton.inverseBinds).map { $0 * $1 }
+    }
+
+    /// Each joint's transform in its parent's space.
+    static func localTransforms(_ skeleton: Skeleton, at timeCode: Double) -> [Matrix4x4] {
         var locals = skeleton.rest
         if let animation = skeleton.animation {
             let translations = Self.sample(animation.translations, at: timeCode, slerp: false)
@@ -139,11 +154,7 @@ public final class USDSceneRuntime: SceneSystem {
                     * Matrix4x4(scale: SIMD3(s[0], s[1], s[2]))
             }
         }
-        var world = [Matrix4x4](repeating: .identity, count: locals.count)
-        for index in locals.indices {
-            world[index] = skeleton.parents[index].map { world[$0] * locals[index] } ?? locals[index]
-        }
-        return zip(world, skeleton.inverseBinds).map { $0 * $1 }
+        return locals
     }
 
     private func track(_ skin: Skin, _ transforms: [Matrix4x4], skeleton: Node, timeCode: Double) {

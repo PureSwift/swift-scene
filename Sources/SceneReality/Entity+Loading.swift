@@ -58,7 +58,7 @@ extension Entity {
         try flattenedModel(load(named: name, in: bundle))
     }
 
-    static func url(named name: String, in bundle: Bundle?) throws -> URL {
+    nonisolated static func url(named name: String, in bundle: Bundle?) throws -> URL {
         let bundle = bundle ?? .main
         let file = name as NSString
         if !file.pathExtension.isEmpty,
@@ -96,6 +96,8 @@ extension Entity {
         }
         root.name = name ?? url.deletingPathExtension().lastPathComponent
         var converter = NodeConverter()
+        let rigs = loaded.systems.compactMap { $0 as? USDSceneRuntime }.flatMap { $0.takeRigs() }
+        for rig in rigs { converter.add(rig) }
         let rootTransform = loaded.rootNode.transform
         for node in loaded.rootNode.children {
             let entity = converter.entity(for: node)
@@ -108,15 +110,17 @@ extension Entity {
             FileAnimation.Binding(node: node, path: entity.indexPath(below: root),
                                   rootTransform: node.parent === loaded.rootNode ? rootTransform : nil)
         }
+        let rigged = converter.rigged.map { rig, entity in FileAnimation.RigBinding(rig: rig, path: entity.indexPath(below: root)) }
         for system in loaded.systems {
             if let runtime = system as? USDSceneRuntime {
                 let duration = (runtime.endTimeCode - runtime.startTimeCode) / runtime.timeCodesPerSecond
                 guard duration > 0, duration.isFinite else { continue }
                 runtime.loops = false
                 let animation = FileAnimation(name: "default subtree animation", duration: duration, scene: loaded,
-                                              bindings: bindings) { time in
+                                              bindings: bindings, rigs: rigged) { time in
                     runtime.time = time
                     try? runtime.apply(at: runtime.timeCode)
+                    return runtime.timeCode
                 }
                 AnimationResource(name: animation.name, definition: animation).store(in: root)
             } else if let runtime = system as? GLTFSceneRuntime {
@@ -127,6 +131,7 @@ extension Entity {
                         runtime.animationIndex = index
                         runtime.time = Float(time)
                         runtime.update(loaded, by: .zero)
+                        return time
                     }
                     AnimationResource(name: clip, definition: animation).store(in: root)
                 }
@@ -147,6 +152,17 @@ extension Entity {
         let result = ModelEntity()
         result.name = entity.name
         guard !parts.isEmpty else { return result }
+        if let rigged = flattenedRig(entity) {
+            result.model = rigged
+            // The joints and blend shapes are all that still move: the rest is in one piece.
+            for animation in entity.availableAnimations {
+                guard var file = animation.definition as? FileAnimation else { continue }
+                file.bindings = []
+                file.rigs = file.rigs.map { .init(rig: $0.rig, path: []) }
+                AnimationResource(name: file.name, definition: file).store(in: result)
+            }
+            return result
+        }
         if parts.count == 1, parts[0].2 == .identity {
             result.model = ModelComponent(mesh: MeshResource(mesh: parts[0].0), materials: parts[0].1)
             return result
@@ -171,6 +187,47 @@ extension Entity {
     }
 }
 
+private extension Entity {
+
+    /// The models below an entity as one that its skeletons and blend shapes still move; nil without any.
+    static func flattenedRig(_ entity: Entity) -> ModelComponent? {
+        var contents = MeshResource.Contents(), materials: [any Material] = [], moves = false
+        func gather(_ current: Entity) {
+            if let model = current.components[ModelComponent.self] {
+                let own = model.mesh.contents, place = current.transformMatrix(relativeTo: entity)
+                moves = moves || model.mesh.deformation != nil
+                var names: [String: String] = [:]
+                for var source in own.models {
+                    var id = source.id, number = 1
+                    while contents.models[id] != nil {
+                        id = "\(source.id)[\(number)]"
+                        number += 1
+                    }
+                    names[source.id] = id
+                    source.id = id
+                    source.parts = MeshPartCollection(source.parts.map { part in
+                        var part = part
+                        part.materialIndex += materials.count
+                        return part
+                    })
+                    contents.models.insert(source)
+                }
+                for (index, instance) in own.instances.enumerated() {
+                    guard let name = names[instance.model] else { continue }
+                    contents.instances.insert(.init(id: "\(name)-\(index)", model: name, at: place * instance.transform))
+                }
+                for skeleton in own.skeletons { contents.skeletons.insert(skeleton) }
+                let count = max(model.mesh.expectedMaterialCount, 1)
+                materials += (0..<count).map { model.materials.isEmpty ? SimpleMaterial() : model.materials[min($0, model.materials.count - 1)] }
+            }
+            current.childList.forEach(gather)
+        }
+        gather(entity)
+        guard moves, let mesh = try? MeshResource(from: contents) else { return nil }
+        return ModelComponent(mesh: mesh, materials: materials)
+    }
+}
+
 // MARK: - Nodes to entities
 
 /// Makes entities of SceneGraph nodes, sharing a mesh resource and materials between nodes that share a geometry.
@@ -182,15 +239,77 @@ struct NodeConverter {
     /// Each node converted, with its entity.
     private(set) var converted: [(Node, Entity)] = []
 
+    /// The rigs given to it, by their roots, and the entity each became.
+    private var rigs: [ObjectIdentifier: USDRig] = [:]
+    private(set) var rigged: [(USDRig, Entity)] = []
+    /// The nodes whose meshes are their rig's to draw.
+    private var skinned: Set<ObjectIdentifier> = []
+
+    mutating func add(_ rig: USDRig) {
+        rigs[ObjectIdentifier(rig.root)] = rig
+        skinned.formUnion(rig.meshes.map { ObjectIdentifier($0.node) })
+    }
+
+    /// A rig's meshes in one, each a model placed by its skeleton, as RealityKit has them.
+    private mutating func model(for rig: USDRig) -> ModelComponent? {
+        var contents = MeshResource.Contents(), materials: [any Material] = [], known: [MaterialDescriptor] = []
+        for skeleton in rig.skeletons {
+            contents.skeletons.insert(.init(id: skeleton.path, joints: skeleton.joints.indices.map {
+                .init(name: skeleton.joints[$0], parentIndex: skeleton.parents[$0], inverseBindPoseMatrix: skeleton.inverseBinds[$0],
+                      restPoseTransform: Transform(matrix: skeleton.rest[$0]))
+            }))
+        }
+        for source in rig.meshes where !source.node.isHidden {
+            guard let geometry = source.node.geometry else { continue }
+            let list = geometry.materials
+            let places = (0 ..< max(source.mesh.submeshes.map { $0.materialIndex + 1 }.max() ?? 1, 1)).map { index -> Int in
+                // One of each, however many meshes use it.
+                let descriptor = list.isEmpty ? .default : list[index % list.count].descriptor
+                if let place = known.firstIndex(of: descriptor) { return place }
+                known.append(descriptor)
+                materials.append(Self.material(descriptor))
+                return materials.count - 1
+            }
+            let name = source.node.name ?? "Mesh"
+            var id = name, number = 1
+            while contents.models[id] != nil {
+                id = "\(name)[\(number)]"
+                number += 1
+            }
+            let joints = source.mesh.stream(.jointIndices), weights = source.mesh.stream(.jointWeights)
+            let parts = MeshResource.Contents.parts(of: source.mesh, name: name) { part, vertices in
+                part.materialIndex = places[min(part.materialIndex, places.count - 1)]
+                for shape in source.shapes where shape.offsets.count == source.mesh.vertexCount {
+                    part[MeshBuffers.blendShapeOffsets(named: shape.name)] = MeshBuffer(vertices.map { shape.offsets[$0] })
+                }
+                guard let joints, let weights else { return }
+                let width = joints.componentCount
+                part.skeletonID = rig.skeletons[source.skeleton].path
+                part.jointInfluences = .init(influences: MeshBuffer(vertices.flatMap { vertex in
+                    (vertex * width ..< (vertex + 1) * width).map { MeshJointInfluence(jointIndex: Int(joints.data[$0]), weight: weights.data[$0]) }
+                }), influencesPerVertex: width)
+            }
+            contents.models.insert(.init(id: id, parts: parts))
+            contents.instances.insert(.init(id: "\(id)-0", model: id, at: rig.placements[source.skeleton]))
+        }
+        return (try? MeshResource(from: contents)).map { ModelComponent(mesh: $0, materials: materials) }
+    }
+
     mutating func entity(for node: Node) -> Entity {
-        let entity: Entity = node.geometry == nil ? Entity() : ModelEntity()
+        let rig = rigs[ObjectIdentifier(node)], geometry = skinned.contains(ObjectIdentifier(node)) ? nil : node.geometry
+        let entity: Entity = geometry == nil && rig == nil ? Entity() : ModelEntity()
         converted.append((node, entity))
         entity.name = node.name ?? ""
         entity.transform = Self.transform(of: node)
         entity.isEnabled = !node.isHidden
-        if let geometry = node.geometry {
+        if let geometry {
             let (mesh, materials) = model(for: geometry)
             entity.components.set(ModelComponent(mesh: mesh, materials: materials))
+        }
+        if let rig, let model = model(for: rig) {
+            entity.components.set(model)
+            entity.addPoses(for: model.mesh)
+            rigged.append((rig, entity))
         }
         if let light = node.light {
             Self.lightComponent(light.descriptor).map { entity.components.set($0) }
@@ -239,12 +358,12 @@ struct NodeConverter {
         var blending = MaterialBlending.opaque
         var threshold: Float?
         switch descriptor.alphaMode {
-        case .blend: blending = .transparent(opacity: descriptor.transparency)
+        case .blend: blending = .transparent(opacity: .init(scale: descriptor.transparency))
         case .mask(let cutoff): threshold = cutoff
         case .opaque: break
         case .legacy:
             if descriptor.transparency < 1 || (descriptor.diffuse.color?.w ?? 1) < 1 {
-                blending = .transparent(opacity: descriptor.transparency)
+                blending = .transparent(opacity: .init(scale: descriptor.transparency))
             }
         }
         if descriptor.lightingModel == .unlit {
@@ -288,7 +407,12 @@ struct NodeConverter {
         guard case .texture(let source) = property.contents else { return nil }
         let image: ImageBuffer?
         if case .image(let buffer) = source { image = buffer } else { image = TextureImageLoader.load(source) }
-        return image.map { MaterialParameters.Texture(TextureResource(image: $0, semantic: nil)) }
+        return image.map {
+            var texture = MaterialParameters.Texture(TextureResource(image: $0, semantic: nil),
+                                                     sampler: .init(property.sampler))
+            texture.uvIndex = property.mappingChannel
+            return texture
+        }
     }
 
     /// The RealityKit light for a descriptor: ambient lights have none.
@@ -306,9 +430,9 @@ struct NodeConverter {
             return PointLightComponent(color: color, intensity: physical * 4 * .pi,
                                        attenuationRadius: light.attenuationEndDistance > 0 ? light.attenuationEndDistance : 10)
         case .spot:
-            return SpotLightComponent(color: color, intensity: physical * 4 * .pi,
-                                      innerAngleInDegrees: light.spotInnerAngle / 2,
-                                      outerAngleInDegrees: light.spotOuterAngle / 2,
+            return SpotLightComponent(color: color, intensity: physical * .pi,
+                                      innerAngleInDegrees: light.spotInnerAngle,
+                                      outerAngleInDegrees: light.spotOuterAngle,
                                       attenuationRadius: light.attenuationEndDistance > 0 ? light.attenuationEndDistance : 10)
         }
     }
@@ -328,6 +452,12 @@ struct FileAnimation: PlayableAnimation {
         let rootTransform: Matrix4x4?
     }
 
+    struct RigBinding {
+        let rig: USDRig
+        /// The child indices of the entity it became.
+        let path: [Int]
+    }
+
     var name: String
     var blendLayer: Int32 = 0
     var fillMode: AnimationFillMode = []
@@ -343,29 +473,45 @@ struct FileAnimation: PlayableAnimation {
 
     /// Keeps the file's scene, and with it the nodes the runtime poses.
     let scene: SceneGraph.Scene
-    let bindings: [Binding]
-    let pose: (TimeInterval) -> Void
+    var bindings: [Binding]
+    var rigs: [RigBinding]
+    /// Poses the nodes at a time, giving the time their rigs take theirs at.
+    let pose: (TimeInterval) -> Double
 
-    init(name: String, duration: TimeInterval, scene: SceneGraph.Scene, bindings: [Binding],
-         pose: @escaping (TimeInterval) -> Void) {
+    init(name: String, duration: TimeInterval, scene: SceneGraph.Scene, bindings: [Binding], rigs: [RigBinding] = [],
+         pose: @escaping (TimeInterval) -> Double) {
         self.name = name
         self.duration = duration
         self.scene = scene
         self.bindings = bindings
+        self.rigs = rigs
         self.pose = pose
     }
 
     @MainActor
     func makeSampler(on entity: Entity) -> AnimationSampler? {
         let targets = bindings.compactMap { binding in entity.entity(atIndexPath: binding.path).map { (binding, $0) } }
-        guard !targets.isEmpty else { return nil }
+        let rigs = rigs.compactMap { binding in entity.entity(atIndexPath: binding.path).map { (binding.rig, $0) } }
+        guard !targets.isEmpty || !rigs.isEmpty else { return nil }
         let pose = pose
         // The mesh revision each entity last drew, and the mesh resource it was given of its own once its mesh
         // changed, so that entities sharing a mesh don't deform each other.
         var revisions: [ObjectIdentifier: UInt64] = [:]
         var ownMeshes: [ObjectIdentifier: MeshResource] = [:]
         return { time, _, output in
-            pose(time)
+            let code = pose(time)
+            for (rig, target) in rigs {
+                var shapes: [String: Float] = [:]
+                for skeleton in rig.skeletons {
+                    let joints = JointTransforms(skeleton.transforms(at: code).map { Transform(matrix: $0) })
+                    output.write(joints, to: .joints(pose: skeleton.path), on: target)
+                    shapes.merge(skeleton.weights(at: code)) { first, _ in first }
+                }
+                guard !shapes.isEmpty, let mesh = target.components[ModelComponent.self]?.mesh else { continue }
+                for (index, names) in BlendShapeWeightsMapping(meshResource: mesh).data.map(\.weightNames).enumerated() {
+                    output.write(BlendShapeWeights(names.map { shapes[$0] ?? 0 }), to: .blendShapes(.index(index)), on: target)
+                }
+            }
             for (binding, target) in targets {
                 var transform = NodeConverter.transform(of: binding.node)
                 if let root = binding.rootTransform { transform = Transform(matrix: root * transform.matrix) }

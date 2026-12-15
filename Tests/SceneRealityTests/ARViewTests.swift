@@ -110,11 +110,12 @@ struct ARViewTests {
 
     @Test("Lights take RealityKit's units: their defaults light as SceneKit's do")
     func lightUnits() {
-        #expect(close(DirectionalLightComponent().descriptor.intensity, 1000, 1e-2))
+        #expect(close(DirectionalLightComponent().descriptor.intensity, 1050.0, 1))
         // A point light's default, at a metre, lights as the default directional light.
-        #expect(close(PointLightComponent().descriptor.intensity, 1000, 1))
+        #expect(close(PointLightComponent().descriptor.intensity, 1050, 2))
         #expect(PointLightComponent().descriptor.attenuationEndDistance == 10)
-        #expect(SpotLightComponent().descriptor.spotOuterAngle == 120)
+        // Its angles are the cone's whole ones, and its light is gathered into it.
+        #expect(SpotLightComponent().descriptor.spotOuterAngle == 60)
     }
 }
 
@@ -154,8 +155,10 @@ struct ARViewRenderTests {
         let corner = pixel(image, x: 1, y: 1)
         #expect(corner.z > 200 && corner.x < 40)
 
-        var snapshot: ImageBuffer?
-        view.snapshot(saveToHDR: false) { snapshot = $0 }
+        var shot: ARView.Image?
+        view.snapshot(saveToHDR: false) { shot = $0 }
+        #expect(shot != nil)
+        let snapshot = view.snapshot()
         #expect(snapshot.map { pixel($0, x: 32, y: 32) } == middle)
     }
 
@@ -184,7 +187,7 @@ struct ARViewRenderTests {
     @Test("A post-process pass changes the finished frame, with its own uniforms")
     func postProcessInverts() throws {
         let view = try boxView()
-        view.renderCallbacks.postProcess = ARView.PostProcessEffect(source: """
+        view.renderCallbacks.postProcessPass = ARView.PostProcessEffect(source: """
         #pragma arguments
         float amount;
         #pragma body
@@ -195,15 +198,15 @@ struct ARViewRenderTests {
         """, uniforms: ["amount": .float(1)])
         let image = try #require(view.renderFrame(atTime: 0))
         let middle = pixel(image, x: 32, y: 32), corner = pixel(image, x: 1, y: 1)
-        // Red becomes cyan; blue becomes yellow.
-        #expect(middle.x < 40 && middle.y > 200 && middle.z > 200)
+        // Red, whose tones are mapped, becomes cyan; blue, a plain background, becomes yellow.
+        #expect(middle.x < 60 && middle.y > 200 && middle.z > 200)
         #expect(corner.x > 200 && corner.y > 200 && corner.z < 40)
     }
 
     @Test("A post-process pass reads depth: the box is nearer than the cleared background")
     func postProcessReadsDepth() throws {
         let view = try boxView()
-        view.renderCallbacks.postProcess = ARView.PostProcessEffect(source: """
+        view.renderCallbacks.postProcessPass = ARView.PostProcessEffect(source: """
         vec4 postProcess(vec2 uv) {
             float depth = texture(u_sourceDepth, uv).r;
             vec4 view = u_inverseProjection * vec4(uv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);

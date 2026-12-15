@@ -263,4 +263,159 @@ struct SceneSCNRenderTests {
         #expect(pixel(image, x: 20, y: 10) == SIMD4(0, 255, 0, 255))
         #expect(pixel(image, x: 1, y: 10) == SIMD4(0, 0, 255, 255))
     }
+
+    // MARK: Environments
+
+    /// Red, green, blue, yellow, magenta and cyan faces, each with a white corner at its top left.
+    private static let faceColors: [SIMD4<UInt8>] = [
+        SIMD4(255, 0, 0, 255), SIMD4(0, 255, 0, 255), SIMD4(0, 0, 255, 255),
+        SIMD4(255, 255, 0, 255), SIMD4(255, 0, 255, 255), SIMD4(0, 255, 255, 255),
+    ]
+
+    private func face(_ index: Int, size: Int = 16) -> ImageBuffer {
+        var pixels: [UInt8] = []
+        for y in 0..<size {
+            for x in 0..<size {
+                let color = x < size / 4 && y < size / 4 ? SIMD4(255, 255, 255, 255) : Self.faceColors[index]
+                pixels += [color.x, color.y, color.z, color.w]
+            }
+        }
+        return ImageBuffer(width: size, height: size, format: .rgba8, pixels: pixels)
+    }
+
+    /// A scene seen from its middle, nearly a cube's face at a time.
+    private func makeSkyScene() -> (SCNScene, SCNNode) {
+        let scene = SCNScene()
+        let camera = SCNNode()
+        camera.camera = SCNCamera()
+        camera.camera?.fieldOfView = 88
+        scene.rootNode.addChildNode(camera)
+        return (scene, camera)
+    }
+
+    private func isNear(_ a: SIMD4<UInt8>, _ b: SIMD4<UInt8>, within tolerance: Int = 6) -> Bool {
+        (0..<4).allSatisfy { abs(Int(a[$0]) - Int(b[$0])) <= tolerance }
+    }
+
+    @Test func cubeMapsAreSkyboxesAsSceneKitTurnsThem() throws {
+        let (scene, camera) = makeSkyScene()
+        let faces = (0..<6).map { face($0) }
+        let column = ImageBuffer(width: 16, height: 96, format: .rgba8, pixels: faces.flatMap(\.pixels))
+        // Looking along +x, −x, +y, −y, +z and −z, as Apple's SceneKit shows them.
+        let views: [(SIMD3<Float>, Int)] = [
+            (SIMD3(0, -.pi / 2, 0), 0), (SIMD3(0, .pi / 2, 0), 1), (SIMD3(.pi / 2, 0, 0), 2),
+            (SIMD3(-.pi / 2, 0, 0), 3), (SIMD3(0, .pi, 0), 5), (SIMD3(0, 0, 0), 4),
+        ]
+        for contents in [faces, column] as [Any] {
+            scene.background.contents = contents
+            for (angles, index) in views {
+                camera.simdEulerAngles = angles
+                let image = try render(scene, pointOfView: camera)
+                #expect(isNear(pixel(image, x: 32, y: 32), Self.faceColors[index]), "face \(index)")
+                #expect(isNear(pixel(image, x: 4, y: 4), SIMD4(255, 255, 255, 255)), "face \(index)")
+                for (x, y) in [(59, 4), (4, 59), (59, 59)] {
+                    #expect(isNear(pixel(image, x: x, y: y), Self.faceColors[index]), "face \(index)")
+                }
+            }
+        }
+        // Turned a quarter about y, what was to the right is ahead.
+        scene.background.contentsTransform = SCNMatrix4MakeRotation(.pi / 2, 0, 1, 0)
+        camera.simdEulerAngles = .zero
+        #expect(isNear(pixel(try render(scene, pointOfView: camera), x: 32, y: 32), Self.faceColors[0]))
+    }
+
+    @Test func latitudeAndLongitudeImagesMeetBehindPlusX() throws {
+        let (scene, camera) = makeSkyScene()
+        // Eight bands of 45° across: the six colours, then dark red and dark green.
+        let bands = Self.faceColors + [SIMD4(128, 0, 0, 255), SIMD4(0, 128, 0, 255)]
+        var pixels: [UInt8] = []
+        for _ in 0..<32 {
+            for x in 0..<64 { pixels += (0..<4).map { bands[x / 8][$0] } }
+        }
+        scene.background.contents = ImageBuffer(width: 64, height: 32, format: .rgba8, pixels: pixels)
+        // The band left and right of the middle looking along +x, −x, +z and −z, as Apple's SceneKit shows them.
+        for (angle, left, right) in [(-Float.pi / 2, 7, 0), (.pi / 2, 3, 4), (.pi, 1, 2), (0, 5, 6)] {
+            camera.simdEulerAngles = SIMD3(0, angle, 0)
+            let image = try render(scene, pointOfView: camera)
+            #expect(isNear(pixel(image, x: 16, y: 32), bands[left]), "\(angle)")
+            #expect(isNear(pixel(image, x: 48, y: 32), bands[right]), "\(angle)")
+        }
+    }
+
+    @Test func otherImagesAreStretchedBehindTheScene() throws {
+        let (scene, camera) = makeScene()
+        // Blue over yellow on the left, red over green on the right, four by three.
+        let colors = [Self.faceColors[2], Self.faceColors[0], Self.faceColors[3], Self.faceColors[1]]
+        var pixels: [UInt8] = []
+        for y in 0..<6 {
+            for x in 0..<8 { pixels += (0..<4).map { colors[(y / 3) * 2 + x / 4][$0] } }
+        }
+        scene.background.contents = ImageBuffer(width: 8, height: 6, format: .rgba8, pixels: pixels)
+        let square = plane(SIMD4(1, 1, 1, 1))
+        square.simdScale = SIMD3(0.25, 0.25, 1)
+        scene.rootNode.addChildNode(square)
+        var image = try render(scene, pointOfView: camera)
+        for (index, (x, y)) in [(4, 4), (59, 4), (4, 59), (59, 59)].enumerated() {
+            #expect(isNear(pixel(image, x: x, y: y), colors[index]))
+        }
+        // The scene is in front of it.
+        #expect(pixel(image, x: 32, y: 32) == SIMD4(255, 255, 255, 255))
+        // Half as much light, not half the pixel's value.
+        scene.background.intensity = 0.5
+        image = try render(scene, pointOfView: camera)
+        #expect(isNear(pixel(image, x: 4, y: 4), SIMD4(0, 0, 188, 255)))
+    }
+
+    @Test func environmentsLightPhysicallyBasedMaterialsAlone() throws {
+        let (scene, camera) = makeScene()
+        func sphere(_ model: SCNMaterial.LightingModel, metalness: Double, roughness: Double) -> SCNNode {
+            let sphere = SCNSphere(radius: 1)
+            let material = SCNMaterial()
+            material.lightingModel = model
+            material.diffuse.contents = SIMD4<Float>(1, 1, 1, 1)
+            material.metalness.contents = metalness
+            material.roughness.contents = roughness
+            sphere.materials = [material]
+            return SCNNode(geometry: sphere)
+        }
+        scene.lightingEnvironment.contents = (0..<6).map { face($0) }
+        let mirror = sphere(.physicallyBased, metalness: 1, roughness: 0)
+        scene.rootNode.addChildNode(mirror)
+        var image = try render(scene, pointOfView: camera)
+        // What's behind the camera, cyan, from the middle; more blue at the top, yellow at the bottom, green to the
+        // left and red to the right, as Apple's SceneKit draws it.
+        #expect(isNear(pixel(image, x: 32, y: 32), Self.faceColors[5], within: 24))
+        let top = pixel(image, x: 32, y: 4), bottom = pixel(image, x: 32, y: 59)
+        let left = pixel(image, x: 4, y: 32), right = pixel(image, x: 59, y: 32)
+        #expect(top.z > 200 && top.y < 120, "\(top)")
+        #expect(bottom.x > 200 && bottom.y > 200 && bottom.z < 140, "\(bottom)")
+        #expect(left.y > 200 && left.x < 140, "\(left)")
+        #expect(right.x > 200 && right.y < 120, "\(right)")
+
+        // A matte white surface gives off a grey environment's grey, twice as bright at twice the intensity.
+        mirror.removeFromParentNode()
+        scene.rootNode.addChildNode(sphere(.physicallyBased, metalness: 0, roughness: 1))
+        scene.lightingEnvironment.contents = ImageBuffer(width: 4, height: 2, format: .rgba8,
+                                                         pixels: (0..<8).flatMap { _ in [128, 128, 128, 255] as [UInt8] })
+        image = try render(scene, pointOfView: camera)
+        #expect(isNear(pixel(image, x: 32, y: 32), SIMD4(133, 133, 133, 255), within: 10), "\(pixel(image, x: 32, y: 32))")
+        scene.lightingEnvironment.intensity = 2
+        image = try render(scene, pointOfView: camera)
+        #expect(isNear(pixel(image, x: 32, y: 32), SIMD4(183, 183, 183, 255), within: 12), "\(pixel(image, x: 32, y: 32))")
+
+        // In front of it, a Lambert surface takes none of it: white alone, and black once the scene has a light, though
+        // too dim to see.
+        let lambert = sphere(.lambert, metalness: 0, roughness: 1)
+        lambert.simdPosition = SIMD3(0, 0, 2)
+        scene.rootNode.addChildNode(lambert)
+        image = try render(scene, pointOfView: camera)
+        #expect(pixel(image, x: 32, y: 32).x > 250)
+        let light = SCNNode()
+        light.light = SCNLight()
+        light.light?.type = .directional
+        light.light?.intensity = 0
+        scene.rootNode.addChildNode(light)
+        image = try render(scene, pointOfView: camera)
+        #expect(pixel(image, x: 32, y: 32).x < 8)
+    }
 }

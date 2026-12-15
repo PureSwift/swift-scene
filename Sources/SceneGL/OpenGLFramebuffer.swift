@@ -67,8 +67,13 @@ public final class OpenGLFramebuffer {
         if withDepth {
             gl.genRenderbuffers(1, &depth)
             gl.bindRenderbuffer(GLConstant.renderbuffer, depth)
-            storage(samples, GLConstant.depthComponent24)
+            // With a stencil, which portals are drawn by, where there's a format of both.
+            let hasStencil = gl.renderbufferStorageMultisample != nil
+            storage(samples, hasStencil ? GLConstant.depth24Stencil8 : GLConstant.depthComponent24)
             gl.framebufferRenderbuffer(GLConstant.framebuffer, GLConstant.depthAttachment, GLConstant.renderbuffer, depth)
+            if hasStencil {
+                gl.framebufferRenderbuffer(GLConstant.framebuffer, GLConstant.stencilAttachment, GLConstant.renderbuffer, depth)
+            }
         }
         gl.bindRenderbuffer(GLConstant.renderbuffer, 0)
         let status = gl.checkFramebufferStatus(GLConstant.framebuffer)

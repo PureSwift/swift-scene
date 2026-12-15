@@ -5,10 +5,10 @@ import Foundation
 #endif
 
 /// Small bounded XML DOM for asset documents. External entities and DTDs are not evaluated.
-final class AssetXML {
-    let name: String
-    let attributes: [String: String]
-    var children: [AssetXML] = []
+package final class AssetXML {
+    package let name: String
+    package let attributes: [String: String]
+    package var children: [AssetXML] = []
     var text = ""
 
     init(name: String, attributes: [String: String] = [:]) {
@@ -16,8 +16,8 @@ final class AssetXML {
         self.attributes = attributes
     }
 
-    subscript(_ name: String) -> AssetXML? { children.first { $0.name == name } }
-    func all(_ name: String) -> [AssetXML] { children.filter { $0.name == name } }
+    package subscript(_ name: String) -> AssetXML? { children.first { $0.name == name } }
+    package func all(_ name: String) -> [AssetXML] { children.filter { $0.name == name } }
     var words: [Substring] { text.split(whereSeparator: \.isWhitespace) }
 
     func floats() throws(SceneFormatError) -> [Float] {
@@ -38,7 +38,7 @@ final class AssetXML {
         return values
     }
 
-    static func parse(_ bytes: [UInt8]) throws(SceneFormatError) -> AssetXML {
+    package static func parse(_ bytes: [UInt8]) throws(SceneFormatError) -> AssetXML {
         guard var text = String(bytes: bytes, encoding: .utf8) else { throw .invalidHeader("XML must be UTF-8") }
         if text.first == "\u{feff}" { text.removeFirst() }
         var input = text[...]
