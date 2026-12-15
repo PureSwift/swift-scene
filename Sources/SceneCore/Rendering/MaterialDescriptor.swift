@@ -248,6 +248,31 @@ public struct SurfaceLayers: Hashable, Sendable {
     /// How much highlights stretch along the surface's tangent, and how far that's turned, in whole turns.
     public var anisotropy: Float = 0
     public var anisotropyAngle: Float = 0
+    public var anisotropyTexture = MaterialProperty()
+    public var anisotropyAngleTexture = MaterialProperty()
+
+    /// Which way most of the light from all around comes from, in the surface's tangent space, where something near
+    /// keeps the rest away.
+    public var bentNormalTexture = MaterialProperty()
+
+    /// Whether the bent normal also keeps reflections of what's hidden away.
+    public var occludesReflections = false
+
+    /// How much of the light that gets in under the surface comes out beside where it went in: wax, skin, marble.
+    public var subsurface: Float = 0
+    public var subsurfaceTexture = MaterialProperty()
+
+    /// How far it goes by color: a channel of 0 comes out where it went in.
+    public var subsurfaceColor = SIMD3<Float>(repeating: 1)
+    public var subsurfaceColorTexture = MaterialProperty()
+    public var subsurfaceRadius: Float = 1
+    public var subsurfaceRadiusTexture = MaterialProperty()
+    public var subsurfaceRadiusScale = SIMD3<Float>(repeating: 1)
+    public var subsurfaceRadiusScaleTexture = MaterialProperty()
+
+    /// Whether it goes on the way it came, above 0, or turns back, below.
+    public var subsurfaceAnisotropy: Float = 0
+    public var subsurfaceAnisotropyTexture = MaterialProperty()
 
     /// How much of what's behind the surface it hides.
     public var opacityTexture = MaterialProperty()
@@ -339,7 +364,12 @@ public struct MaterialDescriptor: Hashable, Sendable {
     public var clearcoatRoughness: Float = 0
 
     /// What more a physically based surface has, for RealityKit's shading; nil for plain metallic-roughness.
-    public var layers: SurfaceLayers?
+    public var layers: SurfaceLayers? {
+        get { storedLayers.first }
+        set { storedLayers = newValue.map { [$0] } ?? [] }
+    }
+    /// One or none, kept apart: they're big, and materials are passed about by value on threads with small stacks.
+    private var storedLayers: [SurfaceLayers] = []
 
     /// Whether a frame's tone curve applies to it. One it doesn't is shown as its colour is, to 1.
     public var isToneMapped = true
