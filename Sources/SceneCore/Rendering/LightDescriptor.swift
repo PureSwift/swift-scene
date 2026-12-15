@@ -17,6 +17,9 @@ public struct LightDescriptor: Hashable, Sendable {
         case legacy
         /// Inverse-square distance falloff, range cutoff and squared spot cone for glTF lights.
         case inverseSquare
+        /// Distance falloff by the light's exponent, let down smoothly to nothing at its range, and a squared spot cone:
+        /// RealityKit's.
+        case windowed
         /// OpenGL's fixed-function falloff, as QuickDraw 3D's lights have it: `1 / (constant + linear·d + quadratic·d²)`
         /// with distance, and a spot cone at full strength to its inner half angle that falls along `spot`, by angle,
         /// to nothing at its outer one. The start, end and exponent aren't used.
@@ -76,6 +79,11 @@ public struct LightDescriptor: Hashable, Sendable {
 
     /// How much of the light its shadows keep out: 1 is all of it, 0 none.
     public var shadowOpacity: Float = 1
+
+    /// An image a spot light shines through, which fills its outer cone's square; nothing shines past its edges. Its transform
+    /// moves the cone's square, from (0, 0) at its top left to (1, 1), to where the image is read. Renderers draw one for
+    /// each surface, the first light's that has one.
+    public var projectedImage: MaterialProperty?
 
     /// Whether it casts shadows that are drawn: directional and spot lights do.
     public var drawsShadows: Bool { castsShadow && shadowOpacity > 0 && (kind == .directional || kind == .spot) }
