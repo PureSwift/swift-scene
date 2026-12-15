@@ -5,10 +5,11 @@
 
 Quesa's headers (BSD) declare QuickDraw 3D's API and Quesa's own extensions to it. This takes each QuesaX.h, keeps
 what QuickDraw 3D declares (QUESA_ALLOW_QD3D_EXTENSIONS off, and none of Quesa's Cocoa, Win32 or X11 sections),
-and writes it as QD3DX.h, with QD3D.h's platform discovery replaced by preamble.h. Quesa left out QuickDraw 3D's
-classic Macintosh API, and renamed some of Apple's constants, so each additions/QD3DX.h, declared from Apple's
-QuickDraw 3D documentation, is added to its header before the C++ postamble. Where Quesa changed a 1.6 value, it's
-put back.
+and writes it as QD3DX.h, with QD3D.h's platform discovery replaced by preamble.h. Functions Quesa added without its
+switch, which aren't in Apple's QuickDraw3DLib, are taken out by name, and then the comments of everything taken out.
+Quesa left out QuickDraw 3D's classic Macintosh API, and renamed some of Apple's constants, so each
+additions/QD3DX.h, declared from Apple's QuickDraw 3D documentation, is added to its header before the C++ postamble.
+Where Quesa changed a 1.6 value, it's put back.
 
 The headers are committed, so building needs neither Quesa nor this script; run it again to pick up a new Quesa.
 """
@@ -42,11 +43,63 @@ UNIFDEF = [
 
 # Quesa's extensions its switch doesn't cover, which use types only the extensions declare.
 REMOVALS = {
+    # Quesa's custom elements, from its triangle strips on: QuickDraw 3D's library has only the name, URL and wire
+    # elements.
+    "QuesaCustomElements": [
+        r"/\*!\n\t@constant\tkQ3ClassNameCustomElementTriangleStrip\n.*?\"Quesa:HalfspaceFog\"\n",
+        r"/\*!\n\t@struct\t\tTCEHalfspaceFogData\n.*?\n} TCEHalfspaceFogData;\n",
+        r"/\*!\n\t@functiongroup\tTriangle strip element\n.*?(?=//=+\n//\s+C\+\+ postamble\n)",
+    ],
     "QuesaRenderer": [r"/\*!\n\t@struct\t\tTQ3RendererPassInfo.*?\n};\n"],
+    # What only the functions in QUESA_FUNCTIONS use.
+    "QuesaCamera": [
+        r"/\*!\n\t@enum\t\tTQ3FisheyeCroppingFormat\n.*?\n} TQ3FisheyeCroppingFormat;\n\n",
+        r"/\*!\n\t@enum\t\tTQ3FisheyeMappingFunction\n.*?\n} TQ3FisheyeMappingFunction;\n\n",
+        r"/\*!\n\t@struct\t\t\tTQ3FisheyeCameraData\n.*?\n} TQ3FisheyeCameraData;\n\n",
+    ],
+    "QuesaStorage": [r"/\*!\n\t@enum\t\tTQ3StorageOpenness\n.*?\n} TQ3StorageOpenness;\n\n"],
+    # What the comments say of Quesa's own names.
+    "Quesa": [
+        r"  However, you can attach an object property of type\n \*\t\tkQ3RendererPropertyConvert.*?(?=\n \*\n)",
+        r" \*\t\tThe function call <code>Q3Shape_SetSet\( o, s \)</code> is equivalent to\n[^\n]*\n",
+    ],
+    "QuesaIO": [
+        r" \*\n \*\t\tCurrently, Quesa cannot actually write in text.*?"
+        r"kQ3FileModeNormal \+ kQ3FileModeSwap\.\n(?= \*\n)",
+    ],
+    "QuesaLight": [r" or kQ3NoticeBrightnessLessThanZero"],
+}
+
+# The functions Quesa added that its switch doesn't cover: none is in Apple's QuickDraw3DLib.
+QUESA_FUNCTIONS = {
+    "Quesa": [
+        "Q3LogMessage", "Q3CloseLog", "Q3SetDebugMode", "Q3Object_GetWeakReference", "Q3Object_ReleaseWeakReference",
+        "Q3Shared_SetEditIndex", "Q3Shared_SetEditIndexLocked", "Q3Shared_IsEditIndexLocked",
+    ],
+    "QuesaCamera": [
+        "Q3Camera_TransformViewToFrustum", "Q3Camera_TransformFrustumToView", "Q3Camera_IsBoundingBoxVisible",
+        "Q3AllSeeingCamera_New", "Q3FisheyeCamera_New", "Q3FisheyeCamera_GetData", "Q3FisheyeCamera_SetData",
+        "Q3FisheyeCamera_CalcAngleOfView", "Q3FisheyeCamera_CalcFocalLength",
+    ],
+    "QuesaDrawContext": ["Q3GenericDrawContext_New"],
+    "QuesaGeometry": [
+        "Q3GeneralPolygon_GetNumContours", "Q3GeneralPolygon_GetNumVertices", "Q3TriMesh_New_NoCopy",
+        "Q3TriMesh_GetNakedGeometry", "Q3TriMesh_SetNakedGeometry",
+    ],
+    "QuesaLight": ["Q3PointLight_GetRadius", "Q3PointLight_SetRadius"],
+    "QuesaPick": ["Q3Pick_GetFaceTolerance", "Q3Pick_SetFaceTolerance"],
+    "QuesaShader": ["Q3NondirectionalIllumination_New"],
+    "QuesaStorage": [
+        "Q3Storage_Open", "Q3Storage_Close", "Q3Storage_GetOpenness", "Q3MemoryStorage_NewNoCopy",
+        "Q3FileStreamStorage_New", "Q3FileStreamStorage_Get", "Q3FileStreamStorage_Set",
+    ],
+    "QuesaView": ["Q3View_GetIlluminationShaderState"],
 }
 
 # Values Quesa changed from QuickDraw 3D 1.6's, as (pattern, replacement), each expected once.
 SUBSTITUTIONS = {
+    # The example opens its file with Quesa's path storage.
+    "QuesaIO": [(r"Q3PathStorage_New", "Q3UnixPathStorage_New")],
     # 1.6 counts the attribute types up to the surface shader (11); Quesa's count takes in its emissive colour
     # and metallic attributes.
     "QuesaSet": [(r"(kQ3AttributeTypeNumTypes\s+= )14,(\s+)// N/A",
@@ -74,6 +127,55 @@ def section(text: str, title: str) -> int:
     if not match:
         sys.exit(f"no '{title}' section")
     return match.start()
+
+
+def without_function(text: str, function: str, source: str) -> str:
+    """The header without a function's declaration and the comment that documents it."""
+    found = re.findall(r"Q3_EXTERN_API_C\s*\([^()]*\)\s*" + function + r"\s*\([^;]*?\)\s*;\n*", text)
+    if len(found) != 1:
+        sys.exit(f"{source}: expected one declaration of {function}, found {len(found)}")
+    before, after = text.split(found[0])
+    start = before.rfind("/*!")
+    comment = before[start:]
+    if not comment.rstrip().endswith("*/") or comment.count("*/") != 1 or not re.search(rf"\b{function}\b", comment):
+        sys.exit(f"{source}: {function} has no comment of its own")
+    return before[:start] + after
+
+
+def tidy(text: str, source: str) -> str:
+    """The header without what unifdef leaves of Quesa's own API: the comments documenting what's no longer declared,
+    the notes of inline forms there aren't, and the headings with nothing under them."""
+    code = re.sub(r"/\*.*?\*/|//[^\n]*", "", text, flags=re.DOTALL)
+    declared = set(re.findall(r"\w+", code))
+
+    def documented(match: re.Match) -> str:
+        comment, after = match.group(1), match.string[match.end():match.end() + 2]
+        name = re.search(r"@(?:function|struct|enum|typedef)\b\s*\*?\s*((?:T?Q3|CE)\w+)", comment)
+        if not name or name.group(1) in declared:
+            return match.group(0)
+        if after and after not in ("/*", "//") and not after.startswith("#"):
+            # The comment of the declaration below it, under another name.
+            print(f"{source}: the comment for {name.group(1)} is above something else")
+            return match.group(0)
+        return ""
+
+    text = re.sub(r"(/\*!(?:(?!\*/).)*\*/)\s*", documented, text, flags=re.DOTALL)
+    def constant(match: re.Match) -> str:
+        return match.group(0) if match.group(1) in declared else ""
+
+    text = re.sub(r"^[ \t]*\*?[ \t]*@constant[ \t]+(kQ3\w+)[^\n]*\n(?:(?![^\n]*(?:@|\*/))[^\n]*\n)*", constant, text,
+                  flags=re.MULTILINE)
+    text = re.sub(r" \*\s+Available in inline form as \w+\.\n(?: \*[ \t]*\n)?", "", text)
+
+    heading = r"//=+\n//[^\n]*\n//-+\n"
+    group = r"/\*!\s*@functiongroup[ \t]+\w[^\n]*\n\s*\*/"
+    count = 1
+    while count:
+        # A group's end is the next group or heading, and a heading's the next heading.
+        text, groups = re.subn(group + r"\s*(?=/\*!\s*@functiongroup|// Work around|//===)", "", text)
+        text, headings = re.subn(heading + r"\s*(?=//===)", "", text)
+        count = groups + headings
+    return re.sub(r"\n{7,}", "\n" * 6, text)
 
 
 def generate(source: pathlib.Path, name: str) -> str:
@@ -113,6 +215,9 @@ def generate(source: pathlib.Path, name: str) -> str:
         if count != 1:
             sys.exit(f"{source.name}: expected one match of {pattern!r}, found {count}")
 
+    for function in QUESA_FUNCTIONS.get(name, []):
+        text = without_function(text, function, source.name)
+
     for pattern, replacement in SUBSTITUTIONS.get(name, []):
         text, count = re.subn(pattern, replacement, text)
         if count != 1:
@@ -125,7 +230,7 @@ def generate(source: pathlib.Path, name: str) -> str:
 
     note = NOTE.format(source=source.name, additions=", with what Apple declares and Quesa left out added"
                        if additions.exists() else "")
-    return note + text
+    return note + tidy(text, source.name)
 
 
 def main() -> None:
