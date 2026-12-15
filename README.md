@@ -472,12 +472,13 @@ What differs from RealityKit, for now:
 - There's no AR. Its types are all here to write code with, and say the hardware isn't available: `isSupported` is
   false, sessions and trackers fail, and nothing is ever found or captured. Only `.world` anchors place their entities;
   other targets are kept, and their entities stay at the origin, not anchored.
-- Kept, not drawn: motion blur, depth of field and camera grain, which match a device camera's, and of a physically based
-  material its bent normals, its light beneath the surface and its anisotropy's textures. Grounding shadows aren't drawn,
-  as RealityKit draws none on a Mac.
-- Light was fitted to what RealityKit 27 draws on a Mac, and differs by up to a tenth where it grazes a surface. Anisotropy
-  at its fullest spreads a highlight where RealityKit's narrows to a needle. Decals are laid on every entity, whatever
-  their `receiverEntities`. A surface is lit through one spot light's image at most.
+- Kept, not drawn: motion blur, depth of field and camera grain, which match a device camera's. Grounding shadows aren't
+  drawn, as RealityKit draws none on a Mac.
+- Surfaces reflect light by the models RealityKit 27's renderer was measured to use on a Mac, and come within an eighth
+  of it up to 82° from straight on. RealityKit rounds normals to a byte, which moves the highlights of nearly polished
+  surfaces by a fraction of a degree and breaks up those of nearly polished clearcoat; here neither happens. A shadow on
+  a surface also keeps light from getting beneath it. OpenGL ES 2.0 reads none of a surface's layers' textures. Decals
+  are laid on every entity, whatever their `receiverEntities`. A surface is lit through one spot light's image at most.
 - An `ARView`'s `debugOptions` draw collision shapes' edges and the axes of the world and its anchors, but no statistics.
 - Only the OpenGL backends map tones, bloom, lay decals and shine images, the last not on OpenGL ES 2.0.
 - Without an environment to light by, an ambient and a directional light, scaled by the intensity exponent, stand in
