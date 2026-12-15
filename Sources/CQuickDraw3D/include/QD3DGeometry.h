@@ -1412,36 +1412,6 @@ Q3Geometry_Submit (
 
 
 /*!
- *	@function
- *		Q3Geometry_GetDecomposed
- *	@discussion
- *		Creates the decomposed form of the geometry, if any.
- *
- *      The result may be a geometry or a group.  If the geometry cannot be decomposed
- *      further, nullptr is returned.
- *
- *      The decomposition of a given geometry is not documented and is subject to change.
- *      Geometries may be decomposed to multiple objects; for example, the decomposition
- *      of a cone with a bottom cap may be a group containing a TriMesh and a Disk.
- *
- *		You are free to modify the group or geometry returned by this function, and
- *		it is your responsibility to dispose it when you are done with it.
- *
- *		This function must be called in a submitting loop. Depending on the geometry,
- *      the result may be affected by the current view state. E.g., the geometry may
- *      be affected by the current transforms and camera, or even by styles such as
- *      subdivision or orientation.
- *
- *		<em>This function is not available in QD3D.</em>
- *
- *	@param	geometry		A geometry object.
- *	@param	view			A view object
- *	@result					A new reference to a group or geometry object, or nullptr.
- */
-
-
-
-/*!
 	@functiongroup	Box Functions
 */
 
@@ -2082,36 +2052,6 @@ Q3Cone_GetFaceAttributeSet (
 
 /*!
  *  @function
- *      Q3Cone_SetInteriorAttributeSet
- *  @discussion
- *      Set the attribute set for the interior of a cone object.
- *
- *      <em>This function is not available in QD3D.</em>
- *
- *  @param cylinder         A cone object.
- *  @param faceAttributeSet New attribute set for the interior of the cone.
- *  @result                 Success or failure of the operation.
- */
-
-
-
-/*!
- *  @function
- *      Q3Cone_GetInteriorAttributeSet
- *  @discussion
- *      Get the attribute set for the interior of a cone object.
- *
- *      <em>This function is not available in QD3D.</em>
- *
- *  @param cylinder         A cone object.
- *  @param faceAttributeSet Receives the attribute set for the interior, or nullptr.
- *  @result                 Success or failure of the operation.
- */
-
-
-
-/*!
- *  @function
  *      Q3Cone_EmptyData
  *  @discussion
  *      Release memory allocated by <code>Q3Cone_GetData</code>.
@@ -2501,37 +2441,6 @@ Q3Cylinder_GetFaceAttributeSet (
     TQ3GeometryObject _Nonnull             cylinder,
     TQ3AttributeSet _Nullable              * _Nonnull faceAttributeSet
 );
-
-
-
-/*!
- *  @function
- *      Q3Cylinder_SetInteriorAttributeSet
- *  @discussion
- *      Set the attribute set for the interior of a cylinder object (which only shows
- *		when the u parameter does not have the full range 0 to 1).
- *
- *      <em>This function is not available in QD3D.</em>
- *
- *  @param cylinder         A cylinder object.
- *  @param faceAttributeSet New attribute set for the interior of the cylinder.
- *  @result                 Success or failure of the operation.
- */
-
-
-
-/*!
- *  @function
- *      Q3Cylinder_GetInteriorAttributeSet
- *  @discussion
- *      Get the attribute set for the interior of a cylinder object.
- *
- *      <em>This function is not available in QD3D.</em>
- *
- *  @param cylinder         A cylinder object.
- *  @param faceAttributeSet Receives the attribute set for the interior, or nullptr.
- *  @result                 Success or failure of the operation.
- */
 
 
 
@@ -3325,40 +3234,6 @@ Q3GeneralPolygon_EmptyData (
 
 /*!
  *  @function
- *      Q3GeneralPolygon_GetNumContours
- *  @discussion
- *      Get the number of contours in a general polygon.
- *
- *  @param generalPolygon   A general polygon object.
- *  @result                 Number of contours in the general polygon. Zero if invalid parameter.
- */
-Q3_EXTERN_API_C ( TQ3Uns32  )
-Q3GeneralPolygon_GetNumContours (
-    TQ3GeometryObject _Nonnull             generalPolygon
-);
-
-
-
-/*!
- *  @function
- *      Q3GeneralPolygon_GetNumVertices
- *  @discussion
- *      Get the number of vertices in a specific contour in a general polygon.
- *
- *  @param generalPolygon   A general polygon object.
- *  @param contourIndex		A 0-based index into the array of contours.
- *  @result                 Number of vertices in the specified contour in the general polygon. Zero if invalid parameters.
- */
-Q3_EXTERN_API_C ( TQ3Uns32  )
-Q3GeneralPolygon_GetNumVertices (
-    TQ3GeometryObject _Nonnull             generalPolygon,
-    TQ3Uns32                      contourIndex
-);
-
-
-
-/*!
- *  @function
  *      Q3GeneralPolygon_GetVertexPosition
  *  @discussion
  *      Get the 3D position of a vertex in a general polygon.
@@ -3942,58 +3817,6 @@ Q3_EXTERN_API_C ( TQ3GeometryObject _Nullable  )
 Q3Mesh_New (
     void
 );
-
-
-
-/*!
- *  @function
- *      Q3Mesh_SetData
- *  @discussion
- *      Sets the properties of an existing mesh object.
- *
- *      If successful, this function invalidates all preexisting references to mesh parts
- *		(<code>TQ3MeshVertex</code>, <code>TQ3MeshContour</code>, <code>TQ3MeshFace</code>, 
- *		<code>TQ3MeshCorner</code>, <code>TQ3MeshEdge</code>, <code>TQ3MeshComponent</code>)
- *		and mesh iterators (<code>TQ3MeshIterator</code>).
- *
- *      <em>This function is not available in QD3D.</em>
- *
- *  @param mesh             A reference to a mesh geometry object.
- *  @param meshData         A pointer to the mesh data to apply to the mesh object.
- *  @result                 Success or failure of the operation.
- */
-
-
-
-/*!
- *  @function
- *      Q3Mesh_GetData
- *  @discussion
- *      Gets the properties of an existing mesh object.
- *
- *		Memory is allocated for the 'meshData' parameter, and <code>Q3Mesh_EmptyData</code>
- *		must be called to dispose of this memory.
- *
- *      <em>This function is not available in QD3D.</em>
- *
- *  @param mesh             A reference to a mesh geometry object.
- *  @param meshData         Receives the mesh object's description.
- *  @result                 Success or failure of the operation.
- */
-
-
-
-/*!
- *  @function
- *      Q3Mesh_EmptyData
- *  @discussion
- *      Releases the memory allocated by a prior call to <code>Q3Mesh_GetData</code>.
- *
- *      <em>This function is not available in QD3D.</em>
- *
- *  @param meshData         A pointer to the mesh data allocated by <code>Q3Mesh_GetData()</code>.
- *  @result                 Success or failure of the operation.
- */
 
 
 
@@ -7527,37 +7350,6 @@ Q3TriMesh_New (
 
 
 /*!
-	@function	Q3TriMesh_New_NoCopy
-	@abstract	Create a new TriMesh geometry object without any allocation or
-				copying.
-	@discussion	This is a version of <code>Q3TriMesh_New</code> for use in cases
-				where TriMeshes are being created at runtime and performance is
-				critical.  It assumes that each of the 6 array pointers within
-				the <code>TQ3TriMeshData</code> structure, and each array
-				pointer within the <code>TQ3TriMeshAttributeData</code>
-				structures, is either nullptr or has been allocated with one of the
-				Quesa memory allocation functions.  Ownership of these pointers
-				is transferred to the TriMesh object.
-				
-				Unlike <code>Q3TriMesh_New</code>, this function does not
-				validate edge and face indices.  If Quesa was compiled with the
-				flag <code>QUESA_NORMALIZE_NORMALS</code> turned on (as it is by
-				default), face and vertex normal vectors will be normalized.
-				
-				If you wish, you can set the <code>isEmpty</code> flag in the
-				<code>bBox</code> field, and Quesa will compute the bounding box.
-	
-	@param triMeshData      Data describing a TriMesh.
-	@result                 Reference to a new TriMesh geometry object, or nullptr on failure.
-*/
-Q3_EXTERN_API_C ( TQ3GeometryObject _Nullable )
-Q3TriMesh_New_NoCopy (
-    const TQ3TriMeshData          * _Nonnull triMeshData
-);
-
-
-
-/*!
  *  @function
  *      Q3TriMesh_Submit
  *  @discussion
@@ -7635,191 +7427,6 @@ Q3TriMesh_EmptyData (
 );
 
 
-
-/*!
- *  @function
- *      Q3TriMesh_LockData
- *  @discussion
- *      Lock a Trimesh for direct access.
- *
- *      Returns a pointer to the internal TQ3TriMeshData for a TriMesh,
- *      allowing direct access without the need to copy TriMesh data out
- *      of and back in to Quesa.
- *
- *      The readOnly flag should be used to indicate if the application
- *      needs to make changes to the TriMesh data, or if the pointer
- *      should be considered const.
- *
- *      When the application no longer needs access to the TriMesh data,
- *      it must unlock the TriMesh with Q3TriMesh_UnlockData. Changes to
- *      the TriMesh data may not be relayed to renderers until the TriMesh
- *      has been unlocked.
- *
- *      <em>This function is not available in QD3D.</em>
- *
- *  @param triMesh          The TriMesh to lock.
- *  @param readOnly         Indicates if the returned data is read-only.
- *  @param triMeshData      Receives a pointer to the TQ3TriMeshData for
- *                          the TriMesh.
- *  @result                 Success or failure of the operation.
- */
-
-
-
-/*!
- *  @function
- *      Q3TriMesh_UnlockData
- *  @discussion
- *      Unlocks a TriMesh previously locked with Q3TriMesh_LockData.
- *
- *      <em>This function is not available in QD3D.</em>
- *
- *  @param triMesh          The TriMesh to unlock.
- *  @result                 Success or failure of the operation.
- */
-
-
-
-/*!
- *	@function
- *		Q3TriMesh_OptimizeData
- *	@abstract
- *		Modify TriMesh data, if needed, for efficient use by the
- *		interactive renderer.
- *	
- *	@discussion
- *		This operation modifies TriMesh data so that:
- *				<ol>
- *					<li>Face normals exist.</li>
- *					<li>Vertex normals exist.</li>
- *					<li>If Face colors exist, then vertex colors exist.</li>
- *				</ol>
- *		If face normals do not already exist, they will be computed
- *		by cross products of edges.  The orientation will be assumed
- *		to be counterclockwise.
- *				
- *		If vertex normals do not already exist, they will be derived
- *		from face normals.  When a vertex belongs to faces with
- *		different normals, the vertex will be duplicated.
- *				
- *		If a color attribute (diffuse, transparent, or specular) exists
- *		on faces but not vertices, it will be converted to a vertex
- *		attribute, duplicating vertices when needed.
- *				
- *		If no optimization is needed, outDidChange will return kQ3False
- *		and outData will be cleared to zero.  If optimization was
- *		performed, indicated by outDidChange being kQ3True, then you
- *		are responsible for calling Q3TriMesh_EmptyData on the outData
- *		structure when you are done with it.
- *
- *		The time it takes to perform the optimization depends on the numbers
- *		of vertices, faces, edges, and attributes in the TriMesh.  However,
- *		determining whether optimization is <em>needed</em> is quick, as it
- *		depends only on the number of attribute types.
- *	
- *      <em>This function is not available in QD3D.</em>
- *
- *	@param		inData			TriMesh data.
- *	@param		outData			Receives new TriMesh data, if outDidChange is true.
- *	@param		outDidChange	Receives a flag indicating whether new data
- *								was created.
- *	@result		Success or failure of the operation.
-*/
-
-
-
-/*!
- *	@function
- *		Q3TriMesh_Optimize
- *	@abstract
- *		Modify a TriMesh, if needed, for efficient use by the interactive renderer.
- *	
- *	@discussion
- *		See discussion of Q3TriMesh_OptimizeData for the optimizations
- *		that are performed.  If no optimizations are needed, nullptr is returned.
- *	
- *      <em>This function is not available in QD3D.</em>
- *
- *	@param		inTriMesh		A TriMesh geometry.
- *	@result		A TriMesh or nullptr.
-*/
-
-
-
-/*!
-	@function		Q3TriMesh_MakeTriangleStrip
-	@abstract		Compute a triangle strip.
-	@discussion		Although this function does not take a TriMesh as a
-					parameter, it is grouped with TriMesh functions because
-					Quesa's OpenGL renderer currently only uses triangle strips
-					with TriMeshes.
-					
-					Also see the triangle strip element functions in
-					QuesaCustomElements.h.
-					
-					When you are finished with the data returned in the
-					outStrip parameter, free it using Q3Memory_Free. 
-					
- 					<em>This function is not available in QD3D.</em>
- 	@param	inNumTriangles	Number of triangles.
- 	@param	inTriangles		Point indices for the triangles.  The length of
- 							this array should be 3 * inNumTriangles.
- 	@param	outStripLength	Receives number of indices in outStrip.
- 	@param	outStrip		Receives pointer to array of point indices in the
- 							strip.  You are responsible for freeing this
- 							memory with Q3Memory_Free.
- 	@result	Success or failure of the operation.
-*/
-
-
-/*!
-	@function	Q3TriMesh_GetNakedGeometry
-	@abstract	Get a reference to the unattributed geometry owned by a TriMesh.
-	@discussion	Using this function and its partner <code>Q3TriMesh_SetNakedGeometry</code>,
-				you can have two TriMesh objects with the same geometry but
-				different attribute sets.  This can be helpful in saving
-				memory.  That is, you can make two TriMeshes share geometry by saying:
-				
-				<blockquote><pre><code>
-				TQ3Object secondTriMesh = Q3Object_Duplicate( firstTriMesh );
-				TQ3Object firstNaked = Q3TriMesh_GetNakedGeometry( firstTriMesh );
-				Q3TriMesh_SetNakedGeometry( secondTriMesh, firstNaked );
-				Q3Object_Dispose( firstNaked );
-				</code></pre></blockquote>
-				
-				Sharing of naked geometry works in a copy-on-write way.  That is, if two
-				TriMeshes share the naked geometry, but then you modify one of the TriMeshes
-				using <code>Q3TriMesh_SetData</code>, <code>Q3TriMesh_Optimize</code>, or
-				<code>Q3TriMesh_LockData</code> with a read-write lock, then the TriMeshes will
-				no longer share naked geometry.
-				
-				A naked geometry of a TriMesh is a different type of object than a TriMesh.
-				You can't do anything with it but share it, dispose it, duplicate it, or pass it
-				as the second parameter of <code>Q3TriMesh_SetNakedGeometry</code>.
-				
-	@param		inGeom		A TriMesh object.
-	@result		A new reference to the unattributed geometry owned by the
-				given TriMesh.
-*/
-Q3_EXTERN_API_C( TQ3GeometryObject _Nullable )
-Q3TriMesh_GetNakedGeometry( TQ3GeometryObject _Nonnull inGeom );
-
-
-
-/*!
-	@function	Q3TriMesh_SetNakedGeometry
-	@abstract	Change the unattributed geometry owned by a TriMesh.
-	@discussion	Using this function and its partner <code>Q3TriMesh_GetNakedGeometry</code>,
-				you can have two TriMesh objects with the same geometry but
-				different attribute sets.  This can be helpful in saving
-				memory.  See the discussion of <code>Q3TriMesh_GetNakedGeometry</code>.
-	@param		inTriMesh		A TriMesh object to modify.
-	@param		inNaked			An internal geometry previously obtained using
-								Q3TriMesh_GetNakedGeometry.
-*/
-Q3_EXTERN_API_C( void )
-Q3TriMesh_SetNakedGeometry( TQ3GeometryObject _Nonnull inTriMesh,
-							TQ3GeometryObject _Nonnull inNaked );
 
 // Work around a HeaderDoc bug
 /*!
