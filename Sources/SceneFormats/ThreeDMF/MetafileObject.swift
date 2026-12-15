@@ -237,6 +237,7 @@ public extension MetafileObjectType {
     static let shaderUVTransform = MetafileObjectType("sduv")
     static let pixmapTexture = MetafileObjectType("txpm")
     static let mipmapTexture = MetafileObjectType("txmm")
+    static let compressedPixmapTexture = MetafileObjectType("txcp")
 
     /// Text metafiles' class names for the codes, as QuickDraw 3D's and Quesa's classes are named.
     internal static let classNames: [(String, MetafileObjectType)] = [
@@ -278,6 +279,7 @@ public extension MetafileObjectType {
         ("LambertIllumination", .lambertIllumination), ("NULLIllumination", .nullIllumination),
         ("NondirectionalIllumination", .nondirectionalIllumination), ("ShaderUVTransform", .shaderUVTransform),
         ("PixmapTexture", .pixmapTexture), ("MipmapTexture", .mipmapTexture),
+        ("CompressedPixmapTexture", .compressedPixmapTexture),
     ]
 
     private static let codesByClassName: [String: UInt32] = Dictionary(
