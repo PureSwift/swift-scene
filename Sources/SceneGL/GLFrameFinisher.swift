@@ -383,8 +383,8 @@ final class GLFrameFinisher {
                 vec4 over = texture(u_glow, v_uv);
                 if (over.a == 0.0) discard;
                 vec4 frame = texture(u_light, v_uv);
-                vec3 color = over.rgb + pow(max(frame.rgb, vec3(0.0)), vec3(1.0 / u_gamma)) * (1.0 - over.a);
-                o_color = vec4(pow(max(color, vec3(0.0)), vec3(u_gamma)), over.a + frame.a * (1.0 - over.a));
+                vec3 color = over.rgb + sign(frame.rgb) * pow(abs(frame.rgb), vec3(1.0 / u_gamma)) * (1.0 - over.a);
+                o_color = vec4(sign(color) * pow(abs(color), vec3(u_gamma)), over.a + frame.a * (1.0 - over.a));
             }
             """
         case .compose: """
@@ -397,9 +397,9 @@ final class GLFrameFinisher {
             void main() {
                 vec4 frame = texture(u_light, v_uv);
                 vec3 glow = u_glowStrength == 0.0 ? vec3(0.0) : texture(u_glow, v_uv).rgb * u_glowStrength;
-                vec3 color = max(frame.rgb + glow, vec3(0.0));
+                vec3 color = frame.rgb + glow;
                 if (u_hasTone != 0) color = tone(color);
-                color = min(color, vec3(u_brightest));
+                color = clamp(color, vec3(0.0), vec3(u_brightest));
                 // What glows over nothing shows, as much as it's bright.
                 float alpha = max(frame.a, min(max(glow.r, max(glow.g, glow.b)), 1.0));
                 o_color = vec4(pow(color, vec3(1.0 / u_gamma)), alpha);
