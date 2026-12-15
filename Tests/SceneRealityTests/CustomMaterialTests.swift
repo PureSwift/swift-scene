@@ -45,7 +45,7 @@ struct CustomMaterialTests {
 
     @Test("A function the library doesn't have throws")
     func missingFunction() {
-        #expect(throws: CustomMaterialError.functionNotFound("missing")) {
+        #expect(throws: CustomMaterialError.surfaceShaderFunctionNotFound) {
             try CustomMaterial(surfaceShader: .init(named: "missing", in: library), lightingModel: .lit)
         }
     }
@@ -59,7 +59,6 @@ struct CustomMaterialTests {
         #expect(descriptor.shaderModifiers[.surface]?.contains("greenSurface(params);") == true)
         #expect(descriptor.shaderModifiers[.geometry] != nil)
         #expect(descriptor.shaderUniforms["realitykit_custom_parameter"] == .vector4(SIMD4(1, 2, 3, 4)))
-        #expect(descriptor.shaderUniforms["textures.custom"] == .int(5))
     }
 
     @Test("Starting from another material keeps its values")
@@ -118,6 +117,43 @@ struct CustomMaterialRenderTests {
         let (middle, errors) = try render(material)
         #expect(errors == 0)
         #expect(middle.y > 200 && middle.x < 40 && middle.z < 40)
+    }
+
+    /// With its environment's, its shadows' and its layers', that's all a shader has room for.
+    @Test("A lit surface shader reads all six of its textures, each from its own")
+    func allTextures() throws {
+        let library = ShaderLibrary(source: """
+        void sixTextures(inout realitykit_surface_parameters params) {
+            vec2 uv = params.geometry.uv0;
+            params.surface.base_color = vec3(0.0);
+            params.surface.specular = 0.0;
+            vec3 sum = texture(textures.base_color, uv).rgb + texture(textures.metallic, uv).rgb + texture(textures.normal, uv).rgb;
+            sum += texture(textures.ambient_occlusion, uv).rgb + texture(textures.emissive_color, uv).rgb;
+            params.surface.emissive_color = sum + texture(textures.custom, uv).rgb;
+        }
+        """)
+        func glow(_ light: SIMD3<Float>) throws -> CustomMaterial.Texture {
+            let image = ImageBuffer(width: 1, height: 1, format: .rgba32Float, pixels: withUnsafeBytes(of: SIMD4(light, 1)) { Array($0) })
+            return .init(try TextureResource(image: image, options: .init(semantic: .raw)))
+        }
+        var material = try CustomMaterial(surfaceShader: .init(named: "sixTextures", in: library), lightingModel: .lit)
+        material.baseColor.texture = try glow([0.1, 0, 0])
+        material.metallic.texture = try glow([0.2, 0, 0])
+        material.normal.texture = try glow([0, 0.1, 0])
+        material.ambientOcclusion.texture = try glow([0, 0.3, 0])
+        material.emissiveColor.texture = try glow([0, 0, 0.1])
+        material.custom.texture = try glow([0, 0, 0.4])
+        let backend = try SDLOffscreenRenderBackend(profile: .core)
+        let view = ARView(frame: CGRect(x: 0, y: 0, width: 16, height: 16), backend: backend)
+        view.mapsTones = false
+        let anchor = AnchorEntity(world: SIMD3(0, 0, -2))
+        anchor.addChild(ModelEntity(mesh: .generatePlane(width: 4, height: 4), materials: [material]))
+        view.scene.addAnchor(anchor)
+        let middle = pixel(try #require(view.renderFrame(atTime: 0)), x: 8, y: 8)
+        for (_, error) in backend.renderer.shaderModifierErrors { Issue.record("\(error)") }
+        for (shown, light) in zip([middle.x, middle.y, middle.z], [0.3, 0.4, 0.5] as [Float]) {
+            #expect(abs(Float(shown) - powf(light, 1 / 2.2) * 255) < 5, "\(middle)")
+        }
     }
 
     @Test("A surface shader reads the custom value through a helper")
