@@ -119,7 +119,7 @@ private struct Stretch: MeshDeformer {
     @Test("Poses and weights reach the mesh by the deformers for them")
     func builtIn() throws {
         let entity = ModelEntity(mesh: try MeshContentsTests.arm(), materials: [UnlitMaterial()])
-        entity.jointTransforms[1].rotation = Quaternion(angle: .pi / 2, axis: SIMD3(0, 0, 1))
+        entity.jointTransforms[1].rotation = Quaternion(angle: .pi / 2, around: SIMD3(0, 0, 1))
         var weights = BlendShapeWeightsComponent(weightsMapping: .init(meshResource: entity.model!.mesh))
         weights.weightSet["m/p-0"]?.weights[0] = 0.5
         entity.components.set(weights)
