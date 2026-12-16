@@ -12,7 +12,7 @@ struct ShadowProjectionTests {
         descriptor.shadowMaximumDistance = maximumDistance
         let up: SIMD3<Float> = abs(direction.y) > 0.99 ? SIMD3(0, 0, 1) : SIMD3(0, 1, 0)
         let view = Matrix4x4.lookAt(eye: position, target: position + direction, up: up)
-        return LightInstance(light: descriptor, worldTransform: view.inverse ?? .identity)
+        return LightInstance(light: descriptor, worldTransform: view.inverted ?? .identity)
     }
 
     private let camera = CameraUniforms(
