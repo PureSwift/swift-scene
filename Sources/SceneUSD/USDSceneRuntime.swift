@@ -105,7 +105,7 @@ public final class USDSceneRuntime: SceneSystem {
                 // Relative to the stage's root, not the scene's: the root node carries the units and up axis.
                 let rootWorld = root?.worldTransform ?? .identity
                 let parentWorld = track.node.parent?.worldTransform ?? .identity
-                guard let inverse = (rootWorld.inverse.map { $0 * parentWorld })?.inverse else {
+                guard let inverse = (rootWorld.inverted.map { $0 * parentWorld })?.inverted else {
                     throw .unsupported("USD reset under singular parent")
                 }
                 local = inverse * local
@@ -177,7 +177,7 @@ public final class USDSceneRuntime: SceneSystem {
             }
         }
         guard let indices = mesh.stream(.jointIndices), let weights = mesh.stream(.jointWeights),
-              let inverse = skin.node.worldTransform.inverse else { return }
+              let inverse = skin.node.worldTransform.inverted else { return }
         // Skinned points are in the skeleton's space; the mesh's node shows them from its own.
         let toNode = inverse * skeleton.worldTransform
         let width = indices.componentCount
@@ -207,7 +207,7 @@ public final class USDSceneRuntime: SceneSystem {
             } else {
                 for vertex in 0..<mesh.vertexCount {
                     let placed = toNode * blended[vertex]
-                    let normalMatrix = placed.inverse?.transpose ?? placed
+                    let normalMatrix = placed.inverted?.transpose ?? placed
                     let n = normalMatrix.transformDirection(SIMD3(mesh.streams[index].data[vertex * 3], mesh.streams[index].data[vertex * 3 + 1],
                                                                   mesh.streams[index].data[vertex * 3 + 2])).normalized
                     for axis in 0..<3 { mesh.streams[index].data[vertex * 3 + axis] = n[axis] }
