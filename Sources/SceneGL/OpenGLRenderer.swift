@@ -87,6 +87,7 @@ public final class OpenGLRenderer {
     private lazy var environments = GLEnvironment(gl: gl, dialect: dialect)
     private var frameEnvironment: EnvironmentLighting?
     private lazy var shadows = GLShadows(gl: gl, dialect: dialect)
+    private lazy var lightBuffers = GLLights(gl: gl)
 
     /// Why shadows aren't drawn, when they can't be: their program didn't build or their framebuffer isn't complete.
     public var shadowError: GLError? { shadows.error }
@@ -181,6 +182,7 @@ public final class OpenGLRenderer {
         finisher.releaseResources()
         environments.releaseResources()
         shadows.releaseResources()
+        lightBuffers.releaseResources()
     }
 
     /// Compiles and links the program for a set of shader modifiers now, rather than at its first draw, so a host can
@@ -748,16 +750,10 @@ public final class OpenGLRenderer {
         setMatrix("u_environmentRotation", GLEnvironment.lookup(environment.rotation))
     }
 
-    /// Which of the frame's shadow maps each light reads, -1 for none, and the maps.
-    private func setShadows(for lights: [LightInstance]) {
+    /// The frame's shadow maps.
+    private func setShadows() {
         guard shadows.isSupported else { return }
         uniform("u_shadowMap") { gl.uniform1i($0, GLShadows.unit) }
-        let indices: [GLint] = (0..<GLShaders.maxLights).map { i in
-            i < lights.count ? GLint(shadows.index(of: lights[i]) ?? -1) : -1
-        }
-        uniform("u_lightShadow") { location in
-            indices.withUnsafeBufferPointer { gl.uniform1iv(location, GLsizei(indices.count), $0.baseAddress) }
-        }
         let maps = shadows.shadows
         guard !maps.isEmpty else { return }
         let matrices = maps.flatMap { $0.matrix.columnMajorElements }
@@ -785,12 +781,13 @@ public final class OpenGLRenderer {
     /// Several lights' images in one, kept while they're the same.
     private var lightImages: GLLightImages?
 
-    /// The images that lights shine through, where each is in what's bound, and from the world to each.
-    private func setProjectedImages(of lights: [LightInstance]) {
-        guard shadows.isSupported else { return }
+    /// Binds the images that lights shine through, and finds each light's vectors: from the world to its image, with
+    /// its gamma as z, 0 for none, and where that is in what's bound. Empty where no light has one.
+    private func setProjectedImages(of lights: [LightInstance]) -> [Float] {
+        guard shadows.isSupported else { return [] }
         uniform("u_lightImage") { gl.uniform1i($0, Self.lightImageUnit) }
-        var matrices = [Matrix4x4](repeating: Matrix4x4(SIMD4(0, 0, 0, 0), SIMD4(0, 0, 0, 0), SIMD4(0, 0, 0, 0), SIMD4(0, 0, 0, 0)), count: GLShaders.maxLights)
-        var tiles = [SIMD4<Float>](repeating: SIMD4(0, 0, 1, 1), count: GLShaders.maxLights)
+        var matrices = [Matrix4x4](repeating: Matrix4x4(SIMD4(0, 0, 0, 0), SIMD4(0, 0, 0, 0), SIMD4(0, 0, 0, 0), SIMD4(0, 0, 0, 0)), count: lights.count)
+        var tiles = [SIMD4<Float>](repeating: SIMD4(0, 0, 1, 1), count: lights.count)
         // Which image each light shines through, and how each is read.
         var sources: [TextureSource] = [], shown: [(light: Int, source: Int)] = []
         var sampler = TextureSampler()
@@ -809,90 +806,44 @@ public final class OpenGLRenderer {
             (rows.columns.0.z, rows.columns.1.z, rows.columns.2.z, rows.columns.3.z) = (0, 0, 0, gamma)
             matrices[index] = rows
         }
-        if !shown.isEmpty {
-            var texture: TextureResource?
-            gl.activeTexture(GLConstant.texture0 + GLenum(Self.lightImageUnit))
-            if sources.count == 1 {
-                texture = textureResource(for: sources[0], sampler: sampler)
-            } else {
-                if lightImages?.sources != sources {
-                    // One that can't be read is white, as it is alone.
-                    let white = ImageBuffer(width: 1, height: 1, format: .rgba8, pixels: [255, 255, 255, 255])
-                    lightImages = GLLightImages(sources.map { source in
-                        if case .image(let image) = source { return (source, image) }
-                        return (source, textureLoader?(source) ?? white)
-                    })
-                }
-                if let lightImages {
-                    texture = textureResource(for: .image(lightImages.image), sampler: TextureSampler(wrapS: .clamp, wrapT: .clamp))
-                    for (light, source) in shown { tiles[light] = lightImages.tiles[source] }
-                }
+        guard !shown.isEmpty else { return [] }
+        var texture: TextureResource?
+        gl.activeTexture(GLConstant.texture0 + GLenum(Self.lightImageUnit))
+        if sources.count == 1 {
+            texture = textureResource(for: sources[0], sampler: sampler)
+        } else {
+            if lightImages?.sources != sources {
+                // One that can't be read is white, as it is alone.
+                let white = ImageBuffer(width: 1, height: 1, format: .rgba8, pixels: [255, 255, 255, 255])
+                lightImages = GLLightImages(sources.map { source in
+                    if case .image(let image) = source { return (source, image) }
+                    return (source, textureLoader?(source) ?? white)
+                })
             }
-            gl.bindTexture(GLConstant.texture2D, texture?.name ?? whiteTexture)
-            gl.activeTexture(GLConstant.texture0)
+            if let lightImages {
+                texture = textureResource(for: .image(lightImages.image), sampler: TextureSampler(wrapS: .clamp, wrapT: .clamp))
+                for (light, source) in shown { tiles[light] = lightImages.tiles[source] }
+            }
         }
-        let elements = matrices.flatMap { $0.columnMajorElements }
-        uniform("u_lightImageMatrix") { location in
-            elements.withUnsafeBufferPointer { gl.uniformMatrix4fv(location, GLsizei(matrices.count), GLConstant.false_, $0.baseAddress) }
-        }
-        let places = tiles.flatMap { [$0.x, $0.y, $0.z, $0.w] }
-        uniform("u_lightImageTile") { location in
-            places.withUnsafeBufferPointer { gl.uniform4fv(location, GLsizei(tiles.count), $0.baseAddress) }
-        }
+        gl.bindTexture(GLConstant.texture2D, texture?.name ?? whiteTexture)
+        gl.activeTexture(GLConstant.texture0)
+        return zip(matrices, tiles).flatMap { matrix, tile in matrix.columnMajorElements + [tile.x, tile.y, tile.z, tile.w] }
     }
 
     private func setLights(_ lights: [LightInstance]) {
-        let lights = Array(lights.prefix(GLShaders.maxLights))
+        let lights = Array(lights.prefix(GLLights.maxLights(dialect)))
         uniform("u_lightCount") { gl.uniform1i($0, GLint(lights.count)) }
-        setShadows(for: lights)
-        setProjectedImages(of: lights)
-        guard !lights.isEmpty else { return }
-        let types: [GLint] = lights.map {
-            switch $0.light.kind {
-            case .ambient: 0
-            case .directional: 1
-            case .omni: 2
-            case .spot: 3
+        setShadows()
+        let images = setProjectedImages(of: lights)
+        let vectors = GLLights.vectors(of: lights) { shadows.index(of: $0) }
+        if dialect == .openGLES20 {
+            guard !lights.isEmpty else { return }
+            uniform("u_lights") { location in
+                vectors.withUnsafeBufferPointer { gl.uniform4fv(location, GLsizei(vectors.count / 4), $0.baseAddress) }
             }
+        } else {
+            lightBuffers.set(lights: vectors, images: images)
         }
-        uniform("u_lightType") { location in types.withUnsafeBufferPointer { gl.uniform1iv(location, GLsizei(types.count), $0.baseAddress) } }
-        let falloffs: [GLint] = lights.map {
-            switch $0.light.falloffModel {
-            case .legacy: 0
-            case .inverseSquare: 1
-            case .windowed: 3
-            case .reciprocal: 2
-            }
-        }
-        uniform("u_lightFalloff") { location in
-            falloffs.withUnsafeBufferPointer { gl.uniform1iv(location, GLsizei(falloffs.count), $0.baseAddress) }
-        }
-        let curves: [GLint] = lights.map {
-            guard case .reciprocal(_, _, _, let spot) = $0.light.falloffModel else { return 0 }
-            switch spot {
-            case .none: return 0
-            case .linear: return 1
-            case .exponential: return 2
-            case .cosine: return 3
-            case .smoothCubic: return 4
-            }
-        }
-        uniform("u_lightSpotCurve") { location in
-            curves.withUnsafeBufferPointer { gl.uniform1iv(location, GLsizei(curves.count), $0.baseAddress) }
-        }
-        setVector3("u_lightColor", lights.map { $0.light.radiance })
-        setVector3("u_lightPosition", lights.map { $0.position })
-        setVector3("u_lightDirection", lights.map { $0.direction })
-        setVector3("u_lightAttenuation", lights.map {
-            if case .reciprocal(let constant, let linear, let quadratic, _) = $0.light.falloffModel {
-                return SIMD3(constant, linear, quadratic)
-            }
-            return SIMD3($0.light.attenuationStartDistance, $0.light.attenuationEndDistance, $0.light.attenuationFalloffExponent)
-        })
-        let spots = lights.flatMap {
-            [Elementary.cos(radians(degrees: $0.light.spotInnerAngle) / 2), Elementary.cos(radians(degrees: $0.light.spotOuterAngle) / 2)]
-        }
-        uniform("u_lightSpot") { location in spots.withUnsafeBufferPointer { gl.uniform2fv(location, GLsizei(lights.count), $0.baseAddress) } }
     }
 
     // MARK: Uniforms
@@ -1286,6 +1237,7 @@ public final class OpenGLRenderer {
             gl.deleteProgram(program)
             throw .programLink(log)
         }
+        GLLights.connect(program, gl)
         return program
     }
 
