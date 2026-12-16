@@ -222,6 +222,7 @@ public enum Q3ObjectHierarchy {
         add(.view, "View", nil)
         add(.element, "Element", nil)
         add(.attribute, "Attribute", .element)
+        add(Q3ObjectType("csgi"), "InteractiveCSGId", .attribute)
         add(.pick, "Pick", nil)
         add(.shared, "SharedObject", nil)
         // Picks
