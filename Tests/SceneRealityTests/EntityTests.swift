@@ -53,7 +53,7 @@ struct EntityTests {
     func transforms() {
         let parent = Entity()
         parent.position = SIMD3(1, 0, 0)
-        parent.orientation = Quaternion(angle: .pi / 2, axis: SIMD3(0, 1, 0))
+        parent.orientation = Quaternion(angle: .pi / 2, around: SIMD3(0, 1, 0))
         parent.scale = SIMD3(repeating: 2)
         let child = Entity()
         child.position = SIMD3(0, 0, -1)
