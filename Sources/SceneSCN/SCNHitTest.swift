@@ -95,7 +95,7 @@ public final class SCNHitTestResult: NSObject {
         self.faceIndex = faceIndex
         self.simdLocalCoordinates = localCoordinates
         self.simdLocalNormal = localNormal
-        self.simdModelTransform = simdMatrix(modelTransform)
+        self.simdModelTransform = modelTransform
         self.distance = distance
         self.coordinates = coordinates
         super.init()
@@ -105,24 +105,24 @@ public final class SCNHitTestResult: NSObject {
 
     public var localNormal: SCNVector3 { SCNVector3(simdLocalNormal) }
 
-    public var modelTransform: SCNMatrix4 { SCNMatrix4(coreMatrix(simdModelTransform)) }
+    public var modelTransform: SCNMatrix4 { SCNMatrix4(simdModelTransform) }
 
     public var simdWorldCoordinates: SIMD3<Float> {
-        coreMatrix(simdModelTransform).transformPoint(simdLocalCoordinates)
+        simdModelTransform.transformPoint(simdLocalCoordinates)
     }
 
     public var worldCoordinates: SCNVector3 { SCNVector3(simdWorldCoordinates) }
 
     /// The normal in the scene's space, through the transform's inverse transpose so a non-uniform scale bends it right.
     public var simdWorldNormal: SIMD3<Float> {
-        let model = coreMatrix(simdModelTransform)
-        guard let inverse = model.inverse else { return simdLocalNormal }
+        let model = simdModelTransform
+        guard let inverse = model.inverted else { return simdLocalNormal }
         let n = simdLocalNormal
         // The inverse's transpose times the normal: each row of the inverse's upper 3×3, read as a column.
         let world = SIMD3<Float>(
-            inverse[0, 0] * n.x + inverse[1, 0] * n.y + inverse[2, 0] * n.z,
-            inverse[0, 1] * n.x + inverse[1, 1] * n.y + inverse[2, 1] * n.z,
-            inverse[0, 2] * n.x + inverse[1, 2] * n.y + inverse[2, 2] * n.z
+            inverse[row: 0, column: 0] * n.x + inverse[row: 1, column: 0] * n.y + inverse[row: 2, column: 0] * n.z,
+            inverse[row: 0, column: 1] * n.x + inverse[row: 1, column: 1] * n.y + inverse[row: 2, column: 1] * n.z,
+            inverse[row: 0, column: 2] * n.x + inverse[row: 1, column: 2] * n.y + inverse[row: 2, column: 2] * n.z
         )
         return world.length > 0 ? world.normalized : simdLocalNormal
     }
@@ -218,7 +218,7 @@ struct SCNHitTester {
     private func test(_ node: SCNNode, ray: Ray, range: ClosedRange<Float>, results: inout [SCNHitTestResult]) {
         guard let geometry = node.sceneGraphNode.geometry else { return }
         let world = node.sceneGraphNode.worldTransform
-        guard let inverse = world.inverse else { return }
+        guard let inverse = world.inverted else { return }
         // In the node's space the direction isn't normalized, so distances along the ray carry over unchanged.
         let local = ray.transformed(by: inverse)
         let mesh = geometry.mesh
@@ -337,7 +337,7 @@ extension SCNRenderer {
 
     /// The point in the scene a viewport point is at: `projectPoint`'s inverse.
     func unprojectPoint(_ point: SIMD3<Float>, viewport size: CGSize) -> SIMD3<Float> {
-        guard let camera = camera(forViewport: size), let inverse = camera.viewProjectionMatrix.inverse else { return .zero }
+        guard let camera = camera(forViewport: size), let inverse = camera.viewProjectionMatrix.inverted else { return .zero }
         let ndc = SIMD4<Float>(
             point.x / Float(size.width) * 2 - 1,
             1 - point.y / Float(size.height) * 2,
