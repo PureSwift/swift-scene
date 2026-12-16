@@ -1,3 +1,4 @@
+import CSDL3
 import SceneCore
 import SceneGL
 import SDL3Swift
@@ -8,6 +9,11 @@ import SDL3Swift
 ///
 /// The context still needs a window, so a hidden one is opened. SDL's video functions are the main thread's, so a
 /// backend is made, used and released there.
+///
+/// The context isn't left current: making a backend, and `snapshot`, give the thread back the context it had, if any.
+/// That keeps a program's own as it was, and lets the main actor move to another thread between frames, as it does on
+/// Linux, where a context that's current on one thread can't be made current on another. `endFrame` alone leaves it
+/// current, to read or composite `framebuffer` with.
 public final class SDLOffscreenRenderBackend: SnapshotRenderBackend {
 
     /// The hidden window's backend, whose context and renderer are drawn with.
@@ -22,6 +28,8 @@ public final class SDLOffscreenRenderBackend: SnapshotRenderBackend {
 
     /// Opens a hidden window with an OpenGL context. SDL's video subsystem must be initialized.
     public init(profile: SDLRenderBackend.Profile = .core) throws(SDLRenderBackendError) {
+        let previous = CurrentContext()
+        defer { previous.restore() }
         self.host = try SDLRenderBackend(
             title: "offscreen",
             width: 1,
@@ -65,12 +73,12 @@ public final class SDLOffscreenRenderBackend: SnapshotRenderBackend {
 
     public func beginFrame(target: RenderTargetDescriptor) throws(RenderError) -> RecordedCommandBuffer {
         guard target.width > 0, target.height > 0 else { throw .targetUnavailable }
-        try host.makeCurrent()
         return RecordedCommandBuffer(target: target)
     }
 
-    /// Draws the frame into the framebuffer and resolves it; it isn't read back.
+    /// Draws the frame into the framebuffer and resolves it; it isn't read back. The context is left current.
     public func endFrame(_ commands: consuming RecordedCommandBuffer) throws(RenderError) {
+        try host.makeCurrent()
         let framebuffer = try framebuffer(for: commands.target)
         framebuffer.bind()
         renderer.draw(commands)
@@ -81,8 +89,23 @@ public final class SDLOffscreenRenderBackend: SnapshotRenderBackend {
     /// Draws the frame into the framebuffer and reads it back.
     public func snapshot(_ commands: RecordedCommandBuffer) throws(RenderError) -> ImageBuffer {
         guard commands.target.width > 0, commands.target.height > 0 else { throw .targetUnavailable }
+        let previous = CurrentContext()
+        defer { previous.restore() }
         try host.makeCurrent()
         let framebuffer = try framebuffer(for: commands.target)
         return renderer.drawAndRead(commands, into: framebuffer)
+    }
+}
+
+/// The OpenGL context a thread has current, if any, to make current again after using another.
+private struct CurrentContext {
+
+    private let window = SDL_GL_GetCurrentWindow()
+
+    private let context = SDL_GL_GetCurrentContext()
+
+    func restore() {
+        // With neither, the thread is left with none.
+        _ = SDL_GL_MakeCurrent(window, context)
     }
 }
