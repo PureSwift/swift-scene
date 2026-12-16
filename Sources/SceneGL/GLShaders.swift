@@ -1,8 +1,8 @@
 import SceneCore
 
 // The program every draw uses: Blinn, Phong, Lambert, unlit, and an approximation of metallic-roughness shading,
-// with up to `maxLights` ambient, directional, omni and spot lights. Colours are linear; textures are read as sRGB,
-// and the result is written as sRGB, through `u_gamma`, 2.2; a frame in the display color space sets it to 1, and
+// with up to `GLLights.maxLights` ambient, directional, omni and spot lights. Colours are linear; textures are read as
+// sRGB, and the result is written as sRGB, through `u_gamma`, 2.2; a frame in the display color space sets it to 1, and
 // colours and textures are drawn as they are. Shader modifiers, as SceneKit's, splice GLSL in at four entry points;
 // a material without them uses the program generated with none.
 //
@@ -13,8 +13,6 @@ import SceneCore
 // `HAS_DERIVATIVES` says is there.
 
 enum GLShaders {
-
-    static let maxLights = 8
 
     // Where the vertex streams are bound.
     static let positionLocation: GLuint = 0
@@ -570,8 +568,6 @@ enum GLShaders {
             """
         }
         return """
-        #define MAX_LIGHTS \(maxLights)
-
         in vec3 v_worldPosition;
         in vec3 v_normal;
         in vec2 v_textureCoordinate;
@@ -691,34 +687,34 @@ enum GLShaders {
 
         // 0 ambient, 1 directional, 2 omni, 3 spot.
         uniform int u_lightCount;
-        uniform int u_lightType[MAX_LIGHTS];
-        // 0 legacy, 1 inverse square, 2 reciprocal (OpenGL's constant, linear and quadratic terms).
-        uniform int u_lightFalloff[MAX_LIGHTS];
-        // A reciprocal spot's curve from its inner cone to its outer: 0 none, 1 linear, 2 exponential, 3 cosine,
-        // 4 smooth cubic.
-        uniform int u_lightSpotCurve[MAX_LIGHTS];
-        uniform vec3 u_lightColor[MAX_LIGHTS];
-        uniform vec3 u_lightPosition[MAX_LIGHTS];
-        uniform vec3 u_lightDirection[MAX_LIGHTS];
-        // Attenuation start, end and falloff exponent; for reciprocal falloff, its constant, linear and quadratic terms.
-        uniform vec3 u_lightAttenuation[MAX_LIGHTS];
-        // The cosines of a spot's inner and outer half angles.
-        uniform vec2 u_lightSpot[MAX_LIGHTS];
+        // A light's vectors: its colour and kind; position and falloff; direction and spot curve; attenuation and shadow
+        // map; and the cosines of a spot's inner and outer half angles.
+        // Falloff is 0 legacy, 1 inverse square, 2 reciprocal (OpenGL's constant, linear and quadratic terms), 3
+        // windowed. A reciprocal spot's curve from its inner cone to its outer is 0 none, 1 linear, 2 exponential, 3
+        // cosine, 4 smooth cubic. Attenuation is the start, end and falloff exponent; for reciprocal falloff, its
+        // constant, linear and quadratic terms.
         #ifdef HAS_SHADOWS
-        // The images lights shine through, from the world to each light's, with its gamma as z, 0 for none, and where
+        #define MAX_LIGHTS \(GLLights.maxLights)
+        layout(std140) uniform Lights {
+            vec4 u_lights[MAX_LIGHTS * \(GLLights.vectorsPerLight)];
+        };
+        // The images lights shine through: from the world to each light's, with its gamma as z, 0 for none; and where
         // each is in the texture.
+        layout(std140) uniform LightImages {
+            vec4 u_lightImages[MAX_LIGHTS * \(GLLights.vectorsPerLight)];
+        };
         uniform sampler2D u_lightImage;
-        uniform mat4 u_lightImageMatrix[MAX_LIGHTS];
-        uniform vec4 u_lightImageTile[MAX_LIGHTS];
+        #else
+        #define MAX_LIGHTS \(GLLights.maxPlainLights)
+        uniform vec4 u_lights[MAX_LIGHTS * \(GLLights.vectorsPerLight)];
         #endif
+        #define LIGHT(i, vector) u_lights[(i) * \(GLLights.vectorsPerLight) + vector]
 
         #ifdef HAS_SHADOWS
         #define MAX_SHADOWS \(GLShadows.maxShadows)
-        // The lights' shadow maps, tiles of one depth texture: which each light reads, -1 for none; from the world to
-        // a map's tile, and depth; its tile's bounds; and how far a surface is pushed along its normal first, in world
-        // units, or for a perspective map, in world units a metre from the light (y 1).
+        // The lights' shadow maps, tiles of one depth texture: from the world to a map's tile, and depth; its tile's
+        // bounds; and how far a surface is pushed along its normal first, in world units, or for a perspective map, in world units a metre from the light (y 1).
         uniform highp sampler2DShadow u_shadowMap;
-        uniform int u_lightShadow[MAX_LIGHTS];
         uniform mat4 u_shadowMatrix[MAX_SHADOWS];
         uniform vec4 u_shadowTile[MAX_SHADOWS];
         uniform vec2 u_shadowOffset[MAX_SHADOWS];
@@ -1030,24 +1026,24 @@ enum GLShaders {
                 float clearcoatExponent = clamp(2.0 / (cr * cr * cr * cr) - 2.0, 1.0, 2048.0);
                 for (int i = 0; i < MAX_LIGHTS; i++) {
                     if (i >= u_lightCount) break;
-                    int type = u_lightType[i];
+                    int type = int(LIGHT(i, 0).w);
                     if (type == 0) {
-                        ambientLight += u_lightColor[i];
+                        ambientLight += LIGHT(i, 0).rgb;
                         // A physically based surface also reflects ambient light off its specular colour: a stand-in
                         // for the environment lighting that metals take their colour from.
-                        if (u_lightingModel == 0) ambientReflection += u_lightColor[i] * specularColor * (1.0 - 0.5 * _surface.roughness);
+                        if (u_lightingModel == 0) ambientReflection += LIGHT(i, 0).rgb * specularColor * (1.0 - 0.5 * _surface.roughness);
                         continue;
                     }
                     vec3 l;
                     float attenuation = 1.0;
                     if (type == 1) {
-                        l = -u_lightDirection[i];
+                        l = -LIGHT(i, 2).xyz;
                     } else {
-                        vec3 toLight = u_lightPosition[i] - _surface.position;
+                        vec3 toLight = LIGHT(i, 1).xyz - _surface.position;
                         float d = length(toLight);
                         l = toLight / max(d, 1e-5);
-                        vec3 a = u_lightAttenuation[i];
-                        int falloff = u_lightFalloff[i];
+                        vec3 a = LIGHT(i, 3).xyz;
+                        int falloff = int(LIGHT(i, 1).w);
                         if (falloff == 3) {
                             attenuation = pow(max(d, 1e-5), -a.z);
                             if (a.y > 0.0) {
@@ -1067,45 +1063,47 @@ enum GLShaders {
                             attenuation = pow(clamp((a.y - d) / (a.y - a.x), 0.0, 1.0), a.z);
                         }
                         if (type == 3) {
-                            float c = dot(-l, u_lightDirection[i]);
+                            float c = dot(-l, LIGHT(i, 2).xyz);
                             if (falloff == 1 || falloff == 3) {
-                                float cone = clamp((c - u_lightSpot[i].y) / max(u_lightSpot[i].x - u_lightSpot[i].y, 0.001), 0.0, 1.0);
+                                float cone = clamp((c - LIGHT(i, 4).y) / max(LIGHT(i, 4).x - LIGHT(i, 4).y, 0.001), 0.0, 1.0);
                                 attenuation *= cone * cone;
                             } else if (falloff == 2) {
                                 // By angle, as Quesa's spot lights fall off.
                                 float angle = acos(clamp(c, -1.0, 1.0));
-                                float hot = acos(clamp(u_lightSpot[i].x, -1.0, 1.0));
-                                float cutoff = acos(clamp(u_lightSpot[i].y, -1.0, 1.0));
+                                float hot = acos(clamp(LIGHT(i, 4).x, -1.0, 1.0));
+                                float cutoff = acos(clamp(LIGHT(i, 4).y, -1.0, 1.0));
                                 float x = (angle - hot) / max(cutoff - hot, 1e-6);
                                 float curve = 1.0;
-                                int shape = u_lightSpotCurve[i];
+                                int shape = int(LIGHT(i, 2).w);
                                 if (shape == 1) curve = 1.0 - x;
                                 else if (shape == 2) curve = (pow(10.0, 1.0 - x) - 1.0) / 9.0;
                                 else if (shape == 3) curve = cos(radians(90.0 * x));
                                 else if (shape == 4) curve = 1.0 - smoothstep(0.0, 1.0, x);
                                 attenuation *= angle < hot ? 1.0 : (angle > cutoff ? 0.0 : curve);
                             } else {
-                                attenuation *= smoothstep(u_lightSpot[i].y, u_lightSpot[i].x, c);
+                                attenuation *= smoothstep(LIGHT(i, 4).y, LIGHT(i, 4).x, c);
                             }
                         }
                     }
                     #ifdef HAS_SHADOWS
-                    int shadowMap = u_lightShadow[i];
+                    int shadowMap = int(LIGHT(i, 3).w);
                     if (u_receivesShadow != 0 && shadowMap >= 0 && attenuation > 0.0) {
                         attenuation *= shadowFactor(shadowMap, _surface.position, normalize(v_normal), l,
-                                                    length(u_lightPosition[i] - _surface.position));
+                                                    length(LIGHT(i, 1).xyz - _surface.position));
                     }
                     #endif
                     SCNShaderLight _light;
                     _light.direction = l;
-                    _light.intensity = u_lightColor[i] * attenuation;
+                    _light.intensity = LIGHT(i, 0).rgb * attenuation;
                     #ifdef HAS_SHADOWS
-                    vec4 place = u_lightImageMatrix[i] * vec4(_surface.position, 1.0);
+                    int image = i * \(GLLights.vectorsPerLight);
+                    vec4 place = mat4(u_lightImages[image], u_lightImages[image + 1], u_lightImages[image + 2], u_lightImages[image + 3])
+                        * vec4(_surface.position, 1.0);
                     if (place.z > 0.0) {
                         vec2 at = place.xy / max(place.w, 1e-6);
                         bool isInside = place.w > 0.0 && all(greaterThanEqual(at, vec2(0.0))) && all(lessThanEqual(at, vec2(1.0)));
                         // Kept half a texel in, so as not to read the next light's.
-                        vec4 tile = u_lightImageTile[i];
+                        vec4 tile = u_lightImages[image + 4];
                         vec2 texel = 0.5 / vec2(textureSize(u_lightImage, 0));
                         at = clamp(tile.xy + at * tile.zw, tile.xy + texel, tile.xy + tile.zw - texel);
                         _light.intensity *= isInside ? pow(max(textureLod(u_lightImage, at, 0.0).rgb, vec3(0.0)), vec3(place.z)) : vec3(0.0);

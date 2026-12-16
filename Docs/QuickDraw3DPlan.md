@@ -152,7 +152,7 @@ or the one `QUICKDRAW3D_OPENGL` names (`3.3`, `es3` or `es2`). On OpenGL ES 2.0 
 - There are no shadows or anti-aliasing, and depth has 16 bits.
 - It hasn't been run on an R300, nor on a big-endian machine. The instruction counts are estimates.
 
-**Shadows** are the engine's shadow maps: the first four directional and spot lights that cast shadows draw them, not
+**Shadows** are the engine's shadow maps: the first eight directional and spot lights that cast shadows draw them, not
 on OpenGL ES 2.0, and point lights draw none.
 
 - They're off until asked for, though the default view's light and a metafile's lights cast them. Apple's

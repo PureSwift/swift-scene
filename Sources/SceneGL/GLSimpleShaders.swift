@@ -82,11 +82,11 @@ enum GLSimpleShaders {
     /// How many of the lights, from the first, a vertex program has room for: every one, unless several are spots.
     static func lightCount(_ lights: [Light]) -> Int {
         var cost = 0
-        for (index, light) in lights.prefix(GLShaders.maxLights).enumerated() {
+        for (index, light) in lights.prefix(GLLights.maxPlainLights).enumerated() {
             cost += light.cost
             if cost > lightBudget { return index }
         }
-        return min(lights.count, GLShaders.maxLights)
+        return min(lights.count, GLLights.maxPlainLights)
     }
 
     // MARK: Sources

@@ -560,6 +560,60 @@ struct FinishTests {
             try expect(.init(offset: [0.2, 0.1], scale: [2, 1], rotation: 0.5), 0.3, 0, 0.814, 0.725)
         }
 
+        @Test("Two hundred lights all light a surface, apart and together")
+        func manyLights() throws {
+            let wall = ModelEntity(mesh: .generatePlane(width: 2, height: 2), materials: [matte(.white) { $0.specular = 0.0 }])
+            func spot(_ x: Float, _ y: Float, intensity: Float, angle: Float) -> SpotLight {
+                let spot = SpotLight()
+                spot.light = SpotLightComponent(color: .white, intensity: intensity, innerAngleInDegrees: angle * 0.8, outerAngleInDegrees: angle, attenuationRadius: 100)
+                spot.position = [x, y, 1]
+                return spot
+            }
+            // A spot each in 20 columns and 10 rows, each lighting a few pixels.
+            let places = (0..<200).map { (i: Int) -> SIMD2<Float> in
+                let column = Float(i % 20), row = Float(i / 20)
+                return SIMD2((column + 0.5) / 20 - 0.5, (row + 0.5) / 10 - 0.5)
+            }
+            let apart = try render([wall.clone(recursive: true)] + places.map { spot($0.x, $0.y, intensity: 40000, angle: 2.4) })
+            for place in places {
+                let color = apart(Int(64 + place.x * 128), Int(64 - place.y * 128))
+                #expect(color.x > 0.1, "\(color) at \(place)")
+            }
+            #expect(apart(64, 64).x < 0.01)
+            let one = try render([wall.clone(recursive: true), spot(0, 0, intensity: 2000, angle: 60)])(64, 64).x
+            let all = try render([wall.clone(recursive: true)] + places.map { _ in spot(0, 0, intensity: 20, angle: 60) })(64, 64).x
+            #expect(abs(all / one - 2) < 0.02, "\(all) of \(one)")
+        }
+
+        @Test("The first eight lights that cast shadows do, as RealityKit's do")
+        func shadowLimit() throws {
+            func walls(_ count: Int, shadows: Bool) throws -> [Float] {
+                var entities: [Entity] = [ModelEntity(mesh: .generatePlane(width: 2, height: 2), materials: [matte(.white) { $0.specular = 0.0 }])]
+                let places = (0..<count).map { (i: Int) -> SIMD2<Float> in
+                    let column = Float(i % 3 - 1), row = Float(i / 3 - 1)
+                    return SIMD2(column * 0.3, row * 0.3)
+                }
+                for place in places {
+                    let spot = SpotLight()
+                    spot.light = SpotLightComponent(color: .white, intensity: 4000, innerAngleInDegrees: 14, outerAngleInDegrees: 16, attenuationRadius: 100)
+                    spot.position = [place.x, place.y, 1]
+                    if shadows { spot.shadow = SpotLightComponent.Shadow() }
+                    // Its shadow falls farther from the middle of the light than it is, where the camera sees it.
+                    let post = ModelEntity(mesh: .generateBox(size: [0.04, 0.1, 0.04]), materials: [matte(.black)])
+                    post.position = [place.x + 0.05, place.y, 0.5]
+                    entities += [spot, post]
+                }
+                let shown = try render(entities)
+                return places.map { shown(Int(64 + ($0.x + 0.1) * 128), Int(64 - $0.y * 128)).x }
+            }
+            for count in [1, 4, 5, 8, 9] {
+                let lit = try walls(count, shadows: false), shadowed = try walls(count, shadows: true)
+                #expect(lit.allSatisfy { $0 > 0.1 }, "\(lit)")
+                let isDark = zip(shadowed, lit).map { $0 < $1 * 0.1 }
+                #expect(isDark == (0..<count).map { $0 < 8 }, "\(shadowed) of \(lit)")
+            }
+        }
+
         @Test("Lights shine on a surface through an image each, of any size and kind")
         func severalProjectedImages() throws {
             let red = ImageBuffer(width: 8, height: 4, format: .rgba8, pixels: (0..<32).flatMap { _ in [UInt8(255), 0, 0, 255] })

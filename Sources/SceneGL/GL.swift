@@ -100,6 +100,9 @@ enum GLConstant {
     static let elementArrayBuffer: GLenum = 0x8893
     static let staticDraw: GLenum = 0x88E4
     static let streamDraw: GLenum = 0x88E0
+    static let uniformBuffer: GLenum = 0x8A11
+    static let invalidIndex: GLuint = 0xFFFF_FFFF
+    static let maxTextureSize: GLenum = 0x0D33
 
     static let fragmentShader: GLenum = 0x8B30
     static let vertexShader: GLenum = 0x8B31
@@ -210,9 +213,12 @@ struct GLFunctions {
     let useProgram: @convention(c) (GLuint) -> Void
     let deleteProgram: @convention(c) (GLuint) -> Void
     let getUniformLocation: @convention(c) (GLuint, UnsafePointer<CChar>?) -> GLint
+    /// Not in OpenGL ES 2.0.
+    let getUniformBlockIndex: (@convention(c) (GLuint, UnsafePointer<CChar>?) -> GLuint)?
+    let uniformBlockBinding: (@convention(c) (GLuint, GLuint, GLuint) -> Void)?
+    let bindBufferBase: (@convention(c) (GLenum, GLuint, GLuint) -> Void)?
     let uniform1i: @convention(c) (GLint, GLint) -> Void
     let uniform1f: @convention(c) (GLint, GLfloat) -> Void
-    let uniform1iv: @convention(c) (GLint, GLsizei, UnsafePointer<GLint>?) -> Void
     let uniform1fv: @convention(c) (GLint, GLsizei, UnsafePointer<GLfloat>?) -> Void
     let uniform2fv: @convention(c) (GLint, GLsizei, UnsafePointer<GLfloat>?) -> Void
     let uniform3fv: @convention(c) (GLint, GLsizei, UnsafePointer<GLfloat>?) -> Void
@@ -312,9 +318,11 @@ struct GLFunctions {
         useProgram = try load("glUseProgram")
         deleteProgram = try load("glDeleteProgram")
         getUniformLocation = try load("glGetUniformLocation")
+        getUniformBlockIndex = try loadAfterES2("glGetUniformBlockIndex")
+        uniformBlockBinding = try loadAfterES2("glUniformBlockBinding")
+        bindBufferBase = try loadAfterES2("glBindBufferBase")
         uniform1i = try load("glUniform1i")
         uniform1f = try load("glUniform1f")
-        uniform1iv = try load("glUniform1iv")
         uniform1fv = try load("glUniform1fv")
         uniform2fv = try load("glUniform2fv")
         uniform3fv = try load("glUniform3fv")

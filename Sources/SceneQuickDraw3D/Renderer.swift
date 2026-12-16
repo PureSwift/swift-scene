@@ -159,7 +159,7 @@ public final class Q3InteractiveRenderer: Q3Renderer {
     /// A new renderer of the same type, as Quesa duplicates them.
     override public func duplicate() throws(Q3Error) -> Q3Object { Q3InteractiveRenderer() }
 
-    /// Whether lights that cast shadows draw them, onto what receives them: directional and spot lights, up to four,
+    /// Whether lights that cast shadows draw them, onto what receives them: directional and spot lights, up to eight,
     /// with a render backend that draws shadows. They start off, as Quesa's do.
     ///
     /// Apple's renderer drew shadows only with Apple's accelerator, so a program that asks for that with
