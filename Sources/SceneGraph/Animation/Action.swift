@@ -382,9 +382,9 @@ final class ActionRunner {
             if relative {
                 // Each angle's turn added: about x from outside, about y and z from inside, which is the angles'
                 // sums for a node that is not rolled.
-                let dx = Quaternion(angle: v.x * step, axis: SIMD3(1, 0, 0))
-                let dy = Quaternion(angle: v.y * step, axis: SIMD3(0, 1, 0))
-                let dz = Quaternion(angle: v.z * step, axis: SIMD3(0, 0, 1))
+                let dx = Quaternion(angle: v.x * step, around: SIMD3(1, 0, 0))
+                let dy = Quaternion(angle: v.y * step, around: SIMD3(0, 1, 0))
+                let dz = Quaternion(angle: v.z * step, around: SIMD3(0, 0, 1))
                 node.orientation = dx * node.orientation * dy * dz
             } else if shortest {
                 node.orientation = .slerp(from: startRotation, to: Quaternion(eulerAngles: v), t: p)
@@ -393,9 +393,9 @@ final class ActionRunner {
             }
         case .rotateAxis(let axis, let angle, let relative):
             if relative {
-                node.orientation = Quaternion(angle: angle * step, axis: axis) * node.orientation
+                node.orientation = Quaternion(angle: angle * step, around: axis) * node.orientation
             } else {
-                node.orientation = Quaternion(angle: angle * p, axis: axis)
+                node.orientation = Quaternion(angle: angle * p, around: axis)
             }
         case .scale(let v, let relative):
             if relative {
