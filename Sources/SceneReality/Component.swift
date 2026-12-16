@@ -48,9 +48,9 @@ public extension Transform {
 
     /// A rotation by Euler angles in radians, pitch about x, yaw about y and roll about z, as RealityKit's.
     init(pitch: Float, yaw: Float, roll: Float) {
-        let rotation = Quaternion(angle: yaw, axis: SIMD3(0, 1, 0))
-            * Quaternion(angle: pitch, axis: SIMD3(1, 0, 0))
-            * Quaternion(angle: roll, axis: SIMD3(0, 0, 1))
+        let rotation = Quaternion(angle: yaw, around: SIMD3(0, 1, 0))
+            * Quaternion(angle: pitch, around: SIMD3(1, 0, 0))
+            * Quaternion(angle: roll, around: SIMD3(0, 0, 1))
         self.init(rotation: rotation)
     }
 }

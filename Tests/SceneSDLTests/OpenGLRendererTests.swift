@@ -61,7 +61,7 @@ struct OpenGLRendererTests {
         camera.camera?.zFar = 1000
         camera.transform = try #require(Matrix4x4.lookAt(
             eye: SIMD3(5.3448873, 4.2767897, 8.891592), target: SIMD3(0.5, 0.75, 0.5), up: SIMD3(0, 1, 0)
-        ).inverse)
+        ).inverted)
         renderer.pointOfView = camera
         var commands = try backend.beginFrame(target: RenderTargetDescriptor(
             width: 1280, height: 720, clearColor: SIMD4(0.05, 0.06, 0.08, 1)))
@@ -285,10 +285,10 @@ struct OpenGLRendererTests {
             var commands = RecordedCommandBuffer(target: RenderTargetDescriptor(width: 64, height: 64))
             commands.setCamera(CameraUniforms(viewMatrix: .identity, projectionMatrix: .identity))
             let light = LightDescriptor(kind: .directional, intensity: 1000)
-            let lightTransform = Matrix4x4(rotation: Quaternion(angle: lightBehind ? .pi : 0, axis: SIMD3(0, 1, 0)))
+            let lightTransform = Matrix4x4(rotation: Quaternion(angle: lightBehind ? .pi : 0, around: SIMD3(0, 1, 0)))
             commands.setLights([LightInstance(light: light, worldTransform: lightTransform)])
             // Turned, the quad shows the eye its back: its winding and its normals face away.
-            let transform = Matrix4x4(rotation: Quaternion(angle: turned ? .pi : 0, axis: SIMD3(0, 1, 0)))
+            let transform = Matrix4x4(rotation: Quaternion(angle: turned ? .pi : 0, around: SIMD3(0, 1, 0)))
             commands.drawImmediate(mesh, materials: [material], transform: transform)
             return pixel(try backend.snapshot(commands), x: 32, y: 32).x
         }
@@ -310,7 +310,7 @@ struct OpenGLRendererTests {
             let light = LightDescriptor(kind: spotAngle == nil ? .omni : .spot, intensity: 250,
                 attenuationEndDistance: range, spotInnerAngle: 0, spotOuterAngle: 60, falloffModel: model)
             let transform = Matrix4x4(translation: SIMD3(0, 0, distance))
-                * Matrix4x4(rotation: Quaternion(angle: spotAngle ?? 0, axis: SIMD3(0, 1, 0)))
+                * Matrix4x4(rotation: Quaternion(angle: spotAngle ?? 0, around: SIMD3(0, 1, 0)))
             commands.setLights([LightInstance(light: light, worldTransform: transform)])
             commands.drawImmediate(mesh, materials: [.lambert(diffuse: SIMD4(repeating: 1))], transform: .identity)
             let sample = Float(pixel(try backend.snapshot(commands), x: 32, y: 32).x) / 255
@@ -339,7 +339,7 @@ struct OpenGLRendererTests {
             let light = LightDescriptor(kind: degrees == nil ? .omni : .spot, intensity: 250,
                 spotInnerAngle: 40, spotOuterAngle: 60, falloffModel: model)
             let transform = Matrix4x4(translation: SIMD3(0, 0, distance))
-                * Matrix4x4(rotation: Quaternion(angle: (degrees ?? 0) * .pi / 180, axis: SIMD3(0, 1, 0)))
+                * Matrix4x4(rotation: Quaternion(angle: (degrees ?? 0) * .pi / 180, around: SIMD3(0, 1, 0)))
             commands.setLights([LightInstance(light: light, worldTransform: transform)])
             commands.drawImmediate(mesh, materials: [.lambert(diffuse: SIMD4(repeating: 1))], transform: .identity)
             return pow(Float(pixel(try backend.snapshot(commands), x: 32, y: 32).x) / 255, 2.2)

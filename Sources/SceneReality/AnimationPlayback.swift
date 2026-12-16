@@ -673,7 +673,7 @@ extension SampledAnimation {
             let (index, part) = framePosition(at: clip)
             return part > 0 ? Transform.mix(moves[index], moves[index + 1], part) : moves[index]
         }
-        func step(from start: Transform, to end: Transform) -> Matrix4x4 { (start.matrix.inverse ?? .identity) * end.matrix }
+        func step(from start: Transform, to end: Transform) -> Matrix4x4 { (start.matrix.inverted ?? .identity) * end.matrix }
         let first = trimStart ?? 0, last = trimEnd ?? duration
         let loops = repeatMode == .repeat || repeatMode == .cumulative
         var before: (clip: TimeInterval, pass: Int)?

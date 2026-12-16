@@ -57,7 +57,7 @@ public struct USDSceneDecoder: SceneAssetDecoder {
             if strict { throw USDRead.invalid("Invalid USD upAxis") }
             axis = "Y"
         }
-        let rotation = axis == "Z" ? Quaternion(angle: -.pi / 2, axis: SIMD3(1, 0, 0)) : .identity
+        let rotation = axis == "Z" ? Quaternion(angle: -.pi / 2, around: SIMD3(1, 0, 0)) : .identity
         scene.rootNode.orientation = rotation
         scene.rootNode.scale = SIMD3(repeating: units)
         let animation = Animation(stage: stage)
@@ -187,7 +187,7 @@ public struct USDSceneDecoder: SceneAssetDecoder {
             guard read.bindTransforms.count == joints.count else { throw USDRead.invalid("USD skeleton \(prim.path) lacks bind transforms") }
             var inverseBinds: [Matrix4x4] = []
             for bind in read.bindTransforms {
-                guard let inverse = matrix(bind).inverse else { throw USDRead.invalid("Singular USD bind transform") }
+                guard let inverse = matrix(bind).inverted else { throw USDRead.invalid("Singular USD bind transform") }
                 inverseBinds.append(inverse)
             }
             let rest = read.restTransforms.isEmpty ? Array(repeating: Matrix4x4.identity, count: joints.count) : read.restTransforms.map(matrix)
@@ -284,7 +284,7 @@ public struct USDSceneDecoder: SceneAssetDecoder {
         let transform = known ? try USDTransform.matrix(prim, at: animation.startTimeCode) : (matrix: Matrix4x4.identity, reset: false)
         let local: Matrix4x4
         if transform.reset {
-            guard let inverse = parentWorld.inverse else { throw .unsupported("USD reset under singular parent") }
+            guard let inverse = parentWorld.inverted else { throw .unsupported("USD reset under singular parent") }
             local = inverse * transform.matrix
         } else { local = transform.matrix }
         try USDTransform.assign(local, to: result)

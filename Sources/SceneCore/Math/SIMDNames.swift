@@ -18,7 +18,7 @@ public typealias simd_int4 = SIMD4<Int32>
 /// `imag`, `vector`, `normalized`, `inverse` and `conjugate` have simd's meanings.
 public typealias simd_quatf = Quaternion
 
-/// A 4×4 matrix of columns, as `simd_float4x4`. Unlike simd's, `inverse` is optional: nil for a singular matrix.
+/// A 4×4 matrix of columns, as `simd_float4x4`.
 public typealias simd_float4x4 = Matrix4x4
 
 /// Three columns of three, as `simd_float3x3`.
@@ -103,9 +103,8 @@ public func simd_mul(_ m: Matrix4x4, _ v: SIMD4<Float>) -> SIMD4<Float> {
     m * v
 }
 
-/// The inverse, or the matrix itself when it is singular.
 public func simd_inverse(_ m: Matrix4x4) -> Matrix4x4 {
-    m.inverse ?? m
+    m.inverse
 }
 
 public func simd_transpose(_ m: Matrix4x4) -> Matrix4x4 {

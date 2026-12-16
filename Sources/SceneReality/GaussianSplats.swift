@@ -226,7 +226,7 @@ public final class GaussianSplatResource: @unchecked Sendable {
         }
         guard !seen.isEmpty else { return nil }
         seen.sort { $0.far > $1.far }
-        let back = place.inverse ?? .identity
+        let back = place.inverted ?? .identity
         let eye = back.translation, ahead = back.transformDirection(SIMD3(0, 0, -1)).normalizedOrZero
         let linear = isLinear, size = bufferResource?.degree.count ?? 1
 

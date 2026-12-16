@@ -81,7 +81,7 @@ import SceneUSD
         #expect(camera.zFar == 1000)
         // The scaled root converts local view-space distances, including the orthographic window.
         let edge = node.worldTransform.transformPoint(SIMD3(20,10,-10))
-        let view = try #require(node.worldTransform.inverse)
+        let view = try #require(node.worldTransform.inverted)
         let clip = camera.projectionMatrix(aspectRatio: 1).transformPoint(view.transformPoint(edge))
         #expect(abs(clip.x - 1) < 0.00001)
         #expect(abs(clip.y - 1) < 0.00001)

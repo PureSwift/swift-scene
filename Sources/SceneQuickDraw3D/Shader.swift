@@ -142,10 +142,10 @@ public final class Q3TextureShader: Q3SurfaceShader {
     /// The UV transform as a contents transform on the engine's coordinates, whose v runs down.
     public var contentsTransform: Matrix4x4 {
         var qd3d = Matrix4x4.identity
-        qd3d[0, 0] = uvTransform[0, 0]; qd3d[0, 1] = uvTransform[1, 0]; qd3d[0, 3] = uvTransform[2, 0]
-        qd3d[1, 0] = uvTransform[0, 1]; qd3d[1, 1] = uvTransform[1, 1]; qd3d[1, 3] = uvTransform[2, 1]
+        qd3d[row: 0, column: 0] = uvTransform[0, 0]; qd3d[row: 0, column: 1] = uvTransform[1, 0]; qd3d[row: 0, column: 3] = uvTransform[2, 0]
+        qd3d[row: 1, column: 0] = uvTransform[0, 1]; qd3d[row: 1, column: 1] = uvTransform[1, 1]; qd3d[row: 1, column: 3] = uvTransform[2, 1]
         var flip = Matrix4x4(scale: SIMD3(1, -1, 1))
-        flip[1, 3] = 1
+        flip[row: 1, column: 3] = 1
         return flip * qd3d * flip
     }
 }

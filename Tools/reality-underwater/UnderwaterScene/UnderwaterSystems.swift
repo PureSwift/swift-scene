@@ -193,7 +193,7 @@ struct OctopusSystem: System {
                 var destination = entity.transform
                 destination.translation = place
                 let heading = atan2(place.x - position.x, place.z - position.z)
-                destination.rotation = Quaternion(angle: heading, axis: SIMD3(0, 1, 0))
+                destination.rotation = Quaternion(angle: heading, around: SIMD3(0, 1, 0))
                 entity.move(to: destination, relativeTo: entity.parent, duration: 1.6, timingFunction: .easeInOut)
             }
             entity.components.set(octopus)

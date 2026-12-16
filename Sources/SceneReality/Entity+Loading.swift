@@ -584,7 +584,7 @@ extension SceneCore.MeshBuffer {
 
     /// The mesh with its positions moved and its normals turned by a matrix.
     func transformed(by matrix: Matrix4x4) -> SceneCore.MeshBuffer {
-        let normalMatrix = (matrix.inverse ?? .identity).transpose
+        let normalMatrix = (matrix.inverted ?? .identity).transpose
         let streams = streams.map { stream -> VertexStream in
             guard stream.componentCount == 3 else { return stream }
             switch stream.semantic {

@@ -52,7 +52,7 @@ extension USDSceneRuntime {
         var kept: [Skin] = []
         for skin in skins {
             guard let root = skin.root, root !== skin.node, root.geometry == nil, !points.contains(where: { $0.node === skin.node }),
-                  let inverse = root.worldTransform.inverse else {
+                  let inverse = root.worldTransform.inverted else {
                 kept.append(skin)
                 continue
             }
@@ -76,7 +76,7 @@ extension USDSceneRuntime {
 
     private static func mesh(_ skin: Skin, skeleton: Int) -> USDRig.Mesh {
         var mesh = skin.base
-        let bind = skin.geometryBind, isPlaced = bind != .identity, turn = bind.inverse?.transpose ?? bind
+        let bind = skin.geometryBind, isPlaced = bind != .identity, turn = bind.inverted?.transpose ?? bind
         if isPlaced {
             for index in mesh.streams.indices where mesh.streams[index].componentCount >= 3 {
                 let size = mesh.streams[index].componentCount, semantic = mesh.streams[index].semantic

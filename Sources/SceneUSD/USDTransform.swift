@@ -24,7 +24,7 @@ enum USDTransform {
         if matches { node.localTransform = LocalTransform(transform: decomposed) }
         else {
             // LocalTransform multiplies by inverse(pivot); preserve shear/reflections without lossy TRS decomposition.
-            guard let inverse = matrix.inverse, inverse.columnMajorElements.allSatisfy({ $0.isFinite }) else {
+            guard let inverse = matrix.inverted, inverse.columnMajorElements.allSatisfy({ $0.isFinite }) else {
                 throw .unsupported("Singular USD matrix cannot be represented by SceneGraph")
             }
             node.localTransform = LocalTransform(pivot: inverse)

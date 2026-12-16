@@ -167,7 +167,7 @@ public final class SCNPhysicsWorld: NSObject, SceneSystem {
         return hits.compactMap { hit in
             guard let body = bodies[ObjectIdentifier(hit.body)], let node = body.node else { return nil }
             let model = node.sceneGraphNode.worldTransform
-            let inverse = model.inverse ?? .identity
+            let inverse = model.inverted ?? .identity
             return SCNHitTestResult(
                 node: node, geometryIndex: 0, faceIndex: 0,
                 localCoordinates: inverse.transformPoint(hit.point),

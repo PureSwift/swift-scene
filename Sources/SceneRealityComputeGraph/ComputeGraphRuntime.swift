@@ -265,7 +265,7 @@ final class ComputeGraphRun {
         let world = entity.transformMatrix(relativeTo: nil)
         var parameters = ComputeGraphSimulation.AdvanceParams(deltaTime: component.state == .paused ? 0 : seconds, commandBuffer: commands, computeEncoder: encoder)
         parameters.localToWorld = unsafeBitCast(world, to: type(of: parameters.localToWorld))
-        parameters.worldToLocal = unsafeBitCast(world.inverse ?? .identity, to: type(of: parameters.worldToLocal))
+        parameters.worldToLocal = unsafeBitCast(world.inverted ?? .identity, to: type(of: parameters.worldToLocal))
         parameters.viewPosition = viewpoint?.viewPosition ?? placement?.translation
         parameters.viewDirection = viewpoint?.viewDirection ?? placement?.rotation.act(SIMD3(0, 0, -1))
         simulation.advance(parameters)

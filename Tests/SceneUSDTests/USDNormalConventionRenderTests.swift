@@ -163,7 +163,7 @@ struct USDNormalConventionRenderTests {
     private func openGL(_ scene: Scene) throws -> ImageBuffer {
         let sun = Node()
         sun.light = Light(LightDescriptor(kind: .directional, intensity: 1000))
-        sun.transform = try #require(Matrix4x4.lookAt(eye: Self.sun, target: .zero, up: SIMD3(0, 1, 0)).inverse)
+        sun.transform = try #require(Matrix4x4.lookAt(eye: Self.sun, target: .zero, up: SIMD3(0, 1, 0)).inverted)
         scene.rootNode.addChild(sun)
         let backend = try SDLRenderBackend(title: "Normal convention", width: Self.width, height: Self.height,
                                            sampleCount: 0, isResizable: false, isHidden: true)
@@ -172,7 +172,7 @@ struct USDNormalConventionRenderTests {
         camera.camera = Camera()
         camera.camera?.fieldOfView = 45
         camera.camera?.projectionDirection = .vertical
-        camera.transform = try #require(Matrix4x4.lookAt(eye: Self.eye, target: .zero, up: SIMD3(0, 1, 0)).inverse)
+        camera.transform = try #require(Matrix4x4.lookAt(eye: Self.eye, target: .zero, up: SIMD3(0, 1, 0)).inverted)
         renderer.pointOfView = camera
         var commands = try backend.beginFrame(target: RenderTargetDescriptor(width: Self.width, height: Self.height,
                                                                             clearColor: SIMD4(0, 0, 0, 1)))

@@ -70,7 +70,7 @@ final class PanelShade: PlatformView {
 
     /// Where a ray meets the front of a panel's plane, in its space.
     private static func place(on world: Matrix4x4, _ ray: (origin: SIMD3<Float>, direction: SIMD3<Float>)) -> SIMD3<Float>? {
-        guard let inverse = world.inverse else { return nil }
+        guard let inverse = world.inverted else { return nil }
         let origin = inverse.transformPoint(ray.origin), direction = inverse.transformDirection(ray.direction)
         guard direction.z < 0, origin.z > 0 else { return nil }
         return origin - direction * (origin.z / direction.z)

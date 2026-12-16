@@ -760,7 +760,7 @@ public struct OrbitAnimation: AnimationDefinition {
     /// The transform a fraction of the way round.
     func transform(at fraction: Float) -> Transform {
         let angle = 2 * Float.pi * rotationCount * fraction * (spinClockwise ? -1 : 1)
-        let turn = Quaternion(angle: angle, axis: axis.normalized)
+        let turn = Quaternion(angle: angle, around: axis.normalized)
         var transform = startTransform
         transform.translation = turn.act(startTransform.translation)
         if orientToPath { transform.rotation = (turn * startTransform.rotation).normalized }

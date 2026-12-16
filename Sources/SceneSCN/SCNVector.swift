@@ -179,12 +179,6 @@ public struct SCNMatrix4: Hashable, Sendable {
             m41: c3.x, m42: c3.y, m43: c3.z, m44: c3.w
         )
     }
-
-    #if canImport(simd)
-    public init(_ matrix: simd_float4x4) {
-        self.init(Matrix4x4(matrix))
-    }
-    #endif
 }
 
 public extension Matrix4x4 {
@@ -198,15 +192,6 @@ public extension Matrix4x4 {
         )
     }
 }
-
-#if canImport(simd)
-public extension simd_float4x4 {
-
-    init(_ m: SCNMatrix4) {
-        self.init(Matrix4x4(m))
-    }
-}
-#endif
 
 public let SCNMatrix4Identity = SCNMatrix4(
     m11: 1, m12: 0, m13: 0, m14: 0,
@@ -225,7 +210,7 @@ public func SCNMatrix4MakeScale(_ sx: Float, _ sy: Float, _ sz: Float) -> SCNMat
 
 /// A rotation by `angle` radians about the axis `x`, `y`, `z`.
 public func SCNMatrix4MakeRotation(_ angle: Float, _ x: Float, _ y: Float, _ z: Float) -> SCNMatrix4 {
-    SCNMatrix4(Matrix4x4(rotation: Quaternion(angle: angle, axis: SIMD3(x, y, z).normalized)))
+    SCNMatrix4(Matrix4x4(rotation: Quaternion(angle: angle, around: SIMD3(x, y, z).normalized)))
 }
 
 /// `a`, then `b`: SceneKit's row-vector order, so `b × a` as column matrices.
@@ -254,7 +239,7 @@ public func SCNMatrix4Rotate(_ m: SCNMatrix4, _ angle: Float, _ x: Float, _ y: F
 
 /// The inverse; a singular matrix comes back unchanged.
 public func SCNMatrix4Invert(_ m: SCNMatrix4) -> SCNMatrix4 {
-    Matrix4x4(m).inverse.map(SCNMatrix4.init) ?? m
+    Matrix4x4(m).inverted.map(SCNMatrix4.init) ?? m
 }
 
 public func SCNMatrix4IsIdentity(_ m: SCNMatrix4) -> Bool {
@@ -266,44 +251,9 @@ public func SCNMatrix4EqualToMatrix4(_ a: SCNMatrix4, _ b: SCNMatrix4) -> Bool {
 }
 
 public func SCNMatrix4ToMat4(_ m: SCNMatrix4) -> simd_float4x4 {
-    simdMatrix(Matrix4x4(m))
+    Matrix4x4(m)
 }
 
 public func SCNMatrix4FromMat4(_ m: simd_float4x4) -> SCNMatrix4 {
-    SCNMatrix4(coreMatrix(m))
-}
-
-// MARK: - Between simd and SceneCore
-
-/// SceneCore's quaternion for a simd one; the same type where there is no simd module.
-func coreQuaternion(_ q: simd_quatf) -> Quaternion {
-    #if canImport(simd)
-    Quaternion(q)
-    #else
-    q
-    #endif
-}
-
-func simdQuaternion(_ q: Quaternion) -> simd_quatf {
-    #if canImport(simd)
-    simd_quatf(q)
-    #else
-    q
-    #endif
-}
-
-func coreMatrix(_ m: simd_float4x4) -> Matrix4x4 {
-    #if canImport(simd)
-    Matrix4x4(m)
-    #else
-    m
-    #endif
-}
-
-func simdMatrix(_ m: Matrix4x4) -> simd_float4x4 {
-    #if canImport(simd)
-    simd_float4x4(m)
-    #else
-    m
-    #endif
+    SCNMatrix4(m)
 }

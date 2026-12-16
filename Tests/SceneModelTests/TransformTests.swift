@@ -59,7 +59,7 @@ import Testing
         let set = ModelTransform()
         set.matrix = source.matrix
         try Self.check(set, "setMatrix", in: reference, tolerance: 1e-4)
-        let pure = ModelTransform(matrix: Matrix4x4(rotation: Quaternion(angle: 2.5, axis: SIMD3<Float>(1, 2, 3).normalized)))
+        let pure = ModelTransform(matrix: Matrix4x4(rotation: Quaternion(angle: 2.5, around: SIMD3<Float>(1, 2, 3).normalized)))
         #expect(close(Self.floats(pure.rotation), try reference.floats("decomposed.largeRotation.rotation"), tolerance: 1e-4))
         #expect(close(Self.floats(pure.scale), try reference.floats("decomposed.largeRotation.scale"), tolerance: 1e-5))
         #expect(close(pure.matrix.columnMajorElements, try reference.floats("decomposed.largeRotation.matrix"), tolerance: 1e-5))
@@ -176,8 +176,8 @@ import Testing
 
         // A quaternion slerps, along the shorter arc.
         var quaternion = AnimatedValue<Quaternion>()
-        quaternion.set(Quaternion(angle: 0, axis: SIMD3(0, 1, 0)), at: 0)
-        quaternion.set(Quaternion(angle: 3, axis: SIMD3(0, 1, 0)), at: 1)
+        quaternion.set(Quaternion(angle: 0, around: SIMD3(0, 1, 0)), at: 0)
+        quaternion.set(Quaternion(angle: 3, around: SIMD3(0, 1, 0)), at: 1)
         for time in [0.25, 0.5] {
             #expect(close(Self.floats(quaternion.value(at: time).vector), try reference.floats("quaternion.at.\(time)")))
         }
@@ -189,7 +189,7 @@ import Testing
         // A matrix interpolates element by element.
         var matrix = AnimatedValue<Matrix4x4>()
         matrix.set(.identity, at: 0)
-        var target = Matrix4x4(rotation: Quaternion(angle: 3, axis: SIMD3(0, 0, 1)))
+        var target = Matrix4x4(rotation: Quaternion(angle: 3, around: SIMD3(0, 0, 1)))
         target[3] = SIMD4(10, 0, 0, 1)
         matrix.set(target, at: 1)
         #expect(close(matrix.value(at: 0.5).columnMajorElements, try reference.floats("matrix.at.0.5"), tolerance: 1e-4))
@@ -211,8 +211,8 @@ import Testing
 
         // In an array, quaternions interpolate component by component, unlike a single one.
         var quaternions = AnimatedArray<Quaternion>(elementCount: 1)
-        quaternions.set([Quaternion(angle: 0, axis: SIMD3(1, 0, 0))], at: 0)
-        quaternions.set([Quaternion(angle: 2, axis: SIMD3(1, 0, 0))], at: 1)
+        quaternions.set([Quaternion(angle: 0, around: SIMD3(1, 0, 0))], at: 0)
+        quaternions.set([Quaternion(angle: 2, around: SIMD3(1, 0, 0))], at: 1)
         #expect(close(Self.floats(quaternions.value(at: 0.5)[0].vector), try reference.floats("quaternionArray.at.0.5")))
     }
 }

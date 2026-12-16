@@ -125,6 +125,13 @@ public extension MeshResource {
                 self.inverseBindPoseMatrix = inverseBindPoseMatrix
                 self.restPoseTransform = restPoseTransform
             }
+
+            public func hash(into hasher: inout Hasher) {
+                hasher.combine(name)
+                hasher.combine(parentIndex)
+                hasher.combine(inverseBindPoseMatrix)
+                hasher.combine(restPoseTransform)
+            }
         }
 
         public var id: String
@@ -143,7 +150,7 @@ public extension MeshResource {
                   parentIndices.map({ $0.count == count }) ?? true else { return nil }
             self.init(id: id, joints: jointNames.indices.map { index in
                 let parent = parentIndices?[index]
-                let bind = inverseBindPoseMatrices[index].inverse ?? .identity
+                let bind = inverseBindPoseMatrices[index].inverted ?? .identity
                 let inParent = parent.flatMap { inverseBindPoseMatrices.indices.contains($0) ? inverseBindPoseMatrices[$0] * bind : nil }
                 return Joint(name: jointNames[index], parentIndex: parent, inverseBindPoseMatrix: inverseBindPoseMatrices[index],
                              restPoseTransform: restPoseTransforms?[index] ?? Transform(matrix: inParent ?? bind))
@@ -680,7 +687,7 @@ struct MeshDeformation {
             }
             guard let skeleton = part.skeleton.flatMap({ skeletons[$0] }), !part.influences.isEmpty,
                   let pose = poses?[skeleton.id] ?? poses?.default else { continue }
-            let back = part.transform.inverse ?? .identity
+            let back = part.transform.inverted ?? .identity
             let joints = skeleton.skinningMatrices(Array(pose.jointTransforms)).map { part.transform * $0 * back }
             for index in 0..<part.count {
                 var sum = Matrix4x4(.zero, .zero, .zero, .zero)

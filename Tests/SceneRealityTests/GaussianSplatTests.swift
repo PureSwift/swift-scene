@@ -76,7 +76,7 @@ private struct Splat {
     @Test("Colours vary with where they're seen from, as RealityKit's do")
     func harmonics() {
         // Seen from in front by an entity turned 0.9 about (0.3, 1, 0.2): what RealityKit drew for each coefficient alone.
-        let turn = Quaternion(angle: 0.9, axis: SIMD3<Float>(0.3, 1, 0.2).normalized)
+        let turn = Quaternion(angle: 0.9, around: SIMD3<Float>(0.3, 1, 0.2).normalized)
         let direction = turn.inverse.act(SIMD3(0, 0, -1))
         for (index, level) in [36, 38, 61, 114, 80, 81, 97, 68, 79, 28, 24, 45].enumerated() {
             var coefficients = Array(repeating: SIMD3<Float>.zero, count: 16)
@@ -96,8 +96,8 @@ private struct Splat {
         }
         let away = Matrix4x4(translation: SIMD3(0, 0, -2))
         #expect(depths(away) == [-2.3, -1.7], "what's behind the camera isn't drawn")
-        #expect(depths(away * Matrix4x4(rotation: Quaternion(angle: .pi, axis: SIMD3(0, 1, 0)))).count == 3)
-        #expect(depths(away * Matrix4x4(rotation: Quaternion(angle: .pi, axis: SIMD3(0, 1, 0)))).sorted() == depths(away * Matrix4x4(rotation: Quaternion(angle: .pi, axis: SIMD3(0, 1, 0)))))
+        #expect(depths(away * Matrix4x4(rotation: Quaternion(angle: .pi, around: SIMD3(0, 1, 0)))).count == 3)
+        #expect(depths(away * Matrix4x4(rotation: Quaternion(angle: .pi, around: SIMD3(0, 1, 0)))).sorted() == depths(away * Matrix4x4(rotation: Quaternion(angle: .pi, around: SIMD3(0, 1, 0)))))
 
         let key = cloud.mesh(modelView: away, isOrthographic: false)?.key
         #expect(cloud.mesh(modelView: away, isOrthographic: false)?.key == key, "nothing's changed")

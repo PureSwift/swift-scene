@@ -90,7 +90,7 @@ final class GLPostProcessor {
         uniform("u_sourceColor") { gl.uniform1i($0, 0) }
         uniform("u_sourceDepth") { gl.uniform1i($0, 1) }
         matrix("u_projection", camera.projectionMatrix)
-        matrix("u_inverseProjection", camera.projectionMatrix.inverse ?? .identity)
+        matrix("u_inverseProjection", camera.projectionMatrix.inverted ?? .identity)
         uniform("u_time") { gl.uniform1f($0, camera.time) }
         vector("u_resolution", [Float(width), Float(height)])
         for (name, value) in pass.uniforms {

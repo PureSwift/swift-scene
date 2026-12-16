@@ -50,8 +50,8 @@ private final class ColladaBuilder {
         let rotation: Quaternion
         switch up {
         case "Y_UP": rotation = .identity
-        case "Z_UP": rotation = Quaternion(angle: -.pi / 2, axis: [1, 0, 0])
-        case "X_UP": rotation = Quaternion(angle: .pi / 2, axis: [0, 0, 1])
+        case "Z_UP": rotation = Quaternion(angle: -.pi / 2, around: [1, 0, 0])
+        case "X_UP": rotation = Quaternion(angle: .pi / 2, around: [0, 0, 1])
         default: throw .malformed("Unknown COLLADA up axis", offset: nil)
         }
         scene.rootNode.transform = Matrix4x4(rotation: rotation) * Matrix4x4(scale: SIMD3(repeating: unit))
@@ -79,12 +79,12 @@ private final class ColladaBuilder {
             case "rotate":
                 let values = try child.floats()
                 guard values.count == 4 else { throw .malformed("Invalid COLLADA rotation", offset: nil) }
-                transform = transform * Matrix4x4(rotation: Quaternion(angle: values[3] * .pi / 180, axis: SIMD3(values[0], values[1], values[2])))
+                transform = transform * Matrix4x4(rotation: Quaternion(angle: values[3] * .pi / 180, around: SIMD3(values[0], values[1], values[2])))
             case "lookat":
                 let v = try child.floats()
                 guard v.count == 9 else { throw .malformed("Invalid lookat", offset: nil) }
                 let matrix = Matrix4x4.lookAt(eye: SIMD3(v[0], v[1], v[2]), target: SIMD3(v[3], v[4], v[5]), up: SIMD3(v[6], v[7], v[8]))
-                guard let inverse = matrix.inverse else { throw .malformed("Singular lookat", offset: nil) }
+                guard let inverse = matrix.inverted else { throw .malformed("Singular lookat", offset: nil) }
                 transform = transform * inverse
             case "node": node.addChild(try self.node(child, visited: visited))
             case "instance_node": node.addChild(try self.node(reference(child.attributes["url"]), visited: visited))

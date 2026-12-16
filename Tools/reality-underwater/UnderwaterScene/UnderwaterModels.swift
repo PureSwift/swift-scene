@@ -54,7 +54,7 @@ struct UnderwaterModelFiles {
         let scale = length / max(extents.x, extents.y, extents.z)
         let centre = (bounds.min + bounds.max) / 2
         let base = resting ? SIMD3(centre.x, bounds.min.y, centre.z) : centre
-        let rotation = Quaternion(angle: turn, axis: SIMD3(0, 1, 0))
+        let rotation = Quaternion(angle: turn, around: SIMD3(0, 1, 0))
         let matrix = Transform(scale: SIMD3(repeating: scale), rotation: rotation).matrix
             * Transform(translation: -base).matrix
         let mesh = MeshResource(mesh: placed(component.mesh.mesh, by: matrix))

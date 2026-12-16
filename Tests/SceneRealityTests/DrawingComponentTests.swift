@@ -39,7 +39,7 @@ struct DrawingComponentTests {
         let entity = ball(), child = ball()
         child.position.y = 2
         entity.position = SIMD3(0.5, 1, 0)
-        entity.orientation = Quaternion(angle: 0.7, axis: SIMD3(1, 2, 0.5).normalized)
+        entity.orientation = Quaternion(angle: 0.7, around: SIMD3(1, 2, 0.5).normalized)
         entity.scale = SIMD3(repeating: 2)
         entity.components.set(BillboardComponent())
         entity.addChild(child)

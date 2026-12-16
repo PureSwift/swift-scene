@@ -24,7 +24,7 @@ public extension RealityCoordinateSpace {
     @MainActor
     internal func matrix(from other: some RealityCoordinateSpace) -> Matrix4x4 {
         let scene = _scene ?? other._scene
-        return (_transform(in: scene).inverse ?? .identity) * other._transform(in: scene)
+        return (_transform(in: scene).inverted ?? .identity) * other._transform(in: scene)
     }
 }
 
@@ -75,13 +75,6 @@ extension Entity {
 #if canImport(Spatial)
 /// Why a place can't be taken from one space to another.
 private let unrelatedSpaces = RealityKitError.unsupported("The spaces aren't in one scene")
-
-@available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)
-extension ProjectiveTransform3DFloat {
-    init(_ m: Matrix4x4) {
-        self.init(simd_float4x4(m[0], m[1], m[2], m[3]))
-    }
-}
 
 /// An entity's space, for Spatial to change places between: within its scene's.
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, watchOS 26.0, visionOS 26.0, *)

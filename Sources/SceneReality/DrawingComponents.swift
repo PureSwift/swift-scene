@@ -196,7 +196,7 @@ public struct LevelOfDetailComponent: Component {
                 let size = (box.max - box.min).length / 3.0.squareRoot().asFloat
                 let isParallel = camera.eye.w == 0
                 let pixels = size * camera.projectionMatrix.columns.1.y * height / 2 / (isParallel ? 1 : max(distance, 1e-6))
-                let toEye = (world.inverse ?? .identity).transformPoint(camera.position) - metric.boundingBox.center
+                let toEye = (world.inverted ?? .identity).transformPoint(camera.position) - metric.boundingBox.center
                 let direction = toEye.length > 0 ? toEye.normalized : SIMD3(0, 0, 1)
                 shown = metric.switchingResolutions.firstIndex { pixels >= $0.resolution(from: direction) }
                     ?? levels.count - 1
@@ -630,7 +630,7 @@ public struct PhysicallyBasedDecalComponent: Component {
     /// It laid over a draw; nil where it shows nothing.
     func laid(over draw: DrawCall, at place: Matrix4x4) -> DrawCall? {
         guard draw.material.lightingModel == .physicallyBased, draw.material.writesToColorBuffer,
-              baseColor != nil || emissive != nil, let inverse = place.inverse,
+              baseColor != nil || emissive != nil, let inverse = place.inverted,
               draw.mesh.bounds.transformed(by: inverse * draw.worldTransform).intersects(box) else { return nil }
         func drawn(_ texture: PhysicallyBasedMaterial.Texture) -> MaterialProperty {
             var property = texture.property()

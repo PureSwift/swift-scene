@@ -213,7 +213,7 @@ struct SceneArchiveTests {
         scene.rootNode.addChild(target)
 
         let first = Node(name: "shared", geometry: triangle)
-        first.orientation = Quaternion(angle: 0.5, axis: SIMD3(0, 1, 0))
+        first.orientation = Quaternion(angle: 0.5, around: SIMD3(0, 1, 0))
         first.scale = SIMD3(1, 2, 3)
         first.pivot = Matrix4x4(translation: SIMD3(0.5, 0, 0))
         first.isHidden = true

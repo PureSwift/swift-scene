@@ -51,6 +51,32 @@ public final class ShaderGraph: Equatable, @unchecked Sendable {
         case cgColor3(RealityCGColor)
         case cgColor4(RealityCGColor)
 
+        public func hash(into hasher: inout Hasher) {
+            hasher.combine(dataType)
+            switch self {
+            case .bool(let value): hasher.combine(value)
+            case .uchar(let value): hasher.combine(value)
+            case .int(let value): hasher.combine(value)
+            case .uint(let value): hasher.combine(value)
+            case .half(let value): hasher.combine(value)
+            case .float(let value): hasher.combine(value)
+            case .string(let value): hasher.combine(value)
+            case .float2(let value): hasher.combine(value)
+            case .float3(let value): hasher.combine(value)
+            case .float4(let value): hasher.combine(value)
+            case .half2(let value): hasher.combine(value)
+            case .half3(let value): hasher.combine(value)
+            case .half4(let value): hasher.combine(value)
+            case .int2(let value): hasher.combine(value)
+            case .int3(let value): hasher.combine(value)
+            case .int4(let value): hasher.combine(value)
+            case .float4x4(let value), .half4x4(let value): hasher.combine(value)
+            case .cgColor3(let value), .cgColor4(let value): hasher.combine(value)
+            // The smaller matrices aren't hashable either, and are few.
+            case .float2x2, .float3x3, .half2x2, .half3x3: break
+            }
+        }
+
         public var dataType: DataType {
             switch self {
             case .bool: .bool

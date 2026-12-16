@@ -287,8 +287,12 @@ view.scene.addAnchor(anchor)
 let pixels = view.renderFrame(atTime: 0)
 ```
 
-Where there is no simd module, `simd_quatf` and `float4x4` are SceneCore's `Quaternion` and `Matrix4x4`. Where there
-is no AppKit or UIKit, `Material.Color` is a small RGBA type with the system's named colours.
+On Apple platforms SceneCore's `Quaternion` and `Matrix4x4` are simd's `simd_quatf` and `simd_float4x4`. Where there is
+no simd module they're its own, and simd's names are theirs, with the same meanings: a matrix's elements are
+`matrix[column, row]`, and the `inverse` of a singular one isn't finite. `inverted` is nil for those, and
+`matrix[row:column:]`, `Quaternion(angle:around:)` and `Quaternion(turning:to:)`, which take axes and directions of any
+length, are SceneCore's everywhere. Where there is no AppKit or UIKit, `Material.Color` is a small RGBA type with the
+system's named colours.
 
 Systems run in their dependencies' order, then the scene posts `SceneEvents.Update`. Entities post `DidAddEntity`
 and `WillRemoveEntity` as they join and leave a scene, and `subscribe(to:on:)` can scope any event to one entity.

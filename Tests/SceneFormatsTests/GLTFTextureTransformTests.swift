@@ -97,9 +97,9 @@ import SceneGraph
         let restored = try GLTFDecoder().decodeScene(GLBEncoder().encodeScene(scene))
         let actual = try firstMaterial(restored).diffuse.contentsTransform
         for column in 0..<4 {
-            let magnitude = max(abs(expected[0,column]), abs(expected[1,column]))
+            let magnitude = max(abs(expected[row: 0, column: column]), abs(expected[row: 1, column: column]))
             for row in 0..<4 {
-                #expect(abs(actual[row,column] - expected[row,column]) <= max(magnitude * 0.00001, Float.leastNonzeroMagnitude))
+                #expect(abs(actual[row: row, column: column] - expected[row: row, column: column]) <= max(magnitude * 0.00001, Float.leastNonzeroMagnitude))
             }
         }
     }
@@ -109,13 +109,13 @@ import SceneGraph
         let material = try firstMaterial(scene)
         for element in [(0,1), (3,0), (2,3)] {
             var transform = Matrix4x4.identity
-            transform[element.0,element.1] = 0.5
+            transform[row: element.0, column: element.1] = 0.5
             material.diffuse.contentsTransform = transform
             #expect(throws: SceneFormatError.self) { try GLBEncoder().encodeScene(scene) }
         }
         var transform = Matrix4x4.identity
-        transform[0,0] = 1e20
-        transform[0,1] = 0.25
+        transform[row: 0, column: 0] = 1e20
+        transform[row: 0, column: 1] = 0.25
         material.diffuse.contentsTransform = transform
         #expect(throws: SceneFormatError.self) { try GLBEncoder().encodeScene(scene) }
     }

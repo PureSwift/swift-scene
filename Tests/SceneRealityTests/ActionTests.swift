@@ -23,7 +23,7 @@ import Testing
     }
 
     /// Scaled by two, turned a quarter about z and a metre along x.
-    static let base = Transform(scale: SIMD3(2, 2, 2), rotation: Quaternion(angle: .pi / 2, axis: SIMD3(0, 0, 1)),
+    static let base = Transform(scale: SIMD3(2, 2, 2), rotation: Quaternion(angle: .pi / 2, around: SIMD3(0, 0, 1)),
                                 translation: SIMD3(1, 0, 0))
 
     /// Where an action has an entity after a tenth of a second and after a second.
@@ -51,7 +51,7 @@ import Testing
 
         let pivot = Entity()
         pivot.name = "pivot"
-        pivot.transform = Transform(scale: .one, rotation: Quaternion(angle: .pi / 2, axis: SIMD3(1, 0, 0)), translation: SIMD3(0, 1, 0))
+        pivot.transform = Transform(scale: .one, rotation: Quaternion(angle: .pi / 2, around: SIMD3(1, 0, 0)), translation: SIMD3(0, 1, 0))
         root.addChild(pivot)
         let orbit = try done(OrbitEntityAction(pivotEntity: .entityNamed("pivot"), revolutions: 0.25))
         #expect(near(orbit.soon.translation, SIMD3(0.988, 0.012, -0.221)))
@@ -66,7 +66,7 @@ import Testing
         let parent = Entity(), pivot = Entity()
         parent.position = SIMD3(0, 0, 5)
         pivot.name = "pivot"
-        pivot.transform = Transform(scale: .one, rotation: Quaternion(angle: .pi / 2, axis: SIMD3(1, 0, 0)), translation: SIMD3(0, 1, 0))
+        pivot.transform = Transform(scale: .one, rotation: Quaternion(angle: .pi / 2, around: SIMD3(1, 0, 0)), translation: SIMD3(0, 1, 0))
         root.addChild(parent)
         root.addChild(pivot)
         let to = Transform(scale: .one, rotation: .identity, translation: SIMD3(0, 0, 3))
@@ -342,7 +342,7 @@ import Testing
 
     @Test func rootMotionMovesTheEntity() throws {
         let entity = try arm()
-        entity.orientation = Quaternion(angle: .pi / 2, axis: SIMD3(0, 1, 0))
+        entity.orientation = Quaternion(angle: .pi / 2, around: SIMD3(0, 1, 0))
         func joint(_ x: Float, _ y: Float) -> JointTransforms { [Transform(scale: .one, rotation: .identity, translation: SIMD3(x, y, 0))] }
         let walk = SampledAnimation<JointTransforms>(jointNames: ["a"], frames: [joint(0, 0), joint(1, 1), joint(2, 0)], frameInterval: 0.5,
                                                      bindTarget: .jointTransforms, repeatMode: .repeat, trimEnd: 1, trimDuration: .infinity)
@@ -410,7 +410,7 @@ import Testing
         let target = try ActionTests.body({ names[$1]! + ($0.isEmpty ? "" : "_" + $0.prefix(1).lowercased()) }, limb: 2)
         let match = try RetargetingConfiguration.automatchBiped(source, to: target)
         #expect(match.matches["thigh_l"] == "mixamorig:LeftUpLeg" && match.matches["lowerarm_r"] == "mixamorig:RightForeArm")
-        let kick = Quaternion(angle: 1, axis: SIMD3(1, 0, 0))
+        let kick = Quaternion(angle: 1, around: SIMD3(1, 0, 0))
         let animation = SampledAnimation<JointTransforms>(jointNames: ["mixamorig:Hips", "mixamorig:LeftUpLeg"], frames: [[
             Transform(scale: .one, rotation: .identity, translation: SIMD3(0, 2, 1)),
             Transform(scale: .one, rotation: kick, translation: SIMD3(0.1, 0, 0)),
@@ -498,7 +498,7 @@ import Testing
     }
 
     @Test func turnsAndLooks() throws {
-        let turn = Quaternion(angle: -1.57, axis: SIMD3(0, 0, 1))
+        let turn = Quaternion(angle: -1.57, around: SIMD3(0, 0, 1))
         let held = try solved({ $0.constraints = [.parent(named: "e", on: "j3")] }) {
             pull($0, "e", to: SIMD3(1.5, 1.5, 0))
             $0.constraints["e"]!.target.rotation = turn
@@ -534,8 +534,8 @@ import Testing
     }
 
     @Test func bendsTowardItsPole() throws {
-        let bent = IKTests.rest.merging(["j1": Transform(scale: .one, rotation: Quaternion(angle: 0.8, axis: SIMD3(0, 0, 1)), translation: SIMD3(0, 1, 0)),
-                                         "j2": Transform(scale: .one, rotation: Quaternion(angle: -1.6, axis: SIMD3(0, 0, 1)), translation: SIMD3(0, 1, 0))]) { $1 }
+        let bent = IKTests.rest.merging(["j1": Transform(scale: .one, rotation: Quaternion(angle: 0.8, around: SIMD3(0, 0, 1)), translation: SIMD3(0, 1, 0)),
+                                         "j2": Transform(scale: .one, rotation: Quaternion(angle: -1.6, around: SIMD3(0, 0, 1)), translation: SIMD3(0, 1, 0))]) { $1 }
         let before = try solved({ _ in }, from: bent) { _ in }
         #expect(before[2].translation.x < -0.5)
         let places = try solved({
@@ -554,7 +554,7 @@ import Testing
         entity.components.set(IKComponent(resource: try IKResource(rig: rig)))
         let constraint = try #require(entity.components[IKComponent.self]?.solvers.first?.constraints["e"])
         constraint.animationOverrideWeight = (1, 1)
-        constraint.target.rotation = Quaternion(angle: .pi / 2, axis: SIMD3(0, 0, 1))
+        constraint.target.rotation = Quaternion(angle: .pi / 2, around: SIMD3(0, 0, 1))
         let top = try #require(entity.drawnMesh(entity.model!.mesh).mesh.positions.last)
         #expect((top - SIMD3(-1, 1, 0)).length < 1e-2, "\(top)")
         #expect(entity.jointTransforms[1].rotation == .identity)

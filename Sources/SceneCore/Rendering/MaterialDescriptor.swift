@@ -202,6 +202,15 @@ public struct MaterialProperty: Hashable, Sendable {
         self.contentsTransform = contentsTransform
     }
 
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(contents)
+        hasher.combine(intensity)
+        hasher.combine(sampler)
+        hasher.combine(mappingChannel)
+        hasher.combine(contentsTransform)
+        hasher.combine(hasTranslucentImage)
+    }
+
     public static func color(_ rgba: SIMD4<Float>) -> MaterialProperty { MaterialProperty(.color(rgba)) }
 
     public static func scalar(_ value: Float) -> MaterialProperty { MaterialProperty(.scalar(value)) }

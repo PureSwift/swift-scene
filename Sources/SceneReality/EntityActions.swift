@@ -151,7 +151,7 @@ private extension FromToByAction where Value == Transform {
             case .scene, .relative:
                 let space = other?.transformMatrix(relativeTo: nil) ?? .identity
                 let parent = entity.parent?.transformMatrix(relativeTo: nil) ?? .identity
-                return Transform(matrix: (parent.inverse ?? .identity) * space * value.matrix)
+                return Transform(matrix: (parent.inverted ?? .identity) * space * value.matrix)
             }
         }
         func following(_ first: Transform, _ then: Transform) -> Transform { Transform(matrix: first.matrix * then.matrix) }
@@ -162,7 +162,7 @@ private extension FromToByAction where Value == Transform {
                 end = to.map(inParent) ?? by.map { inParent(following(from, $0)) } ?? base
             } else if let to {
                 end = inParent(to)
-                start = by.map { inParent(following(to, Transform(matrix: $0.matrix.inverse ?? .identity))) } ?? base
+                start = by.map { inParent(following(to, Transform(matrix: $0.matrix.inverted ?? .identity))) } ?? base
             } else {
                 start = base
                 end = by.map { following(base, $0) } ?? base
@@ -200,7 +200,7 @@ public struct SpinAction: EntityAction, Codable, PerformedAction {
         return ActionRun(update: { progress, output in
             let angle = 2 * Float.pi * revolutions * timingFunction.progress(progress)
             var value = base
-            value.rotation = (base.rotation * Quaternion(angle: angle, axis: localAxis.normalized)).normalized
+            value.rotation = (base.rotation * Quaternion(angle: angle, around: localAxis.normalized)).normalized
             output.write(value, to: target.kind, on: target.entity) { beneath, value, weight in
                 // Only its turn, so that it can go elsewhere as it spins.
                 guard var place = beneath as? Transform, let value = value as? Transform else { return value }
@@ -251,12 +251,12 @@ public struct OrbitEntityAction: EntityAction, Codable, PerformedAction {
         let axis = square.normalized
         return ActionRun(update: { [weak pivot, weak entity] progress, output in
             guard let pivot, let entity else { return }
-            let turn = Quaternion(angle: 2 * Float.pi * revolutions * progress, axis: axis)
+            let turn = Quaternion(angle: 2 * Float.pi * revolutions * progress, around: axis)
             var moved = place
             moved.translation = pivot.position(relativeTo: nil) + turn.act(arm)
             if isOrientedToPath { moved.rotation = (turn * place.rotation).normalized }
             let parent = entity.parent?.transformMatrix(relativeTo: nil) ?? .identity
-            var value = Transform(matrix: (parent.inverse ?? .identity) * moved.matrix)
+            var value = Transform(matrix: (parent.inverted ?? .identity) * moved.matrix)
             value.scale = base.scale
             if !isOrientedToPath { value.rotation = base.rotation }
             output.write(value, to: target.kind, on: entity)
@@ -486,7 +486,7 @@ public struct EmphasizeAction: EntityAction, Codable, PerformedAction {
             let x = (t - a) / (b - a)
             return 4 * x * (1 - x)
         }
-        func turn(_ angle: Float, _ axis: SIMD3<Float>) -> Quaternion { Quaternion(angle: angle, axis: axis) }
+        func turn(_ angle: Float, _ axis: SIMD3<Float>) -> Quaternion { Quaternion(angle: angle, around: axis) }
 
         var motion = Transform.identity
         switch motionType {

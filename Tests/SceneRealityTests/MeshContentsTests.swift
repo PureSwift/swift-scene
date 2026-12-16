@@ -119,7 +119,7 @@ struct MeshContentsTests {
         let before = entity.drawnMesh(entity.model!.mesh).key
         #expect(entity.drawnMesh(entity.model!.mesh).key == before, "nothing changed, nothing's deformed again")
         // The upper joint turned a quarter to -x: the top goes there, and the middle, where it turns, stays.
-        entity.jointTransforms[1].rotation = Quaternion(angle: .pi / 2, axis: SIMD3(0, 0, 1))
+        entity.jointTransforms[1].rotation = Quaternion(angle: .pi / 2, around: SIMD3(0, 0, 1))
         #expect(points(.zero, SIMD3(0, 1, 0), SIMD3(-1, 1, 0)))
         #expect(entity.drawnMesh(entity.model!.mesh).key.revision == before.revision + 1)
         let normals = try #require(drawn().stream(.normal)).data
@@ -140,7 +140,7 @@ struct MeshContentsTests {
     func placedSkinning() throws {
         let place = Matrix4x4(translation: SIMD3(10, 0, 0)) * Matrix4x4(scale: SIMD3(repeating: 2))
         let entity = ModelEntity(mesh: try Self.arm(at: place), materials: [UnlitMaterial()])
-        entity.jointTransforms[1].rotation = Quaternion(angle: .pi / 2, axis: SIMD3(0, 0, 1))
+        entity.jointTransforms[1].rotation = Quaternion(angle: .pi / 2, around: SIMD3(0, 0, 1))
         #expect(close(entity.drawnMesh(entity.model!.mesh).mesh.positions[2], SIMD3(8, 2, 0)))
     }
 

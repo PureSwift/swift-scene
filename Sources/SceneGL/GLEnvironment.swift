@@ -116,7 +116,7 @@ final class GLEnvironment {
         // Turning only: the background is infinitely far away, so moving doesn't move it.
         var view = camera.viewMatrix
         view.columns.3 = SIMD4(0, 0, 0, 1)
-        matrix("u_inverseViewProjection", (camera.projectionMatrix * view).inverse ?? .identity)
+        matrix("u_inverseViewProjection", (camera.projectionMatrix * view).inverted ?? .identity)
         matrix("u_environmentRotation", Self.lookup(environment.rotation))
         uniform("u_background") { gl.uniform1i($0, 0) }
         uniform("u_intensity") { gl.uniform1f($0, environment.intensity) }

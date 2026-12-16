@@ -365,7 +365,7 @@ public extension LightmapComponent {
                     ?? mesh.streams.first(where: { $0.semantic == .textureCoordinate(0) }), coordinates.componentCount == 2 else { return nil }
             var positions: [SIMD3<Float>] = [], places: [SIMD4<Float>] = [], normals: [SIMD3<Float>] = []
             let own = mesh.positions, normalStream = mesh.streams.first { $0.semantic == .normal }
-            let turned = (world.inverse ?? .identity).transpose
+            let turned = (world.inverted ?? .identity).transpose
             for vertex in 0..<mesh.vertexCount {
                 let u = coordinates.data[vertex * 2], v = coordinates.data[vertex * 2 + 1]
                 let uv = SIMD2(u, v) * place.uvScale + place.uvOffset

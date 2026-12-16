@@ -1,3 +1,9 @@
+#if canImport(simd)
+import simd
+
+/// A 4 by 4 matrix of floats, kept as columns, acting on column vectors: simd's, on Apple platforms.
+public typealias Matrix4x4 = simd_float4x4
+#else
 /// A 4 by 4 matrix of floats, kept as columns, acting on column vectors: `a * b` applies `b` first.
 /// The translation is the last column, as SceneKit, RealityKit, OpenGL and Metal expect.
 ///
@@ -23,42 +29,7 @@ public struct Matrix4x4: Sendable {
     public init(diagonal d: SIMD4<Float>) {
         self.init(SIMD4(d.x, 0, 0, 0), SIMD4(0, d.y, 0, 0), SIMD4(0, 0, d.z, 0), SIMD4(0, 0, 0, d.w))
     }
-
-    public static let identity = Matrix4x4(diagonal: SIMD4(repeating: 1))
-
-    /// Sixteen floats, a column at a time: the order of an `SCNMatrix4`'s or a GLKit matrix's members.
-    public init<C: Collection>(columnMajor elements: C) where C.Element == Float {
-        precondition(elements.count == 16, "A 4 by 4 matrix has sixteen elements")
-        let a = Array(elements)
-        self.init(SIMD4(a[0], a[1], a[2], a[3]), SIMD4(a[4], a[5], a[6], a[7]),
-                  SIMD4(a[8], a[9], a[10], a[11]), SIMD4(a[12], a[13], a[14], a[15]))
-    }
-
-    /// Sixteen floats, a row at a time.
-    public init<C: Collection>(rowMajor elements: C) where C.Element == Float {
-        self = Matrix4x4(columnMajor: elements).transpose
-    }
-
-    public var columnMajorElements: [Float] {
-        [columns.0.x, columns.0.y, columns.0.z, columns.0.w,
-         columns.1.x, columns.1.y, columns.1.z, columns.1.w,
-         columns.2.x, columns.2.y, columns.2.z, columns.2.w,
-         columns.3.x, columns.3.y, columns.3.z, columns.3.w]
-    }
-
-    public var rowMajorElements: [Float] { transpose.columnMajorElements }
-
-    /// A QuickDraw 3D matrix's sixteen floats (`TQ3Matrix4x4.value`, row by row, acting on row vectors)
-    /// as the same transform acting on column vectors.
-    public init<C: Collection>(quickDraw3D elements: C) where C.Element == Float {
-        self.init(columnMajor: elements)
-    }
-
-    /// The transform as a QuickDraw 3D matrix's sixteen floats, row by row.
-    public var quickDraw3DElements: [Float] { columnMajorElements }
 }
-
-// MARK: - Equatable, Hashable
 
 extension Matrix4x4: Hashable {
 
@@ -78,13 +49,35 @@ extension Matrix4x4: Hashable {
 extension Matrix4x4: CustomStringConvertible {
 
     public var description: String {
-        (0..<4).map { row in (0..<4).map { "\(self[row, $0])" }.joined(separator: " ") }.joined(separator: "\n")
+        (0..<4).map { row in (0..<4).map { "\(self[row: row, column: $0])" }.joined(separator: " ") }.joined(separator: "\n")
     }
 }
 
-// MARK: - Elements
-
+// What simd's has, meaning what it means there.
 public extension Matrix4x4 {
+
+    @inlinable
+    init() {
+        self.init(.zero, .zero, .zero, .zero)
+    }
+
+    @inlinable
+    init(_ scalar: Float) {
+        self.init(diagonal: SIMD4(repeating: scalar))
+    }
+
+    init(_ columns: [SIMD4<Float>]) {
+        precondition(columns.count == 4, "Requires array of 4 vectors")
+        self.init(columns[0], columns[1], columns[2], columns[3])
+    }
+
+    init(rows: [SIMD4<Float>]) {
+        self = Matrix4x4(rows).transpose
+    }
+
+    init(_ rotation: Quaternion) {
+        self.init(rotation: rotation)
+    }
 
     subscript(column: Int) -> SIMD4<Float> {
         get {
@@ -107,7 +100,7 @@ public extension Matrix4x4 {
         }
     }
 
-    subscript(row: Int, column: Int) -> Float {
+    subscript(column: Int, row: Int) -> Float {
         get { self[column][row] }
         set { self[column][row] = newValue }
     }
@@ -116,22 +109,25 @@ public extension Matrix4x4 {
         var result = Matrix4x4.identity
         for row in 0..<4 {
             for column in 0..<4 {
-                result[column, row] = self[row, column]
+                result[row: column, column: row] = self[row: row, column: column]
             }
         }
         return result
     }
 
-    /// The translation: the last column's x, y and z.
-    var translation: SIMD3<Float> {
-        get { columns.3.xyz }
-        set { columns.3 = SIMD4(newValue, columns.3.w) }
+    var determinant: Float {
+        let m = columnMajorElements
+        let c = Matrix4x4.cofactors(m)
+        return m[0] * c[0] + m[1] * c[4] + m[2] * c[8] + m[3] * c[12]
     }
-}
 
-// MARK: - Arithmetic
-
-public extension Matrix4x4 {
+    /// The inverse, made of infinities and what's no number when the matrix is singular.
+    var inverse: Matrix4x4 {
+        let m = columnMajorElements
+        let c = Matrix4x4.cofactors(m)
+        let det = m[0] * c[0] + m[1] * c[4] + m[2] * c[8] + m[3] * c[12]
+        return Matrix4x4(columnMajor: c.map { $0 / det })
+    }
 
     static func * (lhs: Matrix4x4, rhs: SIMD4<Float>) -> SIMD4<Float> {
         lhs.columns.0 * rhs.x + lhs.columns.1 * rhs.y + lhs.columns.2 * rhs.z + lhs.columns.3 * rhs.w
@@ -144,6 +140,99 @@ public extension Matrix4x4 {
     static func *= (lhs: inout Matrix4x4, rhs: Matrix4x4) {
         lhs = lhs * rhs
     }
+
+    static func * (lhs: SIMD4<Float>, rhs: Matrix4x4) -> SIMD4<Float> { rhs.transpose * lhs }
+
+    static func * (lhs: Float, rhs: Matrix4x4) -> Matrix4x4 {
+        Matrix4x4(lhs * rhs.columns.0, lhs * rhs.columns.1, lhs * rhs.columns.2, lhs * rhs.columns.3)
+    }
+
+    static func * (lhs: Matrix4x4, rhs: Float) -> Matrix4x4 { rhs * lhs }
+
+    static func + (lhs: Matrix4x4, rhs: Matrix4x4) -> Matrix4x4 {
+        Matrix4x4(lhs.columns.0 + rhs.columns.0, lhs.columns.1 + rhs.columns.1, lhs.columns.2 + rhs.columns.2, lhs.columns.3 + rhs.columns.3)
+    }
+
+    static func - (lhs: Matrix4x4, rhs: Matrix4x4) -> Matrix4x4 { lhs + -1 * rhs }
+}
+#endif
+
+// MARK: - Construction
+
+public extension Matrix4x4 {
+
+    static let identity = Matrix4x4(diagonal: SIMD4(repeating: 1))
+
+    /// Sixteen floats, a column at a time: the order of an `SCNMatrix4`'s or a GLKit matrix's members.
+    init<C: Collection>(columnMajor elements: C) where C.Element == Float {
+        precondition(elements.count == 16, "A 4 by 4 matrix has sixteen elements")
+        let a = Array(elements)
+        self.init(SIMD4(a[0], a[1], a[2], a[3]), SIMD4(a[4], a[5], a[6], a[7]),
+                  SIMD4(a[8], a[9], a[10], a[11]), SIMD4(a[12], a[13], a[14], a[15]))
+    }
+
+    /// Sixteen floats, a row at a time.
+    init<C: Collection>(rowMajor elements: C) where C.Element == Float {
+        self = Matrix4x4(columnMajor: elements).transpose
+    }
+
+    var columnMajorElements: [Float] {
+        [columns.0.x, columns.0.y, columns.0.z, columns.0.w,
+         columns.1.x, columns.1.y, columns.1.z, columns.1.w,
+         columns.2.x, columns.2.y, columns.2.z, columns.2.w,
+         columns.3.x, columns.3.y, columns.3.z, columns.3.w]
+    }
+
+    var rowMajorElements: [Float] { transpose.columnMajorElements }
+
+    /// A QuickDraw 3D matrix's sixteen floats (`TQ3Matrix4x4.value`, row by row, acting on row vectors)
+    /// as the same transform acting on column vectors.
+    init<C: Collection>(quickDraw3D elements: C) where C.Element == Float {
+        self.init(columnMajor: elements)
+    }
+
+    /// The transform as a QuickDraw 3D matrix's sixteen floats, row by row.
+    var quickDraw3DElements: [Float] { columnMajorElements }
+}
+
+// MARK: - Elements
+
+public extension Matrix4x4 {
+
+    /// One of its elements. simd's own `matrix[column, row]` has the column first, as it's kept.
+    subscript(row row: Int, column column: Int) -> Float {
+        get { self[column][row] }
+        set { self[column][row] = newValue }
+    }
+
+    /// The translation: the last column's x, y and z.
+    var translation: SIMD3<Float> {
+        get { columns.3.xyz }
+        set { columns.3 = SIMD4(newValue, columns.3.w) }
+    }
+}
+
+// MARK: - Hashing
+
+package extension Hasher {
+
+    /// simd's matrices aren't hashable, so what holds one hashes it by this.
+    mutating func combine(_ matrix: Matrix4x4) {
+        combine(matrix.columns.0)
+        combine(matrix.columns.1)
+        combine(matrix.columns.2)
+        combine(matrix.columns.3)
+    }
+
+    mutating func combine(_ matrix: Matrix4x4?) {
+        combine(matrix != nil)
+        if let matrix { combine(matrix) }
+    }
+}
+
+// MARK: - Arithmetic
+
+public extension Matrix4x4 {
 
     /// A point moved by the matrix, with no perspective divide.
     func transformPoint(_ p: SIMD3<Float>) -> SIMD3<Float> {
@@ -161,14 +250,8 @@ public extension Matrix4x4 {
         (self * SIMD4(v, 0)).xyz
     }
 
-    var determinant: Float {
-        let m = columnMajorElements
-        let c = Matrix4x4.cofactors(m)
-        return m[0] * c[0] + m[1] * c[4] + m[2] * c[8] + m[3] * c[12]
-    }
-
-    /// The inverse, or nil when the matrix is singular.
-    var inverse: Matrix4x4? {
+    /// The inverse, or nil when the matrix is singular, where simd's `inverse` is made of infinities.
+    var inverted: Matrix4x4? {
         let m = columnMajorElements
         let c = Matrix4x4.cofactors(m)
         let det = m[0] * c[0] + m[1] * c[4] + m[2] * c[8] + m[3] * c[12]
@@ -183,12 +266,12 @@ public extension Matrix4x4 {
         upper.columns.1.w = 0
         upper.columns.2.w = 0
         upper.columns.3 = SIMD4(0, 0, 0, 1)
-        return upper.inverse?.transpose ?? .identity
+        return upper.inverted?.transpose ?? .identity
     }
 
     /// The adjugate's elements: the inverse times the determinant. The layout is the input's, whichever it is,
     /// since the inverse of a transpose is the transpose of the inverse.
-    private static func cofactors(_ m: [Float]) -> [Float] {
+    fileprivate static func cofactors(_ m: [Float]) -> [Float] {
         var inv = [Float](repeating: 0, count: 16)
         inv[0] = m[5] * m[10] * m[15] - m[5] * m[11] * m[14] - m[9] * m[6] * m[15] + m[9] * m[7] * m[14] + m[13] * m[6] * m[11] - m[13] * m[7] * m[10]
         inv[4] = -m[4] * m[10] * m[15] + m[4] * m[11] * m[14] + m[8] * m[6] * m[15] - m[8] * m[7] * m[14] - m[12] * m[6] * m[11] + m[12] * m[7] * m[10]
@@ -241,16 +324,16 @@ public extension Matrix4x4 {
     static func perspective(verticalFieldOfView fovy: Float, aspectRatio aspect: Float, near: Float, far: Float) -> Matrix4x4 {
         let f = 1 / Elementary.tan(fovy / 2)
         var m = Matrix4x4(diagonal: .zero)
-        m[0, 0] = f / aspect
-        m[1, 1] = f
-        m[3, 2] = -1
+        m[row: 0, column: 0] = f / aspect
+        m[row: 1, column: 1] = f
+        m[row: 3, column: 2] = -1
         if far == .infinity {
             let epsilon: Float = 2.4e-7
-            m[2, 2] = epsilon - 1
-            m[2, 3] = (epsilon - 2) * near
+            m[row: 2, column: 2] = epsilon - 1
+            m[row: 2, column: 3] = (epsilon - 2) * near
         } else {
-            m[2, 2] = (far + near) / (near - far)
-            m[2, 3] = 2 * far * near / (near - far)
+            m[row: 2, column: 2] = (far + near) / (near - far)
+            m[row: 2, column: 3] = 2 * far * near / (near - far)
         }
         return m
     }
@@ -258,12 +341,12 @@ public extension Matrix4x4 {
     /// An orthographic projection to OpenGL's clip space.
     static func orthographic(left: Float, right: Float, bottom: Float, top: Float, near: Float, far: Float) -> Matrix4x4 {
         var m = Matrix4x4.identity
-        m[0, 0] = 2 / (right - left)
-        m[1, 1] = 2 / (top - bottom)
-        m[2, 2] = -2 / (far - near)
-        m[0, 3] = -(right + left) / (right - left)
-        m[1, 3] = -(top + bottom) / (top - bottom)
-        m[2, 3] = -(far + near) / (far - near)
+        m[row: 0, column: 0] = 2 / (right - left)
+        m[row: 1, column: 1] = 2 / (top - bottom)
+        m[row: 2, column: 2] = -2 / (far - near)
+        m[row: 0, column: 3] = -(right + left) / (right - left)
+        m[row: 1, column: 3] = -(top + bottom) / (top - bottom)
+        m[row: 2, column: 3] = -(far + near) / (far - near)
         return m
     }
 
@@ -281,25 +364,3 @@ public extension Matrix4x4 {
         )
     }
 }
-
-// MARK: - simd
-
-#if canImport(simd)
-import simd
-
-public extension Matrix4x4 {
-
-    @inlinable
-    init(_ matrix: simd_float4x4) {
-        self.init(matrix.columns.0, matrix.columns.1, matrix.columns.2, matrix.columns.3)
-    }
-}
-
-public extension simd_float4x4 {
-
-    @inlinable
-    init(_ matrix: Matrix4x4) {
-        self.init(matrix.columns.0, matrix.columns.1, matrix.columns.2, matrix.columns.3)
-    }
-}
-#endif

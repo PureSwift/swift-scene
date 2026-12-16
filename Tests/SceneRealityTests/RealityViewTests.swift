@@ -248,7 +248,7 @@ import Testing
                 let panel = Entity()
                 panel.components.set(ViewAttachmentComponent(rootView: Panel(controls: controls)))
                 panel.scale = SIMD3(repeating: 5)
-                panel.orientation = Quaternion(angle: 0.5, axis: SIMD3(0, 1, 0))
+                panel.orientation = Quaternion(angle: 0.5, around: SIMD3(0, 1, 0))
                 content.add(panel)
                 if controls.isBlocked {
                     let wall = ModelEntity(mesh: .generateBox(size: 0.6), materials: [UnlitMaterial(color: .red)])
@@ -367,7 +367,7 @@ import Testing
         let whole = content.convert(transform: Transform(translation: SIMD3(0.1, 0, 0)), from: .scene, to: .local)
         #expect(whole.isApproximatelyEqual(to: AffineTransform3D(translation: Vector3D(x: 236, y: 150, z: 0)), tolerance: 1e-3), "\(whole)")
         #expect((content.convert(whole, from: .local, to: .scene).translation - SIMD3(0.1, 0, 0)).length < 1e-5)
-        let turned = Transform(scale: SIMD3(2, 2, 2), rotation: Quaternion(angle: .pi / 3, axis: SIMD3(0, 0, 1)), translation: SIMD3(0.1, 0.2, 0.3))
+        let turned = Transform(scale: SIMD3(2, 2, 2), rotation: Quaternion(angle: .pi / 3, around: SIMD3(0, 0, 1)), translation: SIMD3(0.1, 0.2, 0.3))
         let points = content.convert(transform: turned, from: .scene, to: .local), again = content.convert(points, from: .local, to: .scene)
         #expect((again.scale - turned.scale).length < 1e-4 && (again.rotation.act(SIMD3(1, 0, 0)) - turned.rotation.act(SIMD3(1, 0, 0))).length < 1e-4
             && (again.translation - turned.translation).length < 1e-5, "\(again)")

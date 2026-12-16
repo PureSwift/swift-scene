@@ -489,7 +489,7 @@ public final class ParticleSystem {
             let fields: Matrix4x4? = switch (system.fieldSpace, system.isLocal) {
             case (.emitter, true), (.world, false): nil
             case (.emitter, false): emitter
-            case (.world, true): emitter.inverse ?? .identity
+            case (.world, true): emitter.inverted ?? .identity
             }
             let place = fields ?? .identity
             center = place.transformPoint(system.attractionCenter)
@@ -497,7 +497,7 @@ public final class ParticleSystem {
             axis = place.transformDirection(system.vortexDirection).normalizedOrZ
             if let fields {
                 fromFields = fields
-                toFields = fields.inverse ?? .identity
+                toFields = fields.inverted ?? .identity
             }
             noiseScale = max(system.noiseScale, 0.0001)
             noiseOffset = SIMD3(repeating: time * system.noiseAnimationSpeed)
@@ -581,7 +581,7 @@ public final class ParticleSystem {
     @_spi(SceneEngine)
     public func mesh(of particles: [Particle], emitter: Matrix4x4, view: Matrix4x4) -> MeshBuffer? {
         guard !particles.isEmpty else { return nil }
-        let eyeTransform = view.inverse ?? .identity
+        let eyeTransform = view.inverted ?? .identity
         let eye = eyeTransform.translation
         let cameraRight = eyeTransform.transformDirection(SIMD3(1, 0, 0)).normalizedOrZ
         let cameraUp = eyeTransform.transformDirection(SIMD3(0, 1, 0)).normalizedOrZ

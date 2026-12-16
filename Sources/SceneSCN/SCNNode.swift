@@ -186,8 +186,8 @@ public final class SCNNode: NSObject, NSCopying {
     }
 
     public var simdOrientation: simd_quatf {
-        get { simdQuaternion(modelOrientation.rotation) }
-        set { setAnimated(.orientation(coreQuaternion(newValue).normalized, eulerAngles: nil)) }
+        get { modelOrientation.rotation }
+        set { setAnimated(.orientation(newValue.normalized, eulerAngles: nil)) }
     }
 
     public var orientation: SCNQuaternion {
@@ -200,9 +200,9 @@ public final class SCNNode: NSObject, NSCopying {
         get {
             guard animatedTarget(.orientation) != nil else { return sceneGraphNode.rotation }
             let rotation = modelOrientation.rotation
-            return SIMD4(rotation.axis, rotation.angle)
+            return SIMD4(rotation.turnAxis, rotation.angle)
         }
-        set { setAnimated(.orientation(Quaternion(angle: newValue.w, axis: newValue.xyz).normalized, eulerAngles: nil)) }
+        set { setAnimated(.orientation(Quaternion(angle: newValue.w, around: newValue.xyz).normalized, eulerAngles: nil)) }
     }
 
     public var rotation: SCNVector4 {
@@ -239,8 +239,8 @@ public final class SCNNode: NSObject, NSCopying {
     }
 
     public var simdPivot: simd_float4x4 {
-        get { simdMatrix(sceneGraphNode.pivot) }
-        set { sceneGraphNode.pivot = coreMatrix(newValue) }
+        get { sceneGraphNode.pivot }
+        set { sceneGraphNode.pivot = newValue }
     }
 
     public var pivot: SCNMatrix4 {
@@ -251,8 +251,8 @@ public final class SCNNode: NSObject, NSCopying {
     /// The transform within the parent. Setting it takes it apart into position, rotation and scale, at once: a
     /// transform set as a matrix doesn't animate in a transaction.
     public var simdTransform: simd_float4x4 {
-        get { simdMatrix(sceneGraphNode.transform) }
-        set { setTransform(coreMatrix(newValue)) }
+        get { sceneGraphNode.transform }
+        set { setTransform(newValue) }
     }
 
     public var transform: SCNMatrix4 {
@@ -266,10 +266,10 @@ public final class SCNNode: NSObject, NSCopying {
     }
 
     public var simdWorldTransform: simd_float4x4 {
-        get { simdMatrix(sceneGraphNode.worldTransform) }
+        get { sceneGraphNode.worldTransform }
         set {
             let parentWorld = parent?.sceneGraphNode.worldTransform ?? .identity
-            setTransform((parentWorld.inverse ?? .identity) * coreMatrix(newValue))
+            setTransform((parentWorld.inverted ?? .identity) * newValue)
         }
     }
 
@@ -281,7 +281,7 @@ public final class SCNNode: NSObject, NSCopying {
         get { sceneGraphNode.worldPosition }
         set {
             let parentWorld = parent?.sceneGraphNode.worldTransform ?? .identity
-            simdPosition = (parentWorld.inverse ?? .identity).transformPoint(newValue)
+            simdPosition = (parentWorld.inverted ?? .identity).transformPoint(newValue)
         }
     }
 
@@ -291,16 +291,16 @@ public final class SCNNode: NSObject, NSCopying {
     }
 
     public var simdWorldOrientation: simd_quatf {
-        get { simdQuaternion(Self.rotation(of: sceneGraphNode.worldTransform)) }
+        get { Self.rotation(of: sceneGraphNode.worldTransform) }
         set {
             let parentRotation = parent.map { Self.rotation(of: $0.sceneGraphNode.worldTransform) } ?? .identity
-            setAnimated(.orientation((parentRotation.inverse * coreQuaternion(newValue)).normalized, eulerAngles: nil))
+            setAnimated(.orientation((parentRotation.inverse * newValue).normalized, eulerAngles: nil))
         }
     }
 
     public var worldOrientation: SCNQuaternion {
-        get { SCNQuaternion(coreQuaternion(simdWorldOrientation).vector) }
-        set { simdWorldOrientation = simdQuaternion(Quaternion(vector: SIMD4(newValue))) }
+        get { SCNQuaternion(simdWorldOrientation.vector) }
+        set { simdWorldOrientation = Quaternion(vector: SIMD4(newValue)) }
     }
 
     /// The rotation in a transform, whatever its scale.
@@ -343,8 +343,8 @@ public final class SCNNode: NSObject, NSCopying {
         let eye = simdWorldPosition
         guard (worldTarget - eye).length > 0 else { return }
         // The rotation that turns -z to the target, then the one that turns `localFront` to -z first.
-        guard let facing = Matrix4x4.lookAt(eye: eye, target: worldTarget, up: worldUp).inverse else { return }
-        let toFront = Quaternion(from: localFront.normalized, to: Self.simdLocalFront)
+        guard let facing = Matrix4x4.lookAt(eye: eye, target: worldTarget, up: worldUp).inverted else { return }
+        let toFront = Quaternion(turning: localFront.normalized, to: Self.simdLocalFront)
         let world = Quaternion(rotationMatrix: facing) * toFront
         let parentRotation = parent.map { Self.rotation(of: $0.sceneGraphNode.worldTransform) } ?? .identity
         setAnimated(.orientation((parentRotation.inverse * world).normalized, eulerAngles: nil))
@@ -374,7 +374,7 @@ public final class SCNNode: NSObject, NSCopying {
 
     /// Turns the node by `rotation`, in its own space.
     public func simdLocalRotate(by rotation: simd_quatf) {
-        setAnimated(.orientation((modelOrientation.rotation * coreQuaternion(rotation)).normalized, eulerAngles: nil))
+        setAnimated(.orientation((modelOrientation.rotation * rotation).normalized, eulerAngles: nil))
     }
 
     public func simdConvertPosition(_ position: SIMD3<Float>, to node: SCNNode?) -> SIMD3<Float> {
@@ -397,12 +397,12 @@ public final class SCNNode: NSObject, NSCopying {
     public func simdConvertVector(_ vector: SIMD3<Float>, to node: SCNNode?) -> SIMD3<Float> {
         let inScene = sceneGraphNode.worldTransform.transformDirection(vector)
         guard let node else { return inScene }
-        return (node.sceneGraphNode.worldTransform.inverse ?? .identity).transformDirection(inScene)
+        return (node.sceneGraphNode.worldTransform.inverted ?? .identity).transformDirection(inScene)
     }
 
     public func simdConvertVector(_ vector: SIMD3<Float>, from node: SCNNode?) -> SIMD3<Float> {
         let inScene = node.map { $0.sceneGraphNode.worldTransform.transformDirection(vector) } ?? vector
-        return (sceneGraphNode.worldTransform.inverse ?? .identity).transformDirection(inScene)
+        return (sceneGraphNode.worldTransform.inverted ?? .identity).transformDirection(inScene)
     }
 
     // MARK: Appearance

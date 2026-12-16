@@ -57,7 +57,7 @@ extension ThreeDMFDecoder {
         // Lights shine down their node's -z.
         var local = Matrix4x4(translation: location)
         if direction.lengthSquared > 0 {
-            local = local * Matrix4x4(rotation: Quaternion(from: SIMD3(0, 0, -1), to: direction))
+            local = local * Matrix4x4(rotation: Quaternion(turning: SIMD3(0, 0, -1), to: direction))
         }
         node.transform = state.transform * local
         return node

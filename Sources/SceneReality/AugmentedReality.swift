@@ -278,7 +278,7 @@ public extension AnchorEntity {
     }
 
     convenience init(raycastResult: ARRaycastResult) {
-        self.init(world: Matrix4x4(raycastResult.worldTransform))
+        self.init(world: raycastResult.worldTransform)
     }
 }
 

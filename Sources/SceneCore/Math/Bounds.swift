@@ -257,7 +257,7 @@ public struct Frustum: Hashable, Sendable {
     /// The frustum of a projection times a view, for OpenGL's clip space (Gribb and Hartmann's method).
     public init(viewProjection m: Matrix4x4) {
         // The rows of the matrix.
-        let r = (0..<4).map { row in SIMD4(m[row, 0], m[row, 1], m[row, 2], m[row, 3]) }
+        let r = (0..<4).map { row in SIMD4(m[row: row, column: 0], m[row: row, column: 1], m[row: row, column: 2], m[row: row, column: 3]) }
         self.init(planes: [
             Plane(coefficients: r[3] + r[0]),
             Plane(coefficients: r[3] - r[0]),

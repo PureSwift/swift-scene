@@ -334,11 +334,11 @@ public final class OpenGLRenderer {
         uniform("scn_frame.cosTime") { gl.uniform1f($0, Elementary.cos(camera.time)) }
         let viewProjection = camera.viewProjectionMatrix
         setMatrix("scn_frame.viewTransform", camera.viewMatrix)
-        setMatrix("scn_frame.inverseViewTransform", camera.viewMatrix.inverse ?? .identity)
+        setMatrix("scn_frame.inverseViewTransform", camera.viewMatrix.inverted ?? .identity)
         setMatrix("scn_frame.projectionTransform", camera.projectionMatrix)
-        setMatrix("scn_frame.inverseProjectionTransform", camera.projectionMatrix.inverse ?? .identity)
+        setMatrix("scn_frame.inverseProjectionTransform", camera.projectionMatrix.inverted ?? .identity)
         setMatrix("scn_frame.viewProjectionTransform", viewProjection)
-        setMatrix("scn_frame.inverseViewProjectionTransform", viewProjection.inverse ?? .identity)
+        setMatrix("scn_frame.inverseViewProjectionTransform", viewProjection.inverted ?? .identity)
     }
 
     /// SceneKit's `scn_node` buffer for a draw, for a program with shader modifiers.
@@ -346,12 +346,12 @@ public final class OpenGLRenderer {
         let modelView = camera.viewMatrix * model
         let modelViewProjection = camera.projectionMatrix * modelView
         setMatrix("scn_node.modelTransform", model)
-        setMatrix("scn_node.inverseModelTransform", model.inverse ?? .identity)
+        setMatrix("scn_node.inverseModelTransform", model.inverted ?? .identity)
         setMatrix("scn_node.modelViewTransform", modelView)
-        setMatrix("scn_node.inverseModelViewTransform", modelView.inverse ?? .identity)
+        setMatrix("scn_node.inverseModelViewTransform", modelView.inverted ?? .identity)
         setMatrix("scn_node.normalTransform", modelView.normalMatrix)
         setMatrix("scn_node.modelViewProjectionTransform", modelViewProjection)
-        setMatrix("scn_node.inverseModelViewProjectionTransform", modelViewProjection.inverse ?? .identity)
+        setMatrix("scn_node.inverseModelViewProjectionTransform", modelViewProjection.inverted ?? .identity)
     }
 
     // MARK: Drawing

@@ -112,7 +112,7 @@ struct LoadingTests {
         let held = Entity()
         held.attach(to: pin)
         view.scene.addAnchor({ let anchor = AnchorEntity(world: .zero); anchor.addChild(held); return anchor }())
-        body.jointTransforms[1] = Transform(scale: SIMD3(1, 2, 1), rotation: Quaternion(angle: .pi / 2, axis: SIMD3(0, 0, 1)), translation: SIMD3(0, 1, 0))
+        body.jointTransforms[1] = Transform(scale: SIMD3(1, 2, 1), rotation: Quaternion(angle: .pi / 2, around: SIMD3(0, 0, 1)), translation: SIMD3(0, 1, 0))
         view.scene.update(deltaTime: 0.1)
         let place = try #require(pin.position), turn = try #require(pin.orientation)
         #expect((place - SIMD3(-2, 1.1, 0)).length < 1e-5 && abs(abs(turn.vector.z) - 0.70711) < 1e-4, "\(place) \(turn)")

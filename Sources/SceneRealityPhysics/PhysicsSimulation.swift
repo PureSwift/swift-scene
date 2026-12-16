@@ -354,7 +354,7 @@ final class PhysicsSimulation: SceneSimulation {
         let free = locksRotation ? rotation.firstIndex(of: false)! : 2
         let axes = [[0, 1, 2], [1, 2, 0], [2, 0, 1]][(free + 1) % 3]
         let frame = free == 2 ? Quaternion.identity
-            : Quaternion(angle: (free == 0 ? 2 : 4) * Float.pi / 3, axis: SIMD3(1, 1, 1))
+            : Quaternion(angle: (free == 0 ? 2 : 4) * Float.pi / 3, around: SIMD3(1, 1, 1))
         var def = b3DefaultMotionLockJointDef()
         def.base.bodyIdA = ground
         def.base.bodyIdB = record.body
@@ -402,7 +402,7 @@ final class PhysicsSimulation: SceneSimulation {
             let up = length > 0 ? character.up / length : SIMD3<Float>(0, 1, 0)
             let radius = max(character.radius, 0.001)
             let part = ShapeResource.Part(geometry: .capsule(height: max(character.height, 2 * radius), radius: radius),
-                                          rotation: Quaternion(from: SIMD3(0, 1, 0), to: up))
+                                          rotation: Quaternion(turning: SIMD3(0, 1, 0), to: up))
             add(part, index: 0)
         }
         // Shapes leave a body's mass to be set; a kinematic body's is settled from them, for Box3D to step it.

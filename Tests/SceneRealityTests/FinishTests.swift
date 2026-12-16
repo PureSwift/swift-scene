@@ -368,7 +368,7 @@ struct FinishTests {
                             ($0.clearcoat, $0.clearcoatRoughness, $0.roughness) = (1.0, .init(floatLiteral: roughness), 1.0)
                         }
                     }])
-                    plane.orientation = Quaternion(angle: angle, axis: SIMD3(0, 1, 0))
+                    plane.orientation = Quaternion(angle: angle, around: SIMD3(0, 1, 0))
                     sun.light.intensity = 1000
                     let from = switch lighting {
                     case .around, .faced: out

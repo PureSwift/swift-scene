@@ -109,9 +109,9 @@ public final class Node {
     public var rotation: SIMD4<Float> {
         get {
             let q = orientation
-            return SIMD4(q.axis, q.angle)
+            return SIMD4(q.turnAxis, q.angle)
         }
-        set { orientation = Quaternion(angle: newValue.w, axis: newValue.xyz) }
+        set { orientation = Quaternion(angle: newValue.w, around: newValue.xyz) }
     }
 
     /// The rotation as pitch, yaw and roll, in SceneKit's order. Angles set read back as they were given.
@@ -153,7 +153,7 @@ public final class Node {
         get { worldTransform.translation }
         set {
             let parentWorld = parent?.worldTransform ?? .identity
-            position = (parentWorld.inverse ?? .identity).transformPoint(newValue)
+            position = (parentWorld.inverted ?? .identity).transformPoint(newValue)
         }
     }
 
@@ -161,19 +161,19 @@ public final class Node {
     public func convertPosition(_ position: SIMD3<Float>, to node: Node?) -> SIMD3<Float> {
         let inScene = worldTransform.transformPoint(position)
         guard let node else { return inScene }
-        return (node.worldTransform.inverse ?? .identity).transformPoint(inScene)
+        return (node.worldTransform.inverted ?? .identity).transformPoint(inScene)
     }
 
     /// A point in another node's space, or the scene's for nil, in this node's.
     public func convertPosition(_ position: SIMD3<Float>, from node: Node?) -> SIMD3<Float> {
         let inScene = node.map { $0.worldTransform.transformPoint(position) } ?? position
-        return (worldTransform.inverse ?? .identity).transformPoint(inScene)
+        return (worldTransform.inverted ?? .identity).transformPoint(inScene)
     }
 
     /// Turns the node so its -z axis points at a point in its parent's space.
     public func look(at target: SIMD3<Float>, up: SIMD3<Float> = SIMD3(0, 1, 0)) {
         let view = Matrix4x4.lookAt(eye: position, target: target, up: up)
-        guard let world = view.inverse else { return }
+        guard let world = view.inverted else { return }
         orientation = Quaternion(rotationMatrix: world)
     }
 

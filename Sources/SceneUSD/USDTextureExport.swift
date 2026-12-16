@@ -21,11 +21,11 @@ struct USDTextureExport {
         }
         let transform = property.contentsTransform
         var expected = Matrix4x4.identity
-        expected[0,0] = transform[0,0]; expected[1,1] = transform[1,1]
-        expected[0,3] = transform[0,3]; expected[1,3] = transform[1,3]
+        expected[row: 0, column: 0] = transform[row: 0, column: 0]; expected[row: 1, column: 1] = transform[row: 1, column: 1]
+        expected[row: 0, column: 3] = transform[row: 0, column: 3]; expected[row: 1, column: 3] = transform[row: 1, column: 3]
         guard transform.columnMajorElements.allSatisfy(\.isFinite), transform == expected else { throw .unsupported("USD texture transform requires 2D scale and offset") }
-        uvScale = SIMD2(transform[0,0], transform[1,1])
-        uvTranslation = SIMD2(transform[0,3], 1 - transform[1,1] - transform[1,3])
+        uvScale = SIMD2(transform[row: 0, column: 0], transform[row: 1, column: 1])
+        uvTranslation = SIMD2(transform[row: 0, column: 3], 1 - transform[row: 1, column: 1] - transform[row: 1, column: 3])
         guard uvTranslation.x.isFinite, uvTranslation.y.isFinite else { throw USDRead.invalid("USD UV transform overflow") }
         let sampler = property.sampler
         guard sampler.minificationFilter == .linear, sampler.magnificationFilter == .linear,

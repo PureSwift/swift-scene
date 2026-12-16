@@ -202,7 +202,7 @@ import SceneCore
             $0.spreadingAngle = 20
         }
         // Turned a quarter about y: the emitter's +z is the world's +x.
-        node.orientation = Quaternion(angle: .pi / 2, axis: SIMD3(0, 1, 0))
+        node.orientation = Quaternion(angle: .pi / 2, around: SIMD3(0, 1, 0))
         run(scene, seconds: 1)
         let directions = node.particles(of: system).map { $0.velocity.normalized }
         let cosine = Elementary.cos(radians(degrees: 20.01))
@@ -407,7 +407,7 @@ import SceneCore
         #expect(system.material.lightingModel == .lambert)
         run(scene, seconds: 0.5)
         // Free quads lie in the emitter's xy plane; turned half about y, their front faces -z, away from the eye.
-        node.orientation = Quaternion(angle: .pi, axis: SIMD3(0, 1, 0))
+        node.orientation = Quaternion(angle: .pi, around: SIMD3(0, 1, 0))
         let view = Matrix4x4.lookAt(eye: SIMD3(0, 0, 10), target: .zero, up: SIMD3(0, 1, 0))
         let (_, mesh) = try #require(node.particleMeshes(world: node.worldTransform, view: view).first)
         let normals = try #require(mesh.stream(.normal)).data

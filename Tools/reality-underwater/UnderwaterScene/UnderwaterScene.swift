@@ -108,7 +108,7 @@ public final class UnderwaterScene {
             }
             // Bedded a little into the sand.
             rock.position = place + SIMD3(0, UnderwaterMeshes.sandHeight(x: place.x, z: place.z) - 0.04 * size, 0)
-            rock.orientation = Quaternion(angle: Float(index) * 1.1, axis: SIMD3(0, 1, 0))
+            rock.orientation = Quaternion(angle: Float(index) * 1.1, around: SIMD3(0, 1, 0))
             root.addChild(rock)
         }
 
@@ -123,7 +123,7 @@ public final class UnderwaterScene {
             for (place, size) in corals {
                 let coral = ModelEntity(mesh: model.mesh, materials: [material])
                 coral.position = place + SIMD3(0, UnderwaterMeshes.sandHeight(x: place.x, z: place.z) - 0.03, 0)
-                coral.orientation = Quaternion(angle: random.float(in: 0...(2 * .pi)), axis: SIMD3(0, 1, 0))
+                coral.orientation = Quaternion(angle: random.float(in: 0...(2 * .pi)), around: SIMD3(0, 1, 0))
                 coral.scale = SIMD3(repeating: size)
                 root.addChild(coral)
                 self.corals.append(coral)
@@ -148,7 +148,7 @@ public final class UnderwaterScene {
                 let blade = ModelEntity(mesh: blades[Int(random.float(in: 0...3.99))], materials: [material])
                 let x = centre.x + random.float(in: -0.3...0.3), z = centre.z + random.float(in: -0.3...0.3)
                 blade.position = SIMD3(x, UnderwaterMeshes.sandHeight(x: x, z: z) - 0.02, z)
-                blade.orientation = Quaternion(angle: random.float(in: 0...(2 * .pi)), axis: SIMD3(0, 1, 0))
+                blade.orientation = Quaternion(angle: random.float(in: 0...(2 * .pi)), around: SIMD3(0, 1, 0))
                 blade.scale = SIMD3(repeating: random.float(in: 0.7...1.15))
                 root.addChild(blade)
                 seaweed.append(blade)

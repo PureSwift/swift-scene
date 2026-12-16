@@ -227,7 +227,7 @@ public extension PhysicsWorld {
         guard bodyA.isValid, bodyB.isValid else { return nil }
         var def = b3DefaultWeldJointDef()
         // Frame A is body A's origin; frame B is the same place, in body B's space.
-        let inB = Transform(matrix: (bodyB.transform.matrix.inverse ?? .identity) * bodyA.transform.matrix)
+        let inB = Transform(matrix: (bodyB.transform.matrix.inverted ?? .identity) * bodyA.transform.matrix)
         def.base = jointBase(bodyA, .identity, bodyB, inB)
         return register(WeldJoint(world: self, id: b3CreateWeldJoint(id, def), bodyA: bodyA, bodyB: bodyB))
     }
@@ -253,7 +253,7 @@ public extension PhysicsWorld {
 
     /// A frame at `anchor` turned so its `along` axis points down `axis`.
     private func frame(_ anchor: SIMD3<Float>, _ axis: SIMD3<Float>, along: SIMD3<Float>) -> Transform {
-        Transform(rotation: Quaternion(from: along, to: axis.lengthSquared > 0 ? axis : along), translation: anchor)
+        Transform(rotation: Quaternion(turning: along, to: axis.lengthSquared > 0 ? axis : along), translation: anchor)
     }
 
     private func register<J: PhysicsJoint>(_ joint: J) -> J? {

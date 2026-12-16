@@ -178,10 +178,10 @@ extension IKComponent.Solver {
                             if a.normalized.cross(b.normalized).length < 1e-4, round == 0, abs(a.length - b.length) > 1e-4 {
                                 // Straight toward or away from its target nothing swings it nearer: a nudge aside lets it bend.
                                 let aside = abs(a.normalized.x) < 0.9 ? SIMD3<Float>(1, 0, 0) : SIMD3<Float>(0, 0, 1)
-                                turn(joint, by: Quaternion(angle: 0.1, axis: a.cross(aside).normalized))
+                                turn(joint, by: Quaternion(angle: 0.1, around: a.cross(aside).normalized))
                                 continue
                             }
-                            turn(joint, by: Quaternion(from: a.normalized, to: b.normalized))
+                            turn(joint, by: Quaternion(turning: a.normalized, to: b.normalized))
                         }
                     case .poleVector:
                         // The joint above turns about the line from itself to the joint below, which it leaves where it is.
@@ -194,7 +194,7 @@ extension IKComponent.Solver {
                         guard bend.length > 1e-5, toward.length > 1e-5 else { continue }
                         let angle = atan2(bend.cross(toward).dot(axis), bend.dot(toward))
                         furthest = max(furthest, abs(angle))
-                        turn(above, by: Quaternion(angle: angle, axis: axis))
+                        turn(above, by: Quaternion(angle: angle, around: axis))
                     }
                 }
                 if let rotation = goal.rotation {
@@ -204,7 +204,7 @@ extension IKComponent.Solver {
                         let direction = look.point - eye
                         if direction.length > 1e-6 {
                             let along = look.from.act(look.axis)
-                            let looking = (Quaternion(from: along, to: direction.normalized) * look.from).normalized
+                            let looking = (Quaternion(turning: along, to: direction.normalized) * look.from).normalized
                             target = .slerp(from: rotation.target, to: looking, t: look.weight)
                         }
                     }
@@ -246,14 +246,14 @@ extension IKRig.Joint.LimitsDefinition {
         var axis = SIMD3<Float>.zero
         axis[bone] = 1
         let twistAngle = 2 * atan2(q.vector[bone], q.vector.w)
-        let twist = Quaternion(angle: twistAngle, axis: axis)
+        let twist = Quaternion(angle: twistAngle, around: axis)
         var bend = (q * twist.inverse).normalized.turnVector
         for index in 0..<3 where index != bone {
             bend[index] = min(max(bend[index], minimumAngles[index]), maximumAngles[index])
         }
         bend[bone] = 0
         let twisted = min(max(twistAngle, minimumAngles[bone]), maximumAngles[bone])
-        return (Quaternion(turnVector: bend) * Quaternion(angle: twisted, axis: axis)).normalized
+        return (Quaternion(turnVector: bend) * Quaternion(angle: twisted, around: axis)).normalized
     }
 }
 
@@ -272,7 +272,7 @@ extension Quaternion {
 
     init(turnVector: SIMD3<Float>) {
         let angle = turnVector.length
-        self = angle > 1e-9 ? Quaternion(angle: angle, axis: turnVector / angle) : .identity
+        self = angle > 1e-9 ? Quaternion(angle: angle, around: turnVector / angle) : .identity
     }
 
     /// Part of the turn about each axis.

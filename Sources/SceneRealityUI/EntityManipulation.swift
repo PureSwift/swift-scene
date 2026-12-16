@@ -49,7 +49,7 @@ extension RealityViewModel {
         guard let entity = manipulable else { return }
         // Its y axis is along the camera's z.
         var plane = view.cameraTransform
-        plane.rotation = plane.rotation * Quaternion(angle: .pi / 2, axis: SIMD3(1, 0, 0))
+        plane.rotation = plane.rotation * Quaternion(angle: .pi / 2, around: SIMD3(1, 0, 0))
         plane.translation = entity.position(relativeTo: nil)
         let place = viewPoint(point)
         if let hit = view.hitTest(place, query: .nearest).first { plane.translation = hit.position }
@@ -84,7 +84,7 @@ extension RealityViewModel {
             guard dynamics.primaryRotationBehavior.isAllowed else { return }
             let entity = manipulation.entity, toScene = entity.parent?.orientation(relativeTo: nil) ?? .identity
             // SwiftUI's angles are clockwise, and one about an axis toward who's looking isn't.
-            let turn = Quaternion(angle: -Float(angle.radians), axis: view.cameraTransform.rotation.act(SIMD3(0, 0, 1)))
+            let turn = Quaternion(angle: -Float(angle.radians), around: view.cameraTransform.rotation.act(SIMD3(0, 0, 1)))
             entity.setOrientation((turn * toScene * manipulation.base.rotation).normalized, relativeTo: nil)
         }
     }

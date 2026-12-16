@@ -131,7 +131,7 @@ struct PhysicsTests {
         let box = ShapeResource.generateBox(size: [1, 2, 3])
         #expect(box.bounds.max == SIMD3(0.5, 1, 1.5))
         #expect(ShapeResource.generateCapsule(height: 2, radius: 0.5).bounds.max == SIMD3(0.5, 1, 0.5))
-        let turned = box.offsetBy(rotation: Quaternion(angle: .pi / 2, axis: [0, 1, 0]), translation: [1, 0, 0])
+        let turned = box.offsetBy(rotation: Quaternion(angle: .pi / 2, around: [0, 1, 0]), translation: [1, 0, 0])
         #expect(abs(turned.bounds.max.x - 2.5) < 1e-5)
         #expect(abs(turned.bounds.min.z + 0.5) < 1e-5)
 
@@ -296,7 +296,7 @@ struct PhysicsTests {
         box.physicsBody?.material = .generate(friction: 0.8, restitution: 0)
         box.physicsBody?.isRotationLocked = (false, true, false)
         box.position = [0, 1, 0]
-        box.orientation = Quaternion(angle: 0.6, axis: SIMD3<Float>(1, 0, 1) / Float(2).squareRoot())
+        box.orientation = Quaternion(angle: 0.6, around: SIMD3<Float>(1, 0, 1) / Float(2).squareRoot())
         box.physicsMotion = PhysicsMotionComponent(angularVelocity: [1, 3, -1])
         anchor.addChild(box)
         var fastest: Float = 0
@@ -479,7 +479,7 @@ struct PhysicsTests {
 
         // A box turned 45° about y, then stretched along x: a rhombus whose corners are √2 along x and √½ along z.
         let diamond = ShapeResource.generateBox(size: [1, 1, 1])
-            .offsetBy(rotation: Quaternion(angle: .pi / 4, axis: [0, 1, 0]))
+            .offsetBy(rotation: Quaternion(angle: .pi / 4, around: [0, 1, 0]))
         place(diamond, at: [10, 0, -5], scale: [2, 1, 1])
         let half = Float(0.5).squareRoot()
         #expect(abs((distance(from: [10, 0, 0]) ?? 0) - (5 - half)) < 1e-3)
@@ -530,7 +530,7 @@ struct PhysicsTests {
         }
         let plank = ShapeResource.generateBox(size: [4, 0.2, 0.2])
         let across = Quaternion.identity
-        let along = Quaternion(angle: .pi / 2, axis: [0, 1, 0])
+        let along = Quaternion(angle: .pi / 2, around: [0, 1, 0])
         func cast(from: Quaternion, to: Quaternion, x: Float) -> [CollisionCastHit] {
             view.scene.convexCast(convexShape: plank, fromPosition: [x, 0, 0], fromOrientation: from,
                                   toPosition: [x, 0, -10], toOrientation: to, query: .nearest)
@@ -644,7 +644,7 @@ struct PhysicsTests {
             // A slab 4 m long, 0.1 m thick, its bottom face's near edge at x = 1 on the floor.
             let along = SIMD3<Float>(cos(ramp), sin(ramp), 0), normal = SIMD3<Float>(-sin(ramp), cos(ramp), 0)
             step.position = SIMD3(1, 0, 0) + along * 2 + normal * 0.05
-            step.orientation = Quaternion(angle: ramp, axis: [0, 0, 1])
+            step.orientation = Quaternion(angle: ramp, around: [0, 0, 1])
             step.components.set(CollisionComponent(shapes: [.generateBox(size: [4, 0.1, 10])], isStatic: true))
         } else {
             step.position = [2.5, height / 2, 0]
