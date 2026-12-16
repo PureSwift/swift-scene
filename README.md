@@ -523,7 +523,7 @@ What differs from RealityKit, for now:
   taken to turn only about its up vector. A sphere or capsule its entity scales unevenly becomes a hull of points on
   its surface; a capsule scaled alike across its axis stays one, its caps round.
 - Directional and spot lights with a `Shadow` cast shadows in the OpenGL backends, but not on OpenGL ES 2.0: a map
-  each, up to four, 1024 texels square, looked up over 3 × 3 texels. A directional light's covers what the camera
+  each, up to eight, 1024 texels square, looked up over 3 × 3 texels. A directional light's covers what the camera
   sees out to its maximum distance; a spot light's, its cone out to its range. Point lights and particles cast none,
   and `DynamicLightShadowComponent` keeps an entity and those below it from casting them.
 - Custom materials and post-processing are GLSL rather than Metal, and only the OpenGL backends run them.
@@ -762,7 +762,7 @@ terms, markers draw their bitmaps and pixmaps on top of the scene pixel for pixe
 trim loops, and fog fades surfaces by distance through a fragment shader modifier. `Q3WireFrameRenderer` draws the
 same through the same backend, but unlit and with lines only, surfaces as the edges of their triangles.
 
-Directional and spot lights that cast shadows draw them, up to four and not on OpenGL ES 2.0, once the interactive
+Directional and spot lights that cast shadows draw them, up to eight and not on OpenGL ES 2.0, once the interactive
 renderer's `drawsShadows` is set. In C, `Q3InteractiveRenderer_SetPreferences` asking for Apple's accelerator
 (`kQAVendor_Apple` and `kQAEngine_AppleHW`) sets them going, as only it drew them. The cast and receive shadows styles
 say what casts them and what they fall on.
