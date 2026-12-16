@@ -77,7 +77,7 @@ public final class SCNPhysicsShape: NSObject, NSCopying {
     public convenience init(node: SCNNode, options: [Option: Any]? = nil) {
         let type = Self.type(in: options), scale = Self.scale(in: options)
         var parts: [Part] = []
-        let root = node.sceneGraphNode.worldTransform.inverse ?? .identity
+        let root = node.sceneGraphNode.worldTransform.inverted ?? .identity
         node.enumerateHierarchy { child, _ in
             guard let geometry = child.geometry else { return }
             // The child's place in the node, with the node's own scale left to the shape's option.
