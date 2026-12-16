@@ -130,7 +130,7 @@ import Testing
         stack.addRotateZOp(named: "roll", inverse: true).set(Float(60), at: 0)
         stack.addRotateOp(named: "spin", order: .xyz).set(SIMD3<Float>(10, 20, 30), at: 0)
         stack.addScaleOp(named: "grow", inverse: true).set(SIMD3<Float>(2, 4, 8), at: 0)
-        stack.addOrientOp(named: "aim").set(Quaternion(angle: 1, axis: SIMD3<Float>(1, 1, 0).normalized), at: 0)
+        stack.addOrientOp(named: "aim").set(Quaternion(angle: 1, around: SIMD3<Float>(1, 1, 0).normalized), at: 0)
         var shift = Matrix4x4.identity
         shift[3] = SIMD4(0, 0, 5, 1)
         stack.addMatrixOp(named: "shift").set(shift, at: 0)
