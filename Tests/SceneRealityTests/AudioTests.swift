@@ -242,7 +242,7 @@ import AVFAudio
         // Its front is -z, away from the camera here; turned about, it faces it.
         let beam = SpatialAudioComponent(directivity: .beam(focus: 1))
         #expect(near(ears(SIMD3(0, 0, 1), beam).0, 0))
-        #expect(near(ears(SIMD3(0, 0, 1), beam, turned: Quaternion(angle: .pi, axis: SIMD3(0, 1, 0))).0, middle))
+        #expect(near(ears(SIMD3(0, 0, 1), beam, turned: Quaternion(angle: .pi, around: SIMD3(0, 1, 0))).0, middle))
         // Heard from an entity.
         let listener = placed(SIMD3(5, 0, 2))
         view.audioListener = listener
@@ -263,7 +263,7 @@ import AVFAudio
         let ahead = heard(10)
         #expect(ahead.left[5] > ahead.right[5] && ahead.right[5] > 0.05)
         // Turned half about, its left's behind on the right.
-        entity.orientation = Quaternion(angle: .pi, axis: SIMD3(0, 1, 0))
+        entity.orientation = Quaternion(angle: .pi, around: SIMD3(0, 1, 0))
         step()
         _ = heard(512)
         let behind = heard(10)
