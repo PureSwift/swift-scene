@@ -103,7 +103,7 @@ public extension Scene {
     private func hitTest(_ ray: Ray, node: Node, parentWorld: Matrix4x4, into results: inout [HitTestResult]) {
         guard !node.isHidden else { return }
         let world = parentWorld * node.transform
-        if let geometry = node.geometry, let inverse = world.inverse {
+        if let geometry = node.geometry, let inverse = world.inverted {
             // Test in the node's space, so the ray's distances carry over unchanged.
             let local = ray.transformed(by: inverse)
             let mesh = geometry.mesh
