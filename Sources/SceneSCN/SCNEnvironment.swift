@@ -35,7 +35,7 @@ struct EnvironmentContents {
             map = EnvironmentMap(cubeFaces: images)
         } else if images[0].width == images[0].height * 2 {
             map = EnvironmentMap(image: images[0])
-            rotation = Quaternion(angle: .pi / 2, axis: SIMD3(0, 1, 0))
+            rotation = Quaternion(angle: .pi / 2, around: SIMD3(0, 1, 0))
         } else {
             map = EnvironmentMap(cubeStrip: images[0])
         }
