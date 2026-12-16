@@ -48,7 +48,7 @@ import Testing
         }
         let near = try #require(view.unproject(point(150, 50), viewport: CGRect(x: 0, y: 0, width: 200, height: 100)))
         #expect((near - SIMD3(0.0057735, 0, -0.01)).length < 1e-5)
-        let facing = Matrix4x4(rotation: Quaternion(angle: .pi / 2, axis: SIMD3(1, 0, 0)))
+        let facing = Matrix4x4(rotation: Quaternion(angle: .pi / 2, around: SIMD3(1, 0, 0)))
         #expect(view.unproject(point(100, 50), ontoPlane: .identity) == nil)
         #expect((try #require(view.unproject(point(150, 50), ontoPlane: facing)) - SIMD3(2.8866851, 0, 0)).length < 1e-3)
         #expect(view.unproject(point(150, 50), ontoPlane: facing, relativeToCamera: true) == nil)
@@ -149,7 +149,7 @@ import Testing
         #expect(view.scene.viewReverb == nil)
         // Gravity along another entity's axes.
         let origin = Entity()
-        origin.orientation = Quaternion(angle: .pi / 2, axis: SIMD3(0, 0, 1))
+        origin.orientation = Quaternion(angle: .pi / 2, around: SIMD3(0, 0, 1))
         anchor.addChild(origin)
         view.physicsOrigin = origin
         let ball = ModelEntity(mesh: .generateSphere(radius: 0.1), materials: [], collisionShape: .generateSphere(radius: 0.1), mass: 1)
