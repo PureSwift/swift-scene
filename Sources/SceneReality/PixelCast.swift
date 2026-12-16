@@ -47,7 +47,7 @@ extension Scene {
                     let places = instances?[partIndex: part]?.data.transforms.map { world * $0 } ?? [world]
                     for (instance, place) in places.enumerated() {
                         // In the model's space, where a step along the ray is as long as it is in the world's.
-                        guard let toModel = place.inverse else { continue }
+                        guard let toModel = place.inverted else { continue }
                         let start = toModel.transformPoint(origin), way = toModel.transformDirection(direction)
                         for first in stride(from: submesh.range.lowerBound, to: submesh.range.upperBound - 2, by: 3) {
                             let corners = (0..<3).map { positions[mesh.indices?[first + $0] ?? first + $0] }
