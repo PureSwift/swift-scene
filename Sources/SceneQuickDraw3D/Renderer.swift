@@ -516,7 +516,7 @@ public final class Q3InteractiveRenderer: Q3Renderer {
         }
         var transform = Matrix4x4(translation: location)
         if Q3Math.length(direction) > 0 {
-            transform = transform * Matrix4x4(rotation: Quaternion(from: SIMD3(0, 0, -1), to: Q3Math.normalize(direction)))
+            transform = transform * Matrix4x4(rotation: Quaternion(turning: SIMD3(0, 0, -1), to: Q3Math.normalize(direction)))
         }
         return LightInstance(light: descriptor, worldTransform: transform)
     }
