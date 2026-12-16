@@ -649,19 +649,15 @@ extension SampledAnimation: PlayableAnimation {
         let places = mask.places(in: target, kind)
         let base = mask.picked(from: bound, places)
         let merge = mask.merge(places)
-        let interval = TimeInterval(frameInterval)
         if kind == .rootMotion, let moves = frames as? [Transform] {
-            return rootMotionSampler(moves, interval, on: target)
+            return rootMotionSampler(moves, on: target)
         }
         let linear = tweenMode == .linear
         let additive = isAdditive
         return { clip, _, output in
-            let position = interval > 0 ? clip / interval : 0
-            let index = min(max(Int(position.rounded(.down)), 0), frames.count - 1)
+            let (index, part) = framePosition(at: clip)
             var value = frames[index]
-            if linear, index + 1 < frames.count {
-                value = V.mix(frames[index], frames[index + 1], Float(position - TimeInterval(index)))
-            }
+            if linear, part > 0 { value = V.mix(frames[index], frames[index + 1], part) }
             if additive { value = V.add(base, value) }
             output.write(value, to: kind, on: target, merge: merge)
         }
@@ -672,12 +668,10 @@ extension SampledAnimation {
 
     /// Moves the entity on by how far its root has gone since the last frame, whatever's played between.
     @MainActor
-    private func rootMotionSampler(_ moves: [Transform], _ interval: TimeInterval, on target: Entity) -> AnimationSampler {
+    private func rootMotionSampler(_ moves: [Transform], on target: Entity) -> AnimationSampler {
         func move(at clip: TimeInterval) -> Transform {
-            let position = interval > 0 ? clip / interval : 0
-            let index = min(max(Int(position.rounded(.down)), 0), moves.count - 1)
-            guard index + 1 < moves.count else { return moves[index] }
-            return Transform.mix(moves[index], moves[index + 1], Float(position - TimeInterval(index)))
+            let (index, part) = framePosition(at: clip)
+            return part > 0 ? Transform.mix(moves[index], moves[index + 1], part) : moves[index]
         }
         func step(from start: Transform, to end: Transform) -> Matrix4x4 { (start.matrix.inverse ?? .identity) * end.matrix }
         let first = trimStart ?? 0, last = trimEnd ?? duration
