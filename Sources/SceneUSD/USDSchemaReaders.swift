@@ -224,7 +224,7 @@ public struct USDTransformOperation: Sendable {
         case .transform:
             // USD uses row vectors and row-major matrices; read as column-major, that's our convention.
             operation = Matrix4x4(columnMajor: components)
-            guard operation[3, 0] == 0, operation[3, 1] == 0, operation[3, 2] == 0, operation[3, 3] == 1 else {
+            guard operation[row: 3, column: 0] == 0, operation[row: 3, column: 1] == 0, operation[row: 3, column: 2] == 0, operation[row: 3, column: 3] == 1 else {
                 throw .unsupported("Non-affine USD transforms")
             }
         case .orient:
@@ -242,7 +242,7 @@ public struct USDTransformOperation: Sendable {
             }
         }
         if isInverted {
-            guard let inverse = operation.inverse else { throw USDRead.invalid("Singular inverse USD transform op") }
+            guard let inverse = operation.inverted else { throw USDRead.invalid("Singular inverse USD transform op") }
             operation = inverse
         }
         return operation
@@ -253,6 +253,6 @@ public struct USDTransformOperation: Sendable {
 
     static func rotation(axis: Character, angle: Float) -> Matrix4x4 {
         let vector: SIMD3<Float> = axis == "X" ? SIMD3(1, 0, 0) : axis == "Y" ? SIMD3(0, 1, 0) : SIMD3(0, 0, 1)
-        return Matrix4x4(rotation: Quaternion(angle: angle * (.pi / 180), axis: vector))
+        return Matrix4x4(rotation: Quaternion(angle: angle * (.pi / 180), around: vector))
     }
 }
