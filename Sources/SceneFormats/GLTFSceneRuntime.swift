@@ -232,7 +232,7 @@ public final class GLTFSceneRuntime: SceneSystem {
                     }
                 }
             }
-            if !deformation.joints.isEmpty, let inverse = deformation.node.worldTransform.inverse,
+            if !deformation.joints.isEmpty, let inverse = deformation.node.worldTransform.inverted,
                let indices = mesh.stream(.jointIndices), let weights = mesh.stream(.jointWeights) {
                 let matrices = zip(deformation.joints, deformation.inverseBinds).map { inverse * $0.worldTransform * $1 }
                 for semantic in [VertexSemantic.position, .normal, .tangent] {
@@ -248,7 +248,7 @@ public final class GLTFSceneRuntime: SceneSystem {
                             let weight = weights.data[vertex * 4 + component] / sum
                             let matrix = matrices[joint]
                             result += (semantic == .position ? matrix.transformPoint(value)
-                                : (semantic == .normal ? (matrix.inverse?.transpose ?? matrix) : matrix).transformDirection(value)) * weight
+                                : (semantic == .normal ? (matrix.inverted?.transpose ?? matrix) : matrix).transformDirection(value)) * weight
                         }
                         if semantic != .position { result = result.normalized }
                         for axis in 0..<3 { mesh.streams[streamIndex].data[vertex * source.componentCount + axis] = result[axis] }
