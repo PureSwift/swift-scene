@@ -70,7 +70,7 @@ public final class SDLRenderBackend: SnapshotRenderBackend {
             var options: BitMaskOptionSet<SDLWindow.Option> = [.opengl, .highPixelDensity]
             if isResizable { options.insert(.resizable) }
             if isHidden { options.insert(.hidden) }
-            let window = try SDLWindow(title: title, width: width, height: height, options: options)
+            let window = try Self.window(title: title, width: width, height: height, options: options)
             let context = try SDLGLContext(window: window)
             try context.makeCurrent(in: window)
             // Wait for the display; not every driver can.
@@ -96,6 +96,24 @@ public final class SDLRenderBackend: SnapshotRenderBackend {
         guard Self.isVideoRunning else { return }
         try? context.makeCurrent(in: window)
         renderer.releaseResources()
+    }
+
+    #if (os(iOS) && !targetEnvironment(macCatalyst)) || os(tvOS) || os(visionOS)
+    /// The hidden window there is, while any backend has it.
+    private nonisolated(unsafe) static weak var hiddenWindow: SDLWindow?
+    #endif
+
+    /// Opens a window. SDL has one a display on iOS and tvOS, so there hidden ones are one, with a context for each
+    /// backend.
+    private static func window(title: String, width: Int, height: Int, options: BitMaskOptionSet<SDLWindow.Option>) throws(SDLError) -> SDLWindow {
+        #if (os(iOS) && !targetEnvironment(macCatalyst)) || os(tvOS) || os(visionOS)
+        if options.contains(.hidden), let hiddenWindow { return hiddenWindow }
+        #endif
+        let window = try SDLWindow(title: title, width: width, height: height, options: options)
+        #if (os(iOS) && !targetEnvironment(macCatalyst)) || os(tvOS) || os(visionOS)
+        if options.contains(.hidden) { hiddenWindow = window }
+        #endif
+        return window
     }
 
     /// Whether SDL's video is still running, so GL can still be called.
