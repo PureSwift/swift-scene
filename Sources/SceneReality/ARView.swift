@@ -105,7 +105,7 @@ open class ARView: ARViewBase {
                     LightInstance(light: LightDescriptor(kind: .ambient, intensity: 400 * scale), worldTransform: .identity),
                     LightInstance(
                         light: LightDescriptor(kind: .directional, intensity: 600 * scale),
-                        worldTransform: Transform(rotation: Quaternion(from: SIMD3(0, 0, -1), to: SIMD3(-0.3, -1, -0.5).normalized)).matrix
+                        worldTransform: Transform(rotation: Quaternion(turning: SIMD3(0, 0, -1), to: SIMD3(-0.3, -1, -0.5).normalized)).matrix
                     ),
                 ]
             }
@@ -469,7 +469,7 @@ open class ARView: ARViewBase {
         guard viewport.width > 0, viewport.height > 0 else { return nil }
         let camera = encoder.cameraUniforms(aspectRatio: Float(viewport.width / viewport.height))
         let x = Float((point.x - viewport.minX) / viewport.width), y = Float((point.y - viewport.minY) / viewport.height)
-        guard let unproject = camera.projectionMatrix.inverse else { return nil }
+        guard let unproject = camera.projectionMatrix.inverted else { return nil }
         let near = unproject * SIMD4<Float>(x * 2 - 1, Self.pointsGoUp ? y * 2 - 1 : 1 - y * 2, -1, 1)
         return near.w == 0 ? nil : SIMD3(near.x, near.y, near.z) / near.w
     }
@@ -498,8 +498,8 @@ open class ARView: ARViewBase {
     /// The ray from the camera through a point in the view, in points from its bottom left on a Mac and its top left
     /// elsewhere, in world space: nil for a view with no area.
     public func ray(through screenPoint: CGPoint) -> (origin: SIMD3<Float>, direction: SIMD3<Float>)? {
-        guard let uniforms = viewCamera, let unproject = uniforms.projectionMatrix.inverse,
-              let cameraToWorld = uniforms.viewMatrix.inverse else { return nil }
+        guard let uniforms = viewCamera, let unproject = uniforms.projectionMatrix.inverted,
+              let cameraToWorld = uniforms.viewMatrix.inverted else { return nil }
         let x = Float(screenPoint.x / bounds.width) * 2 - 1
         let up = Float(screenPoint.y / bounds.height) * 2 - 1
         let y = Self.pointsGoUp ? up : -up
