@@ -17,11 +17,16 @@ public struct LocalTransform: Hashable, Sendable {
         self.pivot = pivot
     }
 
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(transform)
+        hasher.combine(pivot)
+    }
+
     /// The transform, then the pivot undone.
     public var matrix: Matrix4x4 {
         let placed = transform.matrix
         guard let pivot, pivot != .identity else { return placed }
-        return placed * (pivot.inverse ?? .identity)
+        return placed * (pivot.inverted ?? .identity)
     }
 }
 
@@ -63,6 +68,10 @@ public struct AttachedSpace: Hashable, Sendable {
 
     public init(_ matrix: Matrix4x4) {
         self.matrix = matrix
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(matrix)
     }
 }
 
