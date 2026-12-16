@@ -558,7 +558,7 @@ final class ActionPlayer<A: EntityAction>: AnimationPlayer {
 
     func apply(at time: TimeInterval, into output: AnimationOutput) {
         guard let action = definition.action, let controller = output.controller, !isDone else { return }
-        guard let (clip, pass, ended) = definition.clipTime(at: time) else { return }
+        guard let (clip, _, pass, ended) = definition.clipTime(at: time, isReversed: output.isReversed) else { return }
         let before = last
         var isBackward = before?.isBackward ?? ((controller.speed * definition.speed) < 0)
         if let before, clip != before.time, pass == before.pass { isBackward = clip < before.time }
@@ -573,7 +573,7 @@ final class ActionPlayer<A: EntityAction>: AnimationPlayer {
         } else {
             move(action, from: before?.time ?? (isBackward ? .infinity : -.infinity), to: clip, isBackward, output, controller)
         }
-        if ended, time >= definition.playingLength { finish(action, output, controller) }
+        if ended, definition.hasPlayed(at: time, isReversed: output.isReversed) { finish(action, output, controller) }
     }
 
     /// Goes from one time of the clip to another, doing what's between.
