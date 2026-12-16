@@ -271,6 +271,32 @@ public struct AnchoringComponent: Component, Equatable {
         case anchor(identifier: UUID)
         case object(group: String, name: String)
 
+        public func hash(into hasher: inout Hasher) {
+            switch self {
+            case .world(let transform): hasher.combine(transform)
+            case .plane(let alignment, let classification, let minimumBounds):
+                hasher.combine(alignment)
+                hasher.combine(classification)
+                hasher.combine(minimumBounds)
+            case .image(let group, let name), .object(let group, let name):
+                hasher.combine(group)
+                hasher.combine(name)
+            case .referenceImage(let source): hasher.combine(source)
+            case .referenceObject(let source): hasher.combine(source)
+            case .camera: hasher.combine(0)
+            case .face: hasher.combine(1)
+            case .body: hasher.combine(2)
+            case .head: hasher.combine(3)
+            case .hand(let chirality, let location):
+                hasher.combine(chirality)
+                hasher.combine(location)
+            case .accessory(let source, let location):
+                hasher.combine(source)
+                hasher.combine(location)
+            case .anchor(let identifier): hasher.combine(identifier)
+            }
+        }
+
         public struct Alignment: OptionSet, Hashable, Sendable {
             public let rawValue: UInt8
             public init(rawValue: UInt8) { self.rawValue = rawValue }
