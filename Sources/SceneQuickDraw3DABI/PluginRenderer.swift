@@ -308,6 +308,7 @@ final class CRendererInstance: Q3Renderer, CInstance, Q3MetafileCodable {
         try send(.transparencyColor, .transparencyColor(attributes.transparencyColor))
         try send(.surfaceTangent, attributes.surfaceTangent.map { .surfaceTangent($0) })
         try send(.highlightState, .highlightState(attributes.highlightState))
+        try send(.solidGeometryID, attributes.solidGeometryID.map { .solidGeometryID($0) })
         // Its handle, with no reference for the plug-in.
         if attributes.surfaceShader != nil || current[Part(metaHandler: handler.rawValue, type: Q3AttributeType.surfaceShader.rawValue)] != nil {
             try self.send(object: attributes.surfaceShader, handler, Q3AttributeType.surfaceShader.rawValue, to: view)
