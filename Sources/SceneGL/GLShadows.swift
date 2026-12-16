@@ -18,9 +18,9 @@ final class GLShadows {
         var projection: ShadowProjection
     }
 
-    static let maxShadows = 4
-    /// Tiles across the texture, and down it.
-    static let columns = 2
+    /// As many as RealityKit was seen to draw.
+    static let maxShadows = 8
+    /// The most texels across a tile.
     static let tileResolution = 1024
     /// The texture unit the standard program reads the maps from.
     static let unit: GLint = 8
@@ -29,6 +29,9 @@ final class GLShadows {
     private let dialect: GLDialect
     private var texture: GLuint = 0
     private var textureSize = 0
+    /// Tiles across the texture, and down it, this frame.
+    private var columns = 2
+    private var resolution = GLShadows.tileResolution
     private var framebuffer: GLuint = 0
     private var program: GLuint = 0
     private var locations: [String: GLint] = [:]
@@ -91,19 +94,24 @@ final class GLShadows {
             }
         }
         guard let camera else { return }
-        let resolution = Self.tileResolution
-        let share = 1 / Float(Self.columns)
+        let lights = worlds.filter { !$0.casters.isEmpty }.flatMap { world in world.lights.map { (world, $0) } }
+        guard !lights.isEmpty else { return }
+        // Four tiles while that's enough, then nine, smaller where the texture can't be as large.
+        columns = lights.count > 4 ? 3 : 2
+        var most: GLint = 0
+        gl.getIntegerv(GLConstant.maxTextureSize, &most)
+        resolution = min(Self.tileResolution, max(Int(most), 2048) / columns)
+        let share = 1 / Float(columns)
         var casters: [[DrawCall]] = []
-        for (world, light) in worlds.flatMap({ world in world.lights.map { (world, $0) } }) where shadows.count < Self.maxShadows {
-            guard !world.casters.isEmpty,
-                  let projection = ShadowProjection.make(for: light, camera: camera, casters: world.bounds,
+        for (world, light) in lights where shadows.count < Self.maxShadows {
+            guard let projection = ShadowProjection.make(for: light, camera: camera, casters: world.bounds,
                                                          resolution: resolution) else { continue }
-            let column = shadows.count % Self.columns, row = shadows.count / Self.columns
+            let column = shadows.count % columns, row = shadows.count / columns
             let origin = SIMD2(Float(column), Float(row)) * share
             // Clip space's -1…1 to the tile, and depth's to 0…1.
             let toTile = Matrix4x4(translation: SIMD3(origin.x + share / 2, origin.y + share / 2, 0.5))
                 * Matrix4x4(scale: SIMD3(share / 2, share / 2, 0.5))
-            let half = 0.5 / Float(resolution * Self.columns)
+            let half = 0.5 / Float(resolution * columns)
             let bias = max(light.light.shadowDepthBias, 0)
             casters.append(world.casters)
             shadows.append(Shadow(light: light, matrix: toTile * projection.viewProjection,
@@ -112,7 +120,7 @@ final class GLShadows {
                                   projection: projection))
         }
         guard !shadows.isEmpty else { return }
-        guard prepare(size: resolution * Self.columns) else {
+        guard prepare(size: resolution * columns) else {
             shadows = []
             return
         }
@@ -132,7 +140,7 @@ final class GLShadows {
         for (index, shadow) in shadows.enumerated() {
             let bias = max(shadow.light.light.shadowDepthBias, 0)
             gl.polygonOffset(1.5 * bias, 2 * bias)
-            gl.viewport(GLint(index % Self.columns * resolution), GLint(index / Self.columns * resolution),
+            gl.viewport(GLint(index % columns * resolution), GLint(index / columns * resolution),
                         GLsizei(resolution), GLsizei(resolution))
             setMatrix("u_viewProjection", shadow.projection.viewProjection)
             for call in casters[index] {
