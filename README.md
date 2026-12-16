@@ -468,6 +468,9 @@ defaults, how animation definitions and resources time, collision shapes' bounds
 defaults, raycasts, rays through a view and its hit tests, particle emitter defaults and presets, and how generated
 text is laid out.
 
+As RealityKit does on a Mac, decals are laid on every entity, whatever their `receiverEntities`, a USD blend shape's
+in-betweens aren't used, and subdivision surfaces aren't subdivided.
+
 What differs from RealityKit, for now:
 - There's no AR. Its types are all here to write code with, and say the hardware isn't available: `isSupported` is
   false, sessions and trackers fail, and nothing is ever found or captured. Only `.world` anchors place their entities;
@@ -477,9 +480,10 @@ What differs from RealityKit, for now:
 - Surfaces reflect light by the models RealityKit 27's renderer was measured to use on a Mac, and come within an eighth
   of it up to 82° from straight on. RealityKit rounds normals to a byte, which moves the highlights of nearly polished
   surfaces by a fraction of a degree and breaks up those of nearly polished clearcoat; here neither happens. A shadow on
-  a surface also keeps light from getting beneath it. OpenGL ES 2.0 reads none of a surface's layers' textures. Decals
-  are laid on every entity, whatever their `receiverEntities`. A surface is lit through one spot light's image at most.
-- An `ARView`'s `debugOptions` draw collision shapes' edges and the axes of the world and its anchors, but no statistics.
+  a surface also keeps light from getting beneath it. OpenGL ES 2.0 reads none of a surface's layers' textures. At most
+  eight lights light a surface, where RealityKit was seen to use twelve, and four a frame cast shadows.
+- An `ARView`'s `showStatistics` writes its frame rate, time to make a frame and number of entities, on Apple's platforms
+  and only in a window.
 - Only the OpenGL backends map tones, bloom, lay decals and shine images, the last not on OpenGL ES 2.0.
 - Without an environment to light by, an ambient and a directional light, scaled by the intensity exponent, stand in
   for RealityKit's default lighting. Environments are read at run time, not compiled, and only the OpenGL backends draw
@@ -488,9 +492,9 @@ What differs from RealityKit, for now:
   feed, and keeps `receivesDynamicLighting` without using it.
 - Blended values are written into components, so a value stays where the animations left it. Transitions and blend-outs
   are linear. A loaded glTF file's skinned or morphed mesh doesn't blend, and has no `jointTransforms`: the animation
-  with at least half its weight shows its own. A USD blend shape's in-betweens aren't used.
-- Meshes are deformed on the CPU, and what a deformer does on the GPU is read back. Subdivision does nothing. Splats are
-  sorted and laid out on the CPU.
+  with at least half its weight shows its own.
+- Meshes are deformed on the CPU, and what a deformer does on the GPU is read back. Splats are sorted and laid out on
+  the CPU.
 - What RealityKit has for a headset alone is seen on a flat screen. A view attached to an entity is drawn
   again as it changes, and its controls can be used in a `RealityView`, but not on tvOS, nor in an `ARView` without one;
   images and videos are seen by one eye, `.mono`, and no depth is made for them. `RealityView`s and `Model3D`s that aren't
