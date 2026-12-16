@@ -74,7 +74,7 @@ struct RealityFrameEncoder {
             projection = lens.descriptor.projectionMatrix(aspectRatio: aspectRatio)
         }
         return CameraUniforms(
-            viewMatrix: place.matrix.inverse ?? .identity,
+            viewMatrix: place.matrix.inverted ?? .identity,
             projectionMatrix: projection,
             time: time
         )
@@ -142,7 +142,7 @@ struct RealityFrameEncoder {
 
     /// A draw for each part of each active model, then each emitter's particles as seen through a view matrix.
     func drawCalls(from eye: SIMD3<Float>, view: Matrix4x4 = .identity) -> [DrawCall] {
-        let place = Matrix4x4(translation: eye).inverse ?? .identity
+        let place = Matrix4x4(translation: eye).inverted ?? .identity
         let camera = CameraUniforms(viewMatrix: view == .identity ? place : view,
                                     projectionMatrix: PerspectiveCameraComponent().descriptor.projectionMatrix(aspectRatio: 1))
         return draws(camera: camera, height: 1, view: view).map(\.call)
@@ -236,7 +236,7 @@ struct RealityFrameEncoder {
             if let turn = own.turn { world = turn * world }
             if let billboard = entity.components[BillboardComponent.self] {
                 let turned = billboard.turned(world, toward: eye)
-                own.turn = turned * (world.inverse ?? .identity) * (own.turn ?? .identity)
+                own.turn = turned * (world.inverted ?? .identity) * (own.turn ?? .identity)
                 world = turned
             }
             var children = own
@@ -284,7 +284,7 @@ struct RealityFrameEncoder {
         func add(_ splats: GaussianSplatResource, at world: Matrix4x4, _ own: Inherited) {
             guard let (key, mesh) = splats.mesh(modelView: camera.viewMatrix * world, isOrthographic: camera.eye.w == 0) else { return }
             var call = DrawCall(meshKey: key, mesh: mesh, submeshIndex: 0, material: GaussianSplatResource.material,
-                                worldTransform: camera.viewMatrix.inverse ?? .identity, opacity: 1, castsShadow: false)
+                                worldTransform: camera.viewMatrix.inverted ?? .identity, opacity: 1, castsShadow: false)
             call.clip = own.clip
             let distance = (world.transformPoint(splats.bounds.center) - eye).length
             translucent.append(([Draw(call: call, environment: nil, layers: own.layers, environmentWeight: own.environmentWeight)], distance))
@@ -313,7 +313,7 @@ struct RealityFrameEncoder {
             let portal = entity.components[PortalComponent.self]
             let probeLight = entity.components[DiffuseLightProbeReceiverComponent.self].flatMap { receiver -> ProbeLight? in
                 let group = receiver.probeGroup
-                let place = group.worldMatrix.inverse ?? .identity
+                let place = group.worldMatrix.inverted ?? .identity
                 return group.components[DiffuseLightProbeGroupComponent.self]?.resource
                     .light(at: place.transformPoint(world.transformPoint(mesh.bounds.center)))
             }
