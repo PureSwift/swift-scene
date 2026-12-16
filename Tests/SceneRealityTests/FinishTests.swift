@@ -560,6 +560,31 @@ struct FinishTests {
             try expect(.init(offset: [0.2, 0.1], scale: [2, 1], rotation: 0.5), 0.3, 0, 0.814, 0.725)
         }
 
+        @Test("Lights shine on a surface through an image each, of any size and kind")
+        func severalProjectedImages() throws {
+            let red = ImageBuffer(width: 8, height: 4, format: .rgba8, pixels: (0..<32).flatMap { _ in [UInt8(255), 0, 0, 255] })
+            let green = ImageBuffer(width: 3, height: 5, format: .bgra8, pixels: (0..<15).flatMap { _ in [UInt8(0), 255, 0, 255] })
+            let blues: [Float] = [0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1]
+            let blue = ImageBuffer(width: 2, height: 2, format: .rgba32Float, pixels: blues.withUnsafeBytes { Array($0) })
+            for images in [[red, green], [red, green, blue, red]] {
+                var entities: [Entity] = [ModelEntity(mesh: .generatePlane(width: 4, height: 4), materials: [matte(.white) { $0.specular = 0.0 }])]
+                let places: [Float] = [-0.4, -0.13, 0.13, 0.4]
+                for (image, place) in zip(images, places) {
+                    let spot = SpotLight()
+                    spot.light = SpotLightComponent(color: .white, intensity: 4000, innerAngleInDegrees: 10, outerAngleInDegrees: 14, attenuationRadius: 100)
+                    spot.position = [place, 0, 1]
+                    spot.components.set(SpotLightComponent.ProjectiveTexture(texture: try TextureResource(image: image, options: .init(semantic: .raw))))
+                    entities.append(spot)
+                }
+                let shown = try render(entities)
+                for (image, place) in zip(images, places) {
+                    let at = Int((64 + place * 128).rounded()), color = shown(at, 64)
+                    let lit = image == red ? 0 : image == green ? 1 : 2
+                    #expect(color[lit] > 0.1 && (0..<3).allSatisfy { $0 == lit || color[$0] < 0.02 }, "\(color) at \(at)")
+                }
+            }
+        }
+
         #if canImport(Metal)
         @Test("Textures' channels are read from others")
         func swizzles() throws {
