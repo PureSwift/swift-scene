@@ -377,6 +377,7 @@ import AVFAudio
         let sound = try #require(view.scene.audio.sounds.first)
         #expect(sound.gain.target == -6 && sound.isPlaying)
         controller.stop()
+        step()
         #expect(view.scene.audio.sounds.isEmpty)
     }
 
