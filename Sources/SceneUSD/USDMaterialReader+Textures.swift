@@ -113,8 +113,8 @@ extension USDMaterialReader {
                 .tuple([.number("1"), .number("1")]), count: 2)
             let translation = try USDRead.tuple(USDRead.attribute(reader, "inputs:translation", types: ["float2"]) ??
                 .tuple([.number("0"), .number("0")]), count: 2)
-            uvTransform[0,0] = scale[0]; uvTransform[1,1] = scale[1]
-            uvTransform[0,3] = translation[0]; uvTransform[1,3] = 1 - scale[1] - translation[1]
+            uvTransform[row: 0, column: 0] = scale[0]; uvTransform[row: 1, column: 1] = scale[1]
+            uvTransform[row: 0, column: 3] = translation[0]; uvTransform[row: 1, column: 3] = 1 - scale[1] - translation[1]
             guard uvTransform.columnMajorElements.allSatisfy(\.isFinite),
                   let input = try USDRead.attribute(reader, "inputs:in.connect", types: ["float2"]) else {
                 throw USDRead.invalid("Invalid USD UV transform input")
