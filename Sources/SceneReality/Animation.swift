@@ -656,9 +656,35 @@ public struct SampledAnimation<Value: AnimatableData>: AnimationDefinition {
 
     var mask = AnimationMask()
 
-    public var start: TimeInterval { 0 }
-    public var end: TimeInterval { duration }
-    public var duration: TimeInterval { TimeInterval(frames.count) * TimeInterval(frameInterval) }
+    private var givenStart: TimeInterval?
+    private var givenEnd: TimeInterval?
+
+    /// When its frames start: the first is held until then.
+    public var start: TimeInterval {
+        get { givenStart ?? 0 }
+        set { givenStart = newValue }
+    }
+
+    /// When it ends, at its last frame, however far through the others it is: once they've all been shown, unless it's set.
+    public var end: TimeInterval {
+        get { givenEnd ?? TimeInterval(frames.count) * TimeInterval(frameInterval) }
+        set { givenEnd = newValue }
+    }
+
+    /// Its end, by another name.
+    public var duration: TimeInterval {
+        get { end }
+        set { end = newValue }
+    }
+
+    /// Which frame it's at, and how far on to the next, at a time in it.
+    func framePosition(at time: TimeInterval) -> (index: Int, part: Float) {
+        let last = max(frames.count - 1, 0), interval = TimeInterval(frameInterval)
+        if time >= end { return (last, 0) }
+        let position = interval > 0 ? max(time - start, 0) / interval : 0
+        let index = Int(min(position, TimeInterval(last)))
+        return (index, index < last ? Float(position - TimeInterval(index)) : 0)
+    }
 
     public init(frames: [Value], name: String = "", tweenMode: TweenMode = .linear, frameInterval: Float = 1.0 / 30.0,
                 isAdditive: Bool = false, bindTarget: BindTarget? = nil, blendLayer: Int32 = 0,
