@@ -168,9 +168,9 @@ public final class ModelTransform: ModelTransformComponent {
     public static func compose(translation: SIMD3<Float>, rotation: SIMD3<Float>, shear: SIMD3<Float>,
                                scale: SIMD3<Float>) -> Matrix4x4 {
         var shearMatrix = Matrix4x4.identity
-        shearMatrix[0, 1] = shear.x
-        shearMatrix[0, 2] = shear.y
-        shearMatrix[1, 2] = shear.z
+        shearMatrix[row: 0, column: 1] = shear.x
+        shearMatrix[row: 0, column: 2] = shear.y
+        shearMatrix[row: 1, column: 2] = shear.z
         return Matrix4x4(translation: translation) * rotationMatrix(rotation) * shearMatrix * Matrix4x4(scale: scale)
     }
 
