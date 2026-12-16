@@ -608,6 +608,7 @@ public final class Q3View: Q3Object {
         if let uv = attributes.shadingUV { set.add(.shadingUV(uv)) }
         if let normal = attributes.normal { set.add(.normal(normal)) }
         if let tangent = attributes.surfaceTangent { set.add(.surfaceTangent(tangent)) }
+        if let id = attributes.solidGeometryID { set.add(.solidGeometryID(id)) }
         for (type, attribute) in attributes.customAttributes { set.set(attribute, ofType: type) }
         return set
     }
