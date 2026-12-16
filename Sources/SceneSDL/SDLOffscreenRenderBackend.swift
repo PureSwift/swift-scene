@@ -27,7 +27,7 @@ public final class SDLOffscreenRenderBackend: SnapshotRenderBackend {
     private var requestedSampleCount = 0
 
     /// Opens a hidden window with an OpenGL context. SDL's video subsystem must be initialized.
-    public init(profile: SDLRenderBackend.Profile = .core) throws(SDLRenderBackendError) {
+    public init(profile: SDLRenderBackend.Profile = .core, shading: OpenGLRenderer.Shading = .full) throws(SDLRenderBackendError) {
         let previous = CurrentContext()
         defer { previous.restore() }
         self.host = try SDLRenderBackend(
@@ -37,7 +37,8 @@ public final class SDLOffscreenRenderBackend: SnapshotRenderBackend {
             profile: profile,
             sampleCount: 0,
             isResizable: false,
-            isHidden: true
+            isHidden: true,
+            shading: shading
         )
     }
 
