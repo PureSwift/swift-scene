@@ -290,19 +290,19 @@ private struct GLBWriter {
         }
         let transform = property.contentsTransform
         var expected = Matrix4x4.identity
-        expected[0,0] = transform[0,0]; expected[1,1] = transform[1,1]
-        expected[0,1] = transform[0,1]; expected[1,0] = transform[1,0]
-        expected[0,3] = transform[0,3]; expected[1,3] = transform[1,3]
+        expected[row: 0, column: 0] = transform[row: 0, column: 0]; expected[row: 1, column: 1] = transform[row: 1, column: 1]
+        expected[row: 0, column: 1] = transform[row: 0, column: 1]; expected[row: 1, column: 0] = transform[row: 1, column: 0]
+        expected[row: 0, column: 3] = transform[row: 0, column: 3]; expected[row: 1, column: 3] = transform[row: 1, column: 3]
         guard transform.columnMajorElements.allSatisfy(\.isFinite), transform == expected else {
             throw .unsupported("GLB texture transform requires an affine 2D transform")
         }
-        var scale = [transform[0,0], transform[1,1]]
+        var scale = [transform[row: 0, column: 0], transform[row: 1, column: 1]]
         var rotation: Float = 0
-        if transform[0,1] != 0 || transform[1,0] != 0 {
+        if transform[row: 0, column: 1] != 0 || transform[row: 1, column: 0] != 0 {
             // Decompose T * R * S. A reflection is carried by the second scale.
             // Use the second column if the first scale collapses to zero.
-            let a = Double(transform[0,0]), b = Double(transform[1,0])
-            let c = Double(transform[0,1]), d = Double(transform[1,1])
+            let a = Double(transform[row: 0, column: 0]), b = Double(transform[row: 1, column: 0])
+            let c = Double(transform[row: 0, column: 1]), d = Double(transform[row: 1, column: 1])
             let firstLength = Elementary.hypot(a, b), secondLength = Elementary.hypot(c, d)
             let angle = firstLength > 0 ? Elementary.atan2(b, a) : Elementary.atan2(-c, d)
             rotation = Float(angle)
@@ -354,7 +354,7 @@ private struct GLBWriter {
             result["extensions"] = ["KHR_texture_transform": [
                 "scale": scale,
                 "rotation": rotation,
-                "offset": [transform[0,3], transform[1,3]]
+                "offset": [transform[row: 0, column: 3], transform[row: 1, column: 3]]
             ]]
         }
         return result
