@@ -65,21 +65,26 @@ import Testing
         return window
     }
 
-    /// Waits until it's done, which other tests drawing on the main thread can hold up for seconds.
+    /// Waits until it's done, for 30 seconds or so of turns on the main thread. They're counted rather than timed: other
+    /// tests drawing there can keep it for minutes, in which no window goes on either.
     private func wait(until done: () -> Bool) async throws {
-        let end = Date(timeIntervalSinceNow: 30)
-        while !done(), Date() < end { try await Task.sleep(for: .milliseconds(10)) }
+        var turns = 3000
+        while !done(), turns > 0 {
+            turns -= 1
+            try await Task.sleep(for: .milliseconds(10))
+        }
     }
 
     private func click(_ window: NSWindow, at point: CGPoint) async throws {
-        // Their own times, however busy the machine is: a press held for long isn't a click.
+        // Their own times, and no turn of the window's between them, however busy the machine is: a press held for long isn't
+        // a click, and a frame can take most of a second to draw without a graphics chip.
         let time = ProcessInfo.processInfo.systemUptime
         for (type, after) in [(NSEvent.EventType.leftMouseDown, 0), (.leftMouseUp, 0.06)] {
             let event = try #require(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: time + after,
                                                         windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
             window.sendEvent(event)
-            hold(0.06)
         }
+        hold(0.06)
         try await Task.sleep(for: .milliseconds(60))
     }
 
@@ -137,15 +142,22 @@ import Testing
         let record = Record(), window = show(Shown(record: record))
         defer { window.close() }
         try await wait { record.updates.contains(0) }
-        var places: Set<Float> = [], isDone = false
-        Entity.animate(.linear(duration: 2)) { record.box.position.y = 1 } completion: { isDone = true }
-        #expect(record.box.position.y == 0)
-        try await wait {
-            places.insert(record.box.position.y)
-            return isDone
+        // SwiftUI times it by the clock, so it's watched without letting other tests have the main thread. A frame that takes
+        // longer than it all, as the first can, shows only where it ends: then it's watched again.
+        var places: Set<Float> = []
+        for _ in 0..<5 where !places.contains(where: { $0 > 0 && $0 < 1 }) {
+            record.box.position.y = 0
+            var isDone = false
+            Entity.animate(.linear(duration: 2)) { record.box.position.y = 1 } completion: { isDone = true }
+            #expect(record.box.position.y == 0)
+            let end = Date(timeIntervalSinceNow: 30)
+            while !isDone, Date() < end {
+                hold(0.01)
+                places.insert(record.box.position.y)
+            }
+            try await wait { isDone }
+            #expect(isDone && record.box.position.y == 1)
         }
-        #expect(isDone && record.box.position.y == 1)
-        // However few frames a busy machine draws, they go through what's between.
         #expect(places.contains { $0 > 0 && $0 < 1 }, "\(places.sorted())")
     }
 
@@ -291,18 +303,19 @@ import Testing
         #expect(controls.isOn)
         // A drag's followed as far as the pointer goes.
         let from = try place(50, 100), to = try place(85, 100)
-        func mouse(_ type: NSEvent.EventType, _ point: CGPoint) throws -> NSEvent {
-            try #require(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                                            windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
-        }
+        var seen: [String] = []
         for (type, point) in [(.leftMouseDown, from), (.leftMouseDragged, CGPoint(x: (from.x + to.x) / 2, y: from.y)), (.leftMouseDragged, to), (.leftMouseUp, to)]
             as [(NSEvent.EventType, CGPoint)] {
-            // As the app's loop gives it, for what watches events to hear of it.
-            NSApp.sendEvent(try mouse(type, point))
-            try await Task.sleep(for: .milliseconds(60))
+            // As the app's loop gives it, for what watches events to hear of it. They aren't put in its queue: once that's
+            // been read, any event of the machine's stops the main run loop, which ends the tests as if they'd passed.
+            NSApp.sendEvent(try #require(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                            windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
+            hold(0.06)
+            seen.append("\(controls.level) at \(point.x)")
         }
         try await wait { controls.level > 0.7 }
-        #expect(controls.level > 0.85 && controls.level < 1, "\(controls.level)")
+        #expect(controls.level > 0.85 && controls.level < 1,
+                "\(controls.level), by \(seen), over \(window.contentView?.hitTest(to).map { "\(type(of: $0))" } ?? "nothing")")
         #expect(controls.presses == 1)
     }
 
@@ -393,13 +406,13 @@ import Testing
         #expect(NSApplication.shared.windows.filter(\.isVisible).count == count && entity.components[PresentationComponent.self]?.isPresented == false)
     }
 
-    private func drag(_ window: NSWindow, from start: CGPoint, to end: CGPoint) async throws {
+    private func drag(_ window: NSWindow, from start: CGPoint, to end: CGPoint) throws {
         let points = [start] + (1 ... 5).map { CGPoint(x: start.x + (end.x - start.x) * Double($0) / 5, y: start.y + (end.y - start.y) * Double($0) / 5) } + [end]
         for (index, point) in points.enumerated() {
             let type: NSEvent.EventType = index == 0 ? .leftMouseDown : index == points.count - 1 ? .leftMouseUp : .leftMouseDragged
             window.sendEvent(try #require(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                                                              windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
-            try await Task.sleep(for: .milliseconds(30))
+            hold(0.03)
         }
     }
 
@@ -421,7 +434,7 @@ import Testing
             scene.subscribe(to: ManipulationEvents.WillRelease.self) { told.append("release \($0.wasCancelled)") },
             scene.subscribe(to: ManipulationEvents.WillEnd.self) { _ in told.append("end") },
         ]
-        try await drag(window, from: CGPoint(x: 100, y: 100), to: CGPoint(x: 140, y: 100))
+        try drag(window, from: CGPoint(x: 100, y: 100), to: CGPoint(x: 140, y: 100))
         // As the display would, which may be asleep.
         var time = 1e6
         try await wait {
