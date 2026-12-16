@@ -46,4 +46,32 @@ struct DebugOptionTests {
         let anchor = try draws(.showAnchorOrigins, [], at: [1, 0, 0])
         #expect(anchor.count == 3 && (anchor[1].worldTransform.translation - SIMD3(1, 0.05, 0)).length < 1e-5)
     }
+
+    #if (canImport(AppKit) && !targetEnvironment(macCatalyst)) || (canImport(UIKit) && !os(watchOS))
+    @Test("Frames are counted over half a second")
+    func counting() {
+        var statistics = FrameStatistics()
+        var written = 0
+        for frame in 0 ... 32 where statistics.add(at: 10 + Double(frame) / 64, cost: 0.004) { written += 1 }
+        #expect(written == 1 && statistics.framesPerSecond == 64 && abs(statistics.frameTime - 0.004) < 1e-9)
+        #expect(statistics.text(entities: 1) == "64 fps\n4.0 ms\n1 entity" && statistics.text(entities: 3).hasSuffix("3 entities"))
+    }
+
+    @Test("Statistics are written over a view while they're asked for")
+    func statistics() throws {
+        let view = ARView(frame: CGRect(x: 0, y: 0, width: 200, height: 100), backend: HeadlessRenderBackend())
+        view.scene.addAnchor(AnchorEntity(world: .zero))
+        let overlay = StatisticsOverlay()
+        overlay.update(view, at: 0, cost: 0.01)
+        #expect(overlay.layer == nil)
+        view.debugOptions = .showStatistics
+        overlay.update(view, at: 0, cost: 0.01)
+        overlay.update(view, at: 1, cost: 0.01)
+        let layer = try #require(overlay.layer)
+        #expect(layer.superlayer === view.frameLayer && layer.string as? String == "1 fps\n10.0 ms\n1 entity")
+        view.debugOptions = []
+        overlay.update(view, at: 2, cost: 0.01)
+        #expect(overlay.layer == nil && layer.superlayer == nil)
+    }
+    #endif
 }
