@@ -83,7 +83,7 @@ import Testing
 
     /// Checks that `scene` draws `gprims`, as the reference records them.
     static func compare(_ scene: Scene, with gprims: [String: Reference.File.Gprim], _ path: String) throws {
-        let root = scene.rootNode.worldTransform.inverse ?? .identity
+        let root = scene.rootNode.worldTransform.inverted ?? .identity
         var drawn: Set<String> = []
         func visit(_ node: Node, _ path: String) {
             guard !node.isHidden else { return }
