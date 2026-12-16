@@ -90,7 +90,7 @@ struct GLES2RendererTests {
             camera.camera?.zFar = 1000
             camera.transform = try #require(Matrix4x4.lookAt(
                 eye: SIMD3(5.3448873, 4.2767897, 8.891592), target: SIMD3(0.5, 0.75, 0.5), up: SIMD3(0, 1, 0)
-            ).inverse)
+            ).inverted)
             renderer.pointOfView = camera
             var commands = try backend.beginFrame(target: RenderTargetDescriptor(
                 width: 320, height: 180, clearColor: SIMD4(0.05, 0.06, 0.08, 1)))
@@ -207,7 +207,7 @@ struct GLES2RendererTests {
         var material = MaterialDescriptor.lambert(diffuse: SIMD4(repeating: 1))
         material.isDoubleSided = true
         let light = LightInstance(light: LightDescriptor(kind: .directional, intensity: 1000), worldTransform: .identity)
-        let turned = Matrix4x4(rotation: Quaternion(angle: .pi, axis: SIMD3(0, 1, 0)))
+        let turned = Matrix4x4(rotation: Quaternion(angle: .pi, around: SIMD3(0, 1, 0)))
         let (core, es2) = try render { frame($0, lights: [light]) { $0.drawImmediate(quad, materials: [material], transform: turned) } }
         #expect(pixel(es2, x: 32, y: 32).x > 200)
         #expect(meanError(core, es2) < 1)
