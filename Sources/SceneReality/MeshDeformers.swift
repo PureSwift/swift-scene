@@ -404,7 +404,7 @@ private struct DeformedVertices {
 
     init(_ mesh: SceneCore.MeshBuffer, _ range: MeshPartRange) {
         self.range = range
-        let back = range.transform.inverse ?? .identity, isPlaced = range.transform != .identity
+        let back = range.transform.inverted ?? .identity, isPlaced = range.transform != .identity
         func vectors(_ stream: VertexStream?, _ convert: (SIMD4<Float>) -> [Float]) -> [Float]? {
             guard let stream else { return nil }
             let size = stream.componentCount
