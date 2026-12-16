@@ -705,11 +705,11 @@ enum GLShaders {
         // The cosines of a spot's inner and outer half angles.
         uniform vec2 u_lightSpot[MAX_LIGHTS];
         #ifdef HAS_SHADOWS
-        // The light that shines through an image, -1 for none, and from the world to the image.
-        uniform int u_lightImageIndex;
+        // The images lights shine through, from the world to each light's, with its gamma as z, 0 for none, and where
+        // each is in the texture.
         uniform sampler2D u_lightImage;
-        uniform mat4 u_lightImageMatrix;
-        uniform float u_lightImageGamma;
+        uniform mat4 u_lightImageMatrix[MAX_LIGHTS];
+        uniform vec4 u_lightImageTile[MAX_LIGHTS];
         #endif
 
         #ifdef HAS_SHADOWS
@@ -1100,11 +1100,15 @@ enum GLShaders {
                     _light.direction = l;
                     _light.intensity = u_lightColor[i] * attenuation;
                     #ifdef HAS_SHADOWS
-                    if (i == u_lightImageIndex) {
-                        vec4 place = u_lightImageMatrix * vec4(_surface.position, 1.0);
+                    vec4 place = u_lightImageMatrix[i] * vec4(_surface.position, 1.0);
+                    if (place.z > 0.0) {
                         vec2 at = place.xy / max(place.w, 1e-6);
                         bool isInside = place.w > 0.0 && all(greaterThanEqual(at, vec2(0.0))) && all(lessThanEqual(at, vec2(1.0)));
-                        _light.intensity *= isInside ? pow(max(textureLod(u_lightImage, at, 0.0).rgb, vec3(0.0)), vec3(u_lightImageGamma)) : vec3(0.0);
+                        // Kept half a texel in, so as not to read the next light's.
+                        vec4 tile = u_lightImageTile[i];
+                        vec2 texel = 0.5 / vec2(textureSize(u_lightImage, 0));
+                        at = clamp(tile.xy + at * tile.zw, tile.xy + texel, tile.xy + tile.zw - texel);
+                        _light.intensity *= isInside ? pow(max(textureLod(u_lightImage, at, 0.0).rgb, vec3(0.0)), vec3(place.z)) : vec3(0.0);
                     }
                     #endif
         \(modifiers.lightingModel == nil ? """
