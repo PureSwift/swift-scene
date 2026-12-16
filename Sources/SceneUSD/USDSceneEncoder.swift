@@ -100,7 +100,7 @@ private struct USDSceneWriter {
         let path = parentPath + "/" + identifier
         let matrix = node.transform
         guard matrix.columnMajorElements.allSatisfy({ $0.isFinite }),
-              matrix[3,0] == 0, matrix[3,1] == 0, matrix[3,2] == 0, matrix[3,3] == 1 else {
+              matrix[row: 3, column: 0] == 0, matrix[row: 3, column: 1] == 0, matrix[row: 3, column: 2] == 0, matrix[row: 3, column: 3] == 1 else {
             throw USDRead.invalid("USD export requires a finite affine transform")
         }
         line("def Xform \"\(identifier)\" (", depth: depth)
@@ -108,7 +108,7 @@ private struct USDSceneWriter {
         line(")", depth: depth)
         line("{", depth: depth)
         // Engine columns are USD rows because USD matrices act on row vectors.
-        let rows = (0..<4).map { c in tuple((0..<4).map { matrix[$0,c] }) }
+        let rows = (0..<4).map { c in tuple((0..<4).map { matrix[row: $0, column: c] }) }
         line("matrix4d xformOp:transform = (\(rows.joined(separator: ", ")))", depth: depth + 1)
         line("uniform token[] xformOpOrder = [\"xformOp:transform\"]", depth: depth + 1)
         if !geometryOnly, let camera = node.camera {
