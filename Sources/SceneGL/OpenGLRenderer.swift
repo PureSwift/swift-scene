@@ -13,6 +13,21 @@ import SceneCore
 /// out.
 public final class OpenGLRenderer {
 
+    /// How much of a material's shading is drawn.
+    public enum Shading: Hashable, Sendable {
+        /// All that the context's OpenGL can, worked out at each pixel.
+        case full
+        /// What short programs without branches can, for old graphics hardware: lights worked out at the vertices,
+        /// ambient, diffuse and, for Blinn and Phong, Blinn's highlights; one texture, the diffuse one; vertex colours,
+        /// emission and opacity; and a fragment modifier, which can read `_output.color`, `v_worldPosition`,
+        /// `u_cameraPosition` and its arguments. Physically based surfaces are matte. Eight lights, or fewer when several
+        /// are spots. No shadows, environments, tone curves, projected images, clips or other modifiers.
+        case simple
+    }
+
+    /// How much of a material's shading is drawn.
+    public let shading: Shading
+
     /// Draws polygons as outlines, with an indexed-line fallback on OpenGL ES.
     public var isWireframe = false
 
@@ -49,6 +64,8 @@ public final class OpenGLRenderer {
         let modifiers: GLShaders.Modifiers
         let loans: [GLShaders.Loan]
         var uniformLocations: [String: GLint] = [:]
+        /// The frame state its uniforms were last set from, with simple shading.
+        var frameState = -1
         init(name: GLuint, modifiers: GLShaders.Modifiers, loans: [GLShaders.Loan] = []) {
             self.name = name
             self.modifiers = modifiers
@@ -63,6 +80,11 @@ public final class OpenGLRenderer {
     }
     private var modifiedPrograms: [ProgramKey: Program] = [:]
     private var program: Program
+    private var simplePrograms: [GLSimpleShaders.Key: Program] = [:]
+    /// Which of the camera, lights and gamma there have been are the frame's, for a simple program to know it has them.
+    private var frameState = 0
+    /// The frame's lights, as simple programs differ by them.
+    private var simpleLights: [GLSimpleShaders.Light] = []
 
     /// Shader modifiers that failed to compile or link, with the compiler's or linker's log. Draws whose material
     /// has them are skipped; `prepareShaderModifiers(_:)` reports the same error when it's called first.
@@ -119,10 +141,11 @@ public final class OpenGLRenderer {
     }
 
     /// A renderer for the current context, of the dialect given.
-    public init(loader: GLProcedureLoader, dialect: GLDialect) throws(GLError) {
+    public init(loader: GLProcedureLoader, dialect: GLDialect, shading: Shading = .full) throws(GLError) {
         let gl = try GLFunctions(loader: loader, dialect: dialect)
         self.gl = gl
         self.dialect = dialect
+        self.shading = shading
         self.vendor = gl.string(GLConstant.vendor) ?? ""
         self.renderer = gl.string(GLConstant.renderer) ?? ""
         self.version = gl.string(GLConstant.version) ?? ""
@@ -140,8 +163,10 @@ public final class OpenGLRenderer {
             hasNonPowerOfTwoTextures = true
         }
         let standard = GLShaders.Modifiers([:])
+        // The whole program may be more than hardware that needs simple shading can take.
         self.standardProgram = Program(
-            name: try Self.makeProgram(gl, dialect: dialect, derivatives: hasDerivatives, modifiers: standard), modifiers: standard)
+            name: shading == .simple ? try Self.makeSimpleProgram(gl, dialect: dialect, key: GLSimpleShaders.Key())
+                : try Self.makeProgram(gl, dialect: dialect, derivatives: hasDerivatives, modifiers: standard), modifiers: standard)
         self.program = standardProgram
         gl.genTextures(1, &whiteTexture)
         gl.bindTexture(GLConstant.texture2D, whiteTexture)
@@ -176,6 +201,8 @@ public final class OpenGLRenderer {
         gl.deleteProgram(standardProgram.name)
         for modified in modifiedPrograms.values { gl.deleteProgram(modified.name) }
         modifiedPrograms.removeAll()
+        for simple in simplePrograms.values { gl.deleteProgram(simple.name) }
+        simplePrograms.removeAll()
         shaderModifierErrors.removeAll()
         postProcessor.releaseResources()
         finisher.releaseResources()
@@ -184,8 +211,8 @@ public final class OpenGLRenderer {
     }
 
     /// Compiles and links the program for a set of shader modifiers now, rather than at its first draw, so a host can
-    /// report a snippet's compiler errors. The context must be current. OpenGL ES 2.0 draws without shader modifiers,
-    /// so there this compiles nothing.
+    /// report a snippet's compiler errors. The context must be current. OpenGL ES 2.0 draws without shader modifiers, and
+    /// simple shading with only a fragment one, compiled as it's first drawn, so there this compiles nothing.
     public func prepareShaderModifiers(_ modifiers: [ShaderModifierEntryPoint: String]) throws(GLError) {
         _ = try programResult(for: modifiers).get()
     }
@@ -193,7 +220,7 @@ public final class OpenGLRenderer {
     private func programResult(
         for modifiers: [ShaderModifierEntryPoint: String], loans: [GLShaders.Loan] = []
     ) -> Result<Program, GLError> {
-        if modifiers.isEmpty && loans.isEmpty || dialect == .openGLES20 { return .success(standardProgram) }
+        if modifiers.isEmpty && loans.isEmpty || dialect == .openGLES20 || shading == .simple { return .success(standardProgram) }
         let key = ProgramKey(modifiers: modifiers, loans: loans)
         if let known = modifiedPrograms[key] { return .success(known) }
         if let error = shaderModifierErrors[modifiers] { return .failure(error) }
@@ -207,6 +234,69 @@ public final class OpenGLRenderer {
             shaderModifierErrors[modifiers] = error
             return .failure(error)
         }
+    }
+
+    /// The simple program for a draw. One whose fragment modifier doesn't compile is drawn without it, with the error in
+    /// `shaderModifierErrors`; nil when the rest doesn't.
+    private func simpleProgram(for material: MaterialDescriptor) -> Program? {
+        var key = GLSimpleShaders.Key()
+        if material.lightingModel != .unlit {
+            key.isLit = true
+            key.hasHighlights = material.lightingModel == .blinn || material.lightingModel == .phong
+            key.isTwoSided = material.isDoubleSided
+            key.lights = simpleLights
+        }
+        key.hasEmission = material.emission.color.map { $0.xyz != .zero && material.emission.intensity != 0 } ?? false
+            && material.emissionFactor != .zero
+        // Found here, so a texture that can't be had is drawn as none.
+        if case .texture(let source) = material.diffuse.contents, textureResource(for: source, sampler: material.diffuse.sampler) != nil {
+            key.textureChannel = material.diffuse.mappingChannel == 1 ? 1 : 0
+        }
+        key.alpha = switch material.alphaMode {
+        case .legacy, .blend: .blend
+        case .opaque: .opaque
+        case .mask: .mask
+        }
+        key.isLinear = frameGamma != 1
+        key.fragmentModifier = material.shaderModifiers[.fragment]
+        if let known = simplePrograms[key] { return known }
+        if let modifier = key.fragmentModifier, shaderModifierErrors[[.fragment: modifier]] != nil { key.fragmentModifier = nil }
+        while true {
+            if let known = simplePrograms[key] { return known }
+            do {
+                let made = Program(name: try Self.makeSimpleProgram(gl, dialect: dialect, key: key), modifiers: standardProgram.modifiers)
+                simplePrograms[key] = made
+                return made
+            } catch {
+                guard let modifier = key.fragmentModifier else { return nil }
+                shaderModifierErrors[[.fragment: modifier]] = error
+                key.fragmentModifier = nil
+            }
+        }
+    }
+
+    /// Makes a simple program current, with the frame's camera and lights if they've changed since it had them.
+    private func useSimple(_ next: Program) {
+        if next !== program {
+            program = next
+            gl.useProgram(next.name)
+        }
+        guard next.frameState != frameState else { return }
+        next.frameState = frameState
+        uniform("u_diffuseTexture") { gl.uniform1i($0, 0) }
+        uniform("u_outputGamma") { gl.uniform1f($0, frameGamma) }
+        setMatrix("u_viewProjection", frameCamera.viewProjectionMatrix)
+        setVector3("u_cameraPosition", [frameCamera.position])
+        setVector3("u_viewerPosition", [frameCamera.position])
+        setLightValues(Array(frameLights.prefix(simpleLights.count)))
+    }
+
+    /// Takes in a change of the frame's camera, lights or gamma, for the simple programs drawn with next.
+    private func changeFrameState() {
+        frameState += 1
+        guard shading == .simple else { return }
+        let lights = frameLights.map { GLSimpleShaders.Light($0.light) }
+        simpleLights = Array(lights.prefix(GLSimpleShaders.lightCount(lights)))
     }
 
     /// Makes a program current, with the frame's camera and lights.
@@ -269,9 +359,11 @@ public final class OpenGLRenderer {
         frameNumber += 1
         let target = frame.target
         keepsLight = false
-        // The lights' shadow maps, before the frame they shade.
-        shadows.render(frame) { drawGeometry($0) }
-        shadows.bind()
+        if shading == .full {
+            // The lights' shadow maps, before the frame they shade.
+            shadows.render(frame) { drawGeometry($0) }
+            shadows.bind()
+        }
         // Linear colours are written as sRGB; display colours as they are.
         frameGamma = target.colorSpace == .linear ? 2.2 : 1
         outputGamma = frameGamma
@@ -367,6 +459,7 @@ public final class OpenGLRenderer {
         setLights([])
         frameEnvironment = nil
         setEnvironment(nil)
+        changeFrameState()
         var portals: [[DrawCall]] = []
         // How many portals deep what's skipped is, when there's no stencil to keep it to them.
         var skipped = 0
@@ -383,15 +476,18 @@ public final class OpenGLRenderer {
                 setVector3("u_cameraPosition", [uniforms.position])
                 setVector4("u_eye", uniforms.eye)
                 if !program.modifiers.isEmpty { setSceneKitFrame(uniforms) }
+                changeFrameState()
             case .setLights(let lights):
                 frameLights = lights
-                setLights(lights)
+                if shading == .full { setLights(lights) }
+                changeFrameState()
             case .setEnvironment(let environment):
+                guard shading == .full else { continue }
                 frameEnvironment = environment
                 setEnvironment(environment)
             case .drawBackground(let environment):
                 // OpenGL ES 2.0 has no float textures to draw it from.
-                guard dialect != .openGLES20 else { continue }
+                guard dialect != .openGLES20, shading == .full else { continue }
                 var environment = environment
                 if drawsGlowingOnly { environment.intensity = 0 }
                 environments.drawBackground(environment, camera: frameCamera, gamma: outputGamma, frame: frameNumber)
@@ -476,9 +572,14 @@ public final class OpenGLRenderer {
     }
 
     private func draw(_ call: DrawCall, camera: CameraUniforms) {
-        // A material whose shader modifiers don't compile is not drawn; the error is in `shaderModifierErrors`.
-        guard case .success(let next) = programResult(for: call.material.shaderModifiers, loans: GLShaders.loans(for: call.material)) else { return }
-        use(next)
+        if shading == .simple {
+            guard let next = simpleProgram(for: call.material) else { return }
+            useSimple(next)
+        } else {
+            // A material whose shader modifiers don't compile is not drawn; the error is in `shaderModifierErrors`.
+            guard case .success(let next) = programResult(for: call.material.shaderModifiers, loans: GLShaders.loans(for: call.material)) else { return }
+            use(next)
+        }
         var call = call
         let wire = (isWireframe && call.material.readsFromDepthBuffer) || call.material.isWireframe
         if let polygonMode = gl.polygonMode {
@@ -503,6 +604,14 @@ public final class OpenGLRenderer {
             material.emission = MaterialProperty()
             material.emissionFactor = .zero
         }
+        setDrawingState(material, opacity: call.opacity)
+        if shading == .simple {
+            // A mirrored model's triangles wind the other way.
+            uniform("u_side") { gl.uniform1f($0, call.worldTransform.determinant < 0 ? -1 : 1) }
+            setSimpleMaterial(material, opacity: call.opacity)
+            drawSmoothed(call)
+            return
+        }
         setMaterial(material, opacity: call.opacity)
         uniform("u_hasProbe") { gl.uniform1i($0, call.probeLight == nil ? 0 : 1) }
         if let probe = call.probeLight { setVector3("u_probe", [probe.constant, probe.x, probe.y, probe.z]) }
@@ -514,6 +623,11 @@ public final class OpenGLRenderer {
             return found
         }
         uniform("u_receivesShadow") { gl.uniform1i($0, call.receivesShadow ? 1 : 0) }
+        drawSmoothed(call)
+    }
+
+    /// Draws a draw's mesh with or without the target's samples, as it asks.
+    private func drawSmoothed(_ call: DrawCall) {
         // On already, as a context starts, for all but a draw that isn't smoothed.
         let isAliased = !call.isAntialiased && canDrawAliased
         if isAliased { gl.disable(GLConstant.multisample) }
@@ -673,6 +787,37 @@ public final class OpenGLRenderer {
         uniform("u_roughness") { gl.uniform1f($0, (material.roughness.color?.x ?? 1) * material.roughnessFactor) }
         uniform("u_opacity") { gl.uniform1f($0, material.transparency * opacity) }
         uniform("u_isDoubleSided") { gl.uniform1i($0, material.isDoubleSided ? 1 : 0) }
+        uniform("u_clearcoat") { gl.uniform1f($0, material.lightingModel == .physicallyBased ? material.clearcoat : 0) }
+        uniform("u_clearcoatRoughness") { gl.uniform1f($0, material.clearcoatRoughness) }
+        setShaderUniforms(material)
+    }
+
+    /// The uniforms a simple program has, of a material's.
+    private func setSimpleMaterial(_ material: MaterialDescriptor, opacity: Float) {
+        func rgb(_ property: MaterialProperty) -> SIMD3<Float> { (property.color?.xyz ?? .zero) * property.intensity }
+        var diffuse = material.diffuse.color ?? SIMD4(1, 1, 1, 1)
+        if case .texture(let source) = material.diffuse.contents {
+            gl.activeTexture(GLConstant.texture0)
+            gl.bindTexture(GLConstant.texture2D, textureResource(for: source, sampler: material.diffuse.sampler)?.name ?? whiteTexture)
+            setMatrix("u_diffuseTransform", material.diffuse.contentsTransform)
+            // Floats are light; bytes are display colours.
+            var isLight = false
+            if case .image(let image) = source { isLight = image.format == .rgba32Float }
+            uniform("u_diffuseGamma") { gl.uniform1f($0, isLight ? 1 : frameGamma) }
+        }
+        diffuse = SIMD4(diffuse.xyz * material.diffuse.intensity, diffuse.w) * material.diffuseFactor
+        setVector4("u_diffuse", diffuse)
+        uniform("u_opacity") { gl.uniform1f($0, material.transparency * opacity) }
+        if case .mask(let cutoff) = material.alphaMode { uniform("u_alphaCutoff") { gl.uniform1f($0, cutoff) } }
+        setVector3("u_ambient", [rgb(material.ambient)])
+        setVector3("u_specular", [rgb(material.specular)])
+        setVector3("u_emission", [rgb(material.emission) * material.emissionFactor])
+        uniform("u_shininess") { gl.uniform1f($0, material.shininess) }
+        setShaderUniforms(material)
+    }
+
+    /// The arguments of a material's shader modifiers.
+    private func setShaderUniforms(_ material: MaterialDescriptor) {
         for (name, value) in material.shaderUniforms {
             switch value {
             case .int(let int): uniform(name) { gl.uniform1i($0, int) }
@@ -685,7 +830,10 @@ public final class OpenGLRenderer {
             case .matrix4(let matrix): setMatrix(name, matrix)
             }
         }
+    }
 
+    /// What a material says of culling, depth, what's written and blending.
+    private func setDrawingState(_ material: MaterialDescriptor, opacity: Float) {
         if material.isDoubleSided {
             gl.disable(GLConstant.cullFace)
         } else {
@@ -700,8 +848,6 @@ public final class OpenGLRenderer {
         gl.depthMask(material.writesToDepthBuffer ? GLConstant.true_ : GLConstant.false_)
         let color = material.writesToColorBuffer ? GLConstant.true_ : GLConstant.false_
         gl.colorMask(color, color, color, color)
-        uniform("u_clearcoat") { gl.uniform1f($0, material.lightingModel == .physicallyBased ? material.clearcoat : 0) }
-        uniform("u_clearcoatRoughness") { gl.uniform1f($0, material.clearcoatRoughness) }
         if material.isTranslucent || opacity < 1 || material.blendMode == .add || material.blendMode == .multiply {
             gl.enable(GLConstant.blend)
             // Colour blends by the mode; alpha composites over what's there, so a frame drawn over an opaque
@@ -847,6 +993,7 @@ public final class OpenGLRenderer {
         setShadows(for: lights)
         setProjectedImages(of: lights)
         guard !lights.isEmpty else { return }
+        setLightValues(lights)
         let types: [GLint] = lights.map {
             switch $0.light.kind {
             case .ambient: 0
@@ -880,6 +1027,11 @@ public final class OpenGLRenderer {
         uniform("u_lightSpotCurve") { location in
             curves.withUnsafeBufferPointer { gl.uniform1iv(location, GLsizei(curves.count), $0.baseAddress) }
         }
+    }
+
+    /// The lights' values, which every program reads alike.
+    private func setLightValues(_ lights: [LightInstance]) {
+        guard !lights.isEmpty else { return }
         setVector3("u_lightColor", lights.map { $0.light.radiance })
         setVector3("u_lightPosition", lights.map { $0.position })
         setVector3("u_lightDirection", lights.map { $0.direction })
@@ -893,6 +1045,13 @@ public final class OpenGLRenderer {
             [Elementary.cos(radians(degrees: $0.light.spotInnerAngle) / 2), Elementary.cos(radians(degrees: $0.light.spotOuterAngle) / 2)]
         }
         uniform("u_lightSpot") { location in spots.withUnsafeBufferPointer { gl.uniform2fv(location, GLsizei(lights.count), $0.baseAddress) } }
+        // For simple programs: a spot's inner half angle, and 1 over how much wider the outer one is.
+        guard shading == .simple else { return }
+        let angles = lights.flatMap { light in
+            let inner = radians(degrees: light.light.spotInnerAngle) / 2, outer = radians(degrees: light.light.spotOuterAngle) / 2
+            return [inner, 1 / max(outer - inner, 1e-6)]
+        }
+        uniform("u_lightSpotAngles") { location in angles.withUnsafeBufferPointer { gl.uniform2fv(location, GLsizei(lights.count), $0.baseAddress) } }
     }
 
     // MARK: Uniforms
@@ -1258,11 +1417,20 @@ public final class OpenGLRenderer {
     private static func makeProgram(
         _ gl: GLFunctions, dialect: GLDialect, derivatives: Bool, modifiers: GLShaders.Modifiers, loans: [GLShaders.Loan] = []
     ) throws(GLError) -> GLuint {
-        let vertex = try compile(gl, GLConstant.vertexShader, GLShaders.header(dialect, stage: .vertex) + GLShaders.vertex(modifiers))
+        try makeProgram(gl, vertex: GLShaders.header(dialect, stage: .vertex) + GLShaders.vertex(modifiers),
+                        fragment: GLShaders.header(dialect, stage: .fragment, derivatives: derivatives) + GLShaders.fragment(modifiers, loans: loans))
+    }
+
+    private static func makeSimpleProgram(_ gl: GLFunctions, dialect: GLDialect, key: GLSimpleShaders.Key) throws(GLError) -> GLuint {
+        try makeProgram(gl, vertex: GLSimpleShaders.header(dialect, stage: .vertex) + GLSimpleShaders.vertex(key),
+                        fragment: GLSimpleShaders.header(dialect, stage: .fragment) + GLSimpleShaders.fragment(key))
+    }
+
+    private static func makeProgram(_ gl: GLFunctions, vertex vertexSource: String, fragment fragmentSource: String) throws(GLError) -> GLuint {
+        let vertex = try compile(gl, GLConstant.vertexShader, vertexSource)
         let fragment: GLuint
         do {
-            fragment = try compile(gl, GLConstant.fragmentShader,
-                                   GLShaders.header(dialect, stage: .fragment, derivatives: derivatives) + GLShaders.fragment(modifiers, loans: loans))
+            fragment = try compile(gl, GLConstant.fragmentShader, fragmentSource)
         } catch {
             gl.deleteShader(vertex)
             throw error
