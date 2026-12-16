@@ -70,6 +70,12 @@ public struct CameraUniforms: Hashable, Sendable {
     /// Seconds the scene has run: SceneKit's `scn_frame.time`, for shader modifiers.
     public var time: Float
 
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(viewMatrix)
+        hasher.combine(projectionMatrix)
+        hasher.combine(time)
+    }
+
     public init(viewMatrix: Matrix4x4, projectionMatrix: Matrix4x4, time: Float = 0) {
         self.viewMatrix = viewMatrix
         self.projectionMatrix = projectionMatrix
@@ -79,13 +85,13 @@ public struct CameraUniforms: Hashable, Sendable {
     public var viewProjectionMatrix: Matrix4x4 { projectionMatrix * viewMatrix }
 
     /// The eye's position in world space.
-    public var position: SIMD3<Float> { (viewMatrix.inverse ?? .identity).translation }
+    public var position: SIMD3<Float> { (viewMatrix.inverted ?? .identity).translation }
 
     /// Where the eye is, in homogeneous world coordinates: its position with w 1 for a perspective projection, or,
     /// for an orthographic one, whose eye is at infinity, the direction toward it (the camera's backward) with w 0.
     /// The way to the eye from a point `p` is then `eye.xyz - p * eye.w`.
     public var eye: SIMD4<Float> {
-        let world = viewMatrix.inverse ?? .identity
+        let world = viewMatrix.inverted ?? .identity
         // A projection's bottom row makes w: an orthographic one keeps w 1 everywhere.
         let row = SIMD4(projectionMatrix.columns.0.w, projectionMatrix.columns.1.w,
                         projectionMatrix.columns.2.w, projectionMatrix.columns.3.w)
@@ -110,6 +116,11 @@ public struct LightInstance: Hashable, Sendable {
         self.worldTransform = worldTransform
     }
 
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(light)
+        hasher.combine(worldTransform)
+    }
+
     public var position: SIMD3<Float> { worldTransform.translation }
 
     /// The way it shines: its -z axis.
@@ -117,7 +128,7 @@ public struct LightInstance: Hashable, Sendable {
 
     /// From the world to a spot light's projected image, where x and y are divided by w, which is above 0 in front of it.
     public var projectionOfImage: Matrix4x4? {
-        guard light.kind == .spot, let image = light.projectedImage, let inverse = worldTransform.inverse else { return nil }
+        guard light.kind == .spot, let image = light.projectedImage, let inverse = worldTransform.inverted else { return nil }
         let half = radians(degrees: min(max(light.spotOuterAngle, 0.1), 179)) / 2
         let across = Elementary.cos(half) / Elementary.sin(half) / 2
         let lens = Matrix4x4(SIMD4(across, 0, 0, 0), SIMD4(0, -across, 0, 0), SIMD4(-0.5, -0.5, 0, -1), SIMD4(0, 0, 0, 0))
@@ -154,7 +165,7 @@ public struct ClipVolume: Hashable, Sendable {
 
     /// A plane moved by a matrix, its normal a unit long again.
     public static func place(_ plane: SIMD4<Float>, _ transform: Matrix4x4) -> SIMD4<Float> {
-        let moved = (transform.inverse ?? .identity).transpose * plane
+        let moved = (transform.inverted ?? .identity).transpose * plane
         let length = moved.xyz.length
         return length > 0 ? moved / length : moved
     }
@@ -242,6 +253,22 @@ public struct DrawCall: Hashable, Sendable {
         self.castsShadow = castsShadow
         self.receivesShadow = receivesShadow
         self.isAntialiased = isAntialiased
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(meshKey)
+        hasher.combine(mesh)
+        hasher.combine(submeshIndex)
+        hasher.combine(material)
+        hasher.combine(worldTransform)
+        hasher.combine(opacity)
+        hasher.combine(castsShadow)
+        hasher.combine(clip)
+        hasher.combine(glows)
+        hasher.combine(probeLight)
+        hasher.combine(projection)
+        hasher.combine(receivesShadow)
+        hasher.combine(isAntialiased)
     }
 
     public var submesh: Submesh { mesh.submeshes[submeshIndex] }
