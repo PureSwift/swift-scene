@@ -458,7 +458,7 @@ public final class OpenGLRenderer {
 
         frameCamera = CameraUniforms(viewMatrix: .identity, projectionMatrix: .identity)
         frameLights = []
-        setLights([])
+        if shading == .full { setLights([]) }
         frameEnvironment = nil
         setEnvironment(nil)
         changeFrameState()
