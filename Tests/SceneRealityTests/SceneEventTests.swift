@@ -201,6 +201,7 @@ struct SceneEventTests {
         entity.playAnimation(try animation("x"))
         entity.playAnimation(try animation("y"), handoffType: .compose)
         entity.playAnimation(try animation("z"), separateAnimatedValue: true, handoffType: .compose)
+        scene.update(deltaTime: 0)
         scene.update(deltaTime: 0.5)
         let x = try #require(entity.parameters["x", Float.self])
         #expect(close(x.baseValue, 5) && x.animatedValue == nil)
