@@ -34,7 +34,7 @@ struct GLLightImages {
                 texels.replaceSubrange(to ..< to + part.width * channels, with: part.texels[from ..< from + part.width * channels])
             }
         }
-        sources = images.map(\.source)
+        sources = images.map { $0.source }
         image = isFloat
             ? ImageBuffer(width: width, height: height, format: .rgba32Float, pixels: texels.withUnsafeBytes { Array($0) })
             : ImageBuffer(width: width, height: height, format: .rgba8, pixels: texels.map { UInt8(min(max($0, 0), 1) * 255 + 0.5) })

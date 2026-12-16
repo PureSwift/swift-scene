@@ -831,7 +831,7 @@ public final class OpenGLRenderer {
             gl.bindTexture(GLConstant.texture2D, texture?.name ?? whiteTexture)
             gl.activeTexture(GLConstant.texture0)
         }
-        let elements = matrices.flatMap(\.columnMajorElements)
+        let elements = matrices.flatMap { $0.columnMajorElements }
         uniform("u_lightImageMatrix") { location in
             elements.withUnsafeBufferPointer { gl.uniformMatrix4fv(location, GLsizei(matrices.count), GLConstant.false_, $0.baseAddress) }
         }
