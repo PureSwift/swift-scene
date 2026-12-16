@@ -11,6 +11,11 @@ public enum SDLVideo {
         guard !SDLRenderBackend.isVideoRunning else { return }
         _ = SDL_SetHint("SDL_MAC_BACKGROUND_APP", "1")
         _ = SDL_SetHint("SDL_NO_SIGNAL_HANDLERS", "1")
+        // SDL expects to have started an iOS or tvOS app, and wouldn't start otherwise.
+        setMainReady()
         try? SDL.initialize(subSystems: [.video])
     }
 }
+
+/// `SDL_main.h`'s, which the wrapper leaves out, as that header takes over the app's `main`.
+@_silgen_name("SDL_SetMainReady") private func setMainReady()
