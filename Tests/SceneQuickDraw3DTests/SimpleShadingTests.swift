@@ -23,6 +23,23 @@ private func canOpenWindow() throws -> Bool {
 @MainActor
 struct SimpleShadingTests {
 
+    /// What draws with full shading, then what simple shading is tried on. They're kept for the suite, as Apple's software
+    /// renderer takes many seconds to make a context's first use of a program ready.
+    private static var shared: (full: SDLOffscreenRenderBackend, simple: [(String, SDLOffscreenRenderBackend)])?
+
+    private static func backends() throws -> (full: SDLOffscreenRenderBackend, simple: [(String, SDLOffscreenRenderBackend)]) {
+        if let shared { return shared }
+        var simple = [("OpenGL 3.3", try SDLOffscreenRenderBackend(shading: .simple))]
+        do {
+            simple.append(("OpenGL ES 2.0", try SDLOffscreenRenderBackend(profile: .es2, shading: .simple)))
+        } catch {
+            if ProcessInfo.processInfo.environment["SCENE_REQUIRE_GLES2_TESTS"] == "1" { throw error }
+        }
+        let made = (full: try SDLOffscreenRenderBackend(), simple: simple)
+        shared = made
+        return made
+    }
+
     /// Draws what `submit` submits in a view of the defaults, 96 pixels square on grey.
     private func render(_ backend: SDLOffscreenRenderBackend, _ submit: (Q3View) throws -> Void) throws -> ImageBuffer {
         let context = Q3BackendDrawContext(backend: backend, width: 96, height: 96,
@@ -38,15 +55,9 @@ struct SimpleShadingTests {
     }
 
     private func compare(_ name: String, within limit: Double = 1, _ submit: (Q3View) throws -> Void) throws {
-        let full = try render(SDLOffscreenRenderBackend(), submit)
+        let backends = try Self.backends(), full = try render(backends.full, submit)
         #expect(Set(stride(from: 0, to: full.pixels.count, by: 4).map { full.pixels[$0] }).count > 1, "\(name)")
-        var backends = [("OpenGL 3.3", try SDLOffscreenRenderBackend(shading: .simple))]
-        do {
-            backends.append(("OpenGL ES 2.0", try SDLOffscreenRenderBackend(profile: .es2, shading: .simple)))
-        } catch {
-            if ProcessInfo.processInfo.environment["SCENE_REQUIRE_GLES2_TESTS"] == "1" { throw error }
-        }
-        for (kind, backend) in backends {
+        for (kind, backend) in backends.simple {
             let simple = try render(backend, submit)
             let error = zip(full.pixels, simple.pixels).reduce(0) { $0 + abs(Int($1.0) - Int($1.1)) }
             let mean = Double(error) / Double(full.pixels.count)
