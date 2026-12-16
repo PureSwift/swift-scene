@@ -25,6 +25,17 @@ public enum ShaderUniformValue: Hashable, Sendable {
     case vector3(SIMD3<Float>)
     case vector4(SIMD4<Float>)
     case matrix4(Matrix4x4)
+
+    public func hash(into hasher: inout Hasher) {
+        switch self {
+        case .int(let value): hasher.combine(value)
+        case .float(let value): hasher.combine(value)
+        case .vector2(let value): hasher.combine(value)
+        case .vector3(let value): hasher.combine(value)
+        case .vector4(let value): hasher.combine(value)
+        case .matrix4(let value): hasher.combine(value)
+        }
+    }
 }
 
 /// A shader modifier split into the sections SceneKit's snippets have.
