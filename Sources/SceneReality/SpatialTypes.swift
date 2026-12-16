@@ -39,7 +39,7 @@ extension Transform {
     /// The scale, rotation and translation of Spatial's transform.
     public init(projectiveTransform: ProjectiveTransform3D) {
         let m = projectiveTransform.matrix.columns
-        self.init(matrix: Matrix4x4(simd_float4x4(columns: (SIMD4(m.0), SIMD4(m.1), SIMD4(m.2), SIMD4(m.3)))))
+        self.init(matrix: simd_float4x4(columns: (SIMD4(m.0), SIMD4(m.1), SIMD4(m.2), SIMD4(m.3))))
     }
 }
 
@@ -48,12 +48,12 @@ extension Transform {
 
     /// The scale, rotation and translation of Spatial's transform.
     public init(projectiveTransform: ProjectiveTransform3DFloat) {
-        self.init(matrix: Matrix4x4(projectiveTransform.matrix))
+        self.init(matrix: projectiveTransform.matrix)
     }
 
     /// It, then another transform.
     public func applying(_ transform: ProjectiveTransform3DFloat) -> Transform {
-        Transform(matrix: Matrix4x4(transform.matrix) * matrix)
+        Transform(matrix: transform.matrix * matrix)
     }
 }
 #endif
