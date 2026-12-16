@@ -60,7 +60,7 @@ private func isClose(_ a: SIMD3<Float>, _ b: SIMD3<Float>, tolerance: Float = 1e
         let node = Node()
         node.eulerAngles = SIMD3(0, .pi / 2, 0)
         #expect(node.eulerAngles == SIMD3(0, .pi / 2, 0))
-        node.orientation = Quaternion(angle: .pi / 2, axis: SIMD3(0, 1, 0))
+        node.orientation = Quaternion(angle: .pi / 2, around: SIMD3(0, 1, 0))
         #expect(abs(node.eulerAngles.y + .pi / 2) < 1e-4)
     }
 
