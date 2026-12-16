@@ -288,7 +288,7 @@ struct Extrusion {
             return positions.indices.map { i in
                 let along = positions[min(i + 1, positions.count - 1)] - positions[max(i - 1, 0)]
                 if along.length > 1e-9 {
-                    rotation = (Quaternion(from: facing, to: along.normalized) * rotation).normalized
+                    rotation = (Quaternion(turning: facing, to: along.normalized) * rotation).normalized
                     facing = along.normalized
                 }
                 return Transform(rotation: rotation, translation: positions[i] * scale).matrix
