@@ -80,7 +80,7 @@ public final class LookAtConstraint: Constraint {
         // A front other than -z is turned to it first.
         let own = front.normalized
         if own.length > 0.5 {
-            rotation = rotation * Quaternion(from: own, to: SIMD3(0, 0, -1))
+            rotation = rotation * Quaternion(turning: own, to: SIMD3(0, 0, -1))
         }
         return Transform(scale: parts.scale, rotation: rotation.normalized, translation: parts.translation).matrix
     }
@@ -218,7 +218,7 @@ extension Node {
     /// Gives the node a transform in the scene, clearing its pivot.
     func setWorldTransform(_ matrix: Matrix4x4) {
         let parentWorld = parent?.worldTransform ?? .identity
-        transform = (parentWorld.inverse ?? .identity) * matrix
+        transform = (parentWorld.inverted ?? .identity) * matrix
     }
 
     /// Applies the constraints of the node and of those below it, parents first.
