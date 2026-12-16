@@ -44,7 +44,8 @@ public final class SDLRenderBackend: SnapshotRenderBackend {
         profile: Profile = .core,
         sampleCount: Int32 = 4,
         isResizable: Bool = true,
-        isHidden: Bool = false
+        isHidden: Bool = false,
+        shading: OpenGLRenderer.Shading = .full
     ) throws(SDLRenderBackendError) {
         do {
             switch profile {
@@ -84,7 +85,7 @@ public final class SDLRenderBackend: SnapshotRenderBackend {
         do {
             self.renderer = try OpenGLRenderer(loader: { name in
                 SDL.glProcAddress(name).map { unsafeBitCast($0, to: UnsafeRawPointer.self) }
-            }, dialect: profile.dialect)
+            }, dialect: profile.dialect, shading: shading)
         } catch {
             throw .gl(error)
         }
