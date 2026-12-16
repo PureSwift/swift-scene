@@ -912,7 +912,8 @@ public struct b3DistanceJointDef {
     public var upperSpringForce: Float
     /// The spring linear stiffness Hertz, cycles per second
     public var hertz: Float
-    /// The spring linear damping ratio, non-dimensional
+    /// The spring linear damping ratio, non-dimensional. Negative, for a spring of no stiffness, it asks for limits
+    /// that hold where the anchors are close together, which Box3D's do not
     public var dampingRatio: Float
     /// Enable/disable the joint limit
     public var enableLimit: Bool
