@@ -91,7 +91,7 @@ struct SimpleShadingTests {
     /// From the right, above and in front.
     private static let sun = LightInstance(
         light: LightDescriptor(kind: .directional, color: SIMD3(1, 0.9, 0.7), intensity: 800),
-        worldTransform: Matrix4x4(rotation: Quaternion(from: SIMD3(0, 0, -1), to: SIMD3<Float>(-0.57735, -0.57735, -0.57735))))
+        worldTransform: Matrix4x4(rotation: Quaternion(turning: SIMD3(0, 0, -1), to: SIMD3<Float>(-0.57735, -0.57735, -0.57735))))
 
     private static func lamp(_ kind: LightDescriptor.Kind, _ model: LightDescriptor.FalloffModel, end: Float = 0) -> LightInstance {
         LightInstance(light: LightDescriptor(kind: kind, intensity: 1500, attenuationStartDistance: 0.5, attenuationEndDistance: end,
