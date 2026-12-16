@@ -148,8 +148,8 @@ public class NavigationMeshResource: Resource, @unchecked Sendable {
     public let offMeshConnections: [OffMeshConnection]
     public let configuration: Configuration
     public let heightData: HeightData
-    /// The layer it's on: none, as nothing public gives it one.
-    public let layer: Layer? = nil
+    /// The layer it's on, none unless it's set: characters that move on a layer use the mesh on it.
+    public var layer: Layer?
 
     private let graph: NavigationGraph
     private let lock = NSLock()
