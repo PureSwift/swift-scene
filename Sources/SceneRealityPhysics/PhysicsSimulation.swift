@@ -7,10 +7,11 @@ import SceneCore
 @_spi(SceneRealityEngine) import SceneReality
 @_spi(Box3D) import func ScenePhysics.withBox3DWorldTable
 
-/// A scene's physics, over a Box3D world: a body for each active entity with a collision or physics body component,
-/// following the entity, or moving it when the body is dynamic. Scenes step it before their systems run.
+/// One of a scene's simulations, over a Box3D world: a body for each of its active entities with a collision or physics
+/// body component, following the entity, or moving it when the body is dynamic. Scenes step it before their systems run.
+/// It has everything in its simulation entity's space, where the entities below that one are, whatever it's scaled by.
 @MainActor
-final class PhysicsSimulation: SceneSimulation {
+final class PhysicsSimulation {
 
     /// Mesh data Box3D references rather than copies, freed after the world.
     final class Meshes: @unchecked Sendable {
@@ -44,13 +45,13 @@ final class PhysicsSimulation: SceneSimulation {
         }
 
         @MainActor
-        init(_ entity: Entity) {
+        init(_ entity: Entity, in root: Entity?) {
             let collision = entity.components[CollisionComponent.self]
             body = entity.components[PhysicsBodyComponent.self]
             shapes = collision?.shapes ?? []
             mode = collision?.mode ?? .default
             filter = collision?.filter ?? .default
-            scale = entity.scale(relativeTo: nil)
+            scale = entity.scale(relativeTo: root)
             if collision == nil, body == nil, let controller = entity.components[CharacterControllerComponent.self] {
                 character = CharacterCapsule(radius: controller.radius, height: controller.height, up: controller.upVector)
                 filter = controller.collisionFilter
@@ -64,27 +65,42 @@ final class PhysicsSimulation: SceneSimulation {
         }
 
         @MainActor
-        init(_ entity: Entity, options: PhysicsSimulationComponent.CollisionOptions) {
-            self.init(entity)
+        init(_ entity: Entity, in root: Entity?, options: PhysicsSimulationComponent.CollisionOptions) {
+            self.init(entity, in: root)
             guard mode != .trigger else { return }
             twinned = (type == b3_staticBody && options.contains(.reportKinematicVsStatic))
                 || (type == b3_kinematicBody && options.contains(.reportKinematicVsKinematic))
         }
+
+        /// Takes another's scale when they differ by no more than rounding: an entity's scale in the world comes out
+        /// slightly different as it turns, and a body built again loses what it knows of its touches.
+        mutating func keepScale(of other: Config) {
+            let change = scale - other.scale
+            if (change * change).sum() <= 1e-8 * (scale * scale).sum() { scale = other.scale }
+        }
     }
 
     /// An entity's body.
+    @MainActor
     final class Record {
         weak var entity: Entity?
+        /// Higher than those of the bodies that joined the simulation before it.
+        let number: Int
+        private static var count = 0
         var body: b3BodyId
         var shapes: [b3ShapeId] = []
         /// Its shapes' sensor twins, when it has them.
         var twins: [b3ShapeId] = []
         var config: Config
+        /// How its shapes rub, which they name as their material.
+        var surface = Surface(.default)
         /// Where the body was last put, or left by a step, as its entity's world transform.
         var position: SIMD3<Float>
         var orientation: Quaternion
         /// The velocities last pushed to the body or written back.
         var motion: PhysicsMotionComponent?
+        /// Where its body was, and how fast it went, when its entity was last moved to it.
+        var written: Written?
         /// What holds a dynamic body's locked axes, to the world.
         var lock: b3JointId?
         /// The world axis a dynamic body's rotation is locked about, when it's locked about that one alone.
@@ -92,10 +108,26 @@ final class PhysicsSimulation: SceneSimulation {
 
         init(entity: Entity, body: b3BodyId, config: Config, position: SIMD3<Float>, orientation: Quaternion) {
             self.entity = entity
+            Self.count += 1
+            number = Self.count
             self.body = body
             self.config = config
             self.position = position
             self.orientation = orientation
+        }
+
+        struct Written: Equatable {
+            var position: SIMD3<Float>
+            var orientation: Quaternion
+            var linearVelocity: SIMD3<Float>
+            var angularVelocity: SIMD3<Float>
+
+            init(_ body: b3BodyId) {
+                position = SIMD3(b3Body_GetPosition(body))
+                orientation = Quaternion(b3Body_GetRotation(body))
+                linearVelocity = SIMD3(b3Body_GetLinearVelocity(body))
+                angularVelocity = SIMD3(b3Body_GetAngularVelocity(body))
+            }
         }
 
         var isDynamic: Bool { config.type == b3_dynamicBody }
@@ -163,6 +195,9 @@ final class PhysicsSimulation: SceneSimulation {
     }
 
     weak var scene: Scene?
+    /// The simulation entity, whose space it's in; nil in the world's.
+    private(set) weak var root: Entity?
+    private let isNested: Bool
     let world: b3WorldId
     let meshes = Meshes()
     var records: [ObjectIdentifier: Record] = [:]
@@ -176,29 +211,32 @@ final class PhysicsSimulation: SceneSimulation {
     /// How long entities' force effects have run.
     var forceClocks: [ObjectIdentifier: ForceClock] = [:]
     private var gravity = SIMD3<Float>.zero
-    /// The entity whose settings the simulation runs by: the first anchor with some, or the first anchor.
+    /// The entity whose settings the simulation runs by: its own, or in the world, the physics origin or first anchor.
     private weak var settingsEntity: Entity?
     /// Events to post once a step's done, so subscribers find the world settled.
     private var outgoing: [() -> Void] = []
 
-    /// The longest step Box3D takes; longer updates take several.
-    static let maximumStep: TimeInterval = 1.0 / 60
-    static let maximumSteps = 8
+    /// What it steps by, and how many times at most in an update.
+    static let stepLength: TimeInterval = 1.0 / 60
+    static let maximumSteps = 4
+    /// The fastest a body spins, in radians a second, as RealityKit was measured to have it.
+    static let maximumSpin: Float = 100
 
-    required init(scene: Scene) {
+    init(scene: Scene, root: Entity?) {
         self.scene = scene
-        // `ImpulseAction`, which SceneReality has no physics for.
-        Entity.applyImpulse = { entity, impulse in
-            (entity as? any HasPhysicsBody)?.applyLinearImpulse(impulse, relativeTo: nil)
-        }
-        ARView.pick = { view, point in
-            view.hitTest(point, query: .nearest).first.map { ($0.entity, $0.position) }
-        }
+        self.root = root
+        isNested = root != nil
         var def = b3DefaultWorldDef()
         def.gravity = b3Vec3(PhysicsSimulationComponent().gravity)
-        // Touching materials mix by their average, as RealityKit's do, rather than by Box3D's rules.
-        def.frictionCallback = averageMaterial
+        // As RealityKit was measured to mix touching materials: frictions multiply, and restitutions average.
+        def.frictionCallback = mixFriction
         def.restitutionCallback = averageMaterial
+        // Nothing that lands slower than this bounces, as RealityKit was measured to have it.
+        def.restitutionThreshold = 2
+        // It was also measured to keep a free body's spin as it is, whatever the body's shape, without the tumbling
+        // gyroscopic torque makes, which this has Box3D leave out; and to slow nothing down for going too fast.
+        def.isotropicInertiaTolerance = 1
+        def.maximumLinearSpeed = 100_000
         var made = b3WorldId()
         withBox3DWorldTable { made = b3CreateWorld(def) }
         world = made
@@ -216,24 +254,50 @@ final class PhysicsSimulation: SceneSimulation {
         return b3CreateBody(world, def)
     }()
 
+    /// Whether an entity is in this simulation, rather than another of the scene's.
+    func contains(_ entity: Entity) -> Bool {
+        let nearest = PhysicsSimulationComponent.nearestSimulationEntity(for: entity)
+        return isNested ? nearest != nil && nearest === root : nearest == nil
+    }
+
+    /// Ends its touches, when its simulation entity's gone or isn't one any more.
+    func dissolve() {
+        for record in records.values { remove(record) }
+        records.removeAll()
+        finishTouches()
+        postOutgoing()
+    }
+
+    /// What's met in its space, in the world's.
+    func worldPosition(_ position: SIMD3<Float>) -> SIMD3<Float> {
+        root?.convert(position: position, to: nil) ?? position
+    }
+
+    func worldDirection(_ direction: SIMD3<Float>) -> SIMD3<Float> {
+        guard let root, direction != .zero else { return direction }
+        let turned = root.convert(normal: direction, to: nil)
+        return turned / turned.length
+    }
+
     // MARK: Following the scene
 
     /// Brings the world up to the scene: bodies for entities that joined, rebuilt for those whose shapes or bodies
     /// changed, moved for those moved, and gone for those that left.
     func synchronize() {
         guard let scene else { return }
-        let origin = scene.physicsOrigin
-        settingsEntity = [origin].compactMap(\.self).first { $0.components.has(PhysicsSimulationComponent.self) }
-            ?? scene.roots.first { $0.components.has(PhysicsSimulationComponent.self) } ?? scene.roots.first
+        let origin = isNested ? nil : scene.physicsOrigin
+        settingsEntity = isNested ? root : origin.flatMap { $0.components.has(PhysicsSimulationComponent.self) ? $0 : nil }
+            ?? scene.roots.first { !$0.components.has(PhysicsSimulationComponent.self) } ?? scene.roots.first
         let settings = settingsEntity?.components[PhysicsSimulationComponent.self] ?? PhysicsSimulationComponent()
         var seen = Set<ObjectIdentifier>()
         let query = EntityQuery(where: .has(CollisionComponent.self) || .has(PhysicsBodyComponent.self)
                                     || .has(CharacterControllerComponent.self))
-        for entity in scene.performQuery(query) where entity.isActive {
+        for entity in scene.performQuery(query) where entity.isActive && contains(entity) {
             let id = ObjectIdentifier(entity)
             seen.insert(id)
-            let config = Config(entity, options: settings.collisionOptions)
+            var config = Config(entity, in: root, options: settings.collisionOptions)
             if let record = records[id], record.entity === entity {
+                config.keepScale(of: record.config)
                 if record.config != config {
                     rebuild(record, config: config)
                 } else {
@@ -309,12 +373,14 @@ final class PhysicsSimulation: SceneSimulation {
     }
 
     private func make(_ entity: Entity, config: Config) -> Record {
-        let position = entity.position(relativeTo: nil)
-        let orientation = entity.orientation(relativeTo: nil)
+        let position = entity.position(relativeTo: root)
+        let orientation = entity.orientation(relativeTo: root)
         var def = b3DefaultBodyDef()
         def.type = config.type
         def.position = b3Vec3(position)
         def.rotation = b3Quat(orientation)
+        // Box3D would hold spins to 47 radians a second.
+        def.allowFastRotation = true
         if let body = config.body {
             def.gravityScale = body.isAffectedByGravity ? 1 : 0
             def.linearDamping = body.linearDamping
@@ -322,6 +388,8 @@ final class PhysicsSimulation: SceneSimulation {
             def.isBullet = body.isContinuousCollisionDetectionEnabled
             let locked = body.isRotationLocked
             def.fixedRotation = locked.x && locked.y && locked.z
+            // A recycled contact keeps its friction, which changes here as it starts and stops sliding.
+            def.enableContactRecycling = body.material.staticFriction <= body.material.dynamicFriction
         }
         let record = Record(entity: entity, body: b3CreateBody(world, def), config: config, position: position,
                             orientation: orientation)
@@ -378,7 +446,9 @@ final class PhysicsSimulation: SceneSimulation {
         def.enableSensorEvents = true
         def.enableContactEvents = true
         let material = config.body?.material ?? .default
+        record.surface = Surface(material)
         def.baseMaterial.friction = material.dynamicFriction
+        def.baseMaterial.userMaterialId = record.surface.id
         def.baseMaterial.restitution = material.restitution
         // A twin is the shape again as a sensor, which Box3D tells of the shapes it overlaps whatever their bodies.
         var twin = def
@@ -495,8 +565,8 @@ final class PhysicsSimulation: SceneSimulation {
             push(motion, to: record)
         }
         guard record.config.type != b3_kinematicBody || record.movesEntity else { return }
-        let position = entity.position(relativeTo: nil)
-        let orientation = entity.orientation(relativeTo: nil)
+        let position = entity.position(relativeTo: root)
+        let orientation = entity.orientation(relativeTo: root)
         guard !Self.same(position, orientation, record.position, record.orientation) else { return }
         b3Body_SetTransform(record.body, b3Vec3(position), b3Quat(orientation))
         if record.config.type != b3_staticBody { b3Body_SetAwake(record.body, true) }
@@ -512,7 +582,7 @@ final class PhysicsSimulation: SceneSimulation {
     func placeLooseShapes() -> [Record] {
         records.values.filter { record in
             guard record.config.type == b3_kinematicBody, record.config.body == nil, let entity = record.entity else { return false }
-            let position = entity.position(relativeTo: nil), orientation = entity.orientation(relativeTo: nil)
+            let position = entity.position(relativeTo: root), orientation = entity.orientation(relativeTo: root)
             guard !Self.same(position, orientation, record.position, record.orientation) else { return false }
             b3Body_SetTransform(record.body, b3Vec3(position), b3Quat(orientation))
             return true
@@ -571,6 +641,31 @@ final class PhysicsSimulation: SceneSimulation {
     private var clock: (clock: CMClockOrTimebase, last: TimeInterval)?
     #endif
 
+    /// The time that's passed and hasn't been stepped through; nil until it has bodies and has taken a step.
+    private var owed: TimeInterval?
+
+    /// How many steps to take after some time, as RealityKit was measured to: one at first, whatever the time, and then
+    /// one for each sixtieth of a second that's passed, or has but for a twentieth of that. No more than four are owed,
+    /// so a slow frame slows the simulation down.
+    func steps(after deltaTime: TimeInterval) -> Int {
+        guard !records.isEmpty else {
+            owed = nil
+            return 0
+        }
+        guard var time = owed else {
+            owed = 0
+            return 1
+        }
+        time = min(time + max(deltaTime, 0), Self.stepLength * Double(Self.maximumSteps))
+        var count = 0
+        while time > Self.stepLength * 0.95 {
+            count += 1
+            time = max(time - Self.stepLength, 0)
+        }
+        owed = time
+        return count
+    }
+
     func update(deltaTime: TimeInterval) {
         synchronize()
         var deltaTime = deltaTime
@@ -583,15 +678,15 @@ final class PhysicsSimulation: SceneSimulation {
             clock = nil
         }
         #endif
-        guard deltaTime > 0 else { return }
-        let count = min(max(Int((deltaTime / Self.maximumStep).rounded(.up)), 1), Self.maximumSteps)
-        let step = Float(deltaTime) / Float(count)
+        let count = steps(after: deltaTime)
+        guard count > 0 else { return }
+        let step = Float(Self.stepLength)
 
         // Kinematic bodies follow their entities, there by the update's end.
         var targets: [(record: Record, position: SIMD3<Float>, orientation: Quaternion)] = []
         for record in records.values where record.config.type == b3_kinematicBody && !record.movesEntity {
             guard let entity = record.entity else { continue }
-            targets.append((record, entity.position(relativeTo: nil), entity.orientation(relativeTo: nil)))
+            targets.append((record, entity.position(relativeTo: root), entity.orientation(relativeTo: root)))
         }
         let starts = targets.map { ($0.record.position, $0.record.orientation) }
 
@@ -614,9 +709,11 @@ final class PhysicsSimulation: SceneSimulation {
                 synchronize()
             }
             for record in records.values where record.heldAxis != nil { hold(record) }
-            applyPending(first: index == 0)
+            if index == 0 { applyPending() }
             applyForceEffects(forces, step: step)
             for joint in joints.values where joint.keepsLimits { joint.keepLimits(step: step, gravity: gravity) }
+            for record in records.values where record.isDynamic { limitSpin(record) }
+            noteSliding()
             b3World_Step(world, step, Int32(subStepCount))
             collectEvents()
             if announcesEnd, let settingsEntity {
@@ -633,12 +730,57 @@ final class PhysicsSimulation: SceneSimulation {
         }
         writeBack()
         finishTouches()
+        postOutgoing()
+    }
+
+    private func postOutgoing() {
         let events = outgoing
         outgoing.removeAll()
         for post in events { post() }
     }
 
-    private func applyPending(first: Bool) {
+    private func limitSpin(_ record: Record) {
+        let spin = SIMD3<Float>(b3Body_GetAngularVelocity(record.body)), speed = (spin * spin).sum().squareRoot()
+        guard speed > Self.maximumSpin else { return }
+        b3Body_SetAngularVelocity(record.body, b3Vec3(spin * (Self.maximumSpin / speed)))
+    }
+
+    /// Notes what slides over each surface that holds still harder than it slides, for `mixFriction` to read in the step.
+    private func noteSliding() {
+        for record in records.values where record.surface.holds && b3Body_IsValid(record.body) {
+            record.surface.slidingOver.removeAll()
+            let capacity = b3Body_GetContactCapacity(record.body)
+            guard capacity > 0 else { continue }
+            let contacts = [b3ContactData](unsafeUninitializedCapacity: Int(capacity)) { buffer, count in
+                count = Int(b3Body_GetContactData(record.body, buffer.baseAddress!, capacity))
+            }
+            for contact in contacts where Self.isSliding(contact) {
+                let a = owners[ShapeKey(contact.shapeIdA)]?.record, b = owners[ShapeKey(contact.shapeIdB)]?.record
+                guard let other = a === record ? b : a else { continue }
+                record.surface.slidingOver.insert(other.surface.id)
+            }
+        }
+    }
+
+    /// Whether the bodies of a contact pass each other at any of its points faster than a centimetre a second.
+    private static func isSliding(_ contact: b3ContactData) -> Bool {
+        let bodyA = b3Shape_GetBody(contact.shapeIdA), bodyB = b3Shape_GetBody(contact.shapeIdB)
+        let velocity = SIMD3<Float>(b3Body_GetLinearVelocity(bodyB)) - SIMD3<Float>(b3Body_GetLinearVelocity(bodyA))
+        let spinA = SIMD3<Float>(b3Body_GetAngularVelocity(bodyA)), spinB = SIMD3<Float>(b3Body_GetAngularVelocity(bodyB))
+        for index in 0..<Int(contact.manifoldCount) {
+            guard let manifold = contact.manifolds?[index] else { continue }
+            let normal = SIMD3<Float>(manifold.normal)
+            for pointIndex in 0..<Int(manifold.pointCount) {
+                let point = manifold.points[pointIndex]
+                let passing = velocity + spinB.cross(SIMD3(point.anchorB)) - spinA.cross(SIMD3(point.anchorA))
+                let along = passing - normal * (passing * normal).sum()
+                if (along * along).sum() > 0.0001 { return true }
+            }
+        }
+        return false
+    }
+
+    private func applyPending() {
         for item in pending.values {
             guard let entity = item.entity, let record = records[ObjectIdentifier(entity)],
                   record.config.type == b3_dynamicBody else { continue }
@@ -648,7 +790,6 @@ final class PhysicsSimulation: SceneSimulation {
                 else { b3Body_ApplyForceToCenter(body, b3Vec3(force), true) }
             }
             for torque in item.torques { b3Body_ApplyTorque(body, b3Vec3(torque), true) }
-            guard first else { continue }
             for (impulse, position) in item.impulses {
                 if let position { b3Body_ApplyLinearImpulse(body, b3Vec3(impulse), b3Vec3(position), true) }
                 else { b3Body_ApplyLinearImpulseToCenter(body, b3Vec3(impulse), true) }
@@ -660,14 +801,19 @@ final class PhysicsSimulation: SceneSimulation {
     /// Moves the entities of bodies the simulation moves, and gives them their velocities.
     private func writeBack() {
         for record in records.values where record.movesEntity {
-            guard let entity = record.entity, b3Body_IsAwake(record.body) else { continue }
-            entity.setPosition(SIMD3(b3Body_GetPosition(record.body)), relativeTo: nil)
-            entity.setOrientation(Quaternion(b3Body_GetRotation(record.body)).normalized, relativeTo: nil)
-            record.position = entity.position(relativeTo: nil)
-            record.orientation = entity.orientation(relativeTo: nil)
+            guard let entity = record.entity else { continue }
+            // A body may have come to rest since its entity was last moved to it, even from its start in one slow update.
+            let now = Record.Written(record.body)
+            guard b3Body_IsAwake(record.body) || now != record.written else { continue }
+            record.written = now
+            entity.setPosition(now.position, relativeTo: root)
+            entity.setOrientation(now.orientation.normalized, relativeTo: root)
+            // A simulation entity with a body of its own takes the space with it.
+            if entity === root { b3Body_SetTransform(record.body, b3Vec3(.zero), b3Quat(.identity)) }
+            record.position = entity.position(relativeTo: root)
+            record.orientation = entity.orientation(relativeTo: root)
             if entity.components.has(PhysicsMotionComponent.self) {
-                let motion = PhysicsMotionComponent(linearVelocity: SIMD3(b3Body_GetLinearVelocity(record.body)),
-                                                    angularVelocity: SIMD3(b3Body_GetAngularVelocity(record.body)))
+                let motion = PhysicsMotionComponent(linearVelocity: now.linearVelocity, angularVelocity: now.angularVelocity)
                 record.motion = motion
                 entity.components.set(motion)
             }
@@ -715,13 +861,30 @@ final class PhysicsSimulation: SceneSimulation {
         let touch = Touch(entityA, entityB)
         touch.contacts[ShapePair(a, b)] = .some(contact)
         touches[key] = touch
-        let report = report(contact, entityA: entityA, entityB: entityB)
-        let scene = scene
-        outgoing.append {
-            scene?.post(CollisionEvents.Began(entityA: entityA, entityB: entityB, position: report.position,
-                                              impulse: report.impulse, impulseDirection: report.direction,
-                                              penetrationDistance: report.penetration, contacts: report.contacts))
+        let (first, second) = pushed(entityA, entityB)
+        let report = report(contact, entityA: first, entityB: second)
+        tell(first, second, report.contacts) {
+            CollisionEvents.Began(entityA: $0, entityB: $1, position: report.position, impulse: report.impulse,
+                                  impulseDirection: report.direction, penetrationDistance: report.penetration,
+                                  contacts: $2)
         }
+    }
+
+    /// Two touching entities, the one that's pushed first: the one that moves, or of two, the one that joined last.
+    private func pushed(_ a: Entity, _ b: Entity) -> (Entity, Entity) {
+        func rank(_ entity: Entity) -> (Int, Int) {
+            let record = records[ObjectIdentifier(entity)]
+            return (record?.isDynamic == true ? 1 : 0, record?.number ?? 0)
+        }
+        return rank(a) > rank(b) ? (a, b) : (b, a)
+    }
+
+    /// Tells of a touch once the step's done, from the first entity's side and then the second's.
+    private func tell<E: Event>(_ first: Entity, _ second: Entity, _ contacts: [Contact],
+                                _ event: (Entity, Entity, [Contact]) -> E) {
+        let scene = scene
+        let events = [event(first, second, contacts), event(second, first, contacts.map(\.reversed))]
+        outgoing.append { for event in events { scene?.post(event) } }
     }
 
     /// The entity whose shape, or its twin, touches.
@@ -737,7 +900,6 @@ final class PhysicsSimulation: SceneSimulation {
 
     /// Ends the touches with no shapes touching, and tells of those that go on.
     private func finishTouches() {
-        let scene = scene
         for (key, touch) in touches {
             guard let entityA = touch.entityA, let entityB = touch.entityB else {
                 touches[key] = nil
@@ -745,28 +907,31 @@ final class PhysicsSimulation: SceneSimulation {
             }
             if touch.contacts.isEmpty {
                 touches[key] = nil
-                outgoing.append { scene?.post(CollisionEvents.Ended(entityA: entityA, entityB: entityB)) }
+                let (first, second) = pushed(entityA, entityB)
+                tell(first, second, []) { first, second, _ in CollisionEvents.Ended(entityA: first, entityB: second) }
             } else if touch.isNew {
                 touch.isNew = false
             } else {
                 let contact = touch.contacts.values.lazy.compactMap { $0 }.first
-                let report = report(contact, entityA: entityA, entityB: entityB)
-                outgoing.append {
-                    scene?.post(CollisionEvents.Updated(entityA: entityA, entityB: entityB, position: report.position,
-                                                        impulse: report.impulse, impulseDirection: report.direction,
-                                                        penetrationDistance: report.penetration,
-                                                        contacts: report.contacts))
+                let (first, second) = pushed(entityA, entityB)
+                let report = report(contact, entityA: first, entityB: second)
+                tell(first, second, report.contacts) {
+                    CollisionEvents.Updated(entityA: $0, entityB: $1, position: report.position, impulse: report.impulse,
+                                            impulseDirection: report.direction, penetrationDistance: report.penetration,
+                                            contacts: $2)
                 }
             }
         }
     }
 
-    /// Where and how hard a contact touches, as it pushes the first entity; a trigger's overlap is at the entity it
-    /// meets. Each point's own is there when either entity asks for full contact information.
+    /// Where and how hard a contact touches, as it pushes the first entity; without a contact, it's at the second
+    /// entity. Each point's own is there when either entity asks for full contact information.
     func report(_ contact: b3ContactId?, entityA: Entity, entityB: Entity)
         -> (position: SIMD3<Float>, impulse: Float, direction: SIMD3<Float>, penetration: Float, contacts: [Contact]) {
         guard let contact, b3Contact_IsValid(contact) else {
-            return (entityB.position(relativeTo: nil), 0, .zero, 0, [])
+            // RealityKit doesn't say where a trigger's met.
+            let isTrigger = [entityA, entityB].contains { $0.components[CollisionComponent.self]?.mode == .trigger }
+            return (isTrigger ? .zero : entityB.position(relativeTo: nil), 0, .zero, 0, [])
         }
         let data = b3Contact_GetData(contact)
         let wantsAll = [entityA, entityB].contains {
@@ -782,20 +947,18 @@ final class PhysicsSimulation: SceneSimulation {
         var penetration: Float = 0
         var contacts: [Contact] = []
         for index in 0..<Int(data.manifoldCount) {
-            var manifold = data.manifolds![index]
-            direction = SIMD3(manifold.normal) * side
-            let count = Int(manifold.pointCount)
-            withUnsafeBytes(of: &manifold.points) { raw in
-                for point in raw.bindMemory(to: b3ManifoldPoint.self).prefix(count) {
-                    let place = center + SIMD3(point.anchorA)
-                    sum += place
-                    points += 1
-                    impulse += point.normalImpulse
-                    penetration = max(penetration, -point.separation)
-                    guard wantsAll else { continue }
-                    contacts.append(Contact(point: place, normal: direction, impulse: point.normalImpulse,
-                                            impulseDirection: direction, penetrationDistance: -point.separation))
-                }
+            let manifold = data.manifolds![index]
+            direction = worldDirection(SIMD3(manifold.normal) * side)
+            for pointIndex in 0..<Int(manifold.pointCount) {
+                let point = manifold.points[pointIndex]
+                let place = worldPosition(center + SIMD3(point.anchorA))
+                sum += place
+                points += 1
+                impulse += point.totalNormalImpulse
+                penetration = max(penetration, -point.separation)
+                guard wantsAll else { continue }
+                contacts.append(Contact(point: place, normal: direction, impulse: point.totalNormalImpulse,
+                                        impulseDirection: direction, penetrationDistance: -point.separation))
             }
         }
         let position = points > 0 ? sum / Float(points) : entityB.position(relativeTo: nil)
@@ -834,12 +997,12 @@ final class PhysicsSimulation: SceneSimulation {
         pending(for: entity) { $0.angularImpulses.append(impulse) }
     }
 
-    /// Puts bodies where their entities are, stopped.
-    func reset(_ entity: Entity, recursive: Bool) {
+    /// Puts an entity's body where the entity is, stopped.
+    func reset(_ entity: Entity) {
         synchronize()
         if let record = records[ObjectIdentifier(entity)], record.entity === entity {
-            let position = entity.position(relativeTo: nil)
-            let orientation = entity.orientation(relativeTo: nil)
+            let position = entity.position(relativeTo: root)
+            let orientation = entity.orientation(relativeTo: root)
             b3Body_SetTransform(record.body, b3Vec3(position), b3Quat(orientation))
             if record.config.type != b3_staticBody {
                 b3Body_SetLinearVelocity(record.body, b3Vec3(.zero))
@@ -854,9 +1017,6 @@ final class PhysicsSimulation: SceneSimulation {
             }
             pending[ObjectIdentifier(entity)] = nil
         }
-        if recursive {
-            for child in entity.children { reset(child, recursive: true) }
-        }
     }
 
     /// The entity a Box3D shape belongs to, and which of its shapes it is.
@@ -866,7 +1026,48 @@ final class PhysicsSimulation: SceneSimulation {
     }
 }
 
-/// Two materials' friction or restitution, mixed.
+extension Contact {
+
+    /// It from the other entity's side.
+    var reversed: Contact {
+        Contact(point: point, normal: -normal, impulse: impulse, impulseDirection: -impulseDirection,
+                penetrationDistance: penetrationDistance)
+    }
+}
+
+/// How a body's shapes rub. Their material's identifier is its address, as Box3D's callbacks are given nothing more.
+final class Surface: @unchecked Sendable {
+
+    let staticFriction: Float
+    let dynamicFriction: Float
+    /// The identifiers of the surfaces it slides over, changed only between steps.
+    var slidingOver: Set<UInt64> = []
+
+    init(_ material: PhysicsMaterialResource) {
+        staticFriction = material.staticFriction
+        dynamicFriction = material.dynamicFriction
+    }
+
+    /// Whether it holds what's still harder than it slows what slides.
+    var holds: Bool { staticFriction > dynamicFriction }
+
+    var id: UInt64 { UInt64(UInt(bitPattern: Unmanaged.passUnretained(self).toOpaque())) }
+
+    /// The surface of a shape that's in the world, whose record keeps it.
+    static func named(_ id: UInt64) -> Surface? {
+        UnsafeRawPointer(bitPattern: UInt(id)).map { Unmanaged<Surface>.fromOpaque($0).takeUnretainedValue() }
+    }
+}
+
+/// Two materials' friction: what they slide with, or hold with when they don't slide and that's more.
+private func mixFriction(_ a: Float, _ materialA: UInt64, _ b: Float, _ materialB: UInt64) -> Float {
+    let sliding = a * b
+    guard let first = Surface.named(materialA), let second = Surface.named(materialB), first.holds || second.holds,
+          !first.slidingOver.contains(materialB), !second.slidingOver.contains(materialA) else { return sliding }
+    return max(sliding, first.staticFriction * second.staticFriction)
+}
+
+/// Two materials' restitution, mixed.
 private func averageMaterial(_ a: Float, _ materialA: UInt64, _ b: Float, _ materialB: UInt64) -> Float {
     (a + b) / 2
 }
