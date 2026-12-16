@@ -98,6 +98,29 @@ struct PhysicsTests {
         }
     }
 
+    @Test("Shapes and kinematic bodies get where they've been moved to however long an update is", arguments: [nil, PhysicsBodyMode.kinematic])
+    func longUpdates(_ mode: PhysicsBodyMode?) {
+        let view = ARView(frame: CGRect(x: 0, y: 0, width: 100, height: 100), backend: HeadlessRenderBackend())
+        let anchor = AnchorEntity(world: .zero), box = ModelEntity(mesh: .generateBox(size: 1))
+        box.generateCollisionShapes(recursive: false)
+        if let mode {
+            var body = PhysicsBodyComponent()
+            body.mode = mode
+            box.components.set(body)
+        }
+        anchor.addChild(box)
+        view.scene.addAnchor(anchor)
+        func isThere() -> Bool { !view.scene.raycast(origin: SIMD3(0, 0, 5), direction: SIMD3(0, 0, -1)).isEmpty }
+        #expect(isThere())
+        for duration in [1.0 / 60, 1, 30, 300] {
+            box.position.x = 0.75
+            view.scene.update(deltaTime: duration)
+            #expect(!isThere(), "after \(duration) s")
+            box.position = .zero
+            view.scene.update(deltaTime: duration)
+            #expect(isThere(), "after \(duration) s")
+        }
+    }
 
     @Test("Components, filters and resources start as RealityKit's do")
     func defaults() {
