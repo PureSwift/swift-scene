@@ -55,15 +55,21 @@ struct SimpleShadingTests {
         (i + i / 4) % 2 == 0 ? [255, 64, 32, 255] : [32, 200, 255, 128]
     })
 
-    /// The backends simple shading is tried on.
-    private func simpleBackends() throws -> [(String, SDLOffscreenRenderBackend)] {
-        var backends = [("OpenGL 3.3", try SDLOffscreenRenderBackend(shading: .simple))]
+    /// What draws with full shading, then what simple shading is tried on. They're kept for the suite, as Apple's software
+    /// renderer takes many seconds to make a context's first use of a program ready.
+    private static var shared: (full: SDLOffscreenRenderBackend, simple: [(String, SDLOffscreenRenderBackend)])?
+
+    private static func backends() throws -> (full: SDLOffscreenRenderBackend, simple: [(String, SDLOffscreenRenderBackend)]) {
+        if let shared { return shared }
+        var simple = [("OpenGL 3.3", try SDLOffscreenRenderBackend(shading: .simple))]
         do {
-            backends.append(("OpenGL ES 2.0", try SDLOffscreenRenderBackend(profile: .es2, shading: .simple)))
+            simple.append(("OpenGL ES 2.0", try SDLOffscreenRenderBackend(profile: .es2, shading: .simple)))
         } catch {
             if ProcessInfo.processInfo.environment["SCENE_REQUIRE_GLES2_TESTS"] == "1" { throw error }
         }
-        return backends
+        let made = (full: try SDLOffscreenRenderBackend(), simple: simple)
+        shared = made
+        return made
     }
 
     /// Checks that balls drawn with simple shading are as full shading draws them, within a mean difference a channel.
@@ -75,10 +81,10 @@ struct SimpleShadingTests {
         commands.setCamera(CameraUniforms(viewMatrix: Matrix4x4(translation: SIMD3(0, 0, -4)), projectionMatrix: camera.projectionMatrix(aspectRatio: 1)))
         commands.setLights(lights)
         commands.drawImmediate(Self.ball, materials: [material], transform: transform)
-        let full = try SDLOffscreenRenderBackend().snapshot(commands)
+        let backends = try Self.backends(), full = try backends.full.snapshot(commands)
         // Something's drawn, or they'd be alike for nothing.
         #expect(Set(full.pixels).count > 2, "\(name)", sourceLocation: sourceLocation)
-        for (kind, backend) in try simpleBackends() {
+        for (kind, backend) in backends.simple {
             let simple = try backend.snapshot(commands)
             #expect(backend.renderer.shaderModifierErrors.isEmpty, sourceLocation: sourceLocation)
             let error = zip(full.pixels, simple.pixels).reduce(0) { $0 + abs(Int($1.0) - Int($1.1)) }
