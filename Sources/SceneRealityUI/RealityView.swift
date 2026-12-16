@@ -521,11 +521,11 @@ final class RealityViewModel {
         switch mode {
         case .none: return
         case .orbit:
-            let turned = Quaternion(angle: -x * .pi, axis: SIMD3(0, 1, 0)) * Quaternion(angle: -y * .pi, axis: right)
+            let turned = Quaternion(angle: -x * .pi, around: SIMD3(0, 1, 0)) * Quaternion(angle: -y * .pi, around: right)
             place.rotation = turn(turned)
             place.translation = focus + turned.act(away)
         case .tilt:
-            place.rotation = turn(Quaternion(angle: x, axis: SIMD3(0, 1, 0)) * Quaternion(angle: y, axis: right))
+            place.rotation = turn(Quaternion(angle: x, around: SIMD3(0, 1, 0)) * Quaternion(angle: y, around: right))
         case .pan:
             place.translation = start.translation - right * (x * distance) + up * (y * distance)
         case .dolly:
