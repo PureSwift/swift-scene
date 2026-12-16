@@ -628,6 +628,11 @@ final class PhysicsSimulation: SceneSimulation {
         pending.removeAll()
 
         for target in targets {
+            let body = target.record.body
+            // Box3D leaves one where it was when it'd move no faster than what's asleep, as over a long update.
+            if b3Body_IsValid(body), !Self.same(SIMD3(b3Body_GetPosition(body)), Quaternion(b3Body_GetRotation(body)), target.position, target.orientation) {
+                b3Body_SetTransform(body, b3Vec3(target.position), b3Quat(target.orientation))
+            }
             target.record.position = target.position
             target.record.orientation = target.orientation
         }
