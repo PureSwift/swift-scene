@@ -17,6 +17,7 @@ final class ViewShowing {
 
     private weak var view: ARView?
     private var link: CADisplayLink?
+    let statistics = StatisticsOverlay()
 
     init(_ view: ARView) {
         self.view = view
@@ -50,10 +51,12 @@ final class ViewShowing {
 
     private func draw(at time: TimeInterval) {
         guard let view, view.bounds.width > 0, view.bounds.height > 0 else { return }
+        let start = CACurrentMediaTime()
         guard let image = view.renderFrame(atTime: time)?.cgImage(isOpaque: !view.isBackgroundClear) else { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         view.frameLayer?.contents = image
+        statistics.update(view, at: time, cost: CACurrentMediaTime() - start)
         CATransaction.commit()
     }
 

@@ -59,12 +59,15 @@ public final class LowLevelDeviceResource: @unchecked Sendable {
         self.texture = texture
     }
 
+    // As RealityKit has it: simulators' Metal shares no textures between processes.
+    #if !targetEnvironment(simulator)
     public init(sharedTextureHandle: MTLSharedTextureHandle) throws {
         guard let texture = sharedTextureHandle.device.makeSharedTexture(handle: sharedTextureHandle) else {
             throw RealityKitError.unsupported("A shared texture that can't be opened")
         }
         self.texture = texture
     }
+    #endif
 
     public init(textureDescriptor: MTLTextureDescriptor, iosurface: IOSurfaceRef, plane: Int) throws {
         guard let texture = try MetalDevice.required().makeTexture(descriptor: textureDescriptor, iosurface: iosurface, plane: plane) else {

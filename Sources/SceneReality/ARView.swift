@@ -190,8 +190,9 @@ open class ARView: ARViewBase {
         public static let disablePersonOcclusion = RenderOptions(rawValue: 1 << 7)
     }
 
-    /// What's drawn over a scene to look into it: the edges of collision shapes, and the axes of the world and its anchors.
-    /// The rest are kept: there's nothing sensed to show, and statistics aren't written.
+    /// What's drawn over a scene to look into it: the edges of collision shapes, the axes of the world and its anchors,
+    /// and, on Apple's platforms, a view in a window's frame rate, time to make a frame and number of entities. The rest
+    /// are kept: there's nothing sensed to show.
     public struct DebugOptions: OptionSet, Sendable {
         public let rawValue: Int
         public init(rawValue: Int) { self.rawValue = rawValue }

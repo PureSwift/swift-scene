@@ -779,33 +779,73 @@ public final class OpenGLRenderer {
         uniform("u_shadowTexel") { gl.uniform1f($0, shadows.texelSize) }
     }
 
-    /// The unit of the image a light shines through.
+    /// The unit of the images lights shine through.
     private static let lightImageUnit: GLint = 15
 
-    /// The first light that shines through an image, and the image.
-    private func setProjectedImage(of lights: [LightInstance]) {
+    /// Several lights' images in one, kept while they're the same.
+    private var lightImages: GLLightImages?
+
+    /// The images that lights shine through, where each is in what's bound, and from the world to each.
+    private func setProjectedImages(of lights: [LightInstance]) {
         guard shadows.isSupported else { return }
-        let index = lights.firstIndex { $0.projectionOfImage != nil }
-        uniform("u_lightImageIndex") { gl.uniform1i($0, GLint(index ?? -1)) }
         uniform("u_lightImage") { gl.uniform1i($0, Self.lightImageUnit) }
-        guard let index, let matrix = lights[index].projectionOfImage, let image = lights[index].light.projectedImage,
-              case .texture(let source) = image.contents else { return }
-        gl.activeTexture(GLConstant.texture0 + GLenum(Self.lightImageUnit))
-        let texture = textureResource(for: source, sampler: image.sampler)
-        gl.bindTexture(GLConstant.texture2D, texture?.name ?? whiteTexture)
-        gl.activeTexture(GLConstant.texture0)
-        setMatrix("u_lightImageMatrix", matrix)
-        // Floats are light already.
-        var isLight = false
-        if case .image(let buffer) = source { isLight = buffer.format == .rgba32Float }
-        uniform("u_lightImageGamma") { gl.uniform1f($0, isLight ? 1 : 2.2) }
+        var matrices = [Matrix4x4](repeating: Matrix4x4(SIMD4(0, 0, 0, 0), SIMD4(0, 0, 0, 0), SIMD4(0, 0, 0, 0), SIMD4(0, 0, 0, 0)), count: GLShaders.maxLights)
+        var tiles = [SIMD4<Float>](repeating: SIMD4(0, 0, 1, 1), count: GLShaders.maxLights)
+        // Which image each light shines through, and how each is read.
+        var sources: [TextureSource] = [], shown: [(light: Int, source: Int)] = []
+        var sampler = TextureSampler()
+        for (index, light) in lights.enumerated() {
+            guard let matrix = light.projectionOfImage, let image = light.light.projectedImage, case .texture(let source) = image.contents else { continue }
+            if sources.isEmpty { sampler = image.sampler }
+            let place = sources.firstIndex(of: source) ?? sources.count
+            if place == sources.count { sources.append(source) }
+            shown.append((index, place))
+            // Floats are light already.
+            var isLight = false
+            if case .image(let buffer) = source { isLight = buffer.format == .rgba32Float }
+            // Nothing needs a depth, so the gamma's where it would be: 0 for a light without an image.
+            let gamma: Float = isLight ? 1 : 2.2
+            var rows = matrix
+            (rows.columns.0.z, rows.columns.1.z, rows.columns.2.z, rows.columns.3.z) = (0, 0, 0, gamma)
+            matrices[index] = rows
+        }
+        if !shown.isEmpty {
+            var texture: TextureResource?
+            gl.activeTexture(GLConstant.texture0 + GLenum(Self.lightImageUnit))
+            if sources.count == 1 {
+                texture = textureResource(for: sources[0], sampler: sampler)
+            } else {
+                if lightImages?.sources != sources {
+                    // One that can't be read is white, as it is alone.
+                    let white = ImageBuffer(width: 1, height: 1, format: .rgba8, pixels: [255, 255, 255, 255])
+                    lightImages = GLLightImages(sources.map { source in
+                        if case .image(let image) = source { return (source, image) }
+                        return (source, textureLoader?(source) ?? white)
+                    })
+                }
+                if let lightImages {
+                    texture = textureResource(for: .image(lightImages.image), sampler: TextureSampler(wrapS: .clamp, wrapT: .clamp))
+                    for (light, source) in shown { tiles[light] = lightImages.tiles[source] }
+                }
+            }
+            gl.bindTexture(GLConstant.texture2D, texture?.name ?? whiteTexture)
+            gl.activeTexture(GLConstant.texture0)
+        }
+        let elements = matrices.flatMap(\.columnMajorElements)
+        uniform("u_lightImageMatrix") { location in
+            elements.withUnsafeBufferPointer { gl.uniformMatrix4fv(location, GLsizei(matrices.count), GLConstant.false_, $0.baseAddress) }
+        }
+        let places = tiles.flatMap { [$0.x, $0.y, $0.z, $0.w] }
+        uniform("u_lightImageTile") { location in
+            places.withUnsafeBufferPointer { gl.uniform4fv(location, GLsizei(tiles.count), $0.baseAddress) }
+        }
     }
 
     private func setLights(_ lights: [LightInstance]) {
         let lights = Array(lights.prefix(GLShaders.maxLights))
         uniform("u_lightCount") { gl.uniform1i($0, GLint(lights.count)) }
         setShadows(for: lights)
-        setProjectedImage(of: lights)
+        setProjectedImages(of: lights)
         guard !lights.isEmpty else { return }
         let types: [GLint] = lights.map {
             switch $0.light.kind {
