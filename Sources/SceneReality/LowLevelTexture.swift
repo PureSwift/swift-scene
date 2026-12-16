@@ -229,6 +229,20 @@ public extension TextureResource {
         }
     }
 
+    /// Copies it, and then calls the handler with what went wrong, if anything did.
+    func copyAsync(to texture: any MTLTexture, completionHandler: @escaping @MainActor ((any Error)?) -> Void) {
+        // Metal's textures may be used from any thread.
+        nonisolated(unsafe) let texture = texture
+        Task { @MainActor in
+            do {
+                try await copy(to: texture)
+                completionHandler(nil)
+            } catch {
+                completionHandler(error)
+            }
+        }
+    }
+
     /// Copies it, before it returns.
     func copy(to texture: any MTLTexture) throws {
         guard let commands = try write(to: texture) else { return }
