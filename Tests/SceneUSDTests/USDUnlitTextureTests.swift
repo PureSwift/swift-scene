@@ -76,10 +76,10 @@ import SceneUSD
         let source = scene(mode: .blend)
         let surface = try material(source)
         var transform = Matrix4x4.identity
-        transform[0,0] = 2
-        transform[1,1] = verticalScale
-        transform[0,3] = 0.25
-        transform[1,3] = -0.125
+        transform[row: 0, column: 0] = 2
+        transform[row: 1, column: 1] = verticalScale
+        transform[row: 0, column: 3] = 0.25
+        transform[row: 1, column: 3] = -0.125
         surface.diffuse.contentsTransform = transform
         let encoder = USDSceneEncoder(encoding: .usdz)
         let bytes = try encoder.encodeScene(source)
@@ -126,10 +126,10 @@ import SceneUSD
         descriptor.alphaMode = .blend
         for (index, path) in paths.enumerated() {
             var transform = Matrix4x4.identity
-            transform[0,0] = Float(index + 1)
-            transform[1,1] = -Float(index) // Include a collapsed coordinate and reflections.
-            transform[0,3] = Float(index) / 8
-            transform[1,3] = -Float(index + 1) / 8
+            transform[row: 0, column: 0] = Float(index + 1)
+            transform[row: 1, column: 1] = -Float(index) // Include a collapsed coordinate and reflections.
+            transform[row: 0, column: 3] = Float(index) / 8
+            transform[row: 1, column: 3] = -Float(index + 1) / 8
             descriptor[keyPath: path] = MaterialProperty(.texture(.image(image)), mappingChannel: channel,
                 contentsTransform: transform)
         }
