@@ -669,30 +669,29 @@ struct Q3DrawBuilder {
     /// 3D's alone, and Quesa draws none.
     static func applyFog(_ fog: Q3FogStyle, to material: inout MaterialDescriptor) {
         guard fog.isOn, fog.mode != .alpha else { return }
-        material.shaderModifiers[.fragment] = fogModifier
-        material.shaderUniforms["q3FogMode"] = .int(Int32(fog.mode.rawValue))
+        material.shaderModifiers[.fragment] = fogModifier(fog.mode)
         material.shaderUniforms["q3FogRange"] = .vector3(SIMD3(fog.fogStart, fog.fogEnd, fog.density))
         material.shaderUniforms["q3FogColor"] = .vector3(SIMD3(fog.color.r, fog.color.g, fog.color.b))
     }
 
-    static let fogModifier = """
-        #pragma arguments
-        int q3FogMode;
-        vec3 q3FogRange;
-        vec3 q3FogColor;
-        #pragma body
-        float q3Distance = length(v_worldPosition - u_cameraPosition);
-        float q3Fog;
-        if (q3FogMode == 0) {
-            q3Fog = (q3FogRange.y - q3Distance) / max(q3FogRange.y - q3FogRange.x, 1e-6);
-        } else if (q3FogMode == 1) {
-            q3Fog = exp(-q3FogRange.z * q3Distance);
-        } else {
-            float q3Density = q3FogRange.z * q3Distance;
-            q3Fog = exp(-q3Density * q3Density);
+    /// The fog's modifier: one for each mode, rather than one that asks which, for graphics hardware whose programs can't
+    /// branch (`OpenGLRenderer.Shading.simple`).
+    static func fogModifier(_ mode: Q3FogStyle.Mode) -> String {
+        let fog = switch mode {
+        case .linear: "(q3FogRange.y - q3Distance) / max(q3FogRange.y - q3FogRange.x, 1e-6)"
+        case .exponential: "exp(-q3FogRange.z * q3Distance)"
+        case .exponentialSquared, .alpha: "exp(-q3FogRange.z * q3Distance * q3FogRange.z * q3Distance)"
         }
-        _output.color.rgb = mix(_output.color.rgb, q3FogColor, clamp(1.0 - q3Fog, 0.0, 1.0));
-        """
+        return """
+            #pragma arguments
+            vec3 q3FogRange;
+            vec3 q3FogColor;
+            #pragma body
+            float q3Distance = length(v_worldPosition - u_cameraPosition);
+            float q3Fog = \(fog);
+            _output.color.rgb = mix(_output.color.rgb, q3FogColor, clamp(1.0 - q3Fog, 0.0, 1.0));
+            """
+    }
 
     /// A marker's image on a rectangle a unit for each of its pixels, x right and y down, which the renderer lays over
     /// the window:
