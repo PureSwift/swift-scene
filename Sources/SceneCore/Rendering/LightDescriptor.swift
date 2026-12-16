@@ -81,8 +81,7 @@ public struct LightDescriptor: Hashable, Sendable {
     public var shadowOpacity: Float = 1
 
     /// An image a spot light shines through, which fills its outer cone's square; nothing shines past its edges. Its transform
-    /// moves the cone's square, from (0, 0) at its top left to (1, 1), to where the image is read. Renderers draw one for
-    /// each surface, the first light's that has one.
+    /// moves the cone's square, from (0, 0) at its top left to (1, 1), to where the image is read.
     public var projectedImage: MaterialProperty?
 
     /// Whether it casts shadows that are drawn: directional and spot lights do.
