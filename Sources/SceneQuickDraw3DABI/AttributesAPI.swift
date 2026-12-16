@@ -6,8 +6,8 @@ import SceneQuickDraw3D
 // MARK: - Attribute data
 
 extension Q3AttributeType {
-    /// QuickDraw 3D 1.6's attribute types, surface UV to surface shader. The engine's emissive colour and metallic
-    /// are Quesa's, which the C API doesn't take or report.
+    /// QuickDraw 3D 1.6's attribute types: surface UV to surface shader, and the solid geometry ID. The engine's
+    /// emissive colour and metallic are Quesa's, which the C API doesn't take or report.
     init?(qd3d type: TQ3AttributeType) {
         guard let value = Q3AttributeType(rawValue: type), value != .emissiveColor, value != .metallic else { return nil }
         self = value
@@ -34,6 +34,7 @@ func attribute(_ type: TQ3AttributeType, _ data: UnsafeRawPointer) throws(Q3Erro
         return .surfaceShader(try object(shader, as: Q3SurfaceShader.self))
     case .emissiveColor: return .emissiveColor(data.loadUnaligned(as: TQ3ColorRGB.self).q3)
     case .metallic: return .metallic(data.loadUnaligned(as: Float.self))
+    case .solidGeometryID: return .solidGeometryID(Q3SolidGeometryID(rawValue: data.loadUnaligned(as: TQ3Int32.self)))
     }
 }
 
@@ -49,6 +50,7 @@ func store(_ attribute: Q3Attribute, in data: UnsafeMutableRawPointer) {
     case .surfaceTangent(let t): data.storeBytes(of: TQ3Tangent2D(t), as: TQ3Tangent2D.self)
     case .highlightState(let on): data.storeBytes(of: on ? kQ3On : kQ3Off, as: TQ3Switch.self)
     case .surfaceShader(let shader): data.storeBytes(of: reference(shader), as: OpaquePointer.self)
+    case .solidGeometryID(let id): data.storeBytes(of: id.rawValue, as: TQ3Int32.self)
     }
 }
 
@@ -62,6 +64,7 @@ func attributeSize(_ type: Q3AttributeType) -> Int {
     case .surfaceTangent: MemoryLayout<TQ3Tangent2D>.stride
     case .highlightState: MemoryLayout<TQ3Switch>.stride
     case .surfaceShader: MemoryLayout<OpaquePointer>.stride
+    case .solidGeometryID: MemoryLayout<TQ3Int32>.stride
     }
 }
 
