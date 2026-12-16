@@ -231,8 +231,7 @@ import SceneCore
         Q3DrawBuilder.applyFog(Q3FogStyle(isOn: true, mode: .alpha), to: &material)
         #expect(material.shaderModifiers.isEmpty)
         Q3DrawBuilder.applyFog(Q3FogStyle(isOn: true, mode: .exponential, density: 0.25), to: &material)
-        #expect(material.shaderModifiers[.fragment] == Q3DrawBuilder.fogModifier)
-        #expect(material.shaderUniforms["q3FogMode"] == .int(1))
+        #expect(material.shaderModifiers[.fragment] == Q3DrawBuilder.fogModifier(.exponential))
         #expect(material.shaderUniforms["q3FogRange"] == .vector3(SIMD3(0, 1, 0.25)))
         // A fog style isn't translucent.
         #expect(!material.isTranslucent)
