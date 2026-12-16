@@ -103,6 +103,13 @@ func isClose(_ a: Matrix4x4, _ b: Matrix4x4, tolerance: Float = 1e-4) -> Bool {
         #expect(isClose(back.matrix, t.matrix))
     }
 
+    @Test func transformTakesAMatrix() {
+        var transform = Transform.identity
+        transform.matrix = Matrix4x4(translation: SIMD3(1, 2, 3)) * Matrix4x4(scale: SIMD3(2, 3, 4))
+        #expect(isClose(transform.scale, SIMD3(2, 3, 4)))
+        #expect(isClose(transform.translation, SIMD3(1, 2, 3)))
+    }
+
     @Test(arguments: [SIMD3<Float>(-1, 2, 3), SIMD3(1, -2, 3), SIMD3(1, 2, -3), SIMD3(-1, -2, -3)])
     func transformKeepsReflections(scale: SIMD3<Float>) {
         let t = Transform(scale: scale, rotation: Quaternion(angle: 1, axis: SIMD3(0, 1, 0)), translation: SIMD3(1, 2, 3))
