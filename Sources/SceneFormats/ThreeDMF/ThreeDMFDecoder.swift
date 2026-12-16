@@ -240,17 +240,17 @@ public struct ThreeDMFDecoder: SceneAssetDecoder {
         case .rotateTransform:
             let axis = try r.enumerated(["x": 0, "y": 1, "z": 2])
             let radians = try r.float32()
-            return Matrix4x4(rotation: Quaternion(angle: radians, axis: Self.axis(axis)))
+            return Matrix4x4(rotation: Quaternion(angle: radians, around: Self.axis(axis)))
         case .rotateAboutPointTransform:
             let axis = try r.enumerated(["x": 0, "y": 1, "z": 2])
             let radians = try r.float32()
             let about = try r.vector3()
-            return Matrix4x4(translation: about) * Matrix4x4(rotation: Quaternion(angle: radians, axis: Self.axis(axis))) * Matrix4x4(translation: -about)
+            return Matrix4x4(translation: about) * Matrix4x4(rotation: Quaternion(angle: radians, around: Self.axis(axis))) * Matrix4x4(translation: -about)
         case .rotateAboutAxisTransform:
             let origin = try r.vector3()
             let orientation = try r.vector3()
             let radians = try r.float32()
-            return Matrix4x4(translation: origin) * Matrix4x4(rotation: Quaternion(angle: radians, axis: orientation)) * Matrix4x4(translation: -origin)
+            return Matrix4x4(translation: origin) * Matrix4x4(rotation: Quaternion(angle: radians, around: orientation)) * Matrix4x4(translation: -origin)
         case .quaternionTransform:
             // TQ3Quaternion is w, x, y, z.
             let w = try r.float32(), x = try r.float32(), y = try r.float32(), z = try r.float32()
@@ -330,11 +330,11 @@ public struct ThreeDMFDecoder: SceneAssetDecoder {
     static func uvTransform(_ m: [Float]) -> Matrix4x4 {
         // The same transform on column vectors (u, v, 0, 1).
         var qd3d = Matrix4x4.identity
-        qd3d[0, 0] = m[0]; qd3d[0, 1] = m[3]; qd3d[0, 3] = m[6]
-        qd3d[1, 0] = m[1]; qd3d[1, 1] = m[4]; qd3d[1, 3] = m[7]
+        qd3d[row: 0, column: 0] = m[0]; qd3d[row: 0, column: 1] = m[3]; qd3d[row: 0, column: 3] = m[6]
+        qd3d[row: 1, column: 0] = m[1]; qd3d[row: 1, column: 1] = m[4]; qd3d[row: 1, column: 3] = m[7]
         // v up to v down, and back.
         var flip = Matrix4x4(scale: SIMD3(1, -1, 1))
-        flip[1, 3] = 1
+        flip[row: 1, column: 3] = 1
         return flip * qd3d * flip
     }
 
