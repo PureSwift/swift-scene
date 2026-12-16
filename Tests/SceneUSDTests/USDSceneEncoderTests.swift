@@ -73,7 +73,7 @@ import SceneUSD
     @Test func affinePivotsAndCollidingNames() throws {
         let matrix = Matrix4x4(SIMD4(-1,0,0,0), SIMD4(0.5,1,0,0), SIMD4(0,0,1,0), SIMD4(4,5,6,1))
         let node = Node(name: "same", geometry: triangle())
-        node.pivot = try #require(matrix.inverse)
+        node.pivot = try #require(matrix.inverted)
         let scene = Scene { node; Node(name: "same", geometry: triangle()) }
         let data = try USDSceneEncoder().encodeScene(scene)
         let stage = try USDStage(usda: data)
