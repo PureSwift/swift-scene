@@ -481,7 +481,7 @@ What differs from RealityKit, for now:
   of it up to 82° from straight on. RealityKit rounds normals to a byte, which moves the highlights of nearly polished
   surfaces by a fraction of a degree and breaks up those of nearly polished clearcoat; here neither happens. A shadow on
   a surface also keeps light from getting beneath it. OpenGL ES 2.0 reads none of a surface's layers' textures. At most
-  eight lights light a surface, where RealityKit was seen to use twelve, and four a frame cast shadows.
+  200 lights light a surface, eight on OpenGL ES 2.0, and eight a frame cast shadows, as many as RealityKit's.
 - An `ARView`'s `showStatistics` writes its frame rate, time to make a frame and number of entities, on Apple's platforms
   and only in a window.
 - Only the OpenGL backends map tones, bloom, lay decals and shine images, the last not on OpenGL ES 2.0.
