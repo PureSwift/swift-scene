@@ -227,6 +227,7 @@ public extension MetafileObjectType {
     static let metallic = MetafileObjectType("kmet")
     static let highlightState = MetafileObjectType("hlst")
     static let surfaceShaderAttribute = MetafileObjectType("ssat")
+    static let solidGeometryID = MetafileObjectType("csgi")
 
     // Shaders and textures
     static let textureShader = MetafileObjectType("txsu")
@@ -274,7 +275,7 @@ public extension MetafileObjectType {
         ("AmbientCoefficient", .ambientCoefficient), ("DiffuseColor", .diffuseColor), ("SpecularColor", .specularColor),
         ("SpecularControl", .specularControl), ("TransparencyColor", .transparencyColor),
         ("Quesa:EmissiveColor", .emissiveColor), ("Quesa:Metallic", .metallic), ("HighlightState", .highlightState),
-        ("SurfaceShaderAttribute", .surfaceShaderAttribute),
+        ("SurfaceShaderAttribute", .surfaceShaderAttribute), ("InteractiveCSGId", .solidGeometryID),
         ("TextureShader", .textureShader), ("PhongIllumination", .phongIllumination),
         ("LambertIllumination", .lambertIllumination), ("NULLIllumination", .nullIllumination),
         ("NondirectionalIllumination", .nondirectionalIllumination), ("ShaderUVTransform", .shaderUVTransform),
