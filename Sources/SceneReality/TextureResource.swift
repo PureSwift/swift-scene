@@ -320,6 +320,14 @@ public final class TextureResource: Resource, @unchecked Sendable {
         try TextureResource(image: ImageBuffer(cgImage, semantic: options.semantic), withName: resourceName, options: options)
     }
 
+    #if os(tvOS)
+    /// What tvOS alone has by this name; elsewhere it's `init(image:withName:options:)`.
+    public static func generate(from cgImage: CGImage, named resourceName: String? = nil,
+                                options: CreateOptions) async throws -> TextureResource {
+        try await TextureResource(image: cgImage, withName: resourceName, options: options)
+    }
+    #endif
+
     public static func cube(slices: [CGImage], named resourceName: String? = nil, options: CreateOptions) async throws -> TextureResource {
         try cube(slices: slices.map { try ImageBuffer($0, semantic: options.semantic) }, named: resourceName, options: options)
     }

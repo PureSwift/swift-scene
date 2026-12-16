@@ -442,6 +442,7 @@ extension Entity {
 
     /// How its character last moved.
     public var characterControllerState: CharacterControllerStateComponent? {
-        components[CharacterControllerStateComponent.self]
+        get { components[CharacterControllerStateComponent.self] }
+        set { components[CharacterControllerStateComponent.self] = newValue }
     }
 }

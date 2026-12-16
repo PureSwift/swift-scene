@@ -157,6 +157,13 @@ struct TextureTests {
             texture.getBytes(&pixel, bytesPerRow: 4, bytesPerImage: 4, from: MTLRegionMake2D(0, 0, 1, 1), mipmapLevel: level, slice: 3)
             #expect(pixel == [0, 255, 255, 255])
         }
+        let copied = await withCheckedContinuation { done in cube.copyAsync(to: texture) { done.resume(returning: $0 == nil) } }
+        #expect(copied)
+        descriptor.width = 4
+        descriptor.height = 4
+        let larger = try #require(MTLCreateSystemDefaultDevice()?.makeTexture(descriptor: descriptor))
+        let failed = await withCheckedContinuation { done in cube.copyAsync(to: larger) { done.resume(returning: $0 != nil) } }
+        #expect(failed)
     }
     #endif
 }

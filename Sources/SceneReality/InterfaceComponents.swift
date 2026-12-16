@@ -107,19 +107,19 @@ public struct AccessibilityComponent: Component {
 public enum AccessibilityEvents {
 
     public struct Activate: Event, EntityEvent {
-        public let entity: Entity
+        public var entity: Entity
         public init(entity: Entity) { self.entity = entity }
         public var eventEntity: Entity? { entity }
     }
 
     public struct Increment: Event, EntityEvent {
-        public let entity: Entity
+        public var entity: Entity
         public init(entity: Entity) { self.entity = entity }
         public var eventEntity: Entity? { entity }
     }
 
     public struct Decrement: Event, EntityEvent {
-        public let entity: Entity
+        public var entity: Entity
         public init(entity: Entity) { self.entity = entity }
         public var eventEntity: Entity? { entity }
     }
@@ -147,9 +147,9 @@ public enum AccessibilityEvents {
     #endif
 
     public struct CustomAction: Event, EntityEvent {
-        public let entity: Entity
+        public var entity: Entity
         /// Which of its `customActions`.
-        public let key: LocalizedStringResource
+        public var key: LocalizedStringResource
 
         public init(key: LocalizedStringResource, entity: Entity) {
             self.key = key

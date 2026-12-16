@@ -97,6 +97,42 @@ struct AnimationTests {
         #expect(SampledAnimation<Float>(frames: [0, 1, 2, 3], frameInterval: 0.5).duration == 2)
     }
 
+    @Test("A sampled animation's start and end can be set, and are played as RealityKit plays them")
+    func sampledTimes() throws {
+        func sampled(_ change: (inout SampledAnimation<Float>) -> Void) -> SampledAnimation<Float> {
+            var animation = SampledAnimation<Float>(frames: [0, 0.1, 0.2, 0.3, 0.4], frameInterval: 0.5, bindTarget: .opacity)
+            change(&animation)
+            return animation
+        }
+        func times(_ change: (inout SampledAnimation<Float>) -> Void) -> [TimeInterval] {
+            let animation = sampled(change)
+            return [animation.start, animation.end, animation.duration]
+        }
+        #expect(times { _ in } == [0, 2.5, 2.5])
+        #expect(times { $0.start = 1 } == [1, 2.5, 2.5])
+        #expect(times { $0.end = 1 } == [0, 1, 1])
+        #expect(times { $0.duration = 5 } == [0, 5, 5])
+        #expect(times { $0.frameInterval = 1 } == [0, 5, 5])
+        #expect(times { $0.end = 1; $0.frames = [1] } == [0, 1, 1])
+
+        func played(_ change: (inout SampledAnimation<Float>) -> Void, at time: TimeInterval) throws -> Float {
+            let (view, entity) = stage()
+            var animation = sampled(change)
+            animation.fillMode = .both
+            entity.playAnimation(try .generate(with: animation))
+            view.update(atTime: time)
+            return entity.components[OpacityComponent.self]?.opacity ?? -1
+        }
+        // The first frame's held until the start, and the last is shown from the end, whatever's left out.
+        #expect(close(try played({ $0.start = 1 }, at: 0.75), 0))
+        #expect(close(try played({ $0.start = 1 }, at: 1.25), 0.05))
+        #expect(close(try played({ $0.start = 1 }, at: 2.25), 0.25))
+        #expect(close(try played({ $0.start = 1 }, at: 2.5), 0.4))
+        #expect(close(try played({ $0.end = 1 }, at: 0.75), 0.15))
+        #expect(close(try played({ $0.end = 1 }, at: 1), 0.4))
+        #expect(close(try played({ $0.end = 3 }, at: 2.75), 0.4))
+    }
+
     @Test("Repeats loop, autoreverse and accumulate")
     func repeats() throws {
         let (view, entity) = stage()

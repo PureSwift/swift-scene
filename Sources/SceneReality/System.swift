@@ -44,9 +44,9 @@ public struct SystemUpdateCondition: OptionSet, Sendable {
 public struct SceneUpdateContext {
 
     /// Seconds since the last update.
-    public let deltaTime: TimeInterval
+    public var deltaTime: TimeInterval
 
-    public let scene: Scene
+    public var scene: Scene
 
     /// The scene's active entities that match the query.
     public func entities(matching query: EntityQuery,
