@@ -35,7 +35,7 @@ public extension PhysicsWorld {
             for (entity, component) in storage where component.body.type == .dynamic && component.body.isValid {
                 var placed = component.body.transform.matrix
                 if let parent = store[Parent.self, entity]?.entity, store.isAlive(parent) {
-                    placed = (store.worldMatrix(of: parent).inverse ?? .identity) * placed
+                    placed = (store.worldMatrix(of: parent).inverted ?? .identity) * placed
                 }
                 let local = Transform(matrix: placed)
                 store.modify(LocalTransform.self, of: entity) {
