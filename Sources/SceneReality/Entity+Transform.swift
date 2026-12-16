@@ -55,8 +55,8 @@ extension Entity {
 
     /// The matrix from the scene's space to the one its transform is in: its parent's, unless it's attached.
     private var parentInverse: Matrix4x4 {
-        if let attachedSpace { return attachedSpace.inverse ?? .identity }
-        return parent.map { $0.worldMatrix.inverse ?? .identity } ?? .identity
+        if let attachedSpace { return attachedSpace.inverted ?? .identity }
+        return parent.map { $0.worldMatrix.inverted ?? .identity } ?? .identity
     }
 
     /// The space of the pin it's attached to, which its transform is relative to in place of its parent's.
@@ -69,7 +69,7 @@ extension Entity {
 
     public func transformMatrix(relativeTo referenceEntity: Entity?) -> Matrix4x4 {
         guard let referenceEntity else { return worldMatrix }
-        return (referenceEntity.worldMatrix.inverse ?? .identity) * worldMatrix
+        return (referenceEntity.worldMatrix.inverted ?? .identity) * worldMatrix
     }
 
     public func setTransformMatrix(_ transform: Matrix4x4, relativeTo referenceEntity: Entity?) {
@@ -119,7 +119,7 @@ extension Entity {
 
     /// A point in the reference entity's space, in this one's.
     public func convert(position: SIMD3<Float>, from referenceEntity: Entity?) -> SIMD3<Float> {
-        (worldMatrix.inverse ?? .identity).transformPoint(Self.worldMatrix(of: referenceEntity).transformPoint(position))
+        (worldMatrix.inverted ?? .identity).transformPoint(Self.worldMatrix(of: referenceEntity).transformPoint(position))
     }
 
     /// A point in this entity's space, in the reference entity's.
@@ -129,7 +129,7 @@ extension Entity {
 
     /// A direction in the reference entity's space, in this one's: turned and scaled, not moved.
     public func convert(direction: SIMD3<Float>, from referenceEntity: Entity?) -> SIMD3<Float> {
-        (worldMatrix.inverse ?? .identity).transformDirection(Self.worldMatrix(of: referenceEntity).transformDirection(direction))
+        (worldMatrix.inverted ?? .identity).transformDirection(Self.worldMatrix(of: referenceEntity).transformDirection(direction))
     }
 
     public func convert(direction: SIMD3<Float>, to referenceEntity: Entity?) -> SIMD3<Float> {
@@ -139,7 +139,7 @@ extension Entity {
     /// A surface normal in the reference entity's space, in this one's: through the inverse transpose, and not
     /// renormalised, as RealityKit leaves it.
     public func convert(normal: SIMD3<Float>, from referenceEntity: Entity?) -> SIMD3<Float> {
-        let matrix = (worldMatrix.inverse ?? .identity) * Self.worldMatrix(of: referenceEntity)
+        let matrix = (worldMatrix.inverted ?? .identity) * Self.worldMatrix(of: referenceEntity)
         return Self.normalTransform(matrix).transformDirection(normal)
     }
 
@@ -148,12 +148,12 @@ extension Entity {
     }
 
     private static func normalTransform(_ matrix: Matrix4x4) -> Matrix4x4 {
-        (matrix.inverse ?? .identity).transpose
+        (matrix.inverted ?? .identity).transpose
     }
 
     /// A transform in the reference entity's space, in this one's.
     public func convert(transform: Transform, from referenceEntity: Entity?) -> Transform {
-        Transform(matrix: (worldMatrix.inverse ?? .identity) * Self.worldMatrix(of: referenceEntity) * transform.matrix)
+        Transform(matrix: (worldMatrix.inverted ?? .identity) * Self.worldMatrix(of: referenceEntity) * transform.matrix)
     }
 
     public func convert(transform: Transform, to referenceEntity: Entity?) -> Transform {
@@ -183,7 +183,7 @@ extension Entity {
         // Looking along +z at the target is looking along -z at the point as far behind.
         let seen = forward == .negativeZ ? target : position * 2 - target
         let view = Matrix4x4.lookAt(eye: position, target: seen, up: upVector)
-        let placed = view.inverse ?? Matrix4x4(translation: position)
+        let placed = view.inverted ?? Matrix4x4(translation: position)
         let world = Self.worldMatrix(of: referenceEntity) * placed
         let kept = scale
         var local = Transform(matrix: parentInverse * world)
@@ -196,7 +196,7 @@ extension Entity {
     /// The bounds of what it draws, and with `recursive` what its descendants draw, in the reference entity's space.
     public func visualBounds(recursive: Bool = true, relativeTo referenceEntity: Entity?,
                              excludeInactive: Bool = false) -> BoundingBox {
-        let toReference = (Self.worldMatrix(of: referenceEntity).inverse ?? .identity)
+        let toReference = (Self.worldMatrix(of: referenceEntity).inverted ?? .identity)
         var bounds = BoundingBox.empty
         func add(_ entity: Entity) {
             if excludeInactive, !entity.isEnabledInHierarchy { return }
