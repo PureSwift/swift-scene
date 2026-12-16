@@ -281,6 +281,29 @@ import Testing
         }
     }
 
+    @Test("A distance joint whose pins begin together, or stay close, holds its body without flinging it")
+    func closeDistanceJoints() throws {
+        for range in [0.5...1, 0.3...0.3, 0.05...0.1, 0.01...0.02] as [ClosedRange<Float>] {
+            for place in [0.5, 0.55] as [Float] {
+                let still = body("still", mode: .static), held = body("held", at: SIMD3(place, 0, 0))
+                setGravity(SIMD3(0, -9.81, 0))
+                try PhysicsDistanceJoint(pin0: still.pins.set(named: "a", position: .zero),
+                                         pin1: held.pins.set(named: "b", position: SIMD3(-0.5, 0, 0)),
+                                         distanceLimit: range).addToSimulation()
+                var fastest: Float = 0
+                for _ in 0..<240 {
+                    step()
+                    fastest = max(fastest, velocity(held).length)
+                }
+                let apart = held.convert(position: SIMD3(-0.5, 0, 0), to: still).length
+                #expect(fastest < 10, "\(range) \(place)")
+                #expect(apart < range.upperBound + 0.02 && apart > range.lowerBound - 0.02, "\(range) \(place) \(apart)")
+                held.removeFromParent()
+                still.removeFromParent()
+            }
+        }
+    }
+
     @Test func distanceJointsKeepTheirRange() throws {
         setGravity(SIMD3(0, -9.81, 0))
         let held = body("held", mode: .static, shape: .generateSphere(radius: 0.05))
@@ -423,6 +446,9 @@ import Testing
 
     @Test func simulationEventsComeRoundEachStep() {
         let moved = body(velocity: SIMD3(1, 0, 0))
+        step()
+        moved.position = .zero
+        moved.physicsMotion?.linearVelocity = SIMD3(1, 0, 0)
         var log: [String] = []
         let will = view.scene.subscribe(to: PhysicsSimulationEvents.WillSimulate.self, on: root) { event in
             log.append("will \(event.simulationEntity.name) \((moved.position.x * 60).rounded())")
@@ -442,22 +468,26 @@ import Testing
         setGravity(SIMD3(0, -9.81, 0))
         let cube = ShapeResource.generateBox(size: SIMD3(repeating: 1))
         body("floor", mode: .static, shape: cube)
-        body("plain", at: SIMD3(0.2, 1.02, 0), shape: cube)
+        let plain = body("plain", at: SIMD3(0.2, 1.02, 0), shape: cube)
         var contacts: [CollisionEvents.Began] = []
         let subscription = view.scene.subscribe(to: CollisionEvents.Began.self) { contacts.append($0) }
         step(20)
-        #expect(contacts.count == 1 && contacts[0].contacts.isEmpty)
+        // Told of once from each side, the one that moves first.
+        #expect(contacts.count == 2 && contacts[0].entityA === plain && contacts[1].entityB === plain)
+        #expect(contacts.allSatisfy { $0.contacts.isEmpty && near($0.impulseDirection, SIMD3(0, 1, 0)) })
         contacts = []
         body("floor2", at: SIMD3(10, 0, 0), mode: .static, shape: cube)
         let box = body("box", at: SIMD3(10.2, 1.02, 0), shape: cube)
         box.collision?.collisionOptions = .fullContactInformation
         step(20)
-        let began = try #require(contacts.first)
-        #expect(began.contacts.count >= 3)
-        let up: Float = began.entityA === box ? 1 : -1
-        #expect(near(began.impulseDirection, SIMD3(0, up, 0)))
-        #expect(began.contacts.allSatisfy { near($0.normal, SIMD3(0, up, 0)) && abs($0.point.y - 0.5) < 0.03 })
-        #expect(began.contacts.allSatisfy { abs(abs($0.point.z) - 0.5) < 0.05 })
+        #expect(contacts.count == 2)
+        for (began, up) in zip(contacts, [Float(1), -1]) {
+            #expect(began.contacts.count == 4 && (began.entityA === box) == (up == 1))
+            #expect(near(began.impulseDirection, SIMD3(0, 1, 0)))
+            #expect(began.contacts.allSatisfy { near($0.normal, SIMD3(0, up, 0)) && abs($0.point.y - 0.5) < 0.03 })
+            #expect(began.contacts.allSatisfy { abs(abs($0.point.z) - 0.5) < 0.05 })
+            #expect(abs(began.contacts.map(\.impulse).reduce(0, +) - began.impulse) < 1e-3)
+        }
         subscription.cancel()
     }
 }
