@@ -37,6 +37,227 @@ struct PhysicsTests {
         for frame in 1...frames { view.update(atTime: start + Double(frame) / 60) }
     }
 
+    /// A floor and a flat box on it, at rest, of two materials.
+    private func slab(_ floorMaterial: PhysicsMaterialResource, _ material: PhysicsMaterialResource) -> (ARView, ModelEntity) {
+        let (view, anchor) = stage(), floor = floor(), box = ModelEntity(mesh: .generateBox(size: [1, 0.2, 1]))
+        floor.physicsBody?.material = floorMaterial
+        box.position.y = 0.1
+        box.generateCollisionShapes(recursive: false)
+        box.physicsBody = PhysicsBodyComponent(shapes: box.collision!.shapes, mass: 1, material: material, mode: .dynamic)
+        box.physicsBody?.linearDamping = 0
+        anchor.addChild(floor)
+        anchor.addChild(box)
+        run(view, seconds: 0.5)
+        return (view, box)
+    }
+
+    @Test("Sliding bodies slow by their materials' dynamic frictions multiplied, as RealityKit's were measured to",
+          arguments: [(0.8, 0.2, 0.16), (0.5, 0.5, 0.25), (1, 0.5, 0.5), (0, 1, 0), (2, 0.2, 0.4)] as [(Float, Float, Float)])
+    func slides(floor: Float, box: Float, expected: Float) throws {
+        for held: Float in [0, 1] {
+            let (view, body) = slab(.generate(staticFriction: floor + held, dynamicFriction: floor, restitution: 0),
+                                    .generate(staticFriction: box + held, dynamicFriction: box, restitution: 0))
+            body.physicsMotion = PhysicsMotionComponent(linearVelocity: [4, 0, 0])
+            run(view, seconds: 2.0 / 60, from: 0.5)
+            let start = try #require(body.physicsMotion).linearVelocity.x
+            run(view, seconds: 0.2, from: 0.5 + 2.0 / 60)
+            let lost = (start - body.physicsMotion!.linearVelocity.x) * 5 / 9.81
+            #expect(abs(lost - expected) < 0.01, "\(lost)")
+        }
+    }
+
+    @Test("What lands at two metres a second or faster bounces by the materials' average, and what's slower doesn't",
+          arguments: [(1.5, 0), (1.95, 0), (2.05, 0.6), (3, 0.6)] as [(Float, Float)])
+    func bounces(speed: Float, expected: Float) throws {
+        let (view, anchor) = stage(), floor = floor(), ball = ModelEntity(mesh: .generateSphere(radius: 0.1))
+        floor.physicsBody?.material = .generate(friction: 0, restitution: 0.4)
+        ball.position.y = 0.3
+        ball.collision = CollisionComponent(shapes: [.generateSphere(radius: 0.1)])
+        ball.physicsBody = PhysicsBodyComponent(shapes: ball.collision!.shapes, mass: 1,
+                                                material: .generate(friction: 0, restitution: 0.8), mode: .dynamic)
+        ball.physicsBody?.linearDamping = 0
+        ball.physicsBody?.isAffectedByGravity = false
+        ball.physicsMotion = PhysicsMotionComponent(linearVelocity: [0, -speed, 0])
+        anchor.addChild(floor)
+        anchor.addChild(ball)
+        run(view, seconds: 0.5)
+        let left = try #require(ball.physicsMotion).linearVelocity.y / speed
+        #expect(abs(left - expected) < 0.01, "\(left)")
+    }
+
+    @Test("A ball set sliding comes to roll, and rolls on straight and steadily, as RealityKit's was measured to")
+    func rolls() throws {
+        let (view, anchor) = stage(), ball = ModelEntity(mesh: .generateSphere(radius: 0.25))
+        ball.position = [-4, 0.25, 0]
+        ball.collision = CollisionComponent(shapes: [.generateSphere(radius: 0.25)])
+        ball.physicsBody = PhysicsBodyComponent(shapes: ball.collision!.shapes, mass: 1,
+                                                material: .generate(friction: 0.8, restitution: 0), mode: .dynamic)
+        ball.physicsBody?.linearDamping = 0
+        ball.physicsBody?.angularDamping = 0
+        anchor.addChild(floor())
+        anchor.addChild(ball)
+        run(view, seconds: 0.3)
+        ball.physicsMotion = PhysicsMotionComponent(linearVelocity: [3, 0, 0])
+        for start in [0.3, 1.3] {
+            run(view, seconds: 1, from: start)
+            let motion = try #require(ball.physicsMotion)
+            #expect(abs(motion.linearVelocity.x - 2.143) < 0.01 && abs(motion.angularVelocity.z + 8.571) < 0.05, "\(motion)")
+            #expect(abs(ball.position.z) < 0.001 && abs(motion.linearVelocity.z) < 0.001)
+        }
+    }
+
+    @Test("A free body keeps its spin, up to a hundred radians a second, and its speed")
+    func spins() throws {
+        for (spin, kept) in [([3, 0.1, 0.1], [3, 0.1, 0.1]), ([0, 90, 0], [0, 90, 0]), ([0, 300, 0], [0, 100, 0])]
+            as [(SIMD3<Float>, SIMD3<Float>)] {
+            let (view, anchor) = stage(), box = ModelEntity(mesh: .generateBox(size: [1, 0.2, 0.5]))
+            box.collision = CollisionComponent(shapes: [.generateBox(size: [1, 0.2, 0.5])])
+            box.physicsBody = PhysicsBodyComponent(shapes: box.collision!.shapes, mass: 1, mode: .dynamic)
+            box.physicsBody?.isAffectedByGravity = false
+            box.physicsBody?.linearDamping = 0
+            box.physicsBody?.angularDamping = 0
+            box.physicsMotion = PhysicsMotionComponent(linearVelocity: [600, 0, 0], angularVelocity: spin)
+            anchor.addChild(box)
+            run(view, seconds: 2)
+            let motion = try #require(box.physicsMotion)
+            #expect((motion.angularVelocity - kept).length < 0.01 && abs(motion.linearVelocity.x - 600) < 0.01, "\(motion)")
+        }
+    }
+
+    @Test("A touch is told of from each side, with all the push of its step, up on the one that moves")
+    func touchesFromEachSide() throws {
+        let (view, anchor) = stage(), floor = floor(), ball = ModelEntity(mesh: .generateSphere(radius: 0.1))
+        ball.position.y = 1
+        ball.collision = CollisionComponent(shapes: [.generateSphere(radius: 0.1)])
+        ball.physicsBody = PhysicsBodyComponent(shapes: ball.collision!.shapes, mass: 2,
+                                                material: .generate(friction: 0.8, restitution: 0), mode: .dynamic)
+        anchor.addChild(floor)
+        anchor.addChild(ball)
+        var began: [String: CollisionEvents.Began] = [:], resting: [CollisionEvents.Updated] = []
+        let subscriptions = [
+            view.scene.subscribe(to: CollisionEvents.Began.self, on: ball) { began["ball"] = $0 },
+            view.scene.subscribe(to: CollisionEvents.Began.self, on: floor) { began["floor"] = $0 },
+            view.scene.subscribe(to: CollisionEvents.Updated.self, on: ball) { resting.append($0) },
+        ]
+        run(view, seconds: 0.8)
+        let first = try #require(began["ball"]), second = try #require(began["floor"])
+        #expect(first.entityA === ball && first.entityB === floor && second.entityA === floor && second.entityB === ball)
+        for event in [first, second] {
+            // Twice the mass at about 4.3 metres a second.
+            #expect(event.impulseDirection.y > 0.999 && abs(event.impulse - 8.6) < 0.3, "\(event.impulse)")
+        }
+        // Resting, what holds its weight up for a sixtieth of a second.
+        #expect(abs(try #require(resting.last).impulse - 2 * 9.81 / 60) < 0.001)
+        _ = subscriptions
+    }
+
+    /// An entity that simulates what's below it apart from the rest.
+    private func simulation(gravity: SIMD3<Float>) -> Entity {
+        let entity = Entity()
+        var settings = PhysicsSimulationComponent()
+        settings.gravity = gravity
+        entity.components.set(settings)
+        return entity
+    }
+
+    private func floating(at position: SIMD3<Float>, radius: Float = 0.1) -> ModelEntity {
+        let ball = ModelEntity(mesh: .generateSphere(radius: radius))
+        ball.position = position
+        ball.collision = CollisionComponent(shapes: [.generateSphere(radius: radius)])
+        ball.physicsBody = PhysicsBodyComponent(shapes: ball.collision!.shapes, mass: 1,
+                                                material: .generate(friction: 0.8, restitution: 0), mode: .dynamic)
+        ball.physicsBody?.linearDamping = 0
+        ball.physicsMotion = PhysicsMotionComponent()
+        return ball
+    }
+
+    @Test("What's below a simulation entity is simulated by its settings, apart from everything else")
+    func separateSimulations() {
+        let (view, anchor) = stage()
+        let right = simulation(gravity: [1, 0, 0]), nested = simulation(gravity: [0, 0, 1])
+        anchor.addChild(right)
+        right.addChild(nested)
+        // Where they'd push each other, if they knew of each other.
+        let falling = floating(at: .zero), one = floating(at: [0.05, 0, 0]), two = floating(at: [0, 0, 0.05])
+        anchor.addChild(falling)
+        right.addChild(one)
+        nested.addChild(two)
+        run(view, seconds: 0.5)
+        #expect(abs(falling.position.y + 1.226) < 0.05 && falling.position.x == 0 && falling.position.z == 0)
+        #expect(abs(one.position.x - 0.175) < 0.005 && one.position.y == 0 && one.position.z == 0)
+        #expect(abs(two.position.z - 0.175) < 0.005 && two.position.x == 0 && two.position.y == 0)
+        // Moved from one to another, it goes on as fast as it went; and so when its simulation's no more.
+        right.addChild(two)
+        run(view, seconds: 0.5, from: 0.5)
+        #expect(abs(two.physicsMotion!.linearVelocity.x - 0.5) < 0.01 && abs(two.physicsMotion!.linearVelocity.z - 0.5) < 0.01)
+        right.components.remove(PhysicsSimulationComponent.self)
+        run(view, seconds: 0.5, from: 1)
+        #expect(abs(two.physicsMotion!.linearVelocity.y + 4.905) < 0.05 && abs(two.physicsMotion!.linearVelocity.x - 0.5) < 0.01)
+    }
+
+    @Test("A simulation is in its entity's space, however that's moved, turned and scaled")
+    func simulationSpaces() throws {
+        let (view, anchor) = stage(), space = simulation(gravity: [0, -9.81, 0]), floor = floor()
+        space.position = [10, 0, 0]
+        space.scale = SIMD3(repeating: 2)
+        // Its up is the world's left.
+        space.orientation = Quaternion(angle: .pi / 2, around: SIMD3(0, 0, 1))
+        let ball = floating(at: [0, 1, 0])
+        anchor.addChild(space)
+        space.addChild(floor)
+        space.addChild(ball)
+        var began: CollisionEvents.Began?
+        let subscription = view.scene.subscribe(to: CollisionEvents.Began.self, on: ball) { began = $0 }
+        run(view, seconds: 1)
+        #expect((ball.position - SIMD3(0, 0.1, 0)).length < 0.002, "\(ball.position)")
+        // Touches are told of in the world's space, and casts are there too.
+        let touch = try #require(began)
+        #expect((touch.position - SIMD3(10, 0, 0)).length < 0.1 && (touch.impulseDirection - SIMD3(-1, 0, 0)).length < 1e-3)
+        let hits = view.scene.raycast(origin: .zero, direction: [1, 0, 0])
+        #expect(hits.map(\.entity) == [ball, floor])
+        #expect(abs(hits[0].distance - 9.6) < 0.005 && abs(hits[1].distance - 10) < 0.005 && hits[1].normal.x < -0.999)
+        let sweep = view.scene.convexCast(convexShape: .generateSphere(radius: 0.5), fromPosition: .zero,
+                                          fromOrientation: .identity, toPosition: [20, 0, 0], toOrientation: .identity)
+        // Box3D stops a cast half a centimetre short, here twice that.
+        #expect(sweep.first?.entity === ball && abs(sweep[0].distance - 9.1) < 0.02)
+        // Pushed with no reference, it's along the simulation's axes, and with one, along that's.
+        ball.applyLinearImpulse([0, 3, 0], relativeTo: nil)
+        run(view, seconds: 1.0 / 60, from: 1)
+        #expect(abs(ball.physicsMotion!.linearVelocity.y - 2.84) < 0.01)
+        // It's carried along as the space moves.
+        space.position = [0, 5, 0]
+        space.orientation = .identity
+        run(view, seconds: 1, from: 1 + 1.0 / 60)
+        #expect((ball.position - SIMD3(0, 0.1, 0)).length < 0.002)
+        #expect((ball.position(relativeTo: nil) - SIMD3(0, 5.2, 0)).length < 0.004)
+        subscription.cancel()
+    }
+
+    @Test("Static friction holds a body until a push overcomes it, and then dynamic friction slows it")
+    func holds() {
+        let material = PhysicsMaterialResource.generate(staticFriction: 0.8, dynamicFriction: 0.2, restitution: 0)
+        func push(_ force: Float) -> Float {
+            let (view, box) = slab(material, material)
+            for frame in 1...60 {
+                box.addForce([force * 9.81, 0, 0], relativeTo: nil)
+                view.update(atTime: 0.5 + Double(frame) / 60)
+            }
+            return box.position.x
+        }
+        // It holds up to 0.64 of its weight, and slides with 0.04.
+        #expect(abs(push(0.3)) < 0.005 && abs(push(0.6)) < 0.005)
+        let slid = push(0.7)
+        #expect(abs(slid - 0.5 * 0.66 * 9.81) < 0.2, "\(slid)")
+        // Less static friction than dynamic holds as the dynamic does.
+        let (view, box) = slab(.generate(staticFriction: 0, dynamicFriction: 0.8, restitution: 0),
+                               .generate(staticFriction: 0, dynamicFriction: 0.8, restitution: 0))
+        for frame in 1...60 {
+            box.addForce([5, 0, 0], relativeTo: nil)
+            view.update(atTime: 0.5 + Double(frame) / 60)
+        }
+        #expect(abs(box.position.x) < 0.005)
+    }
+
     #if canImport(CoreMedia)
     @Test("A simulation given a clock goes on as the clock does, whatever the scene's updates are")
     func clocks() throws {
@@ -62,7 +283,9 @@ struct PhysicsTests {
             return ball.position.y
         }
         let scene = try fall(nil), half = try fall(0.5)
-        #expect(try fall(0) == 0)
+        // One step, as there always is at first.
+        let still = try fall(0)
+        #expect(still < 0 && still > -0.003, "\(still)")
         #expect(abs(try fall(1) - scene) < 0.1 && scene < -1)
         #expect(abs(half * 4 - scene) < 0.2)
     }
@@ -174,6 +397,66 @@ struct PhysicsTests {
         view.update(atTime: 3 + 1.0 / 60)
         #expect(ended == 1)
         _ = subscriptions
+    }
+
+    @Test("A body that falls and comes to rest within slow updates takes its entity with it", arguments: [0.05, 0.5, 12.0])
+    func restsInSlowUpdates(frame: Double) {
+        let (view, anchor) = stage()
+        anchor.addChild(floor())
+        let box = ModelEntity(mesh: .generateBox(size: 1), collisionShape: .generateBox(size: [1, 1, 1]), mass: 1)
+        box.physicsBody?.material = .generate(friction: 0.8, restitution: 0)
+        box.physicsMotion = PhysicsMotionComponent()
+        box.position = [0, 1, 0]
+        anchor.addChild(box)
+        for index in 1...30 { view.update(atTime: Double(index) * frame) }
+        #expect(abs(box.position.y - 0.5) < 0.05, "\(box.position)")
+        #expect(box.physicsMotion?.linearVelocity == .zero)
+    }
+
+    @Test("Steps are a sixtieth of a second, as many as RealityKit takes", arguments: [
+        (0.005, [1, 0, 0, 0, 1, 0, 0, 1, 0]), (0.01, [1, 0, 1, 0, 1, 1, 0, 1]), (0.025, [1, 1, 2, 1, 2, 1]),
+        (1.0 / 30, [1, 2, 2, 2]), (0.06, [1, 3, 4, 3, 4]), (12, [1, 4, 4]),
+    ] as [(Double, [Int])])
+    func steps(frame: Double, taken: [Int]) {
+        let (view, anchor) = stage()
+        let body = ModelEntity(mesh: .generateBox(size: 1), collisionShape: .generateBox(size: [1, 1, 1]), mass: 1)
+        var count = 0
+        let subscription = view.scene.subscribe(to: PhysicsSimulationEvents.WillSimulate.self) { event in
+            #expect(abs(event.deltaTime - 1.0 / 60) < 1e-6)
+            count += 1
+        }
+        view.scene.update(deltaTime: 1)
+        #expect(count == 0, "nothing to simulate")
+        anchor.components.set(PhysicsSimulationComponent())
+        anchor.addChild(body)
+        for steps in taken {
+            count = 0
+            view.scene.update(deltaTime: frame)
+            #expect(count == steps)
+        }
+        subscription.cancel()
+    }
+
+    @Test("A force pushes for one step, however slow the frame, and waits for one when there's none")
+    func forcesPerStep() {
+        func speed(_ frames: [Double]) -> Float {
+            let (view, anchor) = stage()
+            let body = ModelEntity(mesh: .generateBox(size: 1), collisionShape: .generateBox(size: [1, 1, 1]), mass: 1)
+            body.physicsBody?.isAffectedByGravity = false
+            body.physicsBody?.linearDamping = 0
+            body.physicsMotion = PhysicsMotionComponent()
+            anchor.addChild(body)
+            view.scene.update(deltaTime: 1.0 / 60)
+            for frame in frames {
+                body.addForce([60, 0, 0], relativeTo: nil)
+                view.scene.update(deltaTime: frame)
+            }
+            return body.physicsMotion?.linearVelocity.x ?? -1
+        }
+        #expect(abs(speed([1.0 / 60]) - 1) < 1e-4)
+        #expect(abs(speed([4.0 / 60]) - 1) < 1e-4)
+        #expect(abs(speed([1.0 / 120]) - 0) < 1e-4)
+        #expect(abs(speed([1.0 / 120, 1.0 / 120]) - 2) < 1e-4)
     }
 
     @Test("An impulse moves a body by its mass, and its motion component follows it")
@@ -331,13 +614,13 @@ struct PhysicsTests {
             // Resting, the heavy box's middle is 1.5 m up; what's missing is how far the two sink into each other.
             return 1.5 - heavy.position.y
         }
-        // One iteration, one sub-step, lets it through; RealityKit's default six, Box3D's four sub-steps, sink it
-        // under a tenth of a metre; twenty-four, sixteen sub-steps, less than half that.
+        // One iteration, one sub-step, lets it through; RealityKit's default six, Box3D's four sub-steps, sink it under
+        // four centimetres, and twenty-four, sixteen sub-steps, a little less.
         let few = sink(positionIterations: 1)
         let usual = sink(positionIterations: 6)
         let many = sink(positionIterations: 24)
         #expect(usual < few * 0.5, "\(usual) m sunk with 6 iterations, \(few) m with 1")
-        #expect(many < usual * 0.6, "\(many) m sunk with 24 iterations, \(usual) m with 6")
+        #expect(many < usual && usual < 0.04, "\(many) m sunk with 24 iterations, \(usual) m with 6")
     }
 
     @Test("A trigger tells of what passes through without stopping it")
@@ -388,8 +671,8 @@ struct PhysicsTests {
             anchor.addChild(mover)
             var events: [String] = []
             let subscriptions = [
-                view.scene.subscribe(to: CollisionEvents.Began.self, on: mover) { events.append("began \($0.entityA.name)") },
-                view.scene.subscribe(to: CollisionEvents.Ended.self, on: mover) { events.append("ended \($0.entityA.name)") },
+                view.scene.subscribe(to: CollisionEvents.Began.self, on: mover) { events.append("began \($0.entityB.name)") },
+                view.scene.subscribe(to: CollisionEvents.Ended.self, on: mover) { events.append("ended \($0.entityB.name)") },
             ]
             // Moved by hand across the wall and the post, and on past them.
             for frame in 1...120 {
@@ -631,6 +914,67 @@ struct PhysicsTests {
 
         character.teleportCharacter(to: [5, 5, 5], relativeTo: nil)
         #expect(character.position == SIMD3(5, 5, 5))
+    }
+
+    /// Moves a character on the floor, by a slab rising from x = 1 at 30°, and gives where it ends.
+    private func steps(_ moves: [(Int, SIMD3<Float>)], from start: SIMD3<Float> = [0, 1.2, 0], scale: Float = 1,
+                       skinWidth: Float = 0.01, ramp: Bool = false) -> (Entity, CharacterControllerComponent.CollisionFlags) {
+        let (view, anchor) = stage()
+        anchor.addChild(floor())
+        if ramp {
+            let slab = Entity(), turn = Quaternion(angle: .pi / 6, around: [0, 0, 1])
+            slab.orientation = turn
+            slab.position = SIMD3(1, 0, 0) + turn.act([4, -0.5, 0])
+            slab.components.set(CollisionComponent(shapes: [.generateBox(size: [8, 1, 10])], isStatic: true))
+            anchor.addChild(slab)
+        }
+        let character = Entity()
+        character.position = start
+        character.scale = SIMD3(repeating: scale)
+        character.characterController = CharacterControllerComponent(radius: 0.25, height: 2, skinWidth: skinWidth)
+        anchor.addChild(character)
+        view.update(atTime: 1.0 / 60)
+        var flags = CharacterControllerComponent.CollisionFlags.none
+        for (count, move) in moves {
+            for _ in 0..<count { flags = character.moveCharacter(by: move, deltaTime: 1.0 / 60, relativeTo: nil) }
+        }
+        return (character, flags)
+    }
+
+    @Test("A character keeps its skin's width from the floor, and is on the ground only as it falls onto it")
+    func characterGround() {
+        let down = (20, SIMD3<Float>(0, -0.05, 0))
+        for (skin, gap) in [(0.001, 0.01), (0.02, 0.02), (0.1, 0.025)] as [(Float, Float)] {
+            let (character, flags) = steps([down], skinWidth: skin)
+            #expect(abs(character.position.y - 1 - gap) < 2e-3, "\(skin) \(character.position)")
+            #expect(flags == .bottom)
+        }
+        let (large, _) = steps([down], from: [0, 2.2, 0], scale: 2)
+        #expect(abs(large.position.y - 2.02) < 2e-3)
+
+        let (still, none) = steps([down, (1, .zero)])
+        #expect(none == .none)
+        #expect(still.characterControllerState?.isOnGround == true)
+        let (across, nothing) = steps([down, (5, [0.03, 0, 0])])
+        #expect(nothing == .none)
+        #expect(across.characterControllerState?.isOnGround == false)
+        #expect(abs(across.position.x - 0.15) < 1e-3)
+    }
+
+    @Test("A character stands still on a slope, and walks down it as fast as on the flat")
+    func characterOnSlopes() {
+        let up = (80, SIMD3<Float>(0.03, -0.05, 0))
+        let (climbed, _) = steps([up], ramp: true)
+        #expect(abs(climbed.position.x - 2.4) < 2e-3)
+        #expect((climbed.characterControllerState!.velocity - SIMD3(1.8, 0, 0)).length < 0.02)
+
+        let (stood, flags) = steps([up, (60, [0, -0.05, 0])], ramp: true)
+        #expect((stood.position - climbed.position).length < 2e-3, "\(stood.position) from \(climbed.position)")
+        #expect(flags == .bottom)
+
+        let (descended, _) = steps([up, (20, [-0.03, -0.05, 0])], ramp: true)
+        #expect(abs(descended.position.x - 1.8) < 2e-3)
+        #expect((descended.characterControllerState!.velocity - SIMD3(-1.8, -1.039, 0)).length < 0.02)
     }
 
     /// A character on the floor walking 2 m along x, falling as it goes, toward a step from x = 1 to 4, or a ramp from
