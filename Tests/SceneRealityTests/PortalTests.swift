@@ -33,7 +33,7 @@ struct PortalTests {
 
     @Test("Clip volumes follow what they're placed by")
     func volumes() {
-        let place = Transform(scale: [2, 1, 1], rotation: .init(angle: .pi / 2, axis: [0, 1, 0]), translation: [0, 0, 5]).matrix
+        let place = Transform(scale: [2, 1, 1], rotation: .init(angle: .pi / 2, around: [0, 1, 0]), translation: [0, 0, 5]).matrix
         // A box a metre wide each way: turned, two metres along z.
         let box = ClipVolume(planes: ClipVolume.planes(around: BoundingBox(min: [-0.5, -0.5, -0.5], max: [0.5, 0.5, 0.5]), placed: place))
         #expect(box.contains([0, 0, 5.9]) && !box.contains([0, 0, 6.1]) && !box.contains([0.6, 0, 5]))
