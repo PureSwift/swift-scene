@@ -358,7 +358,7 @@ final class JointRecord {
         var start = SIMD3<Float>.zero, end = SIMD3<Float>.zero
         start[from] = 1
         end[axis] = 1
-        let turn = axis == from ? Quaternion.identity : Quaternion(from: start, to: end)
+        let turn = axis == from ? Quaternion.identity : Quaternion(turning: start, to: end)
         return b3Transform(p: frame.p, q: b3Quat((Quaternion(frame.q) * turn).normalized))
     }
 
@@ -444,7 +444,7 @@ final class JointRecord {
         var def = b3DefaultMotionLockJointDef()
         set(&def.base)
         let turn = free == 2 ? Quaternion.identity
-            : Quaternion(angle: (free == 0 ? 2 : 4) * Float.pi / 3, axis: SIMD3(1, 1, 1))
+            : Quaternion(angle: (free == 0 ? 2 : 4) * Float.pi / 3, around: SIMD3(1, 1, 1))
         for frame in [\b3JointDef.localFrameA, \.localFrameB] {
             def.base[keyPath: frame].q = b3Quat((Quaternion(def.base[keyPath: frame].q) * turn).normalized)
         }
