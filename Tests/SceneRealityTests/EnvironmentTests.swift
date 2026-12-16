@@ -98,7 +98,7 @@ struct EnvironmentTests {
         var component = ImageBasedLightComponent(source: .single(room), intensityExponent: 2)
         component.inheritsRotation = true
         lamp.components.set(component)
-        lamp.orientation = Quaternion(angle: .pi / 2, axis: SIMD3(0, 1, 0))
+        lamp.orientation = Quaternion(angle: .pi / 2, around: SIMD3(0, 1, 0))
 
         let plain = ModelEntity(mesh: .generateBox(size: 1))
         let lit = ModelEntity(mesh: .generateBox(size: 1))
