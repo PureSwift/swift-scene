@@ -287,7 +287,7 @@ struct USDExport {
 
     /// A matrix as USD's rows, which are this matrix's columns.
     static func matrix(_ matrix: Matrix4x4) -> USDValue {
-        .tuple((0..<4).map { column in .tuple((0..<4).map { row in .number(String(Double(matrix[row, column]))) }) })
+        .tuple((0..<4).map { column in .tuple((0..<4).map { row in .number(String(Double(matrix[row: row, column: column]))) }) })
     }
 
     /// A valid prim name for `name`: other characters become underscores, and a leading digit gets one before it.
