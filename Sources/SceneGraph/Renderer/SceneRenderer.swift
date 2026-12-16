@@ -146,7 +146,7 @@ public final class SceneRenderer<Backend: RenderBackend> {
         }
         if lights.isEmpty, autoenablesDefaultLighting, scene.lightingEnvironment == nil {
             // An omni light at the eye, and a little ambient light.
-            let eye = camera.viewMatrix.inverse ?? .identity
+            let eye = camera.viewMatrix.inverted ?? .identity
             lights.append(LightInstance(light: LightDescriptor(kind: .omni), worldTransform: eye))
             lights.append(LightInstance(light: LightDescriptor(kind: .ambient, intensity: 100), worldTransform: .identity))
         }
@@ -220,7 +220,7 @@ public extension Scene {
         if let node = pointOfView ?? firstCameraNode {
             let world = node.worldTransform
             let lens = node.camera?.descriptor ?? CameraDescriptor()
-            return CameraUniforms(viewMatrix: world.inverse ?? .identity, projectionMatrix: lens.projectionMatrix(aspectRatio: aspectRatio))
+            return CameraUniforms(viewMatrix: world.inverted ?? .identity, projectionMatrix: lens.projectionMatrix(aspectRatio: aspectRatio))
         }
         // No camera: one on the +z axis, far enough back to see the whole scene.
         let bounds = rootNode.hierarchyBoundingBox.transformed(by: rootNode.transform)
