@@ -13,7 +13,7 @@ struct ReadmeSpinSystem: System {
     func update(context: SceneUpdateContext) {
         for entity in context.entities(matching: Self.query, updatingSystemWhen: .rendering) {
             let speed = entity.components[ReadmeSpinComponent.self]!.speed
-            entity.orientation *= Quaternion(angle: speed * Float(context.deltaTime), axis: [0, 1, 0])
+            entity.orientation *= Quaternion(angle: speed * Float(context.deltaTime), around: [0, 1, 0])
         }
     }
 }
