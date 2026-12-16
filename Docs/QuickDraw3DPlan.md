@@ -127,6 +127,21 @@ modes.
   the nearest pixel, `_Mid` blends those of the nearest mipmap, and `_Best` blends between mipmaps too. The renderer
   starts with the best, where Quesa's starts in the middle.
 
+**Constructive solid geometry** is drawn by the interactive renderer, where Quesa keeps its settings and draws none.
+Apple's drew it only with Apple's accelerator; here an equation and geometries with IDs are asking enough.
+
+- Filled geometries with a solid geometry ID, A to E, of their own or passed down by a group or the view, are cut to
+  what `Q3InteractiveRenderer_SetCSGEquation`'s equation makes of them. Its 32 bits are Apple's table: the bit at
+  A + 2B + 4C + 8D + 16E says whether the points inside just those solids are solid. Any equation draws, not only
+  those with names. With 0, where a renderer starts, or no ID, a geometry is drawn as any other is.
+- Apple's documentation doesn't say what becomes of solids that share an ID, or that aren't closed. Here those that
+  share one are a single solid, inside wherever any of them is, and geometries that don't close by themselves, such as
+  a cylinder and its disks, are closed together. What's never closed has no certain inside.
+- A cut's sides are the surface of the solid that made them, with its colours and texture, turned to face out of what's
+  left. Cut geometry is drawn as other geometry is, so it's lit, seen through, smoothed, fogged and shadowed the same.
+- `Q3SolidCutter` does it by splitting triangles on the processor at the end of a pass, so it draws with any render
+  backend, and again only when a solid, its place or the equation changes. Picking takes the solids whole.
+
 **Shadows** are the engine's shadow maps: the first four directional and spot lights that cast shadows draw them, not
 on OpenGL ES 2.0, and point lights draw none.
 
@@ -398,8 +413,9 @@ rebuilt for Linux; then Perry, which calls it directly. Tools/quickdraw3d-abi ho
   QuickDraw is the library, though it's kept whatever the library. A draw context keeps a mask, a copy of the program's bitmap, and a
   pixmap or Mac draw context draws only the pixels whose bits are set while its mask state is on;
   `Q3DrawContext_GetData` gives the mask's image as the context's own, as Quesa does. The interactive renderer's settings (CSG equation, RAVE vendor and engine, double
-  buffer bypass, context hints and texture filter) are kept on every renderer, as Quesa keeps them, and change
-  nothing that's drawn; a renderer's configuration data is kept as the program set it and given back, for its
+  buffer bypass, context hints and texture filter) are kept on every renderer, as Quesa keeps them, and the equation,
+  the vendor and engine, and the texture filter change what the interactive renderer draws, as "Gaps in the renderer"
+  says; a renderer's configuration data is kept as the program set it and given back, for its
   settings to return the next time it runs; there are no RAVE draw contexts, so `Q3InteractiveRenderer_GetRAVEDrawContexts` gives none. The view's state, its matrices and styles, is read only
   while a model is submitted, and outside that fails without posting an error, as Quesa's does. A bounding sphere
   is the sphere around the bounding box, as Quesa's loop makes it. A hit's path is given with an allocated array

@@ -110,6 +110,7 @@ private extension Q3AttributeType {
         case .surfaceShader: .surfaceShaderAttribute
         case .emissiveColor: .emissiveColor
         case .metallic: .metallic
+        case .solidGeometryID: .solidGeometryID
         case .surfaceTangent: nil
         }
     }
@@ -427,6 +428,7 @@ private enum Reader {
             case .transparencyColor: set.add(.transparencyColor(try r.vector3()))
             case .emissiveColor: set.add(.emissiveColor(try r.vector3()))
             case .metallic: set.add(.metallic(try r.float32()))
+            case .solidGeometryID: set.add(.solidGeometryID(Q3SolidGeometryID(rawValue: try r.int32())))
             case .highlightState: set.add(.highlightState(try r.boolean()))
             case .surfaceShaderAttribute:
                 if let shader = try element.children.first(where: { $0.type == .textureShader }).map(textureShader) {
@@ -1126,6 +1128,7 @@ private enum Reader {
             case .highlightState: values.append(.highlightState(try r.uint32() != 0))
             case .emissiveColor: values.append(.emissiveColor(try r.vector3()))
             case .metallic: values.append(.metallic(try r.float32()))
+            case .solidGeometryID: values.append(.solidGeometryID(Q3SolidGeometryID(rawValue: try r.int32())))
             case .surfaceShader: return nil
             }
         }
@@ -1387,6 +1390,7 @@ private struct Writer {
             case .normal(let v), .diffuseColor(let v), .specularColor(let v), .transparencyColor(let v), .emissiveColor(let v): p.vector(v)
             case .ambientCoefficient(let f), .specularControl(let f), .metallic(let f): p.float(f)
             case .highlightState(let on): p.boolean(on)
+            case .solidGeometryID(let id): p.int32(id.rawValue)
             case .surfaceShader(let shader):
                 guard let texture = shader as? Q3TextureShader else { continue }
                 elements.append(make(type, children: [try textureShader(texture)]))
@@ -1849,6 +1853,7 @@ private struct Writer {
                         a.vector(t.uTangent)
                         a.vector(t.vTangent)
                     case .highlightState(let on): a.uint32(on ? 1 : 0)
+                    case .solidGeometryID(let id): a.int32(id.rawValue)
                     case .surfaceShader: break
                     }
                 }

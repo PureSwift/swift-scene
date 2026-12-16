@@ -771,6 +771,21 @@ The anti-alias style smooths what's drawn under it into a pixmap: lines, surface
 the higher its quality. In a window, it uses the samples the window was opened with. The renderer's `raveTextureFilter`
 says how textures are filtered, from the nearest pixel to blending between mipmaps, where it starts.
 
+The interactive renderer draws constructive solid geometry: closed geometries given the solid geometry IDs A to E, cut
+to what the renderer's `csgEquation` makes of them, here a box with a hole through it.
+
+```swift
+view.renderer?.csgEquation = Q3CSGEquation.aAndNotB  // Or Q3CSGEquation.equation { $0.contains(.a) && !$0.contains(.b) }
+// In the submitting loop:
+try view.submit(Q3AttributeSet([.solidGeometryID(.a)]))
+try view.submit(box)
+try view.submit(Q3AttributeSet([.solidGeometryID(.b)]))
+try view.submit(cylinder)                            // With its top and bottom caps
+```
+
+In C, they're `Q3InteractiveRenderer_SetCSGEquation` and the attribute `kQ3AttributeTypeConstructiveSolidGeometryID`.
+It's worked out on the processor, again whenever a solid moves, so solids of thousands of triangles are best kept still.
+
 Matrices act on row vectors, as QuickDraw 3D's do; `Q3Matrix4x4.engineMatrix` gives SceneCore's column-vector
 matrix. Tests check the math against QuickDraw 3D 1.6's output from Quesa's math test, cameras against Quesa's
 matrices, the submit and picking loops through the headless backend, 3DMF round trips in every encoding and, with

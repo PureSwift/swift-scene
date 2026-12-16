@@ -17,10 +17,11 @@ open class Q3Renderer: Q3SharedObject {
 
     // The interactive renderer's settings, which every renderer keeps, as Quesa's do. They start at zero, but for the
     // interactive renderer's texture filter. The engine draws without RAVE, so they change nothing that's drawn, but
-    // that the interactive renderer filters textures by its texture filter, and draws shadows for a program that asks
-    // for Apple's accelerator.
+    // that the interactive renderer filters textures by its texture filter, draws solid geometry by its equation, and
+    // draws shadows for a program that asks for Apple's accelerator.
 
-    /// `Q3InteractiveRenderer_SetCSGEquation`.
+    /// `Q3InteractiveRenderer_SetCSGEquation`: what the interactive renderer draws of the geometries with a solid
+    /// geometry ID, as `Q3CSGEquation` has it. With 0, where it starts, they're drawn as any others are.
     public var csgEquation: UInt32 = 0 { didSet { edited() } }
     /// `Q3InteractiveRenderer_SetPreferences`: the RAVE vendor asked for.
     public var raveVendorID: Int32 = 0 { didSet { edited() } }
@@ -195,6 +196,11 @@ public final class Q3InteractiveRenderer: Q3Renderer {
     private var pending: [RenderCommand] = []
     /// The most samples a pixel the pass's anti-alias styles ask for, or 0 when none smooths anything.
     private var sampleCount = 0
+    /// The pass's draws that are part of solids, and how many geometries they're of.
+    private var solidDraws: [SolidDraw] = []
+    private var solidGeometryCount = 0
+    /// What the last pass with solids drew of them, for the next to draw while nothing changes.
+    private var solidCache: SolidCache?
     private var cache: [ObjectIdentifier: CachedGeometry] = [:]
     private var usedThisFrame: Set<ObjectIdentifier> = []
 
@@ -205,6 +211,30 @@ public final class Q3InteractiveRenderer: Q3Renderer {
         var signature: Int
         var draws: [(key: ResourceKey, mesh: MeshBuffer, material: MaterialDescriptor, transparent: Bool)]
         weak var geometry: Q3Geometry?
+    }
+
+    private struct SolidDraw {
+        var surface: Q3SolidCutter.Surface
+        var call: DrawCall
+        var isTransparent: Bool
+        /// Whether it's out of view, drawn for its shadow alone.
+        var isUnseen: Bool
+    }
+
+    private struct SolidCache {
+        /// What a draw's part of the solids depends on.
+        struct Key: Hashable {
+            var bit: UInt8
+            var geometry: Int
+            var mesh: ResourceKey?
+            var submeshIndex: Int
+            var localToWorld: Q3Matrix4x4
+        }
+        var equation: UInt32
+        var keys: [Key]
+        var results: [Q3SolidCutter.Result]
+        /// The cut meshes' keys, by the draw's place, kept from one cut to the next for a backend to reuse its buffers.
+        var meshKeys: [ResourceKey]
     }
 
     override public func startFrame(_ view: Q3View, drawContext: Q3DrawContext) {
@@ -219,6 +249,8 @@ public final class Q3InteractiveRenderer: Q3Renderer {
         overlays = []
         pending = []
         sampleCount = 0
+        solidDraws = []
+        solidGeometryCount = 0
         drawContext?.encode(.setCamera(CameraUniforms(viewMatrix: camera.worldToView.engineMatrix,
                                                       projectionMatrix: camera.viewToClip.engineMatrix)))
         var instances = drawsWireFrame ? [] : lights.compactMap(Self.lightInstance)
@@ -230,6 +262,7 @@ public final class Q3InteractiveRenderer: Q3Renderer {
     }
 
     override public func endPass(_ view: Q3View) -> Q3ViewStatus {
+        drawSolids()
         for entry in transparent.sorted(by: { $0.depth < $1.depth }) { pending.append(.draw(entry.call)) }
         for call in overlays { pending.append(.draw(call)) }
         // Only what asks to be smoothed is, unless nothing does: then the draw context's own samples smooth it all.
@@ -247,6 +280,58 @@ public final class Q3InteractiveRenderer: Q3Renderer {
         overlays = []
         pending = []
         return .done
+    }
+
+    /// Draws what the equation leaves of the pass's solids, which takes having them all.
+    private func drawSolids() {
+        guard !solidDraws.isEmpty else {
+            solidCache = nil
+            return
+        }
+        let keys = solidDraws.map {
+            SolidCache.Key(bit: $0.surface.bit, geometry: $0.surface.geometry, mesh: $0.call.meshKey,
+                           submeshIndex: $0.call.submeshIndex, localToWorld: $0.surface.localToWorld)
+        }
+        if solidCache?.equation != csgEquation || solidCache?.keys != keys {
+            var meshKeys = (solidCache?.meshKeys ?? []).map { ResourceKey(id: $0.id, revision: $0.revision &+ 1) }
+            while meshKeys.count < keys.count { meshKeys.append(.unique()) }
+            solidCache = SolidCache(equation: csgEquation, keys: keys, results: Q3SolidCutter.cut(solidDraws.map(\.surface), by: csgEquation),
+                                    meshKeys: meshKeys)
+        }
+        guard let solidCache else { return }
+        for (index, draw) in solidDraws.enumerated() {
+            var call = draw.call
+            switch solidCache.results[index] {
+            case .whole: break
+            case .nothing: continue
+            case .part(let mesh):
+                call.mesh = mesh
+                call.meshKey = solidCache.meshKeys[index]
+                call.submeshIndex = 0
+            }
+            if draw.isUnseen {
+                if call.castsShadow { pending.append(.drawShadow(call)) }
+            } else {
+                append(call, isTransparent: draw.isTransparent, localToWorld: draw.surface.localToWorld)
+            }
+        }
+        solidDraws = []
+    }
+
+    /// A draw for the pass: as it comes when it's opaque, else by its depth with the other transparent ones.
+    private func append(_ call: DrawCall, isTransparent: Bool, localToWorld: Q3Matrix4x4) {
+        guard isTransparent else { return pending.append(.draw(call)) }
+        let center = (call.mesh.bounds.min + call.mesh.bounds.max) / 2
+        transparent.append(((localToWorld * worldToView).transform(center).z, call))
+    }
+
+    /// The bit of the solid a geometry is part of, when solid geometry is drawn: what's filled, with an ID of its own
+    /// or the view's, once there's an equation.
+    private func solidBit(_ geometry: Q3Geometry, _ state: Q3ViewState) -> UInt8? {
+        guard csgEquation != 0, !drawsWireFrame, state.fill == .filled, Self.markerPlacement(geometry) == nil else { return nil }
+        var attributes = state.attributes
+        attributes.apply(geometry.attributeSet, naturalOnly: true)
+        return attributes.solidGeometryID?.bit
     }
 
     override public func endFrame(_ view: Q3View) {
@@ -270,12 +355,24 @@ public final class Q3InteractiveRenderer: Q3Renderer {
             cache[id] = CachedGeometry(signature: signature, draws: draws, geometry: geometry)
         }
         usedThisFrame.insert(id)
+        let solidBit = solidBit(geometry, state)
+        if solidBit != nil { solidGeometryCount += 1 }
+        /// Keeps a draw of triangles for the pass's end, if it's part of a solid.
+        func addSolid(_ call: DrawCall, isTransparent: Bool) -> Bool {
+            guard let solidBit, call.mesh.submeshes[call.submeshIndex].primitive == .triangles else { return false }
+            let surface = Q3SolidCutter.Surface(bit: solidBit, geometry: solidGeometryCount, mesh: call.mesh,
+                                                submeshIndex: call.submeshIndex, localToWorld: state.localToWorld)
+            solidDraws.append(SolidDraw(surface: surface, call: call, isTransparent: isTransparent, isUnseen: view.isUnseen))
+            return true
+        }
         if view.isUnseen {
-            for draw in draws where state.castShadows && !draw.transparent && Self.markerPlacement(geometry) == nil {
+            for draw in draws where solidBit != nil || state.castShadows && !draw.transparent && Self.markerPlacement(geometry) == nil {
                 for index in draw.mesh.submeshes.indices {
-                    pending.append(.drawShadow(DrawCall(meshKey: draw.key, mesh: draw.mesh, submeshIndex: index,
-                                                        material: draw.material,
-                                                        worldTransform: state.localToWorld.engineMatrix)))
+                    let call = DrawCall(meshKey: draw.key, mesh: draw.mesh, submeshIndex: index, material: draw.material,
+                                        worldTransform: state.localToWorld.engineMatrix,
+                                        castsShadow: state.castShadows && !draw.transparent)
+                    // One that casts no shadow still cuts those that do.
+                    if !addSolid(call, isTransparent: draw.transparent), call.castsShadow { pending.append(.drawShadow(call)) }
                 }
             }
             return
@@ -302,13 +399,8 @@ public final class Q3InteractiveRenderer: Q3Renderer {
                 let call = DrawCall(meshKey: draw.key, mesh: draw.mesh, submeshIndex: index, material: draw.material,
                                     worldTransform: transform, castsShadow: state.castShadows && !draw.transparent,
                                     receivesShadow: state.receiveShadows, isAntialiased: isSmoothed)
-                if draw.transparent {
-                    let center = (draw.mesh.bounds.min + draw.mesh.bounds.max) / 2
-                    let depth = (state.localToWorld * worldToView).transform(center).z
-                    transparent.append((depth, call))
-                } else {
-                    pending.append(.draw(call))
-                }
+                if addSolid(call, isTransparent: draw.transparent) { continue }
+                append(call, isTransparent: draw.transparent, localToWorld: state.localToWorld)
             }
         }
     }

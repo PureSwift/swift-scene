@@ -405,14 +405,16 @@ public func Q3Shape_ClearElement(_ shape: TQ3ShapeObject, _ theType: TQ3ElementT
 // MARK: - Attribute sets for renderers
 
 /// Bits for the built-in attributes the set holds, and `kQ3XAttributeMaskCustomAttribute` when it holds one of a
-/// program's own.
+/// program's own. The solid geometry ID has no bit of its own, and counts as a custom one, as in Quesa.
 @c @implementation
 public func Q3XAttributeSet_GetMask(_ attributeSet: TQ3AttributeSet) -> TQ3XAttributeMask {
     attempt(failing: TQ3XAttributeMask(kQ3XAttributeMaskNone)) { () throws(Q3Error) -> TQ3XAttributeMask in
         let set = try object(attributeSet, as: Q3AttributeSet.self)
         var mask: TQ3Uns32 = 0
-        for type in set.types where Q3AttributeType(qd3d: type.rawValue) != nil { mask |= 1 << TQ3Uns32(type.rawValue - 1) }
-        if set.elementTypes.contains(where: { cElementClass($0.rawValue)?.isAttribute ?? false }) {
+        for type in set.types where type != .solidGeometryID && Q3AttributeType(qd3d: type.rawValue) != nil {
+            mask |= 1 << TQ3Uns32(type.rawValue - 1)
+        }
+        if set.contains(.solidGeometryID) || set.elementTypes.contains(where: { cElementClass($0.rawValue)?.isAttribute ?? false }) {
             mask |= TQ3Uns32(kQ3XAttributeMaskCustomAttribute)
         }
         return mask

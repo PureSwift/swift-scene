@@ -2,7 +2,8 @@
 // Copyright (c) 1999-2021, Quesa Developers. All rights reserved.
 // Licensed under the BSD 3-Clause License; see LICENSE-Quesa.
 
-/// `TQ3AttributeType`: QuickDraw 3D's built-in attributes, and Quesa's emissive colour and metallic.
+/// `TQ3AttributeType`: QuickDraw 3D's built-in attributes, the interactive renderer's solid geometry ID, and Quesa's
+/// emissive colour and metallic.
 public enum Q3AttributeType: Int32, Hashable, Sendable, CaseIterable {
     case surfaceUV = 1
     case shadingUV = 2
@@ -17,12 +18,14 @@ public enum Q3AttributeType: Int32, Hashable, Sendable, CaseIterable {
     case surfaceShader = 11
     case emissiveColor = 12
     case metallic = 13
+    /// `kQ3AttributeTypeConstructiveSolidGeometryID`: 'csgi'.
+    case solidGeometryID = 0x6373_6769
 
     /// Whether views, groups, geometries and faces pass it down: Apple's "natural" attributes for those levels.
     public var inheritsAboveVertices: Bool {
         switch self {
         case .ambientCoefficient, .diffuseColor, .specularColor, .specularControl, .transparencyColor,
-             .highlightState, .surfaceShader, .emissiveColor, .metallic:
+             .highlightState, .surfaceShader, .emissiveColor, .metallic, .solidGeometryID:
             true
         case .surfaceUV, .shadingUV, .normal, .surfaceTangent:
             false
@@ -46,6 +49,8 @@ public enum Q3Attribute {
     case surfaceShader(Q3SurfaceShader)
     case emissiveColor(Q3ColorRGB)
     case metallic(Float)
+    /// Which solid of the interactive renderer's `csgEquation` it's part of.
+    case solidGeometryID(Q3SolidGeometryID)
 
     public var type: Q3AttributeType {
         switch self {
@@ -62,6 +67,7 @@ public enum Q3Attribute {
         case .surfaceShader: .surfaceShader
         case .emissiveColor: .emissiveColor
         case .metallic: .metallic
+        case .solidGeometryID: .solidGeometryID
         }
     }
 }
@@ -275,6 +281,7 @@ public struct Q3AttributeState {
     public var shadingUV: Q3Param2D?
     public var normal: Q3Vector3D?
     public var surfaceTangent: Q3Tangent2D?
+    public var solidGeometryID: Q3SolidGeometryID?
     /// Custom attributes that inherit, by type.
     public private(set) var customAttributes: [Q3ObjectType: any Q3CustomAttribute] = [:]
 
@@ -310,6 +317,7 @@ public struct Q3AttributeState {
         case .surfaceShader(let v): surfaceShader = v
         case .emissiveColor(let v): emissiveColor = v
         case .metallic(let v): metallic = v
+        case .solidGeometryID(let v): solidGeometryID = v
         }
     }
 
