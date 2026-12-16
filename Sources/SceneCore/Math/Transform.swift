@@ -39,11 +39,14 @@ public struct Transform: Hashable, Sendable {
 
     /// The transform as a matrix: T * R * S.
     public var matrix: Matrix4x4 {
-        var m = Matrix4x4(rotation: rotation)
-        m.columns.0 *= scale.x
-        m.columns.1 *= scale.y
-        m.columns.2 *= scale.z
-        m.columns.3 = SIMD4(translation, 1)
-        return m
+        get {
+            var m = Matrix4x4(rotation: rotation)
+            m.columns.0 *= scale.x
+            m.columns.1 *= scale.y
+            m.columns.2 *= scale.z
+            m.columns.3 = SIMD4(translation, 1)
+            return m
+        }
+        set { self = Transform(matrix: newValue) }
     }
 }
