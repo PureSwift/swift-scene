@@ -22,6 +22,12 @@ public struct ShadowProjection: Hashable, Sendable {
         self.texelSize = texelSize
     }
 
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(viewProjection)
+        hasher.combine(isPerspective)
+        hasher.combine(texelSize)
+    }
+
     /// The projection of a light's shadow map `resolution` texels across, seen with a camera, over the bounds of what
     /// casts shadows in the world; nil when the light casts none or nothing it could shade is in reach.
     public static func make(for light: LightInstance, camera: CameraUniforms, casters: BoundingBox,
@@ -87,8 +93,8 @@ public struct ShadowProjection: Hashable, Sendable {
 
     /// The corners of what a camera sees, from its near plane out to a distance, or its far plane if that's nearer.
     static func viewedPoints(_ camera: CameraUniforms, upTo distance: Float) -> [SIMD3<Float>] {
-        guard let inverse = camera.viewProjectionMatrix.inverse else { return [] }
-        let world = camera.viewMatrix.inverse ?? .identity
+        guard let inverse = camera.viewProjectionMatrix.inverted else { return [] }
+        let world = camera.viewMatrix.inverted ?? .identity
         let eye = world.translation
         let forward = (world * SIMD4(0, 0, -1, 0)).xyz.normalized
         func unproject(_ x: Float, _ y: Float, _ z: Float) -> SIMD3<Float>? {
