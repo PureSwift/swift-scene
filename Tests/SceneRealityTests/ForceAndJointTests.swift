@@ -82,7 +82,7 @@ import Testing
         #expect(near(pushed(by: effect, mass: 4, steps: 1), SIMD3(60, 0, 0), 0.01))
         effect.forceMode = .acceleration
         #expect(near(pushed(by: effect, scale: 0.5), SIMD3(0.5, 0, 0)))
-        #expect(near(pushed(by: effect, turn: Quaternion(angle: .pi / 2, axis: SIMD3(0, 0, 1))), SIMD3(0, 1, 0)))
+        #expect(near(pushed(by: effect, turn: Quaternion(angle: .pi / 2, around: SIMD3(0, 0, 1))), SIMD3(0, 1, 0)))
     }
 
     @Test func effectsAboutAMiddleFollowTheirFormulas() {
@@ -138,7 +138,7 @@ import Testing
     @Test func customEffectsSeeBodiesInTheirOwnSpace() throws {
         let moved = body(at: SIMD3(1, 0, 0), mass: 2, velocity: SIMD3(0, 0, 1), shape: .generateSphere(radius: 0.1))
         let source = Entity()
-        source.orientation = Quaternion(angle: .pi / 2, axis: SIMD3(0, 0, 1))
+        source.orientation = Quaternion(angle: .pi / 2, around: SIMD3(0, 0, 1))
         source.position = SIMD3(0, 0, 2)
         let probe = Probe()
         source.components.set(ForceEffectComponent(effect: ForceEffect(effect: probe, position: SIMD3(0, 0.5, 0))))
@@ -228,7 +228,7 @@ import Testing
         let moved = try jointed(spin: SIMD3(2, 0, 0)) { PhysicsRevoluteJoint(pin0: $0, pin1: $1) }
         step(30)
         #expect(abs(moved.orientation.angle - 1) < 0.02, "\(moved.orientation.angle)")
-        #expect(near(moved.orientation.axis, SIMD3(1, 0, 0), 0.01))
+        #expect(near(moved.orientation.turnAxis, SIMD3(1, 0, 0), 0.01))
     }
 
     @Test func revoluteJointsStopAtTheirLimits() throws {
@@ -353,9 +353,9 @@ import Testing
     @Test func pinsPlaceAndAlignEntities() throws {
         let entity = Entity()
         entity.position = SIMD3(1, 2, 3)
-        entity.orientation = Quaternion(angle: .pi / 2, axis: SIMD3(0, 0, 1))
+        entity.orientation = Quaternion(angle: .pi / 2, around: SIMD3(0, 0, 1))
         entity.scale = SIMD3(repeating: 2)
-        let pin = entity.pins.set(named: "x", position: SIMD3(1, 0, 0), orientation: Quaternion(angle: .pi / 2, axis: SIMD3(0, 1, 0)))
+        let pin = entity.pins.set(named: "x", position: SIMD3(1, 0, 0), orientation: Quaternion(angle: .pi / 2, around: SIMD3(0, 1, 0)))
         #expect(near(try #require(pin.position(relativeTo: nil)), SIMD3(1, 4, 3)))
         #expect(near(try #require(pin.orientation(relativeTo: nil)).imag, SIMD3(-0.5, 0.5, 0.5)))
         #expect(GeometricPin(named: "z").position(relativeTo: nil) == nil)
@@ -385,7 +385,7 @@ import Testing
         let target = Entity()
         target.position = SIMD3(1, 2, 3)
         target.scale = SIMD3(repeating: 2)
-        target.orientation = Quaternion(angle: .pi / 2, axis: SIMD3(0, 0, 1))
+        target.orientation = Quaternion(angle: .pi / 2, around: SIMD3(0, 0, 1))
         let parent = Entity()
         parent.position = SIMD3(100, 0, 0)
         let follower = Entity()
