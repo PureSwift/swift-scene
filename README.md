@@ -771,6 +771,11 @@ The anti-alias style smooths what's drawn under it into a pixmap: lines, surface
 the higher its quality. In a window, it uses the samples the window was opened with. The renderer's `raveTextureFilter`
 says how textures are filtered, from the nearest pixel to blending between mipmaps, where it starts.
 
+The C library draws with OpenGL 3.3, or where there's none, OpenGL ES 3.0 or 2.0. On OpenGL ES 2.0, which may be old
+hardware, it uses the OpenGL backend's simple shading, `OpenGLRenderer.Shading.simple`: short programs without branches,
+which light surfaces at their vertices and draw one texture, transparency and fog, with no shadows or anti-aliasing.
+`QUICKDRAW3D_OPENGL` in the environment, `3.3`, `es3` or `es2`, names the only one to try.
+
 The interactive renderer draws constructive solid geometry: closed geometries given the solid geometry IDs A to E, cut
 to what the renderer's `csgEquation` makes of them, here a box with a hole through it.
 

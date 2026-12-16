@@ -142,6 +142,16 @@ Apple's drew it only with Apple's accelerator; here an equation and geometries w
 - `Q3SolidCutter` does it by splitting triangles on the processor at the end of a pass, so it draws with any render
   backend, and again only when a solid, its place or the equation changes. Picking takes the solids whole.
 
+**Old graphics hardware.** The C library draws with the first there is of OpenGL 3.3, OpenGL ES 3.0 and OpenGL ES 2.0,
+or the one `QUICKDRAW3D_OPENGL` names (`3.3`, `es3` or `es2`). On OpenGL ES 2.0 it draws with SceneGL's simple shading.
+
+- It's made for ATI's R300, such as an iBook G4's, where Mesa allows a fragment program 64 arithmetic instructions, a
+  vertex program 256, and neither a branch, and draws black what's over. Each kind of draw has its own short program.
+- Lights are worked out at the vertices, so a highlight on large triangles is coarser than full shading's. There are up
+  to eight, and fewer when several are spots. Fog is worked out at each pixel, in the same three modes.
+- There are no shadows or anti-aliasing, and depth has 16 bits.
+- It hasn't been run on an R300, nor on a big-endian machine. The instruction counts are estimates.
+
 **Shadows** are the engine's shadow maps: the first four directional and spot lights that cast shadows draw them, not
 on OpenGL ES 2.0, and point lights draw none.
 

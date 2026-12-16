@@ -194,7 +194,7 @@ enum GLShaders {
     }
 
     /// A body in its own block, so its locals don't collide with the shader's.
-    private static func block(_ source: ShaderModifierSource?) -> String {
+    static func block(_ source: ShaderModifierSource?) -> String {
         guard let source, !source.body.isEmpty else { return "" }
         return "{\n" + source.body + "\n}"
     }
