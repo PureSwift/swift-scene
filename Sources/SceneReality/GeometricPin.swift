@@ -194,7 +194,7 @@ public struct AttachedTransformComponent: Component {
     var space: Matrix4x4? {
         guard let pinned = target.entity, let pin = target.matrix else { return nil }
         let space = pinned.worldMatrix * pin
-        return source.map { space * ($0.matrix?.inverse ?? .identity) } ?? space
+        return source.map { space * ($0.matrix?.inverted ?? .identity) } ?? space
     }
 }
 
@@ -241,7 +241,7 @@ extension Entity {
         guard let placed = placement(bringing: originPin, to: targetPin) else { return nil }
         let before = worldMatrix
         setTransformMatrix(placed, relativeTo: nil)
-        return before.inverse.map { placed * $0 }
+        return before.inverted.map { placed * $0 }
     }
 
     /// The world matrix, at its scale now, that brings a pin of its own to another.
