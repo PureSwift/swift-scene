@@ -169,7 +169,7 @@ struct BlendPlayer<V: Interpolable>: AnimationPlayer {
     let isAdditive: Bool
 
     func apply(at time: TimeInterval, into output: AnimationOutput) {
-        guard let (clip, _, _) = definition.clipTime(at: time), let root, let target else { return }
+        guard let clip = definition.clipTime(at: time, isReversed: output.isReversed)?.shown, let root, let target else { return }
         guard var value = value(of: root, at: clip, output, target) else { return }
         if isAdditive { value = V.add(target.base, value) }
         output.write(value, to: target.kind, on: target.entity)
