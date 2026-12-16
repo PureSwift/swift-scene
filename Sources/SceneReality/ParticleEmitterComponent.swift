@@ -631,7 +631,7 @@ final class ParticleEmitterRuntime {
         case .world:
             // The system turns the direction by the emitter's transform; undo that.
             system.birthDirection = .constant
-            system.emittingDirection = (world.inverse ?? .identity).transformDirection(component.emissionDirection)
+            system.emittingDirection = (world.inverted ?? .identity).transformDirection(component.emissionDirection)
         }
         if component.emissionDirection == .zero, component.birthDirection != .normal { system.birthDirection = .random }
         system.velocity = component.speed
