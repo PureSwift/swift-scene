@@ -130,6 +130,8 @@ struct BinaryMetafileParser {
             let code = try UInt32(parsing: &input, endianness: endianness)
             let size = try Int(parsing: &input, storedAs: UInt32.self, endianness: endianness)
             guard size <= input.count else { throw SceneFormatError.unexpectedEndOfData(offset: start) }
+            // Some files carry stale bytes after their last object, behind an empty header of zeros.
+            if code == 0, size == 0, depth == 0 { break }
 
             switch code {
             case MetafileObjectType.endGroup.code:
