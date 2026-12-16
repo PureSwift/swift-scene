@@ -105,7 +105,7 @@ struct CyberWarriorRenderTests {
         let scene = try USDSceneDecoder().decodeScene(Array(Data(contentsOf: assetURL())))
         let sun = Node()
         sun.light = Light(LightDescriptor(kind: .directional, intensity: 800))
-        sun.transform = try #require(Matrix4x4.lookAt(eye: Self.sunPosition, target: .zero, up: SIMD3(0, 1, 0)).inverse)
+        sun.transform = try #require(Matrix4x4.lookAt(eye: Self.sunPosition, target: .zero, up: SIMD3(0, 1, 0)).inverted)
         scene.rootNode.addChild(sun)
         let fill = Node()
         fill.light = Light(LightDescriptor(kind: .ambient, intensity: 200))
@@ -147,7 +147,7 @@ struct CyberWarriorRenderTests {
         camera.camera?.projectionDirection = .vertical
         camera.camera?.zNear = 0.01
         camera.camera?.zFar = 100
-        camera.transform = try #require(Matrix4x4.lookAt(eye: Self.eye, target: Self.target, up: SIMD3(0, 1, 0)).inverse)
+        camera.transform = try #require(Matrix4x4.lookAt(eye: Self.eye, target: Self.target, up: SIMD3(0, 1, 0)).inverted)
         renderer.pointOfView = camera
         var meshNode: Node?
         scene.rootNode.enumerateHierarchy { node, _ in if node.geometry != nil { meshNode = node } }
