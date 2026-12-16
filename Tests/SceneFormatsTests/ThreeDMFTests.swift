@@ -50,6 +50,14 @@ import SceneGraph
         }
     }
 
+    @Test(arguments: [Metafile3D.ByteOrder.bigEndian, .littleEndian])
+    func ignoresStaleBytesAfterTheLastObject(_ order: Metafile3D.ByteOrder) throws {
+        let bytes = binaryFixture(order)
+        // An empty header of zeros, then what an earlier, longer save left.
+        let stale = [UInt8](repeating: 0, count: 8) + [UInt8](repeating: 0x5A, count: 24)
+        #expect(try Metafile3D(bytes + stale).objects.count == Metafile3D(bytes).objects.count)
+    }
+
     @Test func rejectsIncompatiblePayloads() throws {
         var binary = try Metafile3D(binaryFixture(.bigEndian))
         binary.encoding = .binary(.littleEndian)
