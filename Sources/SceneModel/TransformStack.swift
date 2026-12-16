@@ -124,13 +124,13 @@ public final class ModelTransformOp {
         case (.matrix, .matrix(let v)): result = v.value(at: time)
         default: result = .identity
         }
-        return isInverse ? result.inverse ?? .identity : result
+        return isInverse ? result.inverted ?? .identity : result
     }
 
     static func rotation(axis: Int, degrees: Float) -> Matrix4x4 {
         var direction = SIMD3<Float>.zero
         direction[axis] = 1
-        return Matrix4x4(rotation: Quaternion(angle: radians(degrees: degrees), axis: direction))
+        return Matrix4x4(rotation: Quaternion(angle: radians(degrees: degrees), around: direction))
     }
 }
 
