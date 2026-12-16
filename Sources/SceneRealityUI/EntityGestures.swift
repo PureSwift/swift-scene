@@ -103,7 +103,7 @@ extension EntityTargetValue: RealityCoordinateSpaceProjecting {
     public func unproject(_ point: CGPoint, from space: some CoordinateSpaceProtocol, to realitySpace: some RealityCoordinateSpace) -> SIMD3<Float>? {
         var plane = model.view.cameraTransform
         // Its y axis is along the camera's z.
-        plane.rotation = plane.rotation * Quaternion(angle: .pi / 2, axis: SIMD3(1, 0, 0))
+        plane.rotation = plane.rotation * Quaternion(angle: .pi / 2, around: SIMD3(1, 0, 0))
         plane.translation = entity.position(relativeTo: nil)
         return content.unproject(point, from: space, to: realitySpace, ontoPlane: plane.matrix)
     }
