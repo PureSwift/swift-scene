@@ -17,7 +17,7 @@ private struct Spinner: System {
     func update(context: SceneUpdateContext) {
         for entity in context.entities(matching: Self.query, updatingSystemWhen: .rendering) {
             let speed = entity.components[Spin.self]!.speed
-            entity.orientation = Quaternion(angle: speed * Float(context.deltaTime), axis: SIMD3(0, 1, 0)) * entity.orientation
+            entity.orientation = Quaternion(angle: speed * Float(context.deltaTime), around: SIMD3(0, 1, 0)) * entity.orientation
         }
     }
 }
