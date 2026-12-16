@@ -183,7 +183,7 @@ open class PhotometricLight: PhysicallyPlausibleLight {
     /// falloff with distance, as Model I/O gives it. A profile with no light gives NaN, as Model I/O's does.
     open override func irradiance(at point: SIMD3<Float>) -> SIMD4<Float> {
         let world = ModelTransform.globalTransform(of: self, at: 0)
-        let local = (world.inverse ?? .identity).transformDirection(point - world.transformPoint(.zero))
+        let local = (world.inverted ?? .identity).transformDirection(point - world.transformPoint(.zero))
         let scale = relativeIntensity(local)
         return SIMD4(color.x * scale, color.y * scale, color.z * scale, color.w)
     }
