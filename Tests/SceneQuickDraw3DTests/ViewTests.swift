@@ -46,6 +46,21 @@ import SceneCore
         #expect(abs(right.x - 1) < 1e-5 && abs(right.y - 1) < 1e-5)
     }
 
+    /// What Mac OS 9.2.2's QuickDraw 3D returns for a view angle camera: `Q3Camera_GetViewToFrustum` and
+    /// `Q3Point3D_To4DTransformArray` with it.
+    @Test func thePerspectiveMatrixIsApples() {
+        let camera = Q3Camera(data: Q3CameraData(placement: Q3CameraPlacement(cameraLocation: .zero,
+                                                                              pointOfInterest: Q3Point3D(0, 0, -1)),
+                                                 range: Q3CameraRange(hither: 10, yon: 1900)),
+                              projection: .viewAngleAspect(fov: 1.2, aspectRatioXToY: 1.5))
+        let m = camera.viewToFrustum
+        #expect(abs(m[0, 0] - 0.000512) < 2e-6 && abs(m[1, 1] - 0.000769) < 2e-6)
+        #expect(abs(m[2, 2] - 0.000529) < 2e-6 && abs(m[2, 3] + 0.000526) < 2e-6 && abs(m[3, 2] - 0.005291) < 2e-6)
+        let point = m.transform(rational: Q3RationalPoint4D(50, 20, -100, 1))
+        #expect(abs(point.x - 0.025643) < 1e-5 && abs(point.y - 0.015386) < 1e-5)
+        #expect(abs(point.z + 0.047619) < 1e-5 && abs(point.w - 0.052631) < 1e-5)
+    }
+
     private func makeView() -> (Q3View, HeadlessRenderBackend) {
         let backend = HeadlessRenderBackend()
         let context = Q3BackendDrawContext(backend: backend, width: 200, height: 100)

@@ -352,7 +352,7 @@ public final class Q3View: Q3Object {
             let distance = Q3Math.length(camera.data.placement.cameraLocation - camera.data.placement.pointOfInterest)
             let pane = drawContext.pane
             let height = pane.max.y - pane.min.y
-            let scale = abs(camera.viewToFrustum[1, 1])
+            let scale = camera.verticalScale
             context.pixelsPerUnit = distance > 0 ? height / 2 * scale / distance : 100
         }
         return context
