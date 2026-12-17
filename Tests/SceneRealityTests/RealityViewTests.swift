@@ -232,6 +232,8 @@ import Testing
         var isOn = false
         var level = 0.5
         var name = ""
+        /// How far along the strip the pointer's been dragged, in its points.
+        @ObservationIgnored var reached: [CGFloat] = []
         @ObservationIgnored var presses = 0
         @ObservationIgnored var panel: Entity?
         @ObservationIgnored var content: RealityViewCameraContent?
@@ -252,13 +254,23 @@ import Testing
         }
     }
 
+    /// As big as the panel of controls, and dragged along all over.
+    struct Strip: View {
+        let controls: Controls
+
+        var body: some View {
+            Color.blue.frame(width: 100, height: 160).gesture(DragGesture(minimumDistance: 0).onChanged { controls.reached.append($0.location.x) })
+        }
+    }
+
     struct Panels: View {
         let controls: Controls
+        var isStrip = false
 
         var body: some View {
             RealityView { content in
                 let panel = Entity()
-                panel.components.set(ViewAttachmentComponent(rootView: Panel(controls: controls)))
+                panel.components.set(isStrip ? ViewAttachmentComponent(rootView: Strip(controls: controls)) : ViewAttachmentComponent(rootView: Panel(controls: controls)))
                 panel.scale = SIMD3(repeating: 5)
                 panel.orientation = Quaternion(angle: 0.5, around: SIMD3(0, 1, 0))
                 content.add(panel)
@@ -274,49 +286,75 @@ import Testing
         }
     }
 
+    /// A place of the panel, in its points from its top left, in the window's, which go up.
+    private func place(_ x: Float, _ y: Float, on controls: Controls) throws -> CGPoint {
+        let panel = try #require(controls.panel), content = try #require(controls.content)
+        let size = try #require(panel.components[ViewAttachmentComponent.self]).bounds.extents * 1360
+        let point = panel.convert(position: SIMD3(x - size.x / 2, size.y / 2 - y, 0) / 1360, to: nil)
+        let seen = try #require(content.project(point: point, to: .global))
+        return CGPoint(x: seen.x, y: 300 - seen.y)
+    }
+
+    /// Presses at the first point and drags through the rest, telling after each event. The app's given them as its loop
+    /// would give them, for what watches events to hear of them. They aren't put in its queue: once that's been read, any
+    /// event of the machine's stops the main run loop, which ends the tests as if they'd passed.
+    private func drag(_ window: NSWindow, through points: [CGPoint], after: () -> Void = {}) throws {
+        let first = try #require(points.first), last = try #require(points.last)
+        for (type, point) in [(.leftMouseDown, first)] + points.dropFirst().map { (.leftMouseDragged, $0) } + [(.leftMouseUp, last)] as [(NSEvent.EventType, CGPoint)] {
+            NSApp.sendEvent(try #require(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                            windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
+            hold(0.06)
+            after()
+        }
+    }
+
     @Test func controlsOnPanelsWork() async throws {
         let controls = Controls(), window = show(Panels(controls: controls))
         defer { window.close() }
         try await wait { (controls.panel?.components[ViewAttachmentComponent.self]?.bounds.extents.x ?? 0) > 0 }
         try await Task.sleep(for: .milliseconds(300))
-        let panel = try #require(controls.panel), content = try #require(controls.content)
+        let panel = try #require(controls.panel)
         let size = try #require(panel.components[ViewAttachmentComponent.self]).bounds.extents * 1360
         #expect(abs(size.x - 100) < 1 && abs(size.y - 160) < 1, "\(size)")
-        /// A place of the panel, in its points from its top left, in the window's, which go up.
-        func place(_ x: Float, _ y: Float) throws -> CGPoint {
-            let point = panel.convert(position: SIMD3(x - size.x / 2, size.y / 2 - y, 0) / 1360, to: nil)
-            let seen = try #require(content.project(point: point, to: .global))
-            return CGPoint(x: seen.x, y: 300 - seen.y)
-        }
         func center() -> SIMD4<Float>? {
             (panel.components[ViewAttachmentComponent.self]?.panel.model()?.materials.first as? UnlitMaterial)?.color.texture?.resource.pixel(0.5, 0.125)
         }
         #expect(try #require(center()).z > 0.8)
-        try await click(window, at: place(10, 10))
+        try await click(window, at: place(10, 10, on: controls))
         try await wait { controls.presses > 0 }
         #expect(controls.presses == 1)
         // Its own state goes on, and shows.
         try await wait { (center()?.z ?? 1) < 0.5 }
         #expect(try #require(center()).y > 0.5)
-        try await click(window, at: place(35, 60))
+        try await click(window, at: place(35, 60, on: controls))
         try await wait { controls.isOn }
         #expect(controls.isOn)
-        // A drag's followed as far as the pointer goes.
-        let from = try place(50, 100), to = try place(85, 100)
-        var seen: [String] = []
-        for (type, point) in [(.leftMouseDown, from), (.leftMouseDragged, CGPoint(x: (from.x + to.x) / 2, y: from.y)), (.leftMouseDragged, to), (.leftMouseUp, to)]
-            as [(NSEvent.EventType, CGPoint)] {
-            // As the app's loop gives it, for what watches events to hear of it. They aren't put in its queue: once that's
-            // been read, any event of the machine's stops the main run loop, which ends the tests as if they'd passed.
-            NSApp.sendEvent(try #require(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                                                            windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
-            hold(0.06)
-            seen.append("\(controls.level) at \(point.x)")
-        }
+        // A slider goes to where it's pressed.
+        let from = try place(50, 100, on: controls), to = try place(85, 100, on: controls)
+        try await click(window, at: to)
         try await wait { controls.level > 0.7 }
-        #expect(controls.level > 0.85 && controls.level < 1,
-                "\(controls.level), by \(seen), over \(window.contentView?.hitTest(to).map { "\(type(of: $0))" } ?? "nothing")")
+        #expect(controls.level > 0.85 && controls.level < 1, "\(controls.level)")
+        // Before macOS 27 AppKit's slider asks the mouse itself whether it's still pressed, so it's let go of a press that's sent.
+        if #available(macOS 27, *) {
+            var seen: [Double] = []
+            try drag(window, through: [to, CGPoint(x: (from.x + to.x) / 2, y: from.y), from]) { seen.append(controls.level) }
+            try await wait { controls.level < 0.6 }
+            #expect(abs(controls.level - 0.5) < 0.05, "\(controls.level), by \(seen)")
+        }
         #expect(controls.presses == 1)
+    }
+
+    /// The panel's turned, and nearer than its size, so its points aren't the window's.
+    @Test func dragsOnPanelsAreFollowed() async throws {
+        let controls = Controls(), window = show(Panels(controls: controls, isStrip: true))
+        defer { window.close() }
+        try await wait { (controls.panel?.components[ViewAttachmentComponent.self]?.bounds.extents.x ?? 0) > 0 }
+        try await Task.sleep(for: .milliseconds(300))
+        let along: [Float] = [10, 50, 90, 30], points = try along.map { try place($0, 100, on: controls) }
+        try drag(window, through: points)
+        try await wait { controls.reached.count >= along.count }
+        let reached = controls.reached
+        #expect(reached.count == along.count && zip(reached, along).allSatisfy { abs($0 - CGFloat($1)) < 1 }, "\(reached), through \(points)")
     }
 
     @Test func panelsBehindThingsAreNotPressed() async throws {
