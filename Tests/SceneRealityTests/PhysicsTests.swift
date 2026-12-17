@@ -1000,6 +1000,39 @@ struct PhysicsTests {
         #expect((descended.characterControllerState!.velocity - SIMD3(-1.8, -1.039, 0)).length < 0.02)
     }
 
+    /// Where a character goes by a floor and a 60° slope that rises from x = 1.
+    private func bySteepSlope(_ move: SIMD3<Float>, from start: SIMD3<Float> = [0, 1, 0], ticks: Int = 60) -> SIMD3<Float> {
+        let (view, anchor) = stage()
+        anchor.addChild(floor())
+        let slab = Entity(), turn = Quaternion(angle: .pi / 3, around: [0, 0, 1])
+        slab.orientation = turn
+        slab.position = SIMD3(1, 0, 0) + turn.act([5, -0.5, 0])
+        slab.components.set(CollisionComponent(shapes: [.generateBox(size: [10, 1, 20])], isStatic: true))
+        anchor.addChild(slab)
+        let character = Entity()
+        character.position = start
+        character.characterController = CharacterControllerComponent(radius: 0.25, height: 2, stepLimit: 0)
+        anchor.addChild(character)
+        view.update(atTime: 1.0 / 60)
+        for _ in 0..<ticks { character.moveCharacter(by: move, deltaTime: 1.0 / 60, relativeTo: nil) }
+        return character.position
+    }
+
+    @Test("By a slope too steep to stand on, a character stops, slides down or climbs as RealityKit's was measured to")
+    func steepSlopes() {
+        func near(_ a: SIMD3<Float>, _ b: SIMD3<Float>, _ tolerance: Float = 0.02) -> Bool { (a - b).length < tolerance }
+        // Walking into it, even aslant, it stops altogether; walking along it, it goes on.
+        #expect(near(bySteepSlope([0.03, -0.05, 0]), [0.84, 1.01, 0]))
+        #expect(near(bySteepSlope([0.03, -0.05, 0.03]), [0.84, 1.01, 0.84]))
+        #expect(bySteepSlope([0, -0.05, 0.03], from: [0.84, 1.02, 0]).z > 1.7)
+        // Falling onto it, it slides down faster than it fell, and goes neither on nor aside.
+        let before = bySteepSlope([0.02, -0.05, 0.03], from: [2, 2.9, 0], ticks: 10)
+        let after = bySteepSlope([0.02, -0.05, 0.03], from: [2, 2.9, 0], ticks: 20)
+        #expect(near(after - before, [-0.4665, -0.808, 0]))
+        // Not falling, it climbs.
+        #expect(near(bySteepSlope([0.03, 0, 0]), [1.084, 1.413, 0]))
+    }
+
     /// A character on the floor walking 2 m along x, falling as it goes, toward a step from x = 1 to 4, or a ramp from
     /// x = 1 rising at `ramp` radians; where it ends.
     private func walk(toStep height: Float, ramp: Float? = nil,

@@ -360,8 +360,8 @@ public struct DragForceEffect: ForceEffectProtocol, Codable, Equatable, Sendable
     }
 }
 
-/// Random pushes on what moves, harder the faster it does, and none at rest, as Apple's. The random field is
-/// swift-scene's own: rougher as `smoothness` falls from 1 to 0, and changing with time at `speed`.
+/// Pushes on what moves, harder the faster it does, and none at rest. They come from a field of noise RealityKit was
+/// measured to use: finer as `smoothness` falls from 1 to 0, and changing with time at `speed`.
 public struct TurbulenceForceEffect: ForceEffectProtocol, Codable, Equatable, Sendable {
     public let strength: Float
     public let smoothness: Float
@@ -378,34 +378,14 @@ public struct TurbulenceForceEffect: ForceEffectProtocol, Codable, Equatable, Se
 
     public func update(parameters: inout ForceEffectParameters) {
         guard let positions = parameters.positions, let velocities = parameters.velocities else { return }
-        let frequency = 1 + 31 * (1 - min(max(smoothness, 0), 1))
-        let drift = Float(parameters.elapsedTime) * speed
+        // Cells of noise to a meter: 14 at a smoothness of 0, down to 2/13 at 1.
+        let frequency = 2 * (7 - 6 * smoothness) / (1 + 12 * smoothness)
+        guard frequency.isFinite else { return }
+        let noise = FlowNoise(angle: Float(parameters.elapsedTime) * speed)
         for index in 0..<parameters.physicsBodyCount {
-            let place = positions[index] * frequency + SIMD3(repeating: drift)
-            // Three fields far enough apart to look like they have nothing to do with each other.
-            let push = SIMD3(Self.noise(place), Self.noise(place + SIMD3(31.4, 17.9, 5.3)),
-                             Self.noise(place + SIMD3(-11.7, 43.1, 23.9)))
-            parameters.setForce(push * (2 * strength * velocities[index].length), index: index)
+            let (value, gradient) = noise.sample(at: positions[index] * frequency)
+            parameters.setForce(gradient * (value * strength * velocities[index].length), index: index)
         }
-    }
-
-    /// Values at whole coordinates, from −1 to 1, smoothly joined.
-    static func noise(_ p: SIMD3<Float>) -> Float {
-        let base = p.rounded(.down)
-        let f = p - base
-        let s = f * f * (SIMD3(repeating: 3) - 2 * f)
-        func value(_ x: Int32, _ y: Int32, _ z: Int32) -> Float {
-            func cell(_ value: Float) -> Int32 { Int32(truncatingIfNeeded: Int64(max(min(value, 1e9), -1e9))) }
-            var h = UInt32(bitPattern: (cell(base.x) &+ x) &* 374_761_393 &+ (cell(base.y) &+ y) &* 668_265_263
-                &+ (cell(base.z) &+ z) &* 1_274_126_177)
-            h = (h ^ (h >> 13)) &* 1_274_126_177
-            h ^= h >> 16
-            return Float(h) / Float(UInt32.max) * 2 - 1
-        }
-        func mix(_ a: Float, _ b: Float, _ t: Float) -> Float { a + (b - a) * t }
-        let near = mix(mix(value(0, 0, 0), value(1, 0, 0), s.x), mix(value(0, 1, 0), value(1, 1, 0), s.x), s.y)
-        let far = mix(mix(value(0, 0, 1), value(1, 0, 1), s.x), mix(value(0, 1, 1), value(1, 1, 1), s.x), s.y)
-        return mix(near, far, s.z)
     }
 }
 

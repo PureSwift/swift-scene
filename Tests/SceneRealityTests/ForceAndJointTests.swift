@@ -119,6 +119,20 @@ import Testing
         #expect(!near(pushed(by: effect, velocity: SIMD3(1, 0, 0), steps: 3), SIMD3(1, 0, 0), 0.05))
     }
 
+    @Test("Turbulence pushes as RealityKit's was measured to, by place, smoothness, speed and time")
+    func turbulenceIsMeasured() {
+        func push(_ x: Float, smoothness: Double, speed: Double = 0, velocity: SIMD3<Float> = SIMD3(1, 0, 0), steps: Int = 1) -> SIMD3<Float> {
+            let effect = TurbulenceForceEffect(strength: 1, smoothness: smoothness, speed: speed)
+            return (pushed(by: effect, at: SIMD3(x, 0.2, 0.3), mass: 1, velocity: velocity, steps: steps) - velocity) * 60
+        }
+        #expect(near(push(0.1, smoothness: 0.5), SIMD3(-0.2369, -0.0994, -0.1549), 1e-3))
+        #expect(near(push(1.21, smoothness: 0.5), SIMD3(0.9555, -0.8400, -1.0790), 1e-3))
+        #expect(near(push(1.21, smoothness: 0.5, velocity: SIMD3(0, 2, 0)), SIMD3(1.9110, -1.6801, -2.1579), 1e-3))
+        #expect(near(push(0.47, smoothness: 0), SIMD3(-0.1342, 0.0370, -0.3179), 1e-3))
+        #expect(near(push(0.47, smoothness: 1), SIMD3(0.3002, -0.0034, -0.3131), 1e-3))
+        #expect(near(push(0.1, smoothness: 0.5, speed: 10), SIMD3(-0.3566, -0.1706, -0.3687), 1e-3))
+    }
+
     struct Probe: ForceEffectProtocol {
         final class Log { var seen: [(SIMD3<Float>, SIMD3<Float>, Float, Float, Quaternion, SIMD3<Float>)] = []; var times: [Double] = [] }
         let log = Log()

@@ -52,7 +52,9 @@ extension Entity {
     ///
     /// It goes up, then across, then down. A move across that doesn't also go up is made lifted by the step limit, and
     /// set down again, so it climbs what's no higher; if that would leave it on something higher, or steeper than the
-    /// slope limit, it goes across without. Going down, it stops on what it can stand on, and slides off what it can't.
+    /// slope limit, it goes across without. Going down, it stops on what it can stand on. Where it can't, it doesn't go
+    /// across at all, and slides down by what it was to go down and as much of that as goes along the slope. Not going
+    /// down, it slides up slopes however steep.
     /// It keeps its skin's width from what it meets: at least 0.01, and at most a tenth of its radius.
     @discardableResult
     public func moveCharacter(by moveDelta: SIMD3<Float>, deltaTime: Float, relativeTo referenceEntity: Entity?,
@@ -106,7 +108,8 @@ extension Entity {
         }
 
         /// Slides the capsule from a point by a move, along what it meets; where it ends, and what stood in its way.
-        /// With `walls`, what's too steep to stand on is as upright as a wall, so it isn't climbed.
+        /// With `walls`, edges met too low on the capsule's side to stand on are as upright as a wall, so it doesn't roll
+        /// over them.
         func slide(from origin: SIMD3<Float>, by move: SIMD3<Float>, walls: Bool = false)
             -> (SIMD3<Float>, [MoverContext.Hit]) {
             var position = origin
@@ -119,7 +122,9 @@ extension Entity {
                     for index in mover.planes.indices {
                         let normal = SIMD3(mover.planes[index].plane.normal)
                         let rising = normal.dot(up)
-                        guard rising > 0, rising < limit else { continue }
+                        guard rising > 0, rising < limit,
+                              mover.hits.contains(where: { ($0.normal - normal).length < 1e-3 && surface(of: $0).dot(normal) < 0.99 })
+                        else { continue }
                         let level = normal - up * rising
                         mover.planes[index].plane = b3Plane(normal: b3Vec3(level / level.length),
                                                             offset: mover.planes[index].plane.offset / level.length)
@@ -174,11 +179,28 @@ extension Entity {
         /// What was met going one way: which way, and how far it was to go.
         typealias Pass = (move: SIMD3<Float>, hits: [MoverContext.Hit])
 
+        /// What becomes of a move that would end on what's too steep to stand on.
+        func slideDown() -> (SIMD3<Float>, [Pass]) {
+            let falling = up * rise
+            var (position, hits) = slide(from: start, by: falling)
+            if let steepest = hits.min(by: { $0.normal.dot(up) > $1.normal.dot(up) }), !hits.contains(where: canStand) {
+                let down = falling - steepest.normal * falling.dot(steepest.normal)
+                if down.length > 1e-6 {
+                    let (end, more) = slide(from: position, by: down * (-rise / down.length))
+                    position = end
+                    hits += more
+                }
+            }
+            return (position, [(falling, hits)])
+        }
+
         /// The whole move, stepping up or not; nil if it would step onto what it mustn't.
         func move(stepping: Bool) -> (SIMD3<Float>, [Pass])? {
             var position = start
             var passes: [Pass] = []
             var lift: Float = 0
+            // Whether it went up a slope too steep to stand on.
+            var isHeld = false
             let rising = up * (max(rise, 0) + (stepping ? stepLimit : 0))
             if rising != .zero {
                 let hits: [MoverContext.Hit]
@@ -194,32 +216,32 @@ extension Entity {
                 passes.append((rising, hits))
             }
             if goesAcross {
-                let hits: [MoverContext.Hit]
+                let hits: [MoverContext.Hit], level = position.dot(up)
                 (position, hits) = slide(from: position, by: across, walls: !stepping)
                 passes.append((across, hits))
+                isHeld = position.dot(up) - level > tolerance && hits.contains { $0.normal.dot(up) > 0.05 && !canStand(on: $0) }
             }
             let falling = -up * (max(-rise, 0) + lift)
             if falling != .zero {
                 let fraction = cast(from: position, by: falling)
                 position += falling * fraction
                 collide(at: position)
-                var hits = fraction < 1 ? against(falling) : []
+                let hits = fraction < 1 ? against(falling) : []
                 // The cast sinks further than a mover rests. It's raised straight up: pushed out of a slope, it would
                 // creep down it.
                 var sunk: Float = 0
-                for plane in mover.planes {
+                let standing = mover.hits.contains(where: canStand)
+                for (plane, hit) in zip(mover.planes, mover.hits) {
                     let rising = SIMD3(plane.plane.normal).dot(up)
-                    guard rising > 0.05 else { continue }
+                    guard rising > 0.05, !standing || canStand(on: hit) else { continue }
                     sunk = max(sunk, (plane.plane.offset - slop) / rising)
                 }
                 position += up * min(sunk, falling.length * fraction + slop)
                 if stepping, !hits.isEmpty, (position - start).dot(up) > tolerance, !hits.contains(where: canClimb) {
                     return nil
                 }
-                if !hits.isEmpty, !hits.contains(where: canStand) {
-                    let (end, more) = slide(from: position, by: falling * (1 - fraction))
-                    position = end
-                    hits += more
+                if rise < 0, isHeld ? hits.contains(where: { !canStand(on: $0) }) : !hits.isEmpty && !hits.contains(where: canStand) {
+                    return slideDown()
                 }
                 // Set down where nothing made it fall, it hasn't met the ground.
                 if rise < 0 { passes.append((falling, hits)) }

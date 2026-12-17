@@ -529,7 +529,6 @@ What differs from RealityKit, for now:
   only on static bodies.
 - `convexCast` turns its shape in steps of at most 5°, each sweeping the hull of the shape at both its ends, so a
   turning cast may also meet what passes within a thousandth of the shape's size.
-- A character that can't climb a steep slope slides along it, where RealityKit's was measured to stop.
 - A distance joint whose pins are close together keeps them in its range, where RealityKit's was measured to fling its
   body away, or to leave it where it began; Physics3D's joint can be asked to hold there, which Box3D's can't.
 - A character without shapes or a body of its own is a kinematic capsule that bodies meet and are pushed by; it's
