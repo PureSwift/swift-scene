@@ -61,6 +61,34 @@ import SceneCore
         #expect(abs(point.z + 0.047619) < 1e-5 && abs(point.w - 0.052631) < 1e-5)
     }
 
+    /// Mac OS 9.2.2's renderer, removing backfaces, draws a TriMesh's triangle whose normal faces the camera however
+    /// it winds, and by its winding only when it has no normal.
+    @Test func trianglesAreCulledByTheirNormals() throws {
+        // The two halves of a square, listed as a strip would be: the second winds the other way.
+        let points = [Q3Point3D(-1, -1, 0), Q3Point3D(1, -1, 0), Q3Point3D(-1, 1, 0), Q3Point3D(1, 1, 0)]
+        func windings(normal: Float?) throws -> [Bool] {
+            let (view, _) = makeView()
+            let normals = normal.map { z in
+                [Q3TriMeshAttributeData(attributeType: .normal, values: [.normal(Q3Vector3D(0, 0, z)), .normal(Q3Vector3D(0, 0, z))])]
+            } ?? []
+            let mesh = Q3TriMesh(Q3TriMeshData(triangles: [SIMD3(0, 1, 2), SIMD3(1, 2, 3)],
+                                               triangleAttributeTypes: normals, points: points))
+            try view.startRendering()
+            try view.submit(Q3Style(.backfacing(.remove)))
+            try view.submit(mesh)
+            _ = try view.endRendering()
+            let calls = (view.renderer as? Q3InteractiveRenderer)?.frameDrawCalls ?? []
+            let positions = try #require(calls.first).mesh.positions
+            return stride(from: 0, to: positions.count, by: 3).map { i in
+                let u = positions[i + 1] - positions[i], v = positions[i + 2] - positions[i]
+                return u.x * v.y - u.y * v.x > 0
+            }
+        }
+        #expect(try windings(normal: nil) == [true, false])
+        #expect(try windings(normal: 1) == [true, true])
+        #expect(try windings(normal: -1) == [false, false])
+    }
+
     private func makeView() -> (Q3View, HeadlessRenderBackend) {
         let backend = HeadlessRenderBackend()
         let context = Q3BackendDrawContext(backend: backend, width: 200, height: 100)

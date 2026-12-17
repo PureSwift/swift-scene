@@ -585,6 +585,14 @@ struct Q3DrawBuilder {
             var vertices = Array(d.indices[p * n ..< (p + 1) * n])
             // The engine's front faces wind counter-clockwise: reverse clockwise ones.
             if clockwise, n == 3 { vertices.swapAt(1, 2) }
+            // Apple's renderer tells a triangle's front by its normal, when it has one, and by its winding only when
+            // it hasn't: wind it to agree, for the backend's culling.
+            if n == 3, state.backfacing == .remove || state.backfacing == .removeFront, let normal = d.faceNormal(p) {
+                let corners = vertices.map { d.points[$0] }
+                if Q3Math.dot(Q3Math.cross(corners[1] - corners[0], corners[2] - corners[0]), normal) < 0 {
+                    vertices.swapAt(1, 2)
+                }
+            }
             let points = vertices.map { d.points[$0] }
             var flat = d.faceNormal(p).map(Q3Math.normalize) ?? Q3Vector3D(0, 0, 1)
             if n == 3, d.faceNormal(p) == nil {
