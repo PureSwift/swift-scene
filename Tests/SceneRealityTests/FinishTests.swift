@@ -116,7 +116,8 @@ struct FinishTests {
             var surroundings = ARView.Environment()
             surroundings.background = .color(.black)
             surroundings.lighting.resource = environment
-            if environment == nil { surroundings.lighting.intensityExponent = -30 }
+            // So little that it's none: a renderer that keeps light in 32 bits shows what's left of 2⁻³⁰.
+            if environment == nil { surroundings.lighting.intensityExponent = -200 }
             var encoder = RealityFrameEncoder(scene: scene, environment: surroundings, time: 0)
             encoder.mapsTones = mapsTones
             let backend = try Self.shared ?? SDLOffscreenRenderBackend(profile: .core)
@@ -300,7 +301,9 @@ struct FinishTests {
                     let dimming = max(1, value * 2)
                     sun.light.intensity = 1000 / dimming
                     sun.look(at: .zero, from: SIMD3(sin(angle), 0, cos(angle)), relativeTo: nil)
-                    let plane = ModelEntity(mesh: .generatePlane(width: 4, height: 4), materials: [matte(.white) {
+                    // All of it in the picture: Apple's software renderer, which a Mac without a GPU draws with, leaves out
+                    // some turned triangles that reach far beyond it.
+                    let plane = ModelEntity(mesh: .generatePlane(width: 1, height: 1), materials: [matte(.white) {
                         ($0.metallic, $0.roughness) = (1.0, .init(floatLiteral: roughness))
                     }])
                     // RealityKit rounds normals to a byte, where nothing is 1/255.

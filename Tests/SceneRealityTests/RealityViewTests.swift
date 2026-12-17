@@ -65,21 +65,26 @@ import Testing
         return window
     }
 
-    /// Waits until it's done, which other tests drawing on the main thread can hold up for seconds.
+    /// Waits until it's done, for 30 seconds or so of turns on the main thread. They're counted rather than timed: other
+    /// tests drawing there can keep it for minutes, in which no window goes on either.
     private func wait(until done: () -> Bool) async throws {
-        let end = Date(timeIntervalSinceNow: 30)
-        while !done(), Date() < end { try await Task.sleep(for: .milliseconds(10)) }
+        var turns = 3000
+        while !done(), turns > 0 {
+            turns -= 1
+            try await Task.sleep(for: .milliseconds(10))
+        }
     }
 
     private func click(_ window: NSWindow, at point: CGPoint) async throws {
-        // Their own times, however busy the machine is: a press held for long isn't a click.
+        // Their own times, and no turn of the window's between them, however busy the machine is: a press held for long isn't
+        // a click, and a frame can take most of a second to draw without a graphics chip.
         let time = ProcessInfo.processInfo.systemUptime
         for (type, after) in [(NSEvent.EventType.leftMouseDown, 0), (.leftMouseUp, 0.06)] {
             let event = try #require(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: time + after,
                                                         windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
             window.sendEvent(event)
-            hold(0.06)
         }
+        hold(0.06)
         try await Task.sleep(for: .milliseconds(60))
     }
 
@@ -137,15 +142,22 @@ import Testing
         let record = Record(), window = show(Shown(record: record))
         defer { window.close() }
         try await wait { record.updates.contains(0) }
-        var places: Set<Float> = [], isDone = false
-        Entity.animate(.linear(duration: 2)) { record.box.position.y = 1 } completion: { isDone = true }
-        #expect(record.box.position.y == 0)
-        try await wait {
-            places.insert(record.box.position.y)
-            return isDone
+        // SwiftUI times it by the clock, so it's watched without letting other tests have the main thread. A frame that takes
+        // longer than it all, as the first can, shows only where it ends: then it's watched again.
+        var places: Set<Float> = []
+        for _ in 0..<5 where !places.contains(where: { $0 > 0 && $0 < 1 }) {
+            record.box.position.y = 0
+            var isDone = false
+            Entity.animate(.linear(duration: 2)) { record.box.position.y = 1 } completion: { isDone = true }
+            #expect(record.box.position.y == 0)
+            let end = Date(timeIntervalSinceNow: 30)
+            while !isDone, Date() < end {
+                hold(0.01)
+                places.insert(record.box.position.y)
+            }
+            try await wait { isDone }
+            #expect(isDone && record.box.position.y == 1)
         }
-        #expect(isDone && record.box.position.y == 1)
-        // However few frames a busy machine draws, they go through what's between.
         #expect(places.contains { $0 > 0 && $0 < 1 }, "\(places.sorted())")
     }
 
@@ -220,6 +232,8 @@ import Testing
         var isOn = false
         var level = 0.5
         var name = ""
+        /// How far along the strip the pointer's been dragged, in its points.
+        @ObservationIgnored var reached: [CGFloat] = []
         @ObservationIgnored var presses = 0
         @ObservationIgnored var panel: Entity?
         @ObservationIgnored var content: RealityViewCameraContent?
@@ -240,13 +254,23 @@ import Testing
         }
     }
 
+    /// As big as the panel of controls, and dragged along all over.
+    struct Strip: View {
+        let controls: Controls
+
+        var body: some View {
+            Color.blue.frame(width: 100, height: 160).gesture(DragGesture(minimumDistance: 0).onChanged { controls.reached.append($0.location.x) })
+        }
+    }
+
     struct Panels: View {
         let controls: Controls
+        var isStrip = false
 
         var body: some View {
             RealityView { content in
                 let panel = Entity()
-                panel.components.set(ViewAttachmentComponent(rootView: Panel(controls: controls)))
+                panel.components.set(isStrip ? ViewAttachmentComponent(rootView: Strip(controls: controls)) : ViewAttachmentComponent(rootView: Panel(controls: controls)))
                 panel.scale = SIMD3(repeating: 5)
                 panel.orientation = Quaternion(angle: 0.5, around: SIMD3(0, 1, 0))
                 content.add(panel)
@@ -262,48 +286,133 @@ import Testing
         }
     }
 
+    /// A place of the panel, in its points from its top left, in the window's, which go up.
+    private func place(_ x: Float, _ y: Float, on controls: Controls) throws -> CGPoint {
+        let panel = try #require(controls.panel), content = try #require(controls.content)
+        let size = try #require(panel.components[ViewAttachmentComponent.self]).bounds.extents * 1360
+        let point = panel.convert(position: SIMD3(x - size.x / 2, size.y / 2 - y, 0) / 1360, to: nil)
+        let seen = try #require(content.project(point: point, to: .global))
+        return CGPoint(x: seen.x, y: 300 - seen.y)
+    }
+
+    /// Presses at the first point and drags through the rest, telling after each event. The app's given them as its loop
+    /// would give them, for what watches events to hear of them. They aren't put in its queue: once that's been read, any
+    /// event of the machine's stops the main run loop, which ends the tests as if they'd passed.
+    private func drag(_ window: NSWindow, through points: [CGPoint], after: () -> Void = {}) throws {
+        let first = try #require(points.first), last = try #require(points.last)
+        for (type, point) in [(.leftMouseDown, first)] + points.dropFirst().map { (.leftMouseDragged, $0) } + [(.leftMouseUp, last)] as [(NSEvent.EventType, CGPoint)] {
+            NSApp.sendEvent(try #require(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                            windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
+            hold(0.06)
+            after()
+        }
+    }
+
+    /// Whether what's at a point of a window follows the mouse by the events the window's sent. SwiftUI's own views do, but
+    /// before macOS 27 AppKit's controls don't, nor since where they're told not to: running the tests with
+    /// `-NSControlPrefersGestureRecognizerTracking NO` tries that there.
+    private func isSentDrags(_ window: NSWindow, at point: CGPoint) -> Bool {
+        guard window.contentView?.hitTest(point) is NSControl else { return true }
+        guard #available(macOS 27, *) else { return false }
+        let key = "NSControlPrefersGestureRecognizerTracking"
+        return UserDefaults.standard.object(forKey: key) == nil || UserDefaults.standard.bool(forKey: key)
+    }
+
+    /// The mouse, for a control that takes its events from the app itself for as long as it's pressed: it asks whether the
+    /// mouse's button is down, then for one event after another until it's let go. They're answered here, as the app's own
+    /// queue can't be read in tests.
+    @MainActor private enum Tracked {
+        static var events: [NSEvent] = []
+        static var pointer = CGPoint.zero
+        static var isPressed = false
+
+        /// The next event, once the run loop's had a turn in the mode it's awaited in, as it has where the app waits for one.
+        static func next(in mode: String) -> NSEvent? {
+            let event = events.count > 1 ? events.removeFirst() : events.first
+            (pointer, isPressed) = (event?.locationInWindow ?? pointer, event?.type != .leftMouseUp)
+            RunLoop.current.run(mode: RunLoop.Mode(mode), before: Date(timeIntervalSinceNow: 0.06))
+            return event
+        }
+
+        static func drag(_ window: NSWindow, through points: [CGPoint]) throws {
+            let first = try #require(points.first), last = try #require(points.last)
+            func event(_ type: NSEvent.EventType, _ point: CGPoint) throws -> NSEvent {
+                try #require(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+            }
+            events = try points.dropFirst().map { try event(.leftMouseDragged, $0) } + [event(.leftMouseUp, last)]
+            (pointer, isPressed) = (first, true)
+            let buttons: @convention(block) (AnyObject) -> Int = { _ in MainActor.assumeIsolated { isPressed ? 1 : 0 } }
+            let location: @convention(block) (AnyObject) -> CGPoint = { _ in MainActor.assumeIsolated { pointer } }
+            let next: @convention(block) (AnyObject, UInt64, NSDate?, NSString, Bool) -> NSEvent? = { _, _, limit, mode, _ in
+                // It's also asked, without waiting, for what came while it was busy: nothing has.
+                guard let limit, limit.timeIntervalSinceNow > 0 else { return nil }
+                nonisolated(unsafe) var event: NSEvent?
+                let mode = mode as String
+                MainActor.assumeIsolated { event = Self.next(in: mode) }
+                return event
+            }
+            let answers = try [
+                (#require(class_getClassMethod(NSEvent.self, #selector(getter: NSEvent.pressedMouseButtons))), imp_implementationWithBlock(buttons)),
+                (#require(class_getInstanceMethod(NSWindow.self, #selector(getter: NSWindow.mouseLocationOutsideOfEventStream))), imp_implementationWithBlock(location)),
+                (#require(class_getInstanceMethod(NSApplication.self, #selector(NSApplication.nextEvent(matching:until:inMode:dequeue:)))), imp_implementationWithBlock(next)),
+            ].map { ($0, $1, method_setImplementation($0, $1)) }
+            defer {
+                for (method, answer, own) in answers {
+                    method_setImplementation(method, own)
+                    imp_removeBlock(answer)
+                }
+                events = []
+            }
+            NSApp.sendEvent(try event(.leftMouseDown, first))
+        }
+    }
+
     @Test func controlsOnPanelsWork() async throws {
         let controls = Controls(), window = show(Panels(controls: controls))
         defer { window.close() }
         try await wait { (controls.panel?.components[ViewAttachmentComponent.self]?.bounds.extents.x ?? 0) > 0 }
         try await Task.sleep(for: .milliseconds(300))
-        let panel = try #require(controls.panel), content = try #require(controls.content)
+        let panel = try #require(controls.panel)
         let size = try #require(panel.components[ViewAttachmentComponent.self]).bounds.extents * 1360
         #expect(abs(size.x - 100) < 1 && abs(size.y - 160) < 1, "\(size)")
-        /// A place of the panel, in its points from its top left, in the window's, which go up.
-        func place(_ x: Float, _ y: Float) throws -> CGPoint {
-            let point = panel.convert(position: SIMD3(x - size.x / 2, size.y / 2 - y, 0) / 1360, to: nil)
-            let seen = try #require(content.project(point: point, to: .global))
-            return CGPoint(x: seen.x, y: 300 - seen.y)
-        }
         func center() -> SIMD4<Float>? {
             (panel.components[ViewAttachmentComponent.self]?.panel.model()?.materials.first as? UnlitMaterial)?.color.texture?.resource.pixel(0.5, 0.125)
         }
         #expect(try #require(center()).z > 0.8)
-        try await click(window, at: place(10, 10))
+        try await click(window, at: place(10, 10, on: controls))
         try await wait { controls.presses > 0 }
         #expect(controls.presses == 1)
         // Its own state goes on, and shows.
         try await wait { (center()?.z ?? 1) < 0.5 }
         #expect(try #require(center()).y > 0.5)
-        try await click(window, at: place(35, 60))
+        try await click(window, at: place(35, 60, on: controls))
         try await wait { controls.isOn }
         #expect(controls.isOn)
-        // A drag's followed as far as the pointer goes.
-        let from = try place(50, 100), to = try place(85, 100)
-        func mouse(_ type: NSEvent.EventType, _ point: CGPoint) throws -> NSEvent {
-            try #require(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                                            windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
-        }
-        for (type, point) in [(.leftMouseDown, from), (.leftMouseDragged, CGPoint(x: (from.x + to.x) / 2, y: from.y)), (.leftMouseDragged, to), (.leftMouseUp, to)]
-            as [(NSEvent.EventType, CGPoint)] {
-            // As the app's loop gives it, for what watches events to hear of it.
-            NSApp.sendEvent(try mouse(type, point))
-            try await Task.sleep(for: .milliseconds(60))
-        }
+        // A slider's dragged as far as the pointer goes, however it follows the mouse.
+        let from = try place(50, 100, on: controls), to = try place(85, 100, on: controls)
+        let along = [from, CGPoint(x: (from.x + to.x) / 2, y: from.y), to]
+        if isSentDrags(window, at: from) { try drag(window, through: along) } else { try Tracked.drag(window, through: along) }
         try await wait { controls.level > 0.7 }
         #expect(controls.level > 0.85 && controls.level < 1, "\(controls.level)")
+        // It goes to where it's pressed, away from its knob: one that's still on its way is picked up where it is.
+        try await click(window, at: place(15, 100, on: controls))
+        try await wait { controls.level < 0.3 }
+        #expect(controls.level > 0 && controls.level < 0.15, "\(controls.level)")
         #expect(controls.presses == 1)
+    }
+
+    /// The panel's turned, and nearer than its size, so its points aren't the window's.
+    @Test func dragsOnPanelsAreFollowed() async throws {
+        let controls = Controls(), window = show(Panels(controls: controls, isStrip: true))
+        defer { window.close() }
+        try await wait { (controls.panel?.components[ViewAttachmentComponent.self]?.bounds.extents.x ?? 0) > 0 }
+        try await Task.sleep(for: .milliseconds(300))
+        let along: [Float] = [10, 50, 90, 30], points = try along.map { try place($0, 100, on: controls) }
+        try drag(window, through: points)
+        try await wait { controls.reached.count >= along.count }
+        let reached = controls.reached
+        #expect(reached.count == along.count && zip(reached, along).allSatisfy { abs($0 - CGFloat($1)) < 1 }, "\(reached), through \(points)")
     }
 
     @Test func panelsBehindThingsAreNotPressed() async throws {
@@ -393,13 +502,13 @@ import Testing
         #expect(NSApplication.shared.windows.filter(\.isVisible).count == count && entity.components[PresentationComponent.self]?.isPresented == false)
     }
 
-    private func drag(_ window: NSWindow, from start: CGPoint, to end: CGPoint) async throws {
+    private func drag(_ window: NSWindow, from start: CGPoint, to end: CGPoint) throws {
         let points = [start] + (1 ... 5).map { CGPoint(x: start.x + (end.x - start.x) * Double($0) / 5, y: start.y + (end.y - start.y) * Double($0) / 5) } + [end]
         for (index, point) in points.enumerated() {
             let type: NSEvent.EventType = index == 0 ? .leftMouseDown : index == points.count - 1 ? .leftMouseUp : .leftMouseDragged
             window.sendEvent(try #require(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                                                              windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
-            try await Task.sleep(for: .milliseconds(30))
+            hold(0.03)
         }
     }
 
@@ -421,7 +530,7 @@ import Testing
             scene.subscribe(to: ManipulationEvents.WillRelease.self) { told.append("release \($0.wasCancelled)") },
             scene.subscribe(to: ManipulationEvents.WillEnd.self) { _ in told.append("end") },
         ]
-        try await drag(window, from: CGPoint(x: 100, y: 100), to: CGPoint(x: 140, y: 100))
+        try drag(window, from: CGPoint(x: 100, y: 100), to: CGPoint(x: 140, y: 100))
         // As the display would, which may be asleep.
         var time = 1e6
         try await wait {

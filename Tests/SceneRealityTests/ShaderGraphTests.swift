@@ -302,7 +302,8 @@ struct ShaderGraphRenderTests {
         #expect(abs(drawn.x - shown(0.3)) <= 5 && abs(drawn.y - shown(0.4)) <= 5 && abs(drawn.z - shown(0.5)) <= 5, "\(drawn)")
     }
 
-    /// Every node compiles in every stage it's for: several to a shader, as there are more than a thousand.
+    /// Every node compiles in every stage it's for: several to a shader, as there are more than a thousand. Nothing's drawn
+    /// with them: Apple's software renderer takes many seconds to make each ready to draw, all on the main thread.
     @Test("Every node's GLSL compiles")
     func everyNode() throws {
         let ports = ["baseColor", "emissiveColor", "normal", "roughness", "metallic", "ambientOcclusion", "opacity", "clearcoat"]
@@ -311,10 +312,8 @@ struct ShaderGraphRenderTests {
                 && ![.surfaceShader, .geometryModifier, .string].contains(entry.definition.outputs[0].type)
         }
         #expect(nodes.count > 900)
-        let backend = try SDLOffscreenRenderBackend(profile: .core)
-        let view = ARView(frame: CGRect(x: 0, y: 0, width: 16, height: 16), backend: backend)
-        let anchor = AnchorEntity(world: [0, 0, -3])
-        view.scene.addAnchor(anchor)
+        // Its context is current from here on.
+        let backend = try SDLRenderBackend(title: "Nodes", width: 16, height: 16, isHidden: true)
         let image = TextureResource(image: ImageBuffer(width: 1, height: 1, format: .rgba8, bytesPerRow: 4, pixels: [255, 255, 255, 255]), semantic: nil)
         // Every output of every node, read as each port's type.
         let outputs = nodes.flatMap { node in node.definition.outputs.map { (node.definition, $0) } }
@@ -341,12 +340,13 @@ struct ShaderGraphRenderTests {
             try material.setParameter(name: "file", value: .textureResource(image))
             let names = some.map { $0.0.name }
             #expect(material.undrawnNodes.isEmpty, "\(names)")
-            let box = ModelEntity(mesh: .generateBox(size: 1), materials: [material])
-            anchor.addChild(box)
-            let before = backend.renderer.shaderModifierErrors.count
-            _ = view.renderFrame(atTime: 0)
-            if backend.renderer.shaderModifierErrors.count != before { Issue.record("\(names): \(backend.renderer.shaderModifierErrors.map(\.1).last.map { "\($0)".prefix(500) } ?? "")") }
-            box.removeFromParent()
+            let modifiers = material.descriptor.shaderModifiers
+            #expect(modifiers[.surface] != nil, "\(names)")
+            do {
+                try backend.renderer.prepareShaderModifiers(modifiers)
+            } catch {
+                Issue.record("\(names): \("\(error)".prefix(500))")
+            }
         }
     }
 }
