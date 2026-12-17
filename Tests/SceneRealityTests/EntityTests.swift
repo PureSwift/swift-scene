@@ -82,6 +82,43 @@ struct EntityTests {
         #expect(close(child.convert(direction: SIMD3(0, 0, -1), to: nil), SIMD3(0, 0, -1)))
     }
 
+    @Test("Adding a child again leaves it where it is, and inserting it puts it before the child that's there")
+    func childrenAddedAgain() {
+        func order(_ change: (Entity, [Entity]) -> Void) -> String {
+            let parent = Entity()
+            let children = (0..<4).map { index in
+                let child = Entity()
+                child.name = "\(index)"
+                parent.addChild(child)
+                return child
+            }
+            change(parent, children)
+            return parent.children.map(\.name).joined()
+        }
+        #expect(order { $0.addChild($1[0]) } == "0123")
+        #expect(order { $0.children.append(contentsOf: [$1[2], $1[0]]) } == "0123")
+        #expect(order { $0.children.insert($1[0], beforeIndex: 2) } == "1023")
+        #expect(order { $0.children.insert($1[1], beforeIndex: 2) } == "0123")
+        #expect(order { $0.children.insert($1[0], beforeIndex: 4) } == "1230")
+        #expect(order { $0.children.insert($1[3], beforeIndex: 0) } == "3012")
+    }
+
+    @Test("Under uneven scales, orientations and scales are what RealityKit was measured to give")
+    func unevenScales() {
+        let parent = Entity(), child = Entity()
+        parent.scale = SIMD3(2, 1, 1)
+        parent.addChild(child)
+        child.orientation = Quaternion(angle: .pi / 4, around: SIMD3(0, 0, 1))
+        let turned = child.orientation(relativeTo: nil)
+        #expect(close(turned.imag, SIMD3(0, 0, 0.2298), 1e-3))
+        child.setScale(SIMD3(1, 1, 1), relativeTo: nil)
+        #expect(close(child.scale, SIMD3(0.5, 1, 1)))
+        child.setOrientation(Quaternion(angle: 1, around: SIMD3(0, 1, 0)), relativeTo: nil)
+        #expect(close(child.orientation.imag, SIMD3(0, 0.589, 0), 1e-3))
+        #expect(close(child.scale, SIMD3(0.5, 1, 1)))
+        #expect(close(child.orientation(relativeTo: nil).imag, SIMD3(0, sin(0.5), 0), 1e-3))
+    }
+
     @Test("Adding with preservingWorldTransform keeps where the entity is")
     func preservingWorldTransform() {
         let parent = Entity()

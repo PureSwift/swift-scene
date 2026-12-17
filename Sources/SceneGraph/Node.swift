@@ -139,7 +139,7 @@ public final class Node {
     public var transform: Matrix4x4 {
         get { localTransform.matrix }
         set {
-            localTransform = LocalTransform(transform: Transform(matrix: newValue))
+            localTransform = LocalTransform(transform: Transform(averagingAxesOf: newValue))
             eulerAnglesAsSet = nil
         }
     }

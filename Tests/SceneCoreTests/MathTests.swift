@@ -150,7 +150,51 @@ func isClose(_ a: Matrix4x4, _ b: Matrix4x4, tolerance: Float = 1e-4) -> Bool {
     }
 }
 
+/// What RealityKit and SceneKit were measured to make of matrices no rotation and scale makes.
+@Suite struct MatrixDecompositionTests {
+
+    @Test func reflectionsNegateAllThreeScales() {
+        for (axis, turn) in [(0, SIMD3<Float>(1, 0, 0)), (1, SIMD3(0, 1, 0)), (2, SIMD3(0, 0, 1))] {
+            var scale = SIMD3<Float>(1, 2, 3)
+            scale[axis].negate()
+            let matrix = Matrix4x4(scale: scale)
+            for parts in [Transform(matrix: matrix), Transform(averagingAxesOf: matrix)] {
+                #expect(isClose(parts.scale, SIMD3(-1, -2, -3)))
+                #expect(isClose(abs(parts.rotation.imag.dot(turn)), 1))
+                #expect(isClose(parts.matrix, matrix))
+            }
+        }
+    }
+
+    @Test func shearedRotationsFollowTheFirstAxis() {
+        let shear = Matrix4x4(SIMD4(1, 0, 0, 0), SIMD4(1, 1, 0, 0), SIMD4(0, 0, 1, 0), SIMD4(0, 0, 0, 1))
+        let parts = Transform(matrix: shear)
+        #expect(isClose(parts.scale, SIMD3(1, Float(2).squareRoot(), 1)))
+        #expect(isClose(parts.rotation.imag, .zero))
+        let averaged = Transform(averagingAxesOf: shear)
+        #expect(isClose(averaged.scale, parts.scale))
+        #expect(isClose(averaged.rotation.imag, SIMD3(0, 0, -0.1874), tolerance: 1e-3))
+    }
+
+    @Test func flattenedMatricesKeepTheirRotation() {
+        let rotation = Quaternion(angle: 0.7, around: SIMD3(1, 2, 3).normalized)
+        for flat in 0..<3 {
+            var scale = SIMD3<Float>(1, 2, 3)
+            scale[flat] = 0
+            let parts = Transform(matrix: Transform(scale: scale, rotation: rotation).matrix)
+            #expect(isClose(parts.scale, scale))
+            #expect(isClose(parts.rotation.imag, rotation.imag))
+        }
+        #expect(Transform(matrix: Matrix4x4(scale: .zero)).rotation == .identity)
+    }
+}
+
 @Suite struct BoundsTests {
+
+    @Test func theEmptyBoxIsAboutTheOrigin() {
+        #expect(BoundingBox.empty.center == .zero)
+        #expect(BoundingBox.empty.extents == .zero)
+    }
 
     @Test func boxUnionAndTransform() {
         var box = BoundingBox.empty

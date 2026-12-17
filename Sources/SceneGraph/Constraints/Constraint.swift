@@ -24,7 +24,7 @@ open class Constraint {
 
     /// `a` moved `amount` of the way to `b`: positions and scales linearly, rotations by the shorter arc.
     static func blend(_ a: Matrix4x4, _ b: Matrix4x4, _ amount: Float) -> Matrix4x4 {
-        let p = Transform(matrix: a), q = Transform(matrix: b)
+        let p = Transform(averagingAxesOf: a), q = Transform(averagingAxesOf: b)
         return Transform(scale: p.scale + (q.scale - p.scale) * amount,
                          rotation: .slerp(from: p.rotation, to: q.rotation, t: amount),
                          translation: p.translation + (q.translation - p.translation) * amount).matrix
@@ -63,7 +63,7 @@ public final class LookAtConstraint: Constraint {
 
     /// The world matrix turned so `front` points at `target`, keeping its place and scale.
     static func facing(_ world: Matrix4x4, toward target: SIMD3<Float>, up: SIMD3<Float>, front: SIMD3<Float>) -> Matrix4x4? {
-        let parts = Transform(matrix: world)
+        let parts = Transform(averagingAxesOf: world)
         let direction = (target - parts.translation).normalized
         guard direction.length > 0.5 else { return nil }
         // The axes of a node facing along -z: z away from the target, x to the right of it.
@@ -191,7 +191,7 @@ public final class TransformConstraint: Constraint {
 
     override func constrainedWorld(of node: Node, from before: Matrix4x4, elapsed: Float, scene: Scene) -> Matrix4x4? {
         let current = inWorldSpace ? before : node.transform
-        let parts = Transform(matrix: current)
+        let parts = Transform(averagingAxesOf: current)
         let result: Matrix4x4
         switch kind {
         case .position(let body):
