@@ -160,12 +160,20 @@ open class Entity: Identifiable, Hashable, HasHierarchy, HasTransform, HasSynchr
 
     /// Adds a child last. An entity has one parent: adding it elsewhere moves it. Adding the entity itself or one above
     /// it does nothing.
+    /// One that's a child already stays where it is among them.
     public func addChild(_ child: Entity, preservingWorldTransform: Bool = false) {
+        guard child.parent !== self else { return }
         insertChild(child, at: childList.count, preservingWorldTransform: preservingWorldTransform)
     }
 
     func insertChild(_ child: Entity, at index: Int, preservingWorldTransform: Bool = false) {
         guard child !== self, !isDescendant(of: child) else { return }
+        var index = index
+        if child.parent === self, let current = childList.firstIndex(where: { $0 === child }) {
+            // It goes before the child that's there now, which moves up as it's taken out from before it.
+            if current < index { index -= 1 }
+            if current == index { return }
+        }
         let world = preservingWorldTransform ? child.transformMatrix(relativeTo: nil) : nil
         let previous = child.parent
         child.detach()
