@@ -47,6 +47,7 @@ struct LoadingTests {
         file.playAnimation(file.availableAnimations[0])
         func near(_ places: [SIMD3<Float>]) -> Bool { zip(body.jointTransforms.map(\.translation), places).allSatisfy { ($0 - $1).length < 1e-5 } }
         func weight(_ name: String) -> Float? { zip(body.blendWeightNames.joined(), body.blendWeights.joined()).first { $0.0 == name }?.1 }
+        view.scene.update(deltaTime: 0)
         view.update(atTime: 0.5)
         #expect(near([SIMD3(0.25, 0, 0), SIMD3(0, 1, 0), SIMD3(0, 1.25, 0), SIMD3(1, 0, 0)]))
         let turn = body.jointTransforms[0].rotation.vector
@@ -62,6 +63,7 @@ struct LoadingTests {
     func rigsArePosed(time: Double) throws {
         let (view, file, body) = try rig()
         file.playAnimation(file.availableAnimations[0])
+        view.scene.update(deltaTime: 0)
         view.update(atTime: time)
         let drawn = body.drawnMesh(body.model!.mesh).mesh.positions, ranges = body.model!.mesh.partRanges
         let scene = try USDSceneDecoder().decodeScene([UInt8](Data(contentsOf: fixture("skinning.usda"))))
@@ -98,6 +100,7 @@ struct LoadingTests {
         #expect(whole.jointNames == body.jointNames && foot(whole) == before + SIMD3(0, 0, -3))
         #expect(whole.model?.materials.count == 1)
         whole.playAnimation(try #require(file.availableAnimations.first))
+        view.scene.update(deltaTime: 0)
         view.update(atTime: 0.5)
         #expect((whole.jointTransforms[0].translation - SIMD3(0.25, 0, 0)).length < 1e-5)
     }

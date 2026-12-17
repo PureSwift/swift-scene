@@ -10,15 +10,10 @@ public protocol Event {}
 @MainActor
 public protocol EventSource: AnyObject {}
 
-/// An event about an entity, which a subscription on that entity hears, and on a second one, as a collision is.
+/// An event about an entity, which a subscription on that entity hears.
 /// Not RealityKit's: it lets modules over SceneReality, such as SceneRealityPhysics, send events about entities.
 public protocol EntityEvent: Event {
     @MainActor var eventEntity: Entity? { get }
-    @MainActor var otherEventEntity: Entity? { get }
-}
-
-extension EntityEvent {
-    @MainActor public var otherEventEntity: Entity? { nil }
 }
 
 /// What happens to entities' components in a scene, as RealityKit's `ComponentEvents`.

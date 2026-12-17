@@ -282,7 +282,7 @@ public final class PhysicsMaterialResource: @unchecked Sendable {
         PhysicsMaterialResource(staticFriction: friction, dynamicFriction: friction, restitution: restitution)
     }
 
-    /// A material with separate frictions; Box3D has one, so bodies slide with the dynamic friction.
+    /// A material that holds bodies still with one friction, and slows them as they slide with another.
     public static func generate(staticFriction: Float, dynamicFriction: Float, restitution: Float) -> PhysicsMaterialResource {
         PhysicsMaterialResource(staticFriction: staticFriction, dynamicFriction: dynamicFriction, restitution: restitution)
     }

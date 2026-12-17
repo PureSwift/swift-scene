@@ -258,7 +258,7 @@ public struct ForceEffectComponent: Component {
 }
 
 extension ForceEffectComponent: SimulatedComponent {
-    @MainActor public static var simulation: any SceneSimulation.Type { PhysicsSimulation.self }
+    @MainActor public static var simulation: any SceneSimulation.Type { PhysicsSimulations.self }
 }
 
 // MARK: - Effects
@@ -430,7 +430,7 @@ extension PhysicsSimulation {
         guard let scene else { return [] }
         var found: [(entity: Entity, component: ForceEffectComponent)] = []
         var seen = Set<ObjectIdentifier>()
-        for entity in scene.performQuery(EntityQuery(where: .has(ForceEffectComponent.self))) where entity.isActive {
+        for entity in scene.performQuery(EntityQuery(where: .has(ForceEffectComponent.self))) where entity.isActive && contains(entity) {
             guard var component = entity.components[ForceEffectComponent.self] else { continue }
             let id = ObjectIdentifier(entity)
             seen.insert(id)
@@ -458,12 +458,9 @@ extension PhysicsSimulation {
             let id = ObjectIdentifier(entity)
             forceClocks[id]?.elapsed += TimeInterval(step)
             let elapsed = forceClocks[id]?.elapsed ?? 0
-            let root = PhysicsSimulationComponent.nearestSimulationEntity(for: entity)
             for effect in component.effects {
                 let reached = records.values.filter { record in
-                    guard record.isDynamic, let body = record.entity,
-                          effect.mask.rawValue & record.config.filter.group.rawValue != 0 else { return false }
-                    return PhysicsSimulationComponent.nearestSimulationEntity(for: body) === root
+                    record.isDynamic && effect.mask.rawValue & record.config.filter.group.rawValue != 0
                 }
                 guard !reached.isEmpty else { continue }
                 apply(effect, of: entity, to: reached, step: step, elapsed: elapsed)
@@ -476,8 +473,8 @@ extension PhysicsSimulation {
         let fade = placed.strengthScale * (placed.timedFalloff?.factor(at: elapsed) ?? 1)
         guard fade != 0 else { return }
         // Into the effect's space, turned and moved but not scaled.
-        let turn = (entity.orientation(relativeTo: nil) * placed.orientation).normalized
-        let origin = entity.convert(position: placed.position, to: nil)
+        let turn = (entity.orientation(relativeTo: root) * placed.orientation).normalized
+        let origin = entity.convert(position: placed.position, to: root)
         let back = turn.inverse
         let wanted = placed.effect.parameterTypes
         let positions = records.map { back.act(SIMD3(b3Body_GetWorldCenter($0.body)) - origin) }

@@ -187,7 +187,7 @@ public enum AnimationRepeatMode: Hashable, Sendable {
     case none
     /// Starts the clip again.
     case `repeat`
-    /// Starts again from where the last pass ended, so each pass adds the clip's change.
+    /// Starts the clip again, as `repeat` does: RealityKit was measured not to add up the passes.
     case cumulative
     /// Plays back, then forward again.
     case autoReverse
@@ -541,15 +541,20 @@ extension AnimationDefinition {
     }
 
     /// Where in its clip it is at a time in its parent's time, which pass that is, and whether it has ended. Nil before
-    /// it starts, unless it fills backwards.
-    func clipTime(at parentTime: TimeInterval) -> (time: TimeInterval, pass: Int, ended: Bool)? {
+    /// it starts, unless it fills backwards. Played backwards, by its own speed or by what plays it, each pass goes from
+    /// its end to its start, as RealityKit was measured to do.
+    ///
+    /// `shown` is what it shows: the time in the clip, but where it ends with a whole pass of a repeat, as that's where
+    /// the next would start.
+    func clipTime(at parentTime: TimeInterval, isReversed: Bool = false)
+        -> (time: TimeInterval, shown: TimeInterval, pass: Int, ended: Bool)? {
         let start = trimStart ?? 0
-        var local = parentTime - delay
+        var local = (isReversed ? abs(parentTime) : parentTime) - delay
         if local < 0 {
             guard fillMode.contains(.backwards) else { return nil }
             local = 0
         }
-        local *= TimeInterval(speed)
+        local *= TimeInterval(abs(speed))
         let total = trimDuration ?? clipLength
         var ended = false
         if local >= total {
@@ -557,23 +562,27 @@ extension AnimationDefinition {
             ended = true
         }
         let length = clipLength
-        guard length > 0 else { return (start, 0, ended) }
-        let position = local + offset
-        switch repeatMode {
-        case .none:
-            return (start + min(max(position, 0), length), 0, ended)
-        case .repeat, .cumulative:
-            var pass = Int((position / length).rounded(.down))
-            var phase = position - TimeInterval(pass) * length
-            // The end of the last pass is the end of the clip, not the start of another.
-            if ended, phase == 0, pass > 0 { pass -= 1; phase = length }
-            return (start + phase, pass, ended)
-        case .autoReverse:
-            var pass = Int((position / length).rounded(.down))
-            var phase = position - TimeInterval(pass) * length
-            if ended, phase == 0, pass > 0 { pass -= 1; phase = length }
-            return (start + (pass % 2 == 0 ? phase : length - phase), pass, ended)
+        guard length > 0 else { return (start, start, 0, ended) }
+        let isBackward = isReversed != (speed < 0)
+        func place(_ phase: TimeInterval) -> TimeInterval { start + (isBackward ? length - phase : phase) }
+        if repeatMode == .none {
+            let time = start + min(max(isBackward ? max(min(total, length) - local, offset) : local + offset, 0), length)
+            return (time, time, 0, ended)
         }
+        let position = local + offset
+        var pass = Int((position / length).rounded(.down))
+        var phase = position - TimeInterval(pass) * length
+        // The end of the last pass is the end of the clip, not the start of another.
+        let isWhole = ended && phase == 0 && pass > 0
+        if isWhole { pass -= 1; phase = length }
+        guard repeatMode == .autoReverse else { return (place(phase), place(isWhole ? 0 : phase), pass, ended) }
+        let time = place(pass % 2 == 0 ? phase : length - phase)
+        return (time, time, pass, ended)
+    }
+
+    /// Whether it has played to its end at a time, which goes down from 0 when it's reversed.
+    func hasPlayed(at parentTime: TimeInterval, isReversed: Bool) -> Bool {
+        (isReversed ? -parentTime : parentTime) >= playingLength
     }
 }
 

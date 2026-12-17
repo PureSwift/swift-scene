@@ -298,11 +298,11 @@ public struct CharacterControllerStateComponent: Component {
 }
 
 extension CollisionComponent: SimulatedComponent {
-    @MainActor public static var simulation: any SceneSimulation.Type { PhysicsSimulation.self }
+    @MainActor public static var simulation: any SceneSimulation.Type { PhysicsSimulations.self }
 }
 
 extension PhysicsBodyComponent: SimulatedComponent {
-    @MainActor public static var simulation: any SceneSimulation.Type { PhysicsSimulation.self }
+    @MainActor public static var simulation: any SceneSimulation.Type { PhysicsSimulations.self }
 }
 
 // MARK: - Entities
@@ -328,36 +328,37 @@ public extension HasPhysicsBody where Self: Entity {
         set { if let newValue { components.set(newValue) } else { components.remove(PhysicsBodyComponent.self) } }
     }
 
-    /// Pushes its body at its centre of mass for the next step, in a reference entity's space.
+    /// Pushes its body at its centre of mass for the next step, in a reference entity's space, or without one, in its
+    /// simulation's.
     func addForce(_ force: SIMD3<Float>, relativeTo referenceEntity: Entity?) {
-        physics?.addForce(convert(direction: force, from: referenceEntity, to: nil), at: nil, on: self)
+        simulation?.addForce(inSimulation(direction: force, from: referenceEntity), at: nil, on: self)
     }
 
     func addForce(_ force: SIMD3<Float>, at position: SIMD3<Float>, relativeTo referenceEntity: Entity?) {
-        let world = referenceEntity.map { $0.convert(position: position, to: nil) } ?? position
-        physics?.addForce(convert(direction: force, from: referenceEntity, to: nil), at: world, on: self)
+        simulation?.addForce(inSimulation(direction: force, from: referenceEntity),
+                             at: inSimulation(position: position, from: referenceEntity), on: self)
     }
 
     func addTorque(_ torque: SIMD3<Float>, relativeTo referenceEntity: Entity?) {
-        physics?.addTorque(convert(direction: torque, from: referenceEntity, to: nil), on: self)
+        simulation?.addTorque(inSimulation(direction: torque, from: referenceEntity), on: self)
     }
 
     /// Drops the forces and torques waiting for the next step.
     func clearForcesAndTorques() {
-        physics?.clearForces(on: self)
+        simulation?.clearForces(on: self)
     }
 
     func applyLinearImpulse(_ impulse: SIMD3<Float>, relativeTo referenceEntity: Entity?) {
-        physics?.applyImpulse(convert(direction: impulse, from: referenceEntity, to: nil), at: nil, on: self)
+        simulation?.applyImpulse(inSimulation(direction: impulse, from: referenceEntity), at: nil, on: self)
     }
 
     func applyAngularImpulse(_ impulse: SIMD3<Float>, relativeTo referenceEntity: Entity?) {
-        physics?.applyAngularImpulse(convert(direction: impulse, from: referenceEntity, to: nil), on: self)
+        simulation?.applyAngularImpulse(inSimulation(direction: impulse, from: referenceEntity), on: self)
     }
 
     func applyImpulse(_ impulse: SIMD3<Float>, at position: SIMD3<Float>, relativeTo referenceEntity: Entity?) {
-        let world = referenceEntity.map { $0.convert(position: position, to: nil) } ?? position
-        physics?.applyImpulse(convert(direction: impulse, from: referenceEntity, to: nil), at: world, on: self)
+        simulation?.applyImpulse(inSimulation(direction: impulse, from: referenceEntity),
+                                 at: inSimulation(position: position, from: referenceEntity), on: self)
     }
 
     /// Moves its body, and those below it when `recursive`, to a transform, stopping them.
@@ -371,11 +372,16 @@ public extension HasPhysicsBody where Self: Entity {
         physics?.reset(self, recursive: recursive)
     }
 
-    private var physics: PhysicsSimulation? { scene?.simulation(PhysicsSimulation.self) }
+    private var physics: PhysicsSimulations? { scene?.simulation(PhysicsSimulations.self) }
 
-    private func convert(direction: SIMD3<Float>, from reference: Entity?, to target: Entity?) -> SIMD3<Float> {
-        guard let reference else { return direction }
-        return reference.convert(direction: direction, to: target)
+    private var simulation: PhysicsSimulation? { physics?.simulation(of: self) }
+
+    private func inSimulation(direction: SIMD3<Float>, from reference: Entity?) -> SIMD3<Float> {
+        reference?.convert(direction: direction, to: simulation?.root) ?? direction
+    }
+
+    private func inSimulation(position: SIMD3<Float>, from reference: Entity?) -> SIMD3<Float> {
+        reference?.convert(position: position, to: simulation?.root) ?? position
     }
 }
 

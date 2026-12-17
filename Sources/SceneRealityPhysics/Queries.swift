@@ -48,10 +48,17 @@ extension PhysicsSimulation {
         return filter
     }
 
-    /// Casts a ray or a shape from a world position along a translation, and gives the hits nearest first.
-    func cast(from origin: SIMD3<Float>, translation: SIMD3<Float>, proxy: [SIMD3<Float>]? = nil, radius: Float = 0,
-              query: CollisionCastQueryType, mask: CollisionGroup) -> [CollisionCastHit] {
+    /// Casts a ray or a shape from a world position along a translation, and gives the hits nearest first, in the
+    /// world's space.
+    func cast(from start: SIMD3<Float>, translation way: SIMD3<Float>, proxy worldProxy: [SIMD3<Float>]? = nil,
+              radius worldRadius: Float = 0, query: CollisionCastQueryType, mask: CollisionGroup) -> [CollisionCastHit] {
         synchronize()
+        guard !records.isEmpty else { return [] }
+        // Into the simulation's space.
+        let origin = root?.convert(position: start, from: nil) ?? start
+        let translation = root?.convert(direction: way, from: nil) ?? way
+        let proxy = worldProxy.map { points in points.map { root?.convert(direction: $0, from: nil) ?? $0 } }
+        let radius = root.map { worldRadius / max($0.scale(relativeTo: nil).sum() / 3, .leastNormalMagnitude) } ?? worldRadius
         let swept = placeLooseShapes()
         defer { for record in swept { b3Body_SetTransform(record.body, b3Vec3(record.position), b3Quat(record.orientation)) } }
         let collector = CastCollector(query: query, twins: twins)
@@ -67,10 +74,10 @@ extension PhysicsSimulation {
             _ = b3World_CastRay(world, b3Vec3(origin), b3Vec3(translation), filter, { collectHit($0, $1, $2, $3, $4, $5, $6, $7) }, context)
         }
         withExtendedLifetime(collector) {}
-        let length = (translation * translation).sum().squareRoot()
+        let length = (way * way).sum().squareRoot()
         var hits: [CollisionCastHit] = collector.hits.compactMap { hit in
             guard let owner = owner(of: hit.shape) else { return nil }
-            return CollisionCastHit(entity: owner.entity, position: hit.point, normal: hit.normal,
+            return CollisionCastHit(entity: owner.entity, position: worldPosition(hit.point), normal: worldDirection(hit.normal),
                                     distance: hit.fraction * length,
                                     triangleHit: hit.triangle >= 0 ? .init(faceIndex: Int(hit.triangle), uv: .zero) : nil,
                                     shapeIndex: owner.index)
@@ -117,7 +124,7 @@ extension Scene {
                         relativeTo referenceEntity: Entity? = nil) -> [CollisionCastHit] {
         let start = referenceEntity?.convert(position: startPosition, to: nil) ?? startPosition
         let end = referenceEntity?.convert(position: endPosition, to: nil) ?? endPosition
-        let hits = simulation(PhysicsSimulation.self).cast(from: start, translation: end - start, query: query,
+        let hits = simulation(PhysicsSimulations.self).cast(from: start, translation: end - start, query: query,
                                                             mask: mask)
         return hits.map { Self.relative($0, from: start, to: referenceEntity) }
     }
@@ -133,7 +140,7 @@ extension Scene {
         let reference = referenceEntity?.orientation(relativeTo: nil) ?? .identity
         let from = (reference * fromOrientation).normalized
         let to = (reference * toOrientation).normalized
-        let physics = simulation(PhysicsSimulation.self)
+        let physics = simulation(PhysicsSimulations.self)
         let proxies = convexShape.parts.map(\.castProxy)
 
         // Box3D sweeps a shape without turning it, so a turning sweep goes in steps of at most 5°, each sweeping

@@ -16,6 +16,9 @@ import Testing
 
     func step(_ time: TimeInterval) { view.scene.update(deltaTime: time) }
 
+    /// An update without time: the first shows an animation at its start, and one after its end ends it.
+    func begin() { step(0) }
+
     func near(_ a: SIMD3<Float>, _ b: SIMD3<Float>, _ tolerance: Float = 2e-3) -> Bool { (a - b).length < tolerance }
 
     func near(_ a: Quaternion, _ b: SIMD4<Float>, _ tolerance: Float = 2e-3) -> Bool {
@@ -33,6 +36,7 @@ import Testing
         entity.transform = base
         (parent ?? root).addChild(entity)
         entity.playAnimation(try .makeActionAnimation(for: action, duration: 1, bindTarget: bind))
+        begin()
         step(0.1)
         let soon = entity.transform
         step(1)
@@ -83,6 +87,7 @@ import Testing
         let opacity = ModelEntity()
         root.addChild(opacity)
         opacity.playAnimation(try .makeActionAnimation(for: FromToByAction<Float>(to: 0.5), duration: 1, bindTarget: .opacity))
+        begin()
         step(0.5)
         #expect(abs((opacity.components[OpacityComponent.self]?.opacity ?? 0) - 0.75) < 1e-4)
     }
@@ -119,10 +124,11 @@ import Testing
         root.addChild(entity)
         let play = PlayAnimationAction(animationName: "go", targetEntity: .entityNamed("other"), useParentedControllers: true)
         let controller = entity.playAnimation(try .makeActionAnimation(for: play, duration: 2))
-        step(0.25); step(0.25)
+        begin(); begin(); step(0.25); step(0.25)
         let reached = other.position.x
         #expect(reached > 0.9)
         controller.pause()
+        begin(); begin()
         step(0.25)
         #expect(other.position.x == reached)
         controller.stop()
@@ -145,6 +151,7 @@ import Testing
         root.addChild(entity)
         let action = BillboardAction(transitionIn: .init(duration: 0.5, timingFunction: .linear))
         entity.playAnimation(try .makeActionAnimation(for: action, duration: 1))
+        begin()
         step(0.25)
         #expect(abs((entity.components[BillboardComponent.self]?.blendFactor ?? 0) - 0.5) < 1e-4)
         step(0.5)
@@ -180,18 +187,23 @@ import Testing
             bindTarget: .opacity))
         #expect(animation.definition.duration == 0.75)
         var controller = entity.playAnimation(animation)
+        #expect(heard.isEmpty)
+        begin()
         #expect(heard == ["started x", "updated x"])
         #expect(entity.components[OpacityComponent.self]?.opacity == 0.25)
         step(0.25)
         controller.pause(); controller.resume()
-        step(0.3); step(0.3)
+        step(0.3); step(0.3); begin()
         #expect(heard == ["started x", "updated x", "updated x", "paused x", "resumed x", "ended x", "started y", "updated y", "ended y", "terminated"])
 
         heard = []
         controller = entity.playAnimation(animation)
+        begin()
         controller.time = 0.6
+        begin()
         #expect(heard == ["started x", "updated x", "ended x", "started y", "updated y"])
         controller.stop()
+        begin()
         #expect(heard.last == "terminated")
 
         // Jumping over the whole of one skips it.
@@ -199,7 +211,9 @@ import Testing
         let late = try AnimationResource.generate(with: ActionAnimation(
             for: Note(), events: [.init(startTime: 0.2, duration: 0.2, parameter: "z"), .init(startTime: 0.8, duration: 0.2)], bindTarget: .opacity))
         controller = entity.playAnimation(late)
+        begin()
         controller.time = 0.6
+        begin()
         #expect(heard == ["skipped z"])
         controller.stop()
     }
@@ -259,6 +273,7 @@ import Testing
             root.addChild(entity)
             entity.playAnimation(try .generate(with: BlendTreeAnimation<Transform>(
                 blend(sources: nodes, isAdditive: adds), isAdditive: treeAdds, bindTarget: .transform)))
+            begin()
             step(time)
             return entity.position.x
         }
@@ -284,7 +299,7 @@ import Testing
         let entity = Entity()
         entity.components.set(library)
         root.addChild(entity)
-        step(0.5); step(0.5)
+        begin(); step(0.5); step(0.5)
         #expect(entity.position.x == 1)
         step(0.5)
         #expect(entity.position.x == 1)
@@ -307,6 +322,7 @@ import Testing
         // Only "b", and only where it is.
         entity.playAnimation(try .generate(with: FromToByAnimation<JointTransforms>(
             jointNames: ["b"], isScaleAnimated: false, to: [raised], duration: 1, bindTarget: .jointTransforms)))
+        begin()
         step(0.5)
         #expect(near(entity.jointTransforms[1].translation, SIMD3(0, 3, 0)) && entity.jointTransforms[1].scale == .one)
         #expect(entity.jointTransforms[0] == .identity)
@@ -333,6 +349,7 @@ import Testing
             from: .zero, to: SIMD3(1, 0, 0), duration: 1, bindTarget: .material(0).baseColorTint)), handoffType: .compose)
         entity.playAnimation(try .generate(with: FromToByAnimation<SIMD2<Float>>(
             from: .zero, to: SIMD2(1, 0), duration: 1, bindTarget: .material(0).textureCoordinate.offset)), handoffType: .compose)
+        begin()
         step(0.5)
         #expect(entity.blendWeights == [[0.5]])
         let material = try #require(entity.model?.materials.first as? PhysicallyBasedMaterial)
@@ -348,6 +365,7 @@ import Testing
                                                      bindTarget: .jointTransforms, repeatMode: .repeat, trimEnd: 1, trimDuration: .infinity)
         let moving = try walk.processAndCreateAnimation(operations: [.extractRootMotion(jointName: "a")])
         entity.playAnimation(try .generate(with: moving))
+        begin()
         step(0.5)
         // It goes along its own x, which is the parent's -z; up and down stays the joint's.
         #expect(near(entity.position, SIMD3(0, 0, -1)), "\(entity.position)")

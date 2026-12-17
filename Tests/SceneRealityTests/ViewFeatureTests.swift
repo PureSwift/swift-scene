@@ -170,6 +170,7 @@ import Testing
             from: .identity, to: Transform(translation: SIMD3(10, 0, 0)), duration: 10, timing: .linear, bindTarget: .transform))
         let controller = entity.playAnimation(move, clock: clock), plain = other.playAnimation(move)
         #expect(controller.clock === clock && plain.clock === view.scene.timebase)
+        view.scene.update(deltaTime: 0)
         view.scene.update(deltaTime: 2)
         #expect(abs(other.position.x - 2) < 1e-4 && entity.position.x == 0)
         CMTimebaseSetTime(clock, time: CMTime(value: 5, timescale: 1))

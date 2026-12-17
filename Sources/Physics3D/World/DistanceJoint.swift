@@ -384,6 +384,18 @@ func b3SolveDistanceJoint(_ base: UnsafeMutablePointer<b3JointSim>, _ context: U
         let length = b3Length(separation)
         let axis = b3Normalize(separation)
 
+        // The axial mass is for the axis the step began with. Where the anchors are close together the axis can turn
+        // far from that within the step, and with a mass that is twice too large the impulses grow without end.
+        // Box3D leaves it. Here a joint whose spring has no stiffness, so no use for a damping ratio, asks with a
+        // negative one for the mass to be worked out again once it is well off; any other joint is Box3D's exactly.
+        var axialMass = joint.pointee.axialMass
+        if joint.pointee.dampingRatio < 0.0 && joint.pointee.hertz == 0.0 {
+            let crA = b3Cross(rA, axis)
+            let crB = b3Cross(rB, axis)
+            let k = mA + mB + b3Dot(crA, b3MulMV(iA, crA)) + b3Dot(crB, b3MulMV(iB, crB))
+            if k * axialMass > 1.25 { axialMass = 1.0 / k }
+        }
+
         // joint is soft if
         // - spring is enabled
         // - and (joint limit is disabled or limits are not equal)
@@ -396,7 +408,7 @@ func b3SolveDistanceJoint(_ base: UnsafeMutablePointer<b3JointSim>, _ context: U
                 let C = length - joint.pointee.length
                 let bias = joint.pointee.distanceSoftness.biasRate * C
 
-                let m = joint.pointee.distanceSoftness.massScale * joint.pointee.axialMass
+                let m = joint.pointee.distanceSoftness.massScale * axialMass
                 let oldImpulse = joint.pointee.impulse
                 var impulse = -m * (Cdot + bias) - joint.pointee.distanceSoftness.impulseScale * oldImpulse
                 let h = context.pointee.h
@@ -430,7 +442,7 @@ func b3SolveDistanceJoint(_ base: UnsafeMutablePointer<b3JointSim>, _ context: U
                         impulseCoeff = base.pointee.constraintSoftness.impulseScale
                     }
 
-                    var impulse = -massCoeff * joint.pointee.axialMass * (Cdot + bias) - impulseCoeff * joint.pointee.lowerImpulse
+                    var impulse = -massCoeff * axialMass * (Cdot + bias) - impulseCoeff * joint.pointee.lowerImpulse
                     let newImpulse = b3MaxFloat(0.0, joint.pointee.lowerImpulse + impulse)
                     impulse = newImpulse - joint.pointee.lowerImpulse
                     joint.pointee.lowerImpulse = newImpulse
@@ -461,7 +473,7 @@ func b3SolveDistanceJoint(_ base: UnsafeMutablePointer<b3JointSim>, _ context: U
                         impulseScale = base.pointee.constraintSoftness.impulseScale
                     }
 
-                    var impulse = -massScale * joint.pointee.axialMass * (Cdot + bias) - impulseScale * joint.pointee.upperImpulse
+                    var impulse = -massScale * axialMass * (Cdot + bias) - impulseScale * joint.pointee.upperImpulse
                     let newImpulse = b3MaxFloat(0.0, joint.pointee.upperImpulse + impulse)
                     impulse = newImpulse - joint.pointee.upperImpulse
                     joint.pointee.upperImpulse = newImpulse
@@ -477,7 +489,7 @@ func b3SolveDistanceJoint(_ base: UnsafeMutablePointer<b3JointSim>, _ context: U
             if joint.pointee.enableMotor {
                 let vr = b3Add(b3Sub(vB, vA), b3Sub(b3Cross(wB, rB), b3Cross(wA, rA)))
                 let Cdot = b3Dot(axis, vr)
-                var impulse = joint.pointee.axialMass * (joint.pointee.motorSpeed - Cdot)
+                var impulse = axialMass * (joint.pointee.motorSpeed - Cdot)
                 let oldImpulse = joint.pointee.motorImpulse
                 let maxImpulse = context.pointee.h * joint.pointee.maxMotorForce
                 joint.pointee.motorImpulse = b3ClampFloat(joint.pointee.motorImpulse + impulse, -maxImpulse, maxImpulse)
@@ -505,7 +517,7 @@ func b3SolveDistanceJoint(_ base: UnsafeMutablePointer<b3JointSim>, _ context: U
                 impulseScale = base.pointee.constraintSoftness.impulseScale
             }
 
-            let impulse = -massScale * joint.pointee.axialMass * (Cdot + bias) - impulseScale * joint.pointee.impulse
+            let impulse = -massScale * axialMass * (Cdot + bias) - impulseScale * joint.pointee.impulse
             joint.pointee.impulse += impulse
 
             let P = b3MulSV(impulse, axis)

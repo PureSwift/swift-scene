@@ -18,6 +18,9 @@ struct AnimationTests {
         return (view, entity)
     }
 
+    /// An update without time: the first shows an animation at its start, and one after its end ends it.
+    private func begin(_ view: ARView) { view.scene.update(deltaTime: 0) }
+
     @Test("Outside a scene, an animation's controller isn't valid and nothing moves")
     func outsideScene() {
         let entity = Entity()
@@ -35,20 +38,25 @@ struct AnimationTests {
         let subscriptions = [
             view.scene.subscribe(to: AnimationEvents.PlaybackStarted.self) { _ in events.append("started") },
             view.scene.subscribe(to: AnimationEvents.PlaybackCompleted.self) { _ in events.append("completed") },
+            view.scene.subscribe(to: AnimationEvents.PlaybackTerminated.self) { _ in events.append("terminated") },
         ]
         let controller = entity.move(to: Transform(translation: [2, 0, 0]), relativeTo: nil, duration: 2,
                                      timingFunction: .linear)
         #expect(controller.isPlaying)
         #expect(controller.duration == 2)
+        begin(view)
         view.update(atTime: 0.5)
         #expect(close(entity.position, SIMD3(0.5, 0, 0)))
         view.update(atTime: 1)
         #expect(close(entity.position, SIMD3(1, 0, 0)))
         view.update(atTime: 3)
         #expect(close(entity.position, SIMD3(2, 0, 0)))
+        // Its end shows, and the next update ends it.
+        #expect(controller.isPlaying && controller.time == 3)
+        begin(view)
         #expect(controller.isComplete)
         #expect(!controller.isValid)
-        #expect(events == ["started", "completed"])
+        #expect(events == ["started", "completed", "terminated"])
         view.update(atTime: 4)
         #expect(close(entity.position, SIMD3(2, 0, 0)))
         _ = subscriptions
@@ -60,6 +68,8 @@ struct AnimationTests {
         let reference = Entity()
         reference.position = SIMD3(0, 5, 0)
         entity.move(to: Transform(translation: [1, 0, 0]), relativeTo: reference, duration: 0)
+        #expect(entity.position == .zero, "it moves when the scene updates")
+        begin(view)
         #expect(close(entity.position(relativeTo: nil), SIMD3(1, 5, 0)))
         view.update(atTime: 1)
         #expect(close(entity.position(relativeTo: nil), SIMD3(1, 5, 0)))
@@ -120,6 +130,7 @@ struct AnimationTests {
             var animation = sampled(change)
             animation.fillMode = .both
             entity.playAnimation(try .generate(with: animation))
+            begin(view)
             view.update(atTime: time)
             return entity.components[OpacityComponent.self]?.opacity ?? -1
         }
@@ -133,7 +144,7 @@ struct AnimationTests {
         #expect(close(try played({ $0.end = 3 }, at: 2.75), 0.4))
     }
 
-    @Test("Repeats loop, autoreverse and accumulate")
+    @Test("Repeats loop and autoreverse, and cumulative ones loop too, as RealityKit's do")
     func repeats() throws {
         let (view, entity) = stage()
         var loops = 0
@@ -141,28 +152,60 @@ struct AnimationTests {
         let fade = FromToByAnimation<Float>(from: 0, to: 1, duration: 1, bindTarget: .opacity)
         let controller = entity.playAnimation(try .generate(with: fade.repeated(count: 3)))
         #expect(controller.duration == 3)
+        begin(view)
         view.update(atTime: 1.25)
         #expect(close(entity.components[OpacityComponent.self]?.opacity ?? -1, 0.25))
         view.update(atTime: 2.5)
         #expect(close(entity.components[OpacityComponent.self]?.opacity ?? -1, 0.5))
         #expect(loops == 2)
         view.update(atTime: 3.5)
+        begin(view)
         #expect(controller.isComplete)
-        #expect(close(entity.components[OpacityComponent.self]?.opacity ?? -1, 1))
+        // RealityKit ends a repeat where its next pass would start.
+        #expect(close(entity.components[OpacityComponent.self]?.opacity ?? -1, 0))
         #expect(loops == 2)
 
         var bounce = fade
         bounce.repeatMode = .autoReverse
         entity.playAnimation(try .generate(with: bounce.trimmed(duration: 2)))
+        begin(view)
         view.update(atTime: 4.75)
         #expect(close(entity.components[OpacityComponent.self]?.opacity ?? -1, 0.75))
 
         let step = FromToByAnimation<Transform>(from: Transform(), to: Transform(translation: [1, 0, 0]), duration: 1,
                                                 repeatMode: .cumulative)
         entity.playAnimation(try .generate(with: step.trimmed(duration: 3)))
+        begin(view)
         view.update(atTime: 7)
-        #expect(close(entity.position, SIMD3(2.25, 0, 0)))
+        #expect(close(entity.position, SIMD3(0.25, 0, 0)))
         _ = subscription
+    }
+
+    @Test("Repeats end, and play backwards, as RealityKit's were measured to", arguments: [
+        ("repeat", AnimationRepeatMode.repeat, 0.5, 1, 1, [0, 2.5, 5, 7.5, 0, 2.5, 5, 7.5, 0, 0]),
+        ("part of a repeat", .repeat, 0.4375, 1, 1, [0, 2.5, 5, 7.5, 0, 2.5, 5, 7.5, 7.5]),
+        ("autoreverse", .autoReverse, 0.5, 1, 1, [0, 2.5, 5, 7.5, 10, 7.5, 5, 2.5, 0, 0]),
+        ("cumulative", .cumulative, 0.5, 1, 1, [0, 2.5, 5, 7.5, 0, 2.5, 5, 7.5, 0, 0]),
+        ("its own speed", .none, 0.25, -1, 1, [10, 7.5, 5, 2.5, 0, 0]),
+        ("part, backwards", .none, 0.1875, -1, 1, [7.5, 5, 2.5, 0, 0]),
+        ("its controller's", .none, 0.25, 1, -1, [10, 7.5, 5, 2.5, 0, 0]),
+        ("both", .none, 0.25, -1, -1, [0, 2.5, 5, 7.5, 10, 10]),
+        ("repeat, backwards", .repeat, 0.5, 1, -1, [10, 7.5, 5, 2.5, 10, 7.5, 5, 2.5, 10, 10]),
+        ("autoreverse, backwards", .autoReverse, 0.5, -1, 1, [10, 7.5, 5, 2.5, 0, 2.5, 5, 7.5, 10, 10]),
+    ] as [(String, AnimationRepeatMode, TimeInterval, Float, Float, [Float])])
+    func ends(_ name: String, _ mode: AnimationRepeatMode, trim: TimeInterval, speed: Float, pace: Float, places: [Float]) throws {
+        let (view, entity) = stage()
+        var clip = FromToByAnimation<Transform>(from: Transform(), to: Transform(translation: [10, 0, 0]), duration: 0.25,
+                                                timing: .linear, bindTarget: .transform, repeatMode: mode, trimDuration: trim)
+        clip.speed = speed
+        let controller = entity.playAnimation(try .generate(with: clip))
+        controller.speed = pace
+        for (index, place) in places.enumerated() {
+            #expect(controller.isValid)
+            view.scene.update(deltaTime: 0.0625)
+            #expect(close(entity.position.x, place), "\(name) \(index)")
+        }
+        #expect(!controller.isValid)
     }
 
     @Test("Playing replaces what was playing, unless it composes; stopping terminates")
@@ -171,18 +214,28 @@ struct AnimationTests {
         var terminated = 0
         let subscription = view.scene.subscribe(to: AnimationEvents.PlaybackTerminated.self) { _ in terminated += 1 }
         let first = entity.move(to: Transform(translation: [1, 0, 0]), relativeTo: nil, duration: 1)
+        begin(view)
         let second = entity.playAnimation(try .generate(with: FromToByAnimation<Float>(to: 0.5, bindTarget: .opacity)))
-        #expect(first.isStopped)
-        #expect(terminated == 1)
+        #expect(first.isStopped && first.isValid && !first.isPlaying && terminated == 0)
+        begin(view)
+        #expect(!first.isValid && terminated == 1)
         let third = entity.playAnimation(try .generate(with: FromToByAnimation<Float>(to: 0, bindTarget: .opacity)),
                                          handoffType: .compose)
         #expect(second.isPlaying)
+        begin(view)
         third.stop()
+        begin(view)
         #expect(terminated == 2)
         entity.stopAllAnimations()
+        begin(view)
         #expect(!second.isValid)
         #expect(terminated == 3)
-        _ = (view, subscription)
+        // Stopped before it's shown, it never was.
+        let never = entity.move(to: Transform(translation: [7, 0, 0]), relativeTo: nil, duration: 0)
+        never.stop()
+        begin(view)
+        #expect(!never.isValid && terminated == 3 && entity.position.x != 7)
+        _ = subscription
     }
 
     @Test("A paused animation waits, and its time can be set")
@@ -195,12 +248,21 @@ struct AnimationTests {
         view.update(atTime: 1)
         #expect(close(entity.components[OpacityComponent.self]?.opacity ?? -1, 0))
         controller.time = 1.5
+        #expect(controller.time == 1.5)
+        #expect(close(entity.components[OpacityComponent.self]?.opacity ?? -1, 0))
+        begin(view)
         #expect(close(entity.components[OpacityComponent.self]?.opacity ?? -1, 0.75))
         controller.resume()
         controller.speed = 2
+        // It goes on from the update after the next.
         view.update(atTime: 1.1)
+        #expect(controller.time == 1.5)
+        view.update(atTime: 1.2)
         #expect(abs(controller.time - 1.7) < 1e-9)
-        _ = view
+        controller.pause()
+        view.update(atTime: 1.25)
+        view.update(atTime: 1.5)
+        #expect(abs(controller.time - 1.8) < 1e-9)
     }
 
     @Test("Sampled, orbit and named entity targets animate")
@@ -211,12 +273,14 @@ struct AnimationTests {
         entity.addChild(child)
         let samples = SampledAnimation<Float>(frames: [0, 1, 0.5], frameInterval: 1, bindTarget: .opacity)
         entity.playAnimation(try .generate(with: samples))
+        begin(view)
         view.update(atTime: 1.5)
         #expect(close(entity.components[OpacityComponent.self]?.opacity ?? -1, 0.75))
 
         let orbit = OrbitAnimation(duration: 4, axis: [0, 1, 0], startTransform: Transform(translation: [1, 0, 0]),
                                    spinClockwise: false, bindTarget: BindTarget.entity("child").transform)
         entity.playAnimation(try .generate(with: orbit))
+        begin(view)
         view.update(atTime: 2.5)
         // A quarter of the way round, counterclockwise about +y, +x goes to -z.
         #expect(close(child.position, SIMD3(0, 0, -1)))
@@ -233,16 +297,19 @@ struct AnimationTests {
         let mover = try #require(file.findEntity(named: "Mover"))
         let controller = file.playAnimation(named: "default subtree animation")
         #expect(controller.isPlaying)
+        begin(view)
         view.update(atTime: 0.5)
         #expect(close(mover.position, SIMD3(1, 0, 0)))
         view.update(atTime: 2)
         #expect(close(mover.position, SIMD3(2, 0, 0)))
+        begin(view)
         #expect(controller.isComplete)
 
         // A clone plays it on its own entities.
         let copy = file.clone(recursive: true)
         view.scene.anchors[0].addChild(copy)
         copy.playAnimation(copy.availableAnimations[0])
+        begin(view)
         view.update(atTime: 2.25)
         #expect(close(try #require(copy.findEntity(named: "Mover")).position, SIMD3(0.5, 0, 0)))
         #expect(close(mover.position, SIMD3(2, 0, 0)))
@@ -262,6 +329,7 @@ struct AnimationTests {
         let triangle = try #require(model)
         let before = try #require(triangle.model?.mesh)
         file.playAnimation(named: "Slide")
+        begin(view)
         view.update(atTime: 0.5)
         #expect(close(mover.position, SIMD3(1, 0, 0)))
         let morphed = try #require(triangle.model?.mesh)
@@ -285,7 +353,7 @@ struct AnimationTests {
 
     private func opacity(_ entity: Entity) -> Float { entity.components[OpacityComponent.self]?.opacity ?? -1 }
 
-    @Test("An animation played with a transition blends in over it, and the one it replaces stops as it finishes")
+    @Test("An animation played with a transition eases in over it, from where the one it replaces stops")
     func transition() throws {
         let (view, entity) = stage()
         var terminated = 0
@@ -294,11 +362,13 @@ struct AnimationTests {
         view.update(atTime: 0.1)
         #expect(close(opacity(entity), 0.2))
         let second = entity.playAnimation(try hold(1), transitionDuration: 1)
+        begin(view)
         #expect(close(opacity(entity), 0.2))
-        #expect(first.isPlaying)
+        #expect(!first.isValid && terminated == 1)
+        view.update(atTime: 0.3)
+        #expect(close(opacity(entity), 0.2 + 0.8 * 0.104))
         view.update(atTime: 0.6)
         #expect(close(opacity(entity), 0.6))
-        #expect(first.isPlaying && terminated == 0)
         view.update(atTime: 1.1)
         #expect(close(opacity(entity), 1))
         #expect(first.isStopped && terminated == 1)
@@ -327,6 +397,81 @@ struct AnimationTests {
         #expect(above.layer == 1)
     }
 
+    @Test("What's beneath an animation is the value from before it, however many updates it plays for")
+    func bases() throws {
+        let (view, entity) = stage()
+        entity.components.set(OpacityComponent(opacity: 0.8))
+        let half = entity.playAnimation(try hold(0.2))
+        half.blendFactor = 0.5
+        for _ in 0..<5 {
+            begin(view)
+            #expect(close(opacity(entity), 0.5))
+        }
+        // What's set as it plays is written over, and not kept.
+        entity.components.set(OpacityComponent(opacity: 0.1))
+        begin(view)
+        #expect(close(opacity(entity), 0.5))
+        half.blendFactor = 0
+        begin(view)
+        #expect(close(opacity(entity), 0.8))
+        half.blendFactor = 1
+        begin(view)
+        // One stopping beneath another that's playing takes its value with it.
+        let above = entity.playAnimation(try hold(1), handoffType: .compose)
+        above.blendFactor = 0.5
+        begin(view)
+        #expect(close(opacity(entity), 0.6))
+        half.stop()
+        begin(view)
+        #expect(close(opacity(entity), 0.6))
+        begin(view)
+        #expect(close(opacity(entity), 0.9))
+        // The last to stop leaves what's there, and the next goes over it.
+        above.stop()
+        begin(view)
+        #expect(close(opacity(entity), 0.9))
+        let next = entity.playAnimation(try hold(0.1))
+        next.blendFactor = 0.5
+        begin(view)
+        #expect(close(opacity(entity), 0.5))
+    }
+
+    @Test("A transition goes at its animation's speed, waits as it's paused, and starts from where another had got to")
+    func transitions() throws {
+        func run(_ times: Int, _ each: (Int, AnimationPlaybackController) -> Void = { _, _ in }) throws -> [Float] {
+            let (view, entity) = stage()
+            entity.components.set(OpacityComponent(opacity: 0))
+            let controller = entity.playAnimation(try hold(1), transitionDuration: 1)
+            return (0..<times).map { index in
+                each(index, controller)
+                view.scene.update(deltaTime: 0.25)
+                return (opacity(entity) * 1e4).rounded() / 1e4
+            }
+        }
+        #expect(zip(try run(6), [0, 0.15625, 0.5, 0.84375, 1, 1]).allSatisfy { close($0, $1) })
+        #expect(try run(4) { index, controller in if index == 0 { controller.speed = 2 } } == [0, 0.5, 1, 1])
+        // Backwards, it blends in no differently.
+        #expect(try run(5) { index, controller in if index == 0 { controller.speed = -1 } } == run(5))
+        let paused = try run(6) { index, controller in
+            if index == 2 { controller.pause() }
+            if index == 4 { controller.resume() }
+        }
+        #expect(paused[2] == 0.5 && paused[3] == 0.5 && paused[4] == 0.5 && close(paused[5], 0.8438, 1e-3))
+
+        let (view, entity) = stage()
+        entity.playAnimation(try hold(0))
+        begin(view)
+        entity.playAnimation(try hold(1), transitionDuration: 1)
+        for _ in 0..<3 { view.scene.update(deltaTime: 0.25) }
+        #expect(close(opacity(entity), 0.5))
+        // That one stops three quarters through, at 0.84375.
+        entity.playAnimation(try hold(0), transitionDuration: 1)
+        view.scene.update(deltaTime: 0.25)
+        #expect(close(opacity(entity), 0.84375))
+        view.scene.update(deltaTime: 0.5)
+        #expect(close(opacity(entity), 0.421875))
+    }
+
     @Test("Stopping with a blend-out fades the animation away over the time, then terminates it")
     func blendOut() throws {
         let (view, entity) = stage()
@@ -336,10 +481,15 @@ struct AnimationTests {
         #expect(close(opacity(entity), 1))
         over.stop(blendOutDuration: 1)
         #expect(over.isPlaying)
+        begin(view)
+        over.pause()
+        view.update(atTime: 0.35)
+        #expect(close(opacity(entity), 1 - 0.8 * 0.15625))
         view.update(atTime: 0.6)
         #expect(close(opacity(entity), 0.6))
         view.update(atTime: 1.2)
-        #expect(over.isStopped)
+        begin(view)
+        #expect(over.isStopped && !over.isValid)
         #expect(close(opacity(entity), 0.2))
     }
 

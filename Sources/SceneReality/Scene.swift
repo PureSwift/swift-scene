@@ -247,10 +247,9 @@ public final class Scene: EventSource, Identifiable {
         let type = ObjectIdentifier(E.self)
         let about = event as? any EntityEvent
         let entity = about?.eventEntity
-        let other = about?.otherEventEntity
         for subscriber in subscribers where subscriber.type == type {
             if subscriber.isScoped {
-                guard let source = subscriber.source, source === entity || source === other else { continue }
+                guard let source = subscriber.source, source === entity else { continue }
             }
             if let wanted = subscriber.componentType {
                 guard let component = event as? any ComponentEvent, component.componentType == wanted else { continue }
@@ -282,6 +281,8 @@ public final class Scene: EventSource, Identifiable {
 
     /// The animations playing on its entities, in the order they started.
     var animationControllers: [AnimationPlaybackController] = []
+    /// Mixes what they animate.
+    let animationMixer = AnimationMixer()
     /// How far its animations last moved on.
     var animationDeltaTime: TimeInterval = 0
 

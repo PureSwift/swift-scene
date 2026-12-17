@@ -340,12 +340,13 @@ looks down -z from 2 m back along +z, as RealityKit's does. Translucent models d
 
 Physics comes with `SceneRealityPhysics`, which `import RealityKit` brings in: each active entity with a
 `CollisionComponent` or `PhysicsBodyComponent` gets a Box3D body when the scene next updates or is queried. Scenes
-step their physics after animations and before systems, at most 1/60 s a step. Dynamic bodies move their entities,
+step their physics after animations and before systems, by 1/60 s a step. What's below an entity with a
+`PhysicsSimulationComponent` is simulated apart from the rest, in that entity's space and by its gravity. Dynamic bodies move their entities,
 and their `PhysicsMotionComponent`s if they have one; kinematic bodies, and entities with collision shapes and no
 body, follow their entities, pushing dynamic bodies aside; static ones stay put. Forces, torques and impulses wait
 for the next step. The scene posts `CollisionEvents.Began`, `Updated` and `Ended` for entities that touch, triggers
-included, with where they touch and how hard, and a subscription on either entity hears them. Touching materials mix
-their friction and restitution by their average:
+included, with where they touch and how hard, once from each side: a subscription on an entity hears it as `entityA`.
+Touching materials multiply their frictions, and take the average of their restitutions:
 
 ```swift
 let floor = ModelEntity(mesh: .generatePlane(width: 10, depth: 10))
@@ -366,8 +367,9 @@ let tapped = view.entity(at: CGPoint(x: 320, y: 240))
 `Scene.raycast` and `convexCast` find collision shapes along a ray or a swept shape, all, the nearest or any one, in
 groups a mask picks. `ARView.hitTest`, `entity(at:)` and `entities(at:)` cast through a point in the view, measured
 from its top left, or on a Mac from its bottom left, as `NSView` does. `moveCharacter(by:deltaTime:relativeTo:collisionHandler:)` slides a character controller's
-capsule along what it meets, telling which of its sides touched, and `CharacterControllerStateComponent` keeps its
-velocity and whether it's on the ground.
+capsule up, across and down, along what it meets, telling which of its sides touched, and
+`CharacterControllerStateComponent` keeps its velocity and whether it's on the ground: whether its last move took it
+down onto it. It keeps its skin's width away, at least a centimetre and at most a tenth of its radius.
 
 `CustomMaterial` runs GLSL functions where RealityKit's runs Metal ones, through the OpenGL backends' shader
 modifiers. A `ShaderLibrary` holds the GLSL, as an `MTLLibrary` holds Metal (`ShaderLibrary.makeDefaultLibrary()`
@@ -494,9 +496,9 @@ What differs from RealityKit, for now:
   skyboxes and light by environment.
 - Only the OpenGL backends draw clearcoat and `OcclusionMaterial`, which shows the view's background, not a camera
   feed, and keeps `receivesDynamicLighting` without using it.
-- Blended values are written into components, so a value stays where the animations left it. Transitions and blend-outs
-  are linear. A loaded glTF file's skinned or morphed mesh doesn't blend, and has no `jointTransforms`: the animation
-  with at least half its weight shows its own.
+- Blended values are written into components, so a value stays where the animations left it. An animation played
+  backwards blends in and out as it does forwards, where RealityKit's blends jump. A loaded glTF file's skinned or
+  morphed mesh doesn't blend, and has no `jointTransforms`: the animation with at least half its weight shows its own.
 - Meshes are deformed on the CPU, and what a deformer does on the GPU is read back. Splats are sorted and laid out on
   the CPU.
 - What RealityKit has for a headset alone is seen on a flat screen. A view attached to an entity is drawn
@@ -512,6 +514,9 @@ What differs from RealityKit, for now:
   whole, and a spatial sound is placed by its level in each of two channels, not by how ears hear.
 - `RealityRenderer`, video and Metal post-processing need Metal, and their frames are drawn with OpenGL and copied.
 - `.reality` files aren't read, and Metal's shader libraries aren't run: a `CustomMaterial` made with one throws.
+- Physics steps as RealityKit's was measured to, by a sixtieth of a second and at most four times an update, so it runs
+  slow below 15 frames a second. Box3D works out each step its own way, so bodies don't land quite where RealityKit's do.
+  Nothing passes through a static body for going too fast, as it was measured to in RealityKit.
 - Touches between bodies that don't move by the simulation, which `PhysicsSimulationComponent`'s collision options
   ask for, are found by sensor twins of the static or kinematic shapes, and told of as a trigger's are: where the
   entities are, without an impulse. A collision shape without a body counts as kinematic, or static when its
@@ -519,10 +524,14 @@ What differs from RealityKit, for now:
   RealityKit's defaults give Box3D's.
 - Bodies lock translation along any of the world's axes, and rotation about any of them. Rotation locked about one
   axis alone is held by a vast inertia about it and its spin taken away before each step, so a step may turn the body
-  about it by a ten-thousandth of what it would. Static and dynamic friction are one, the dynamic. Static mesh shapes
-  collide only on static bodies.
+  about it by a ten-thousandth of what it would. Static friction holds a body until a push overcomes all of it;
+  RealityKit was measured to let boxes slip at half to nine tenths of it, by their shape. Static mesh shapes collide
+  only on static bodies.
 - `convexCast` turns its shape in steps of at most 5°, each sweeping the hull of the shape at both its ends, so a
   turning cast may also meet what passes within a thousandth of the shape's size.
+- A character that can't climb a steep slope slides along it, where RealityKit's was measured to stop.
+- A distance joint whose pins are close together keeps them in its range, where RealityKit's was measured to fling its
+  body away, or to leave it where it began; Physics3D's joint can be asked to hold there, which Box3D's can't.
 - A character without shapes or a body of its own is a kinematic capsule that bodies meet and are pushed by; it's
   taken to turn only about its up vector. A sphere or capsule its entity scales unevenly becomes a hull of points on
   its surface; a capsule scaled alike across its axis stays one, its caps round.

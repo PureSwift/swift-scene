@@ -2,8 +2,8 @@ import Foundation
 import SceneCore
 @_spi(SceneRealityEngine) import SceneReality
 
-/// What the simulation tells a scene's subscribers as shapes touch, as RealityKit's `CollisionEvents`. A subscription
-/// on either entity hears an event about both.
+/// What the simulation tells a scene's subscribers as shapes touch, as RealityKit's `CollisionEvents`. It tells of each
+/// touch twice, with each entity as the first: a subscription on an entity hears the one it's first in.
 public enum CollisionEvents {
 
     /// Two entities began touching.
@@ -12,15 +12,16 @@ public enum CollisionEvents {
         public let entityB: Entity
         /// Where they touch, in world space.
         public let position: SIMD3<Float>
-        /// How hard they met: the impulses that keep them apart, summed.
+        /// How hard they met: the impulses that kept them apart through the step, summed.
         public let impulse: Float
+        /// Which way it pushed, the same in both tellings: the one that moves away from the one that doesn't, or of two
+        /// that move, the one that joined the simulation last.
         public let impulseDirection: SIMD3<Float>
         public let penetrationDistance: Float
         /// Each point they touch at, when either's `CollisionComponent` has `.fullContactInformation`.
         public let contacts: [Contact]
 
         public var eventEntity: Entity? { entityA }
-        public var otherEventEntity: Entity? { entityB }
     }
 
     /// Two entities are still touching, after a step.
@@ -35,7 +36,6 @@ public enum CollisionEvents {
         public let contacts: [Contact]
 
         public var eventEntity: Entity? { entityA }
-        public var otherEventEntity: Entity? { entityB }
     }
 
     /// Two entities stopped touching.
@@ -44,7 +44,6 @@ public enum CollisionEvents {
         public let entityB: Entity
 
         public var eventEntity: Entity? { entityA }
-        public var otherEventEntity: Entity? { entityB }
     }
 }
 

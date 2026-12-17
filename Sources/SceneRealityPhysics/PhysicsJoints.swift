@@ -289,7 +289,7 @@ public struct PhysicsJointsComponent: Component {
 }
 
 extension PhysicsJointsComponent: SimulatedComponent {
-    @MainActor public static var simulation: any SceneSimulation.Type { PhysicsSimulation.self }
+    @MainActor public static var simulation: any SceneSimulation.Type { PhysicsSimulations.self }
 }
 
 // MARK: - Simulation
@@ -323,6 +323,8 @@ final class JointRecord {
     private(set) var ids: [b3JointId] = []
     /// Whether it has limits Box3D's joints don't keep.
     private(set) var keepsLimits = false
+    /// Whether it's a distance joint whose pins are being moved apart.
+    private var isParting = false
 
     @MainActor
     init?(_ joint: any SimulatedJoint, state: JointState, in world: b3WorldId, bodyA: b3BodyId, bodyB: b3BodyId,
@@ -379,12 +381,14 @@ final class JointRecord {
             // Without its spring a Box3D distance joint is a rod; with one that has no stiffness, its limits hold.
             def.enableSpring = true
             def.hertz = 0
-            def.dampingRatio = 0
+            // Asks Physics3D to follow the line between the pins as it turns in a step, for pins close together.
+            def.dampingRatio = -1
             def.enableLimit = true
             def.minLength = max(distance.lowerBound, 0)
             def.maxLength = max(distance.upperBound, def.minLength)
             def.length = max(def.maxLength, 0.01)
             ids = [b3CreateDistanceJoint(world, def)]
+            keepsLimits = def.minLength > 0
         } else if fixedLines == 3, fixedTurns == 3 {
             var def = b3DefaultWeldJointDef()
             set(&def.base)
@@ -484,6 +488,10 @@ final class JointRecord {
         let motion = joint.motion
         let apart = b.place - a.place
         let armA = a.arm + apart
+        if let distance = motion.distance {
+            part(a, b, apart: apart, to: max(distance.lowerBound, 0), step: step)
+            return
+        }
         let drift = b.velocity(at: b.arm) - a.velocity(at: armA), spin = b.spin - a.spin
         let angles = Self.angles(of: a.orientation.inverse * b.orientation)
         var fixed: [Row] = []
@@ -544,6 +552,30 @@ final class JointRecord {
             b.push(linear, turning: turnB)
             return
         }
+    }
+
+    /// Moves apart the pins of a distance joint that are much nearer than they may be. Box3D's joint pushes along the
+    /// line between them as it is when a step begins, and where they're close, that line turns so far in the step that
+    /// its pushes grow without end; so it keeps the least distance only once they're nearly that far apart.
+    private func part(_ a: Side, _ b: Side, apart: SIMD3<Float>, to least: Float, step: Float) {
+        let length = apart.length, isNear = length < least * 0.9
+        let most = max(joint.motion.distance?.upperBound ?? least, least)
+        if isNear != isParting {
+            isParting = isNear
+            for id in ids { b3DistanceJoint_SetLengthRange(id, isNear ? 0 : least, most) }
+        }
+        guard isNear else { return }
+        // From the same place, the way they're going, or up.
+        let armA = a.arm + apart
+        let drift = b.velocity(at: b.arm) - a.velocity(at: armA)
+        let line = length > 1e-5 ? apart / length : drift.length > 1e-5 ? drift / drift.length : SIMD3(0, 1, 0)
+        let row = Row(linear: line, turnA: armA.cross(line), turnB: b.arm.cross(line),
+                      change: (least - length) / step * 0.2 - drift.dot(line))
+        let give = Self.response(row, row, a, b)
+        guard row.change > 0, give > 1e-9 else { return }
+        let push = row.change / give
+        a.push(-line * push, turning: -row.turnA * push)
+        b.push(line * push, turning: row.turnB * push)
     }
 
     /// How much faster a push of 1 along one row makes the bodies go along another.

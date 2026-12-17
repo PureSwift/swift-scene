@@ -268,7 +268,7 @@ final class BehaviorRunner {
         if let running = actions[id] {
             if running.result == nil || running.result == .running {
                 guard let controller = running.controller, !controller.isValid else { return .running }
-                running.result = controller.isComplete ? .success : .failure
+                running.result = controller.isStopped ? .failure : .success
             }
             actions[id] = nil
             if running.controller?.isValid == true { running.controller?.stop() }
@@ -314,7 +314,6 @@ extension Entity {
         let controller = AnimationPlaybackController(entity: self, definition: definition, player: definition.makePlayer(on: self))
         controller.actionResult = result
         scene.animationControllers.append(controller)
-        controller.applyNow()
         return controller
     }
 }

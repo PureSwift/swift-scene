@@ -7,7 +7,7 @@ import SceneCore
 private final class MoverContext {
     struct Hit {
         var shape: b3ShapeId
-        /// In world space.
+        /// In the simulation's space.
         var point: SIMD3<Float>
         var normal: SIMD3<Float>
     }
@@ -50,22 +50,36 @@ extension Entity {
     /// Moves its character controller's capsule, sliding along what it meets, as RealityKit's `moveCharacter`.
     /// It doesn't fall by itself: gravity is part of the move. Gives the sides of the capsule that touched.
     ///
-    /// Where something blocks the move across, it climbs onto it if it's no higher than the step limit and its top is
-    /// no steeper than the slope limit: lifted by the limit, moved across, and set down again.
+    /// It goes up, then across, then down. A move across that doesn't also go up is made lifted by the step limit, and
+    /// set down again, so it climbs what's no higher; if that would leave it on something higher, or steeper than the
+    /// slope limit, it goes across without. Going down, it stops on what it can stand on, and slides off what it can't.
+    /// It keeps its skin's width from what it meets: at least 0.01, and at most a tenth of its radius.
     @discardableResult
     public func moveCharacter(by moveDelta: SIMD3<Float>, deltaTime: Float, relativeTo referenceEntity: Entity?,
                               collisionHandler: ((CharacterControllerComponent.Collision) -> Void)? = nil)
         -> CharacterControllerComponent.CollisionFlags {
         guard let controller = characterController, let scene else { return .none }
-        let physics = scene.simulation(PhysicsSimulation.self)
+        let physics = scene.simulation(PhysicsSimulations.self).simulation(of: self)
+        let delta = referenceEntity?.convert(direction: moveDelta, to: physics.root) ?? moveDelta
+        guard delta != .zero else {
+            // Not moved, it touches nothing, and stands where it stood.
+            var state = characterControllerState ?? CharacterControllerStateComponent()
+            state.velocity = .zero
+            components.set(state)
+            return .none
+        }
         physics.synchronize()
 
-        let delta = referenceEntity?.convert(direction: moveDelta, to: nil) ?? moveDelta
-        let upLength = (controller.upVector * controller.upVector).sum().squareRoot()
-        let up = upLength > 0 ? controller.upVector / upLength : SIMD3(0, 1, 0)
-        let radius = max(controller.radius, 0.001)
-        let half = max(controller.height / 2 - radius, 0)
-        let capsule = b3Capsule(center1: b3Vec3(-up * half), center2: b3Vec3(up * half), radius: radius)
+        // RealityKit scales all of the capsule by its entity's scale along x.
+        let scale = max(abs(self.scale(relativeTo: physics.root).x), 1e-4)
+        let up = controller.upVector.length > 0 ? controller.upVector / controller.upVector.length : SIMD3(0, 1, 0)
+        let radius = max(controller.radius, 0.001) * scale
+        let half = max(controller.height * scale / 2 - radius, 0)
+        let gap = max(0.01, min(controller.skinWidth, controller.radius * 0.1)) * scale
+        let stepLimit = max(controller.stepLimit, 0) * scale
+        // Box3D lets a mover sink this far into what it rests on.
+        let slop: Float = 0.005
+        let capsule = b3Capsule(center1: b3Vec3(-up * half), center2: b3Vec3(up * half), radius: radius + gap + slop)
 
         var filter = b3DefaultQueryFilter()
         filter.categoryBits = UInt64(controller.collisionFilter.group.rawValue)
@@ -73,9 +87,9 @@ extension Entity {
         let own = physics.records[ObjectIdentifier(self)].map { Set($0.shapes.map(ShapeKey.init)) } ?? []
         let mover = MoverContext(excluded: own)
         let context = Unmanaged.passUnretained(mover).toOpaque()
+        defer { withExtendedLifetime(mover) {} }
 
-        let start = position(relativeTo: nil)
-        let tolerance = max(controller.skinWidth * 0.1, 0.0001)
+        let tolerance = gap * 0.1
         let limit = cos(controller.slopeLimit)
 
         /// Gathers what the capsule touches at a point into the context's planes and hits.
@@ -86,100 +100,159 @@ extension Entity {
             b3World_CollideMover(physics.world, b3Vec3(position), capsule, filter, { gatherPlanes($0, $1, $2, $3) }, context)
         }
 
-        /// Slides the capsule from a point by a move, along what it meets; where it ends, and what it touched.
-        func slide(from origin: SIMD3<Float>, by move: SIMD3<Float>) -> (SIMD3<Float>, [MoverContext.Hit]) {
+        /// How far the capsule goes along a straight move before it meets something, as a fraction of it.
+        func cast(from origin: SIMD3<Float>, by move: SIMD3<Float>) -> Float {
+            b3World_CastMover(physics.world, b3Vec3(origin), capsule, b3Vec3(move), filter, { acceptShape($0, $1) }, context)
+        }
+
+        /// Slides the capsule from a point by a move, along what it meets; where it ends, and what stood in its way.
+        /// With `walls`, what's too steep to stand on is as upright as a wall, so it isn't climbed.
+        func slide(from origin: SIMD3<Float>, by move: SIMD3<Float>, walls: Bool = false)
+            -> (SIMD3<Float>, [MoverContext.Hit]) {
             var position = origin
             let target = origin + move
             var touched: [MoverContext.Hit] = []
             for _ in 0..<5 {
                 collide(at: position)
-                touched += mover.hits
+                touched += against(move)
+                if walls {
+                    for index in mover.planes.indices {
+                        let normal = SIMD3(mover.planes[index].plane.normal)
+                        let rising = normal.dot(up)
+                        guard rising > 0, rising < limit else { continue }
+                        let level = normal - up * rising
+                        mover.planes[index].plane = b3Plane(normal: b3Vec3(level / level.length),
+                                                            offset: mover.planes[index].plane.offset / level.length)
+                    }
+                }
                 // With no planes the move is unchanged, as Box3D's solver gives.
                 let solved = mover.planes.withUnsafeMutableBufferPointer { buffer in
                     buffer.baseAddress.map { b3SolvePlanes(b3Vec3(target - position), $0, Int32(buffer.count)) }
                         ?? b3PlaneSolverResult(delta: b3Vec3(target - position), iterationCount: 0)
                 }
                 let translation = SIMD3(solved.delta)
-                let fraction = b3World_CastMover(physics.world, b3Vec3(position), capsule, b3Vec3(translation),
-                                                 filter, { acceptShape($0, $1) }, context)
-                let step = translation * fraction
+                let step = translation * cast(from: position, by: translation)
                 position += step
-                if (step * step).sum() < tolerance * tolerance { break }
+                if step.length < tolerance { break }
             }
             return (position, touched)
         }
 
-        /// How far the capsule goes along a straight move before it meets something, as a fraction of it.
-        func cast(from origin: SIMD3<Float>, by move: SIMD3<Float>) -> Float {
-            b3World_CastMover(physics.world, b3Vec3(origin), capsule, b3Vec3(move), filter, { acceptShape($0, $1) }, context)
+        /// Those of the context's hits that a move goes against.
+        func against(_ move: SIMD3<Float>) -> [MoverContext.Hit] {
+            mover.hits.filter { $0.normal.dot(move) < -1e-3 * move.length }
         }
 
-        var (position, touched) = slide(from: start, by: delta)
-
-        // Blocked across: try stepping up onto what's in the way.
-        let rise = (delta * up).sum()
+        // Out of anything it begins in.
+        let start = slide(from: position(relativeTo: physics.root), by: .zero).0
+        let feet = start - up * (half + radius + gap)
+        let rise = delta.dot(up)
         let across = delta - up * rise
-        let acrossLength = (across * across).sum().squareRoot()
-        if controller.stepLimit > 0, acrossLength > tolerance {
-            let heading = across / acrossLength
-            let progress = ((position - start) * heading).sum()
-            if progress < acrossLength - tolerance {
-                let lift = controller.stepLimit * cast(from: start, by: up * controller.stepLimit)
-                let (over, overTouched) = slide(from: start + up * lift, by: across)
-                // Down by the lift, and by any fall the move asked for.
-                let drop = lift + max(-rise, 0)
-                let landing = cast(from: over, by: -up * drop)
-                let landed = over - up * (drop * landing)
-                collide(at: landed)
-                // On the step's top, or on its edge, judged by the surface just beyond it: an edge's own normal
-                // slants however flat the top is.
-                // What it stands on is no higher than the limit above its feet where it started.
-                let probe = max(controller.skinWidth, 0.01)
-                let feet = start - up * (half + radius)
-                let standsOn = mover.hits.contains { hit in
-                    guard ((hit.point - feet) * up).sum() <= controller.stepLimit + tolerance else { return false }
-                    if (hit.normal * up).sum() >= limit { return true }
-                    let ray = b3World_CastRayClosest(physics.world, b3Vec3(hit.point + heading * probe + up * probe),
-                                                     b3Vec3(-up * (probe * 3)), filter)
-                    return ray.hit && mover.accepts(ray.shapeId) && (SIMD3(ray.normal) * up).sum() >= limit
-                }
-                // It may have slid up the edge as it went across: what it climbed in all is held to the limit.
-                let climbed = ((landed - start) * up).sum()
-                if landing < 1, standsOn, climbed <= controller.stepLimit + tolerance,
-                   ((landed - start) * heading).sum() > progress + tolerance {
-                    position = landed
-                    touched = overTouched
-                }
-            }
+        let goesAcross = across.length > 1e-6
+
+        /// What a hit is of where the capsule rests on it: an edge's own normal slants however flat its top is, so
+        /// it's judged by the surface just beyond it.
+        func surface(of hit: MoverContext.Hit) -> SIMD3<Float> {
+            let level = hit.normal - up * hit.normal.dot(up)
+            guard level.length > 1e-3 else { return hit.normal }
+            let probe = max(gap, 0.01)
+            let ray = b3Shape_RayCast(hit.shape, b3Vec3(hit.point - level / level.length * probe + up * probe),
+                                      b3Vec3(-up * (probe * 3)))
+            return ray.hit && ray.fraction > 0 ? SIMD3(ray.normal) : hit.normal
         }
 
-        // What it rests against where it ends.
-        collide(at: position)
-        touched += mover.hits
-        withExtendedLifetime(mover) {}
+        func canStand(on hit: MoverContext.Hit) -> Bool { surface(of: hit).dot(up) >= limit }
 
-        setPosition(position, relativeTo: nil)
+        /// Whether a step may end on a hit: RealityKit lets a character onto any loose body it's lifted enough for.
+        func canClimb(_ hit: MoverContext.Hit) -> Bool {
+            if b3Body_GetType(b3Shape_GetBody(hit.shape)) == b3_dynamicBody { return true }
+            let surface = surface(of: hit)
+            let isEdge = surface.dot(hit.normal) < 0.99
+            return surface.dot(up) >= limit && (!isEdge || (hit.point - feet).dot(up) <= stepLimit + gap + tolerance)
+        }
+
+        /// What was met going one way: which way, and how far it was to go.
+        typealias Pass = (move: SIMD3<Float>, hits: [MoverContext.Hit])
+
+        /// The whole move, stepping up or not; nil if it would step onto what it mustn't.
+        func move(stepping: Bool) -> (SIMD3<Float>, [Pass])? {
+            var position = start
+            var passes: [Pass] = []
+            var lift: Float = 0
+            let rising = up * (max(rise, 0) + (stepping ? stepLimit : 0))
+            if rising != .zero {
+                let hits: [MoverContext.Hit]
+                if stepping {
+                    let fraction = cast(from: start, by: rising)
+                    position += rising * fraction
+                    lift = stepLimit * fraction
+                    collide(at: position)
+                    hits = fraction < 1 ? against(rising) : []
+                } else {
+                    (position, hits) = slide(from: start, by: rising)
+                }
+                passes.append((rising, hits))
+            }
+            if goesAcross {
+                let hits: [MoverContext.Hit]
+                (position, hits) = slide(from: position, by: across, walls: !stepping)
+                passes.append((across, hits))
+            }
+            let falling = -up * (max(-rise, 0) + lift)
+            if falling != .zero {
+                let fraction = cast(from: position, by: falling)
+                position += falling * fraction
+                collide(at: position)
+                var hits = fraction < 1 ? against(falling) : []
+                // The cast sinks further than a mover rests. It's raised straight up: pushed out of a slope, it would
+                // creep down it.
+                var sunk: Float = 0
+                for plane in mover.planes {
+                    let rising = SIMD3(plane.plane.normal).dot(up)
+                    guard rising > 0.05 else { continue }
+                    sunk = max(sunk, (plane.plane.offset - slop) / rising)
+                }
+                position += up * min(sunk, falling.length * fraction + slop)
+                if stepping, !hits.isEmpty, (position - start).dot(up) > tolerance, !hits.contains(where: canClimb) {
+                    return nil
+                }
+                if !hits.isEmpty, !hits.contains(where: canStand) {
+                    let (end, more) = slide(from: position, by: falling * (1 - fraction))
+                    position = end
+                    hits += more
+                }
+                // Set down where nothing made it fall, it hasn't met the ground.
+                if rise < 0 { passes.append((falling, hits)) }
+            }
+            return (position, passes)
+        }
+
+        let (position, passes) = (goesAcross && rise <= 0 && stepLimit > 0 ? move(stepping: true) : nil)
+            ?? move(stepping: false)!
+        setPosition(position, relativeTo: physics.root)
 
         var flags: CharacterControllerComponent.CollisionFlags = []
-        let moved = position - start
-        let distance = (moved * moved).sum().squareRoot()
-        let deltaLength = (delta * delta).sum().squareRoot()
-        let direction = deltaLength > 0 ? delta / deltaLength : .zero
-        var reported = Set<ObjectIdentifier>()
-        for hit in touched {
-            let along = (hit.normal * up).sum()
-            if along >= limit { flags.insert(.bottom) } else if along <= -limit { flags.insert(.top) } else {
-                flags.insert(.side)
+        for pass in passes {
+            let distance = (physics.root?.convert(direction: pass.move, to: nil) ?? pass.move).length
+            var reported = Set<ObjectIdentifier>()
+            for hit in pass.hits {
+                let way = pass.move.dot(up)
+                flags.insert(way > 1e-6 ? .top : way < -1e-6 ? .bottom : .side)
+                guard let collisionHandler, let owner = physics.owner(of: hit.shape),
+                      reported.insert(ObjectIdentifier(owner.entity)).inserted else { continue }
+                collisionHandler(CharacterControllerComponent.Collision(
+                    characterEntity: self, hitEntity: owner.entity, hitPosition: physics.worldPosition(hit.point),
+                    hitNormal: physics.worldDirection(hit.normal),
+                    moveDirection: physics.worldDirection(pass.move / pass.move.length), moveDistance: distance))
             }
-            guard let collisionHandler, let owner = physics.owner(of: hit.shape),
-                  reported.insert(ObjectIdentifier(owner.entity)).inserted else { continue }
-            collisionHandler(CharacterControllerComponent.Collision(
-                characterEntity: self, hitEntity: owner.entity, hitPosition: hit.point, hitNormal: hit.normal,
-                moveDirection: direction, moveDistance: distance))
         }
 
+        // Its velocity is what came of the move asked for: not what it slid aside, nor what it climbed.
+        let moved = position - start
+        let heading = goesAcross ? across / across.length : .zero
+        let climbed = min(max(moved.dot(up), min(rise, 0)), max(rise, 0))
         var state = CharacterControllerStateComponent()
-        state.velocity = deltaTime > 0 ? moved / deltaTime : .zero
+        state.velocity = deltaTime > 0 ? (heading * max(moved.dot(heading), 0) + up * climbed) / deltaTime : .zero
         state.isOnGround = flags.contains(.bottom)
         components.set(state)
         return flags
