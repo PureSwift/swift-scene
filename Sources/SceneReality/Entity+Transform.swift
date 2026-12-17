@@ -90,20 +90,27 @@ extension Entity {
         Transform(matrix: transformMatrix(relativeTo: referenceEntity)).rotation
     }
 
+    /// Turns it to an orientation relative to another entity. Between scales that aren't even it's the axes that are
+    /// turned that way, and then scaled; its own scale stays as it is.
     public func setOrientation(_ orientation: Quaternion, relativeTo referenceEntity: Entity?) {
-        let reference = referenceEntity.map { $0.orientation(relativeTo: nil) } ?? .identity
-        let parentRotation = parent.map { $0.orientation(relativeTo: nil) } ?? .identity
-        self.orientation = (parentRotation.inverse * reference * orientation).normalized
+        let isReflected = scale(relativeTo: referenceEntity).x < 0
+        let turned = Transform(scale: SIMD3(repeating: isReflected ? -1 : 1), rotation: orientation)
+        self.orientation = local(turned, relativeTo: referenceEntity).rotation
+    }
+
+    /// What a transform relative to another entity is to its parent.
+    private func local(_ transform: Transform, relativeTo referenceEntity: Entity?) -> Transform {
+        Transform(matrix: parentInverse * (Self.worldMatrix(of: referenceEntity) * transform.matrix))
     }
 
     public func scale(relativeTo referenceEntity: Entity?) -> SIMD3<Float> {
         Transform(matrix: transformMatrix(relativeTo: referenceEntity)).scale
     }
 
+    /// Scales it by a scale along another entity's axes, as it'd be on its parent's; its own orientation stays as it is
+    /// and, as in RealityKit, isn't reckoned with, so between scales that aren't even it may not read back the same.
     public func setScale(_ scale: SIMD3<Float>, relativeTo referenceEntity: Entity?) {
-        let reference = referenceEntity.map { $0.scale(relativeTo: nil) } ?? SIMD3(repeating: 1)
-        let parentScale = parent.map { $0.scale(relativeTo: nil) } ?? SIMD3(repeating: 1)
-        self.scale = reference * scale / parentScale
+        self.scale = local(Transform(scale: scale), relativeTo: referenceEntity).scale
     }
 
     /// Moves it straight to a transform relative to another entity. RealityKit's animated form comes with animation.
