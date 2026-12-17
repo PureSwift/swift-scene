@@ -1143,7 +1143,7 @@ prims take their nodes' names (as RealityKit names entities after prims) where t
 has, else stable `Node_N` names; original names are also stored in `displayName` and restored by the decoder. Each
 geometry becomes one Mesh child, its identical vertices welded, with a `materialBind` subset per material (submeshes
 sharing a material share one); materials that disagree on double-sidedness get separate meshes. Indexed and nonindexed triangle lists/strips are
-supported; degenerate triangles are omitted. Normals and UV0 use vertex interpolation, with
+supported; degenerate triangles are omitted. Normals, UV0 and tangents (as `primvars:tangents`) use vertex interpolation, with
 UV V converted back to USD's bottom-origin convention. Hierarchies are limited to 25 node levels.
 
 ```swift
@@ -1205,8 +1205,8 @@ tangent-space +Y toward the image's top, so images pass between them unchanged: 
 standard positive-Y decoding, and import converts the green channel only for negative-Y decoding
 (which earlier versions of this exporter wrote). The OpenGL backend uses the same convention whether
 tangents are authored or derived from UVs; a SceneKit-referenced render test checks both and GLB.
-Alpha's scale and bias are ignored, since only RGB is read. Normal maps require UV0; custom tangent
-streams, anisotropic XY strength, object-space normals and unlit normal maps remain unsupported.
+Alpha's scale and bias are ignored, since only RGB is read. Normal maps require UV0;
+anisotropic XY strength, object-space normals and unlit normal maps remain unsupported.
 GLB conversion preserves normal strength through `normalTexture.scale`.
 
 Occlusion maps round-trip through USDZ using raw red-channel sampling. Strength in 0...1

@@ -15,7 +15,7 @@ public struct USDSceneEncoder: SceneAssetEncoder {
     /// Fixed viewport width/height for cameras without an authored aspect ratio.
     public var cameraAspectRatio: Float?
     public var encoding: Encoding
-    /// Explicitly discard materials, cameras, lights and opacity. Geometry keeps normals and UV0.
+    /// Explicitly discard materials, cameras, lights and opacity. Geometry keeps normals, tangents and UV0.
     public var geometryOnly: Bool
     /// Write what USD can't hold exactly as near as it can, instead of throwing.
     public var approximating: Bool
@@ -170,6 +170,8 @@ private struct USDSceneWriter {
                 guard stream.componentCount == 3 else { throw USDRead.invalid("USD positions/normals require three components") }
             case .textureCoordinate(0):
                 guard stream.componentCount == 2 else { throw USDRead.invalid("USD UV0 requires two components") }
+            case .tangent:
+                guard stream.componentCount == 4 else { throw USDRead.invalid("USD tangents require four components") }
             case .jointIndices, .jointWeights: break // The current deformed mesh is the static snapshot.
             default:
                 guard geometryOnly else { throw .unsupported("USD vertex semantic \(stream.semantic); opt into geometryOnly") }
@@ -307,6 +309,7 @@ private struct USDSceneWriter {
                                     parentPath: String, depth: Int) throws(SceneFormatError) {
         let positions = mesh.positions
         let normals = mesh.stream(.normal), uvs = mesh.stream(.textureCoordinate(0))
+        let tangents = mesh.stream(.tangent)
         var remap: [Int: Int] = [:], welded: [[UInt32]: Int] = [:], vertices: [Int] = []
         for part in parts {
             for face in part.faces {
@@ -314,6 +317,7 @@ private struct USDSceneWriter {
                     var key = [positions[vertex].x, positions[vertex].y, positions[vertex].z].map(\.bitPattern)
                     if let normals { key += normals.data[vertex * 3..<vertex * 3 + 3].map(\.bitPattern) }
                     if let uvs { key += uvs.data[vertex * 2..<vertex * 2 + 2].map(\.bitPattern) }
+                    if let tangents { key += tangents.data[vertex * 4..<vertex * 4 + 4].map(\.bitPattern) }
                     if let existing = welded[key] { remap[vertex] = existing; continue }
                     welded[key] = vertices.count
                     remap[vertex] = vertices.count
@@ -344,6 +348,11 @@ private struct USDSceneWriter {
         if let uvs {
             let values = vertices.map { tuple([uvs.data[$0 * 2], 1 - uvs.data[$0 * 2 + 1]]) }
             line("texCoord2f[] primvars:st = [\(values.joined(separator: ", "))] (interpolation = \"vertex\")", depth: indent)
+        }
+        if let tangents {
+            // The frame's side in w, as the decoder reads it.
+            let values = vertices.map { tuple(Array(tangents.data[$0 * 4..<$0 * 4 + 4])) }
+            line("float4[] primvars:tangents = [\(values.joined(separator: ", "))] (interpolation = \"vertex\")", depth: indent)
         }
         if parts.count == 1 {
             if parts[0].preview != nil { line("rel material:binding = <\(materialPaths[0])>", depth: indent) }

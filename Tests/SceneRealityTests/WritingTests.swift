@@ -27,6 +27,9 @@ struct WritingTests {
         #expect(close(cube.position(relativeTo: nil), SIMD3(1, 2, 3)))
         let bounds = cube.visualBounds(relativeTo: cube)
         #expect(close(bounds.min, SIMD3(repeating: -0.5)) && close(bounds.max, SIMD3(repeating: 0.5)))
+        let written = try #require(([cube] + cube.children).compactMap { $0.components[ModelComponent.self] }.first)
+        let tangents = try #require(written.mesh.contents.models.first?.parts.first?.tangents?.elements)
+        #expect(tangents.count >= 24 && tangents.allSatisfy { abs($0.length - 1) < 1e-4 })
         // USD has a light as a prim below the one that places it.
         #expect(read.findEntity(named: "sun")?.children.first?.components[DirectionalLightComponent.self] != nil)
         await #expect(throws: RealityKitError.self) { try await root.write(to: folder.appendingPathComponent("a.reality")) }

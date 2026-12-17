@@ -594,9 +594,12 @@ extension MeshResource.Contents {
             guard !triangles.isEmpty else { continue }
             var part = MeshResource.Part(id: submesh.name ?? (number == 0 ? name : "\(name)[\(number)]"),
                                          materialIndex: submesh.materialIndex)
+            // A part that's all of the mesh keeps its vertices' order.
+            let isWhole = mesh.submeshes.count == 1 && mesh.indices != nil
+            var vertices = isWhole ? Array(0..<mesh.vertexCount) : []
             var known: [Int: UInt32] = [:]
-            var vertices: [Int] = []
             part.triangleIndices = MeshBuffers.TriangleIndices(triangles.flatMap { [$0.x, $0.y, $0.z] }.map { vertex -> UInt32 in
+                if isWhole { return UInt32(vertex) }
                 if let index = known[vertex] { return index }
                 known[vertex] = UInt32(vertices.count)
                 vertices.append(vertex)

@@ -135,15 +135,10 @@ public final class MeshResource: Resource, @unchecked Sendable {
         storedKey.revision &+= 1
     }
 
-    /// A built-in shape, as one part unless each of its parts is to have a material of its own.
     /// A capsule standing along y, as collision shapes are.
     @_spi(SceneRealityEngine) public static func generateCapsule(height: Float, radius: Float) -> MeshResource {
-        primitive(.capsule(capRadius: radius, height: height))
-    }
-
-    private static func primitive(_ primitive: Primitive, oneMaterial: Bool = true) -> MeshResource {
-        var mesh = primitive.makeMesh()
-        if oneMaterial, let first = mesh.submeshes.first, let last = mesh.submeshes.last {
+        var mesh = Primitive.capsule(capRadius: radius, height: height).makeMesh()
+        if let first = mesh.submeshes.first, let last = mesh.submeshes.last {
             mesh.submeshes = [Submesh(range: first.range.lowerBound..<last.range.upperBound, materialIndex: 0)]
         }
         return MeshResource(mesh: mesh)
@@ -157,39 +152,39 @@ public final class MeshResource: Resource, @unchecked Sendable {
     }
 
     public static func generateBox(size: SIMD3<Float>, cornerRadius: Float = 0) -> MeshResource {
-        primitive(.box(width: size.x, height: size.y, length: size.z, chamferRadius: cornerRadius))
+        generateBox(width: size.x, height: size.y, depth: size.z, cornerRadius: cornerRadius)
     }
 
     /// A box about the origin, its edges and corners rounded by a corner radius; with `splitFaces`, each face takes its
-    /// own material: front, right, back, left, top, bottom.
+    /// own material: front, top, back, bottom, right, left.
     public static func generateBox(width: Float, height: Float, depth: Float, cornerRadius: Float = 0,
                                    splitFaces: Bool = false) -> MeshResource {
-        primitive(.box(width: width, height: height, length: depth, chamferRadius: cornerRadius), oneMaterial: !splitFaces)
+        MeshResource(mesh: ShapeMesh.box(size: SIMD3(width, height, depth), cornerRadius: cornerRadius).mesh(splitFaces: splitFaces))
     }
 
     public static func generateSphere(radius: Float) -> MeshResource {
-        primitive(.sphere(radius: radius))
+        MeshResource(mesh: ShapeMesh.sphere(radius: radius).mesh())
     }
 
     /// A rectangle in the plane of x and y, facing +z, its corners rounded by a corner radius.
     public static func generatePlane(width: Float, height: Float, cornerRadius: Float = 0) -> MeshResource {
-        primitive(.plane(width: width, height: height, cornerRadius: cornerRadius))
+        MeshResource(mesh: ShapeMesh.plane(width: width, height: height, cornerRadius: cornerRadius, isLying: false).mesh())
     }
 
     /// A rectangle in the plane of x and z, facing +y, its corners rounded by a corner radius; its texture covers it
     /// once, the image's top toward -z.
     public static func generatePlane(width: Float, depth: Float, cornerRadius: Float = 0) -> MeshResource {
-        primitive(.horizontalPlane(width: width, length: depth, cornerRadius: cornerRadius))
+        MeshResource(mesh: ShapeMesh.plane(width: width, height: depth, cornerRadius: cornerRadius, isLying: true).mesh())
     }
 
     /// A cylinder about the y axis, centred on the origin.
     public static func generateCylinder(height: Float, radius: Float) -> MeshResource {
-        primitive(.cylinder(radius: radius, height: height))
+        MeshResource(mesh: ShapeMesh.cylinder(height: height, radius: radius).mesh())
     }
 
     /// A cone about the y axis, its base below the origin and its point above.
     public static func generateCone(height: Float, radius: Float) -> MeshResource {
-        primitive(.cone(topRadius: 0, bottomRadius: radius, height: height))
+        MeshResource(mesh: ShapeMesh.cone(height: height, radius: radius).mesh())
     }
 
     // MARK: Meshes from descriptors
