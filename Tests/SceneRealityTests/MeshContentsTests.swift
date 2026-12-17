@@ -24,10 +24,10 @@ struct MeshContentsTests {
         let contents = box.contents
         #expect(contents.models.map(\.id) == ["MeshModel"] && contents.instances.map(\.id) == ["MeshModel-0"])
         let parts = try #require(contents.models["MeshModel"]).parts
-        #expect(parts.map(\.materialIndex).sorted() == Array(0..<6) && parts.allSatisfy { $0.positions.count == 6 })
+        #expect(parts.map(\.materialIndex).sorted() == Array(0..<6) && parts.allSatisfy { $0.positions.count == 4 })
         #expect(MeshResource.generateBox(size: 1).contents.models[0].parts.count == 1)
         let again = try MeshResource.generate(from: contents)
-        #expect(again.mesh.vertexCount == 36 && again.bounds == box.bounds && again.expectedMaterialCount == 6)
+        #expect(again.mesh.vertexCount == 24 && again.bounds == box.bounds && again.expectedMaterialCount == 6)
         let first = box.mesh, second = again.mesh
         for (a, b) in zip(first.submeshes, second.submeshes) {
             let corners = zip(first.triangles(in: a), second.triangles(in: b))
@@ -35,6 +35,44 @@ struct MeshContentsTests {
         }
         let uv = (try #require(first.stream(.textureCoordinate(0))).data, try #require(second.stream(.textureCoordinate(0))).data)
         #expect(uv.0.sorted() == uv.1.sorted())
+    }
+
+    @Test("Shapes have the vertices, triangles and tangents RealityKit's were measured to have")
+    func measuredShapes() throws {
+        func part(_ mesh: MeshResource) throws -> MeshResource.Part { try #require(mesh.contents.models.first?.parts.first) }
+        let sizes: [(MeshResource, vertices: Int, triangles: Int)] = [
+            (.generatePlane(width: 1, depth: 1), 4, 2), (.generatePlane(width: 1, height: 1, cornerRadius: 0.1), 72, 74),
+            (.generateBox(size: 1), 24, 12), (.generateBox(size: 1, cornerRadius: 0.1), 6936, 13068),
+            (.generateBox(size: 1, cornerRadius: -1), 24, 12), (.generateSphere(radius: 1), 4223, 8064),
+            (.generateCylinder(height: 1, radius: 1), 260, 256), (.generateCone(height: 1, radius: 1), 194, 128),
+        ]
+        for (mesh, vertices, triangles) in sizes {
+            let part = try part(mesh)
+            #expect(part.positions.count == vertices && part.triangleIndices?.count == triangles * 3)
+            let positions = part.positions.elements, normals = try #require(part.normals?.elements)
+            let tangents = try #require(part.tangents?.elements), bitangents = try #require(part.bitangents?.elements)
+            let indices = try #require(part.triangleIndices?.elements).map(Int.init)
+            for i in positions.indices {
+                #expect(close(normals[i].cross(tangents[i]), bitangents[i]) && abs(normals[i].length - 1) < 1e-4)
+            }
+            for start in stride(from: 0, to: indices.count, by: 3) {
+                let a = indices[start], b = indices[start + 1], c = indices[start + 2]
+                let facing = (positions[b] - positions[a]).cross(positions[c] - positions[a])
+                #expect(facing.dot(normals[a] + normals[b] + normals[c]) > 0)
+            }
+        }
+        let plane = try part(.generatePlane(width: 2, depth: 4))
+        #expect(plane.positions.elements == [SIMD3(-1, 0, 2), SIMD3(1, 0, 2), SIMD3(-1, 0, -2), SIMD3(1, 0, -2)])
+        #expect(plane.triangleIndices?.elements == [0, 1, 3, 0, 3, 2])
+        #expect(plane.textureCoordinates?.elements == [SIMD2(0, 0), SIMD2(1, 0), SIMD2(0, 1), SIMD2(1, 1)])
+        // A split box's materials go to its front, top, back, bottom, right and left.
+        for radius in [0, 0.1] as [Float] {
+            let faces = try #require(MeshResource.generateBox(width: 1, height: 1, depth: 1, cornerRadius: radius, splitFaces: true)
+                .contents.models.first).parts
+            let facing = faces.map { part in (part.normals?.elements ?? []).reduce(SIMD3<Float>.zero, +).normalized }
+            let expected: [SIMD3<Float>] = [SIMD3(0, 0, 1), SIMD3(0, 1, 0), SIMD3(0, 0, -1), SIMD3(0, -1, 0), SIMD3(1, 0, 0), SIMD3(-1, 0, 0)]
+            #expect(zip(facing, expected).allSatisfy { close($0, $1) } && faces.map(\.materialIndex) == Array(0..<6))
+        }
     }
 
     @Test("Models are drawn at their instances, or once without any, and their ids keep to one each")
