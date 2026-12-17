@@ -27,7 +27,8 @@ public struct BoundingBox: Hashable, Sendable {
 
     public var isEmpty: Bool { any(min .> max) }
 
-    public var center: SIMD3<Float> { (min + max) / 2 }
+    /// The middle; zero for the empty box.
+    public var center: SIMD3<Float> { isEmpty ? .zero : (min + max) / 2 }
 
     /// The size along each axis.
     public var extents: SIMD3<Float> { isEmpty ? .zero : max - min }
