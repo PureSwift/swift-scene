@@ -57,7 +57,9 @@ public struct Q3CameraData: Hashable, Sendable {
 
 /// `TQ3CameraObject`: where a view looks from, and how it projects.
 ///
-/// Quesa's frustum: x and y from −1 to 1, z from 0 at hither to −1 at yon, for row vectors.
+/// Quesa's frustum: x and y from −1 to 1, z from 0 at hither to −1 at yon, for row vectors. A perspective camera's
+/// matrix is Apple's QuickDraw 3D's, which is Quesa's over yon: the same points once divided, but a w of the
+/// distance over yon, which programs that test points against the frustum themselves rely on.
 public final class Q3Camera: Q3Shape {
 
     public enum Projection: Hashable, Sendable {
@@ -120,6 +122,12 @@ public final class Q3Camera: Q3Shape {
         return projectionMatrix * translate * .scale(Q3Vector3D(2 / viewPort.width, 2 / viewPort.height, 1))
     }
 
+    /// How much of the frustum's half height a unit at distance 1 takes up (at any distance, when orthographic).
+    var verticalScale: Float {
+        let m = viewToFrustum
+        return abs(m[1, 1]) / (m[2, 3] == 0 ? 1 : abs(m[2, 3]))
+    }
+
     /// `Q3Camera_GetWorldToFrustum`.
     public var worldToFrustum: Q3Matrix4x4 { worldToView * viewToFrustum }
 
@@ -155,13 +163,21 @@ public final class Q3Camera: Q3Shape {
 
     private func perspective(w: Float, h: Float, hither: Float, yon: Float) -> Q3Matrix4x4 {
         let q: Float = yon.isInfinite ? 1 : yon / (yon - hither)
-        return Q3Matrix4x4(SIMD4(w, 0, 0, 0), SIMD4(0, h, 0, 0), SIMD4(0, 0, q, -1), SIMD4(0, 0, q * hither, 0))
+        // Apple's w, as Mac OS 9.2.2's QuickDraw 3D returns it: 1 at yon. An endless frustum has no yon to divide by.
+        let s: Float = yon.isInfinite || yon <= 0 ? 1 : 1 / yon
+        return Q3Matrix4x4(SIMD4(w * s, 0, 0, 0), SIMD4(0, h * s, 0, 0), SIMD4(0, 0, q * s, -s),
+                           SIMD4(0, 0, q * hither * s, 0))
     }
 
     /// The view-to-frustum matrix in OpenGL's clip space: Quesa's z from 0 to −1 becomes −1 to 1, as
     /// `GLCamera_SetProjection` rewrites the third column.
     public var viewToClip: Q3Matrix4x4 {
         var m = viewToFrustum
+        // The renderer's w is the distance, so a perspective frustum's scale comes out.
+        if m[2, 3] != 0 {
+            let scale = -1 / m[2, 3]
+            for row in 0..<4 { for column in 0..<4 { m[row, column] *= scale } }
+        }
         for row in 0..<4 { m[row, 2] = -2 * m[row, 2] - m[row, 3] }
         return m
     }

@@ -393,7 +393,7 @@ extension Q3Viewer {
         var data = camera.data
         let (center, radius) = modelSphere
         // How much of the world the picture's height shows, at the model.
-        let halfHeight = 1 / max(abs(camera.viewToFrustum.r1.y), 1e-6)
+        let halfHeight = 1 / max(camera.verticalScale, 1e-6)
         var height = 2 * halfHeight
         if case .orthographic = camera.projection {} else {
             height *= max(Q3Math.dot(data.placement.cameraLocation - center, axes.back), radius * 0.1)
