@@ -123,27 +123,46 @@ final class PanelShade: PlatformView {
 
     #if canImport(AppKit) && !targetEnvironment(macCatalyst)
     private var following: Any?
+    private var tracking: CFRunLoopObserver?
 
     /// Keeps the place of a panel that's under the pointer there while it's dragged, however the panel's turned.
     private func follow(_ entity: Entity, _ host: PanelHost) {
         stopFollowing()
         following = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDragged, .leftMouseUp]) { [weak self, weak entity, weak host] event in
             MainActor.assumeIsolated {
-                guard let self, let entity, let host, let view = self.view, event.window === view.window else { return }
-                let point = view.convert(event.locationInWindow, from: nil)
-                if let ray = view.ray(through: point), let place = Self.place(on: entity.transformMatrix(relativeTo: nil), ray) {
-                    host.place(Self.points(place, SIMD2(Float(host.size.width), Float(host.size.height)) / Float(pointsPerMetre)), at: point, scale: 1)
-                    host.lastPressed = Date()
-                }
+                guard let self, let entity, let host, event.window === self.view?.window else { return }
+                self.keep(host, of: entity, under: event.locationInWindow)
                 if event.type == .leftMouseUp { self.stopFollowing() }
             }
             return event
         }
+        // Before macOS 27 AppKit's own controls take the mouse's events from the app themselves until it's
+        // let go, which monitors don't hear of. They wait for each in this mode, so this goes before they're given it. Where
+        // more came while they were busy they take the last without waiting, so it's read a little off until the next.
+        let activities = CFRunLoopActivity.afterWaiting.rawValue | CFRunLoopActivity.exit.rawValue
+        tracking = CFRunLoopObserverCreateWithHandler(nil, activities, true, 0) { [weak self, weak entity, weak host] _, _ in
+            MainActor.assumeIsolated {
+                guard let self, let entity, let host, let window = self.view?.window else { return }
+                self.keep(host, of: entity, under: window.mouseLocationOutsideOfEventStream)
+                if NSEvent.pressedMouseButtons & 1 == 0 { self.stopFollowing() }
+            }
+        }
+        CFRunLoopAddObserver(CFRunLoopGetMain(), tracking, CFRunLoopMode(RunLoop.Mode.eventTracking.rawValue as CFString))
+    }
+
+    /// Moves a panel's view for what's under a point of the window to be what's there on the panel.
+    private func keep(_ host: PanelHost, of entity: Entity, under location: CGPoint) {
+        guard let view else { return }
+        let point = view.convert(location, from: nil)
+        guard let ray = view.ray(through: point), let place = Self.place(on: entity.transformMatrix(relativeTo: nil), ray) else { return }
+        host.place(Self.points(place, SIMD2(Float(host.size.width), Float(host.size.height)) / Float(pointsPerMetre)), at: point, scale: 1)
+        host.lastPressed = Date()
     }
 
     private func stopFollowing() {
         if let following { NSEvent.removeMonitor(following) }
-        following = nil
+        if let tracking { CFRunLoopObserverInvalidate(tracking) }
+        (following, tracking) = (nil, nil)
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
