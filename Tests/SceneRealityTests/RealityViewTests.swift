@@ -308,6 +308,66 @@ import Testing
         }
     }
 
+    /// Whether what's at a point of a window follows the mouse by the events the window's sent. SwiftUI's own views do, but
+    /// before macOS 27 AppKit's controls don't, nor since where they're told not to: running the tests with
+    /// `-NSControlPrefersGestureRecognizerTracking NO` tries that there.
+    private func isSentDrags(_ window: NSWindow, at point: CGPoint) -> Bool {
+        guard window.contentView?.hitTest(point) is NSControl else { return true }
+        guard #available(macOS 27, *) else { return false }
+        let key = "NSControlPrefersGestureRecognizerTracking"
+        return UserDefaults.standard.object(forKey: key) == nil || UserDefaults.standard.bool(forKey: key)
+    }
+
+    /// The mouse, for a control that takes its events from the app itself for as long as it's pressed: it asks whether the
+    /// mouse's button is down, then for one event after another until it's let go. They're answered here, as the app's own
+    /// queue can't be read in tests.
+    @MainActor private enum Tracked {
+        static var events: [NSEvent] = []
+        static var pointer = CGPoint.zero
+        static var isPressed = false
+
+        /// The next event, once the run loop's had a turn in the mode it's awaited in, as it has where the app waits for one.
+        static func next(in mode: String) -> NSEvent? {
+            let event = events.count > 1 ? events.removeFirst() : events.first
+            (pointer, isPressed) = (event?.locationInWindow ?? pointer, event?.type != .leftMouseUp)
+            RunLoop.current.run(mode: RunLoop.Mode(mode), before: Date(timeIntervalSinceNow: 0.06))
+            return event
+        }
+
+        static func drag(_ window: NSWindow, through points: [CGPoint]) throws {
+            let first = try #require(points.first), last = try #require(points.last)
+            func event(_ type: NSEvent.EventType, _ point: CGPoint) throws -> NSEvent {
+                try #require(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+            }
+            events = try points.dropFirst().map { try event(.leftMouseDragged, $0) } + [event(.leftMouseUp, last)]
+            (pointer, isPressed) = (first, true)
+            let buttons: @convention(block) (AnyObject) -> Int = { _ in MainActor.assumeIsolated { isPressed ? 1 : 0 } }
+            let location: @convention(block) (AnyObject) -> CGPoint = { _ in MainActor.assumeIsolated { pointer } }
+            let next: @convention(block) (AnyObject, UInt64, NSDate?, NSString, Bool) -> NSEvent? = { _, _, limit, mode, _ in
+                // It's also asked, without waiting, for what came while it was busy: nothing has.
+                guard let limit, limit.timeIntervalSinceNow > 0 else { return nil }
+                nonisolated(unsafe) var event: NSEvent?
+                let mode = mode as String
+                MainActor.assumeIsolated { event = Self.next(in: mode) }
+                return event
+            }
+            let answers = try [
+                (#require(class_getClassMethod(NSEvent.self, #selector(getter: NSEvent.pressedMouseButtons))), imp_implementationWithBlock(buttons)),
+                (#require(class_getInstanceMethod(NSWindow.self, #selector(getter: NSWindow.mouseLocationOutsideOfEventStream))), imp_implementationWithBlock(location)),
+                (#require(class_getInstanceMethod(NSApplication.self, #selector(NSApplication.nextEvent(matching:until:inMode:dequeue:)))), imp_implementationWithBlock(next)),
+            ].map { ($0, $1, method_setImplementation($0, $1)) }
+            defer {
+                for (method, answer, own) in answers {
+                    method_setImplementation(method, own)
+                    imp_removeBlock(answer)
+                }
+                events = []
+            }
+            NSApp.sendEvent(try event(.leftMouseDown, first))
+        }
+    }
+
     @Test func controlsOnPanelsWork() async throws {
         let controls = Controls(), window = show(Panels(controls: controls))
         defer { window.close() }
@@ -329,18 +389,16 @@ import Testing
         try await click(window, at: place(35, 60, on: controls))
         try await wait { controls.isOn }
         #expect(controls.isOn)
-        // A slider goes to where it's pressed.
+        // A slider's dragged as far as the pointer goes, however it follows the mouse.
         let from = try place(50, 100, on: controls), to = try place(85, 100, on: controls)
-        try await click(window, at: to)
+        let along = [from, CGPoint(x: (from.x + to.x) / 2, y: from.y), to]
+        if isSentDrags(window, at: from) { try drag(window, through: along) } else { try Tracked.drag(window, through: along) }
         try await wait { controls.level > 0.7 }
         #expect(controls.level > 0.85 && controls.level < 1, "\(controls.level)")
-        // Before macOS 27 AppKit's slider asks the mouse itself whether it's still pressed, so it's let go of a press that's sent.
-        if #available(macOS 27, *) {
-            var seen: [Double] = []
-            try drag(window, through: [to, CGPoint(x: (from.x + to.x) / 2, y: from.y), from]) { seen.append(controls.level) }
-            try await wait { controls.level < 0.6 }
-            #expect(abs(controls.level - 0.5) < 0.05, "\(controls.level), by \(seen)")
-        }
+        // It goes to where it's pressed, away from its knob: one that's still on its way is picked up where it is.
+        try await click(window, at: place(15, 100, on: controls))
+        try await wait { controls.level < 0.3 }
+        #expect(controls.level > 0 && controls.level < 0.15, "\(controls.level)")
         #expect(controls.presses == 1)
     }
 
