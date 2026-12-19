@@ -256,10 +256,10 @@ struct RealityFrameEncoder {
             }
             if !own.drawsCrossingOnly {
                 if let model = entity.components[ModelComponent.self] { add(model, of: entity, at: world, own) }
-                #if canImport(AVFoundation)
+                #if (canImport(AVFoundation) && canImport(Darwin))
                 if let video = entity.components[VideoPlayerComponent.self]?.model(of: entity) { add(video, of: entity, at: world, own) }
                 #endif
-                #if canImport(ImageIO)
+                #if (canImport(ImageIO) && canImport(Darwin))
                 if let image = entity.components[ImagePresentationComponent.self]?.model(of: entity) { add(image, of: entity, at: world, own) }
                 #endif
                 if let splats = entity.components[GaussianSplatComponent.self]?.splatResource { add(splats, at: world, own) }

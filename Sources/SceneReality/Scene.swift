@@ -1,9 +1,9 @@
 import Foundation
 import SceneCore
-#if canImport(Combine)
+#if (canImport(Combine) && canImport(Darwin))
 import Combine
 #endif
-#if canImport(CoreMedia)
+#if (canImport(CoreMedia) && canImport(Darwin))
 import CoreMedia
 #endif
 #if canImport(Metal)
@@ -131,7 +131,7 @@ public final class Scene: EventSource, Identifiable {
 
     /// How long it's run.
     private(set) var runTime: TimeInterval = 0
-    #if canImport(CoreMedia)
+    #if (canImport(CoreMedia) && canImport(Darwin))
     /// Its time, for what plays by it; nil until something asks.
     var sceneTimebase: CMTimebase?
     #endif
@@ -300,7 +300,7 @@ public final class Scene: EventSource, Identifiable {
     /// emitters end up, then tells subscribers of `SceneEvents.Update`.
     func update(deltaTime: TimeInterval) {
         runTime += deltaTime
-        #if canImport(CoreMedia)
+        #if (canImport(CoreMedia) && canImport(Darwin))
         moveTimebase()
         #endif
         playDefaultAnimations()
@@ -406,7 +406,7 @@ extension Scene {
     }
 }
 
-#if canImport(Combine)
+#if (canImport(Combine) && canImport(Darwin))
 extension Scene {
 
     /// A scene's events as a Combine publisher, as RealityKit's `Scene.Publisher`.

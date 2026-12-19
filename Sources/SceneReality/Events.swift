@@ -1,4 +1,4 @@
-#if canImport(Combine)
+#if (canImport(Combine) && canImport(Darwin))
 @_exported import protocol Combine.Cancellable
 @_exported import class Combine.AnyCancellable
 #endif
@@ -122,7 +122,7 @@ public enum SceneEvents {
     }
 }
 
-#if !canImport(Combine)
+#if !(canImport(Combine) && canImport(Darwin))
 /// Something that can be stopped, as Combine's `Cancellable`.
 public protocol Cancellable {
     func cancel()

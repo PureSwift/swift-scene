@@ -103,7 +103,7 @@ public final class AnimationPlaybackController: Hashable {
     /// Told how the behaviour tree's action it plays is getting on.
     var actionResult: ((ActionResult) -> Void)?
 
-    #if canImport(CoreMedia)
+    #if (canImport(CoreMedia) && canImport(Darwin))
     /// A clock it plays by that isn't the scene's.
     var ownClock: ClockSteps?
     #endif
@@ -207,7 +207,7 @@ public final class AnimationPlaybackController: Hashable {
             entity?.scene?.post(AnimationEvents.PlaybackCompleted(playbackController: self))
             return finish(player)
         }
-        #if canImport(CoreMedia)
+        #if (canImport(CoreMedia) && canImport(Darwin))
         // Its own clock, or its entity's, in place of the scene's time.
         if ownClock == nil, let chosen = entity?.chosenAnimationClock { ownClock = ClockSteps(chosen) }
         let deltaTime = ownClock?.step() ?? deltaTime

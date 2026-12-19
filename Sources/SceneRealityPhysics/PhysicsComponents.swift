@@ -1,6 +1,6 @@
 import Foundation
 import SceneCore
-#if canImport(CoreMedia)
+#if (canImport(CoreMedia) && canImport(Darwin))
 public import CoreMedia
 #endif
 @_spi(SceneRealityEngine) import SceneReality
@@ -189,7 +189,7 @@ public struct PhysicsSimulationComponent: Component, Equatable {
     /// iterations its restitution passes, a default 1 giving its 2; each scales with them.
     public var solverIterations = SolverIterations()
 
-    #if canImport(CoreMedia)
+    #if (canImport(CoreMedia) && canImport(Darwin))
     var ownClock: CMClockOrTimebase?
 
     /// What it simulates by. Until it's given one it goes on as the scene's updates do, and this is the host's clock.

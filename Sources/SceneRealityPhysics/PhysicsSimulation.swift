@@ -1,6 +1,6 @@
 import Physics3D
 import Foundation
-#if canImport(CoreMedia)
+#if (canImport(CoreMedia) && canImport(Darwin))
 import CoreMedia
 #endif
 import SceneCore
@@ -636,7 +636,7 @@ final class PhysicsSimulation {
 
     // MARK: Stepping
 
-    #if canImport(CoreMedia)
+    #if (canImport(CoreMedia) && canImport(Darwin))
     /// The clock it simulates by, if it's been given one, and that clock's time when it last did.
     private var clock: (clock: CMClockOrTimebase, last: TimeInterval)?
     #endif
@@ -669,7 +669,7 @@ final class PhysicsSimulation {
     func update(deltaTime: TimeInterval) {
         synchronize()
         var deltaTime = deltaTime
-        #if canImport(CoreMedia)
+        #if (canImport(CoreMedia) && canImport(Darwin))
         if let own = settingsEntity?.components[PhysicsSimulationComponent.self]?.ownClock {
             let now = CMSyncGetTime(own).seconds
             deltaTime = clock.map { $0.clock === own ? max(now - $0.last, 0) : 0 } ?? 0

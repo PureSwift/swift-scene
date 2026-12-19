@@ -1,4 +1,4 @@
-#if canImport(CoreMedia)
+#if (canImport(CoreMedia) && canImport(Darwin))
 public import CoreMedia
 import Foundation
 import SceneCore

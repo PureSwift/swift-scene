@@ -1,4 +1,4 @@
-#if canImport(AVFoundation)
+#if (canImport(AVFoundation) && canImport(Darwin))
 import AVFoundation
 import CoreVideo
 import VideoToolbox

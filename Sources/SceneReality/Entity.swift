@@ -21,7 +21,7 @@ open class Entity: Identifiable, Hashable, HasHierarchy, HasTransform, HasSynchr
     /// What components of other modules draw at an entity.
     @_spi(SceneRealityEngine) public static var componentDrawings: [(Entity) -> ModelComponent?] = []
 
-    #if canImport(AVFoundation)
+    #if (canImport(AVFoundation) && canImport(Darwin))
     /// The screen its video's shown on.
     var videoScreen: VideoScreen?
     #endif

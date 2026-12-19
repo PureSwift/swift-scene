@@ -3,16 +3,16 @@ import SceneCore
 #if canImport(simd)
 public import simd
 #endif
-#if canImport(CoreVideo)
+#if (canImport(CoreVideo) && canImport(Darwin))
 import CoreVideo
 #endif
-#if canImport(CoreMotion)
+#if (canImport(CoreMotion) && canImport(Darwin))
 import CoreMotion
 #endif
-#if canImport(ImageIO)
+#if (canImport(ImageIO) && canImport(Darwin))
 import ImageIO
 #endif
-#if canImport(AVFoundation)
+#if (canImport(AVFoundation) && canImport(Darwin))
 import AVFoundation
 #endif
 #if canImport(ARKit) && (os(iOS) || os(visionOS))
@@ -311,10 +311,10 @@ public struct LensDistortionData: Sendable {
     }
 }
 
-#if !canImport(CoreVideo)
+#if !(canImport(CoreVideo) && canImport(Darwin))
 public typealias CVPixelBuffer = ImageBuffer
 #endif
-#if !canImport(CoreMotion)
+#if !(canImport(CoreMotion) && canImport(Darwin))
 public struct CMAcceleration: Sendable {
     public var x, y, z: Double
 
@@ -323,7 +323,7 @@ public struct CMAcceleration: Sendable {
     }
 }
 #endif
-#if !canImport(ImageIO)
+#if !(canImport(ImageIO) && canImport(Darwin))
 /// Which way up an image is, by EXIF's numbers.
 public enum CGImagePropertyOrientation: UInt32, Sendable {
     case up = 1, upMirrored, down, downMirrored, leftMirrored, right, rightMirrored, left
@@ -339,7 +339,7 @@ public struct PhotogrammetrySample: Identifiable, CustomStringConvertible {
         public var transform: Matrix4x4
         /// The camera's 3 by 3 matrix, its columns' last the principal point.
         public var intrinsics: simd_float3x3
-        #if canImport(AVFoundation)
+        #if (canImport(AVFoundation) && canImport(Darwin))
         public var calibrationData: AVCameraCalibrationData?
         #endif
     }

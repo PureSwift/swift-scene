@@ -1,4 +1,4 @@
-#if canImport(ImageIO)
+#if (canImport(ImageIO) && canImport(Darwin))
 public import Foundation
 public import ImageIO
 import SceneCore
