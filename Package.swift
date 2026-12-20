@@ -66,8 +66,8 @@ let package = Package(
         .package(url: "https://github.com/PureSwift/swift-png.git", branch: "master"),
         // Inflating OpenEXR's ZIP chunks; swift-png reads PNGs with it too.
         .package(url: "https://github.com/PureSwift/swift-zlib.git", from: "1.0.8"),
-        // Pin before the Span API so the package retains its macOS 15 deployment target.
-        .package(url: "https://github.com/PureSwift/swift-jpeg.git", revision: "902863baa351bc20907c70d6fc076d6954d51edc"),
+        // The 0.1.1 release preserves the macOS 15 deployment target.
+        .package(url: "https://github.com/PureSwift/swift-jpeg.git", exact: "0.1.1"),
         // PureSwift's fork, which builds with swift-syntax 604, as swift-pef uses; it has
         // no tags of its own.
         .package(url: "https://github.com/PureSwift/swift-binary-parsing.git", branch: "main"),
