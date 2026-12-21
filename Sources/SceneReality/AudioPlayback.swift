@@ -1,6 +1,8 @@
 import Foundation
 import SceneCore
+#if canImport(SceneSDL)
 import SceneSDL
+#endif
 #if canImport(AVFAudio)
 import AVFAudio
 import CoreAudio
@@ -71,7 +73,12 @@ final class SceneAudio {
 
     let mixer = AudioMixer()
     var output = Output.device
+    #if canImport(SceneSDL)
     private var device: SDLAudioOutput?
+    #else
+    /// Without SDL there is no device, so the mixer runs as time passes.
+    private let device: Never? = nil
+    #endif
     private var triedDevice = false
     private(set) var sounds: [SceneSound] = []
     /// Where it's heard from; the view's camera without one.
@@ -80,7 +87,9 @@ final class SceneAudio {
     private func openDevice() {
         guard case .device = output, !triedDevice else { return }
         triedDevice = true
+        #if canImport(SceneSDL)
         device = try? SDLAudioOutput(sampleRate: AudioMixer.sampleRate) { [mixer] in mixer.render($0) }
+        #endif
     }
 
     func play(_ started: [SceneSound], in scene: Scene, delay: TimeInterval = 0) {
