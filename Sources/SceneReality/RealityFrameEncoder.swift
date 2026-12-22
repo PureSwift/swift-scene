@@ -80,24 +80,18 @@ struct RealityFrameEncoder {
         )
     }
 
-    /// The scene's lights, and, without an environment to light by, the lights standing in for one.
+    /// The scene's lights.
     func lights() -> [LightInstance] {
         layeredLights().map(\.light)
     }
 
-    /// The lights that light what's in any of the layers, those standing in for an environment by its weight.
-    static func lights(_ lights: [LayeredLight], in layers: RenderLayer.Set, environmentWeight: Float) -> [LightInstance] {
-        lights.compactMap { light, lit in
-            if let lit { return lit.isDisjoint(with: layers) ? nil : light }
-            guard environmentWeight > 0 else { return nil }
-            var light = light
-            light.light.intensity *= environmentWeight
-            return light
-        }
+    /// The lights that light what's in any of the layers.
+    static func lights(_ lights: [LayeredLight], in layers: RenderLayer.Set) -> [LightInstance] {
+        lights.compactMap { light, lit in lit.isDisjoint(with: layers) ? nil : light }
     }
 
-    /// A light, and the layers it lights; nil for all, as the lights standing in for an environment do.
-    typealias LayeredLight = (light: LightInstance, layers: RenderLayer.Set?)
+    /// A light, and the layers it lights.
+    typealias LayeredLight = (light: LightInstance, layers: RenderLayer.Set)
 
     /// The lights in a world: the scene's own for nil, or one that's seen through portals.
     func layeredLights(in world: Entity? = nil) -> [LayeredLight] {
@@ -126,18 +120,17 @@ struct RealityFrameEncoder {
                 lights.append((LightInstance(light: descriptor, worldTransform: world), light.layers))
             }
         }
-        // A portal's world is lit by what's in it alone.
-        guard world == nil, sceneLighting == nil else { return lights }
-        return lights + environment.lighting.standInLights.map { ($0, nil) }
+        return lights
     }
 
-    /// What lights the scene when nothing nearer does: the view's environment, else the first active probe's.
+    /// What lights the scene when nothing nearer does: the view's environment, else the first active probe's, else a view's
+    /// studio. A portal's world is lit by what's in it alone.
     var sceneLighting: EnvironmentLighting? {
         if let lighting = environment.sceneLighting { return lighting }
         for entity in scene.performQuery(EntityQuery(where: .has(VirtualEnvironmentProbeComponent.self))) where entity.isActive {
             if let lighting = entity.components[VirtualEnvironmentProbeComponent.self]?.lighting { return lighting }
         }
-        return nil
+        return environment.hasStudio ? StudioEnvironment.lighting : nil
     }
 
     /// A draw for each part of each active model, then each emitter's particles as seen through a view matrix.
@@ -154,8 +147,6 @@ struct RealityFrameEncoder {
         /// Its receiver's light, else the scene's.
         var environment: EnvironmentLighting?
         var layers: RenderLayer.Set
-        /// How much the lights standing in for an environment light it.
-        var environmentWeight: Float
         /// What's seen through it, for a portal's first surface.
         var portal: Portal?
     }
@@ -287,7 +278,7 @@ struct RealityFrameEncoder {
                                 worldTransform: camera.viewMatrix.inverted ?? .identity, opacity: 1, castsShadow: false)
             call.clip = own.clip
             let distance = (world.transformPoint(splats.bounds.center) - eye).length
-            translucent.append(([Draw(call: call, environment: nil, layers: own.layers, environmentWeight: own.environmentWeight)], distance))
+            translucent.append(([Draw(call: call, environment: nil, layers: own.layers)], distance))
         }
 
         /// The decals laid over a draw, the lowest first.
@@ -342,8 +333,7 @@ struct RealityFrameEncoder {
                         surfaces.append(call)
                         continue
                     }
-                    let draw = Draw(call: call, environment: lighting, layers: own.layers,
-                                    environmentWeight: own.environmentWeight)
+                    let draw = Draw(call: call, environment: lighting, layers: own.layers)
                     if let sorting {
                         if groups[sorting.group] == nil { groupOrder.append(sorting.group) }
                         groups[sorting.group, default: []].append((sorting.order, draw, distance))
@@ -359,7 +349,7 @@ struct RealityFrameEncoder {
             }
             guard let portal else { return }
             if let first = surfaces.first {
-                var draw = Draw(call: first, environment: lighting, layers: own.layers, environmentWeight: own.environmentWeight)
+                var draw = Draw(call: first, environment: lighting, layers: own.layers)
                 if let target = portal.targetEntity, target.isActive {
                     draw.portal = Portal(surfaces: surfaces, world: target,
                                          clip: portal.clippingMode.planes(placed: world).map { ClipVolume(planes: $0) })
@@ -386,7 +376,7 @@ struct RealityFrameEncoder {
                 var call = DrawCall(meshKey: nil, mesh: mesh, submeshIndex: 0, material: material,
                                     worldTransform: .identity, opacity: 1, castsShadow: false)
                 call.clip = clip
-                let draw = Draw(call: call, environment: sceneLighting, layers: [.defaultLayer], environmentWeight: 1)
+                let draw = Draw(call: call, environment: sceneLighting, layers: [.defaultLayer])
                 translucent.append(([draw], (entity.worldMatrix.translation - eye).length))
             }
         }
@@ -494,7 +484,7 @@ struct RealityFrameEncoder {
                 buffer.setEnvironment(draw.environment)
                 state.environment = draw.environment
             }
-            let drawLights = Self.lights(lights, in: draw.layers, environmentWeight: draw.environmentWeight)
+            let drawLights = Self.lights(lights, in: draw.layers)
             if drawLights != state.lights {
                 buffer.setLights(drawLights)
                 state.lights = drawLights
