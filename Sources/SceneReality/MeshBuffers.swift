@@ -191,6 +191,18 @@ public enum MeshBuffers {
         Semantic(Identifier(name, isBlendShape: true))
     }
 
+    /// A colour for each vertex, which RealityKit has no buffer for.
+    static let colors = custom("vertexColor", type: SIMD4<Float>.self)
+
+    /// How a blend shape turns each vertex's normal and tangent, which RealityKit has no buffers for either.
+    static func blendShapeNormals(named name: String) -> Semantic<SIMD3<Float>> {
+        custom("blendShapeNormal:\(name)", type: SIMD3<Float>.self)
+    }
+
+    static func blendShapeTangents(named name: String) -> Semantic<SIMD3<Float>> {
+        custom("blendShapeTangent:\(name)", type: SIMD3<Float>.self)
+    }
+
     /// A buffer of an app's own.
     public static func custom<Value>(_ name: String, type: Value.Type) -> Semantic<Value> {
         Semantic(Identifier(name, isCustom: true))
