@@ -422,8 +422,11 @@ vec4 postProcess(vec2 uv) {
 
 `ParticleEmitterComponent` has RealityKit's defaults and presets, `burst()` and `restart()`. Its particles are born
 from the emitter's shape at its rate and timing, then speed, slow, spin, grow or shrink, change colour and fade over
-their lives, simulated by SceneGraph's `ParticleSystem` after the scene's systems run. They're drawn facing the
-camera, among the translucent parts: unlit, or with `isLightingEnabled`, lit by the scene's lights, diffuse only.
+their lives, simulated by SceneGraph's `ParticleSystem` after the scene's systems run. How they move, fade, stretch,
+spread over shapes and spawn others matches measurements of RealityKit on macOS, quirks included: a particle's size is
+half its width, shapes reach their size either side of their middle, and `torusInnerRadius` changes nothing. They're
+drawn facing the camera, among the translucent parts: unlit, or with `isLightingEnabled`, lit by the scene's lights,
+diffuse only.
 
 An `EnvironmentResource` is an equirectangular image: a `.skybox` folder's or an image file's, by name from a bundle,
 or one in memory. Radiance `.hdr` and OpenEXR `.exr` images keep light brighter than white; PNG and JPEG are read as
@@ -545,11 +548,9 @@ What differs from RealityKit, for now:
 - Custom materials and post-processing are GLSL rather than Metal, and only the OpenGL backends run them.
   `prepareWithDevice` is never called.
 - Lit particles are lit diffuse only, on the side the camera sees. Each emission cycle draws its own durations, up to
-  their variations either way. A spawned emitter bursts its birth rate from each particle born or dying, or emits it
-  each second from each one living. Attraction and vortex pull harder the farther a particle is, and noise is a smooth
-  random field, as near as Apple documents them; in global space, the vortex turns about an axis through the world's
-  origin. A random colour varies each channel between its two, and the presets show a soft dot where Apple's show its
-  images. Particles don't write depth, so a post-process reading depth sees what's behind them.
+  their variations either way. The particles' noise is as strong, as fine and as quick to change as RealityKit's, but
+  not the same field. The presets show round glows that fade as Apple's images do on average, no brighter than white.
+  Particles don't write depth, so a post-process reading depth sees what's behind them.
 - Text is kerned by the font's `kern` table, without shaping, and each curve is cut into as many lines, up to 32, as
   keep it within a thousandth of the font's em.
 
