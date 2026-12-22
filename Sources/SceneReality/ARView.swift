@@ -87,8 +87,8 @@ open class ARView: ARViewBase {
         }
 
         /// The light the environment gives, as RealityKit's `ImageBasedLight`: its resource's, or without one, a
-        /// skybox background's, scaled by `2^intensityExponent`. With neither, an ambient light and a soft light from
-        /// above, scaled the same, stand in for RealityKit's default environment.
+        /// skybox background's, scaled by `2^intensityExponent`. With neither, a studio much like RealityKit's
+        /// lights it, which the exponent doesn't change, as in RealityKit.
         public struct ImageBasedLight {
             public var resource: EnvironmentResource?
             public var intensityExponent: Float = 0
@@ -97,17 +97,6 @@ open class ARView: ARViewBase {
             func lighting(skybox: EnvironmentResource?) -> EnvironmentLighting? {
                 guard let resource = resource ?? skybox else { return nil }
                 return EnvironmentLighting(map: resource.map, intensity: Elementary.pow(2, intensityExponent))
-            }
-
-            var standInLights: [LightInstance] {
-                let scale = Float(pow(2, Double(intensityExponent)))
-                return [
-                    LightInstance(light: LightDescriptor(kind: .ambient, intensity: 400 * scale), worldTransform: .identity),
-                    LightInstance(
-                        light: LightDescriptor(kind: .directional, intensity: 600 * scale),
-                        worldTransform: Transform(rotation: Quaternion(turning: SIMD3(0, 0, -1), to: SIMD3(-0.3, -1, -0.5).normalized)).matrix
-                    ),
-                ]
             }
         }
 
@@ -163,6 +152,9 @@ open class ARView: ARViewBase {
         public var background: Background = .color(.black)
         public var lighting = ImageBasedLight()
         public var reverb = Reverb.noReverb
+
+        /// Whether a studio lights what nothing else does, as in a view; what a `RealityRenderer` draws is dark then.
+        var hasStudio = true
 
         /// The environment lighting entities that receive no image-based light of their own.
         var sceneLighting: EnvironmentLighting? { lighting.lighting(skybox: background.skybox) }
