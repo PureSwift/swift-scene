@@ -28,7 +28,9 @@ enum GLShaders {
     static let environmentFunctions = matrixFunctions + """
         vec2 environmentUV(vec3 direction, mat4 rotation) {
             vec3 d = normalize(upper3(rotation) * direction);
-            return vec2(0.5 + atan(d.x, -d.z) / 6.28318531, acos(clamp(d.y, -1.0, 1.0)) / 3.14159265);
+            // Not zero: with a negative zero, a Mac's OpenGL finds the opposite side.
+            float ahead = abs(d.z) < 1e-6 ? 1e-6 : -d.z;
+            return vec2(0.5 + atan(d.x, ahead) / 6.28318531, acos(clamp(d.y, -1.0, 1.0)) / 3.14159265);
         }
 
         vec3 environmentDiffuse(vec3 normal, vec3 harmonics[9], mat4 rotation) {
