@@ -18,8 +18,8 @@ import UIKit
 ///
 /// A USD stage's time samples and skinning become one animation, "default subtree animation", and each glTF animation
 /// one of its name, in the file entity's `availableAnimations`. They pose the file's nodes as SceneUSD and SceneFormats
-/// play them, then copy the poses onto the entities: their transforms, and their meshes where skinning or blend shapes
-/// change them.
+/// play them, then copy the poses onto the entities: their transforms, their joints', and how much of each blend shape
+/// they have, which blend as other animated values do.
 extension Entity {
 
     /// Reads a file into an entity and the entities below it.
@@ -96,8 +96,13 @@ extension Entity {
         }
         root.name = name ?? url.deletingPathExtension().lastPathComponent
         var converter = NodeConverter()
-        let rigs = loaded.systems.compactMap { $0 as? USDSceneRuntime }.flatMap { $0.takeRigs() }
-        for rig in rigs { converter.add(rig) }
+        for system in loaded.systems {
+            if let runtime = system as? USDSceneRuntime {
+                for rig in runtime.takeRigs() { converter.add(FileRig(rig)) }
+            } else if let runtime = system as? GLTFSceneRuntime {
+                for rig in runtime.takeRigs() { converter.add(FileRig(rig)) }
+            }
+        }
         let rootTransform = loaded.rootNode.transform
         for node in loaded.rootNode.children {
             let entity = converter.entity(for: node)
@@ -127,7 +132,7 @@ extension Entity {
                 runtime.loops = false
                 for (index, (clip, length)) in zip(runtime.animationNames, runtime.animationDurations).enumerated() {
                     let animation = FileAnimation(name: clip, duration: TimeInterval(length), scene: loaded,
-                                                  bindings: bindings) { time in
+                                                  bindings: bindings, rigs: rigged) { time in
                         runtime.animationIndex = index
                         runtime.time = Float(time)
                         runtime.update(loaded, by: .zero)
@@ -154,6 +159,7 @@ extension Entity {
         guard !parts.isEmpty else { return result }
         if let rigged = flattenedRig(entity) {
             result.model = rigged
+            result.takePoses(from: entity)
             // The joints and blend shapes are all that still move: the rest is in one piece.
             for animation in entity.availableAnimations {
                 guard var file = animation.definition as? FileAnimation else { continue }
@@ -188,6 +194,34 @@ extension Entity {
 }
 
 private extension Entity {
+
+    /// Poses it as the entities its one model was made of, in the order their parts went into it.
+    func takePoses(from entity: Entity) {
+        var poses: [SkeletalPose] = [], weights: [Float] = [], isShaped = false
+        func gather(_ current: Entity) {
+            if let mesh = current.components[ModelComponent.self]?.mesh {
+                poses += current.components[SkeletalPosesComponent.self].map { Array($0.poses) } ?? []
+                let own = current.components[BlendShapeWeightsComponent.self]?.weightSet
+                isShaped = isShaped || own != nil
+                weights += (own ?? BlendShapeWeightsSet(BlendShapeWeightsMapping(meshResource: mesh).data)).flatMap(\.weights)
+            }
+            current.childList.forEach(gather)
+        }
+        gather(entity)
+        if var component = components[SkeletalPosesComponent.self] {
+            for pose in poses { component.poses.set(pose) }
+            components.set(component)
+        }
+        guard isShaped, let mesh = components[ModelComponent.self]?.mesh else { return }
+        var component = BlendShapeWeightsComponent(weightsMapping: BlendShapeWeightsMapping(meshResource: mesh)), start = 0
+        for index in component.weightSet.indices {
+            let count = component.weightSet[index].weights.count
+            guard start + count <= weights.count else { return }
+            component.weightSet[index].weights = BlendShapeWeights(weights[start ..< start + count])
+            start += count
+        }
+        components.set(component)
+    }
 
     /// The models below an entity as one that its skeletons and blend shapes still move; nil without any.
     static func flattenedRig(_ entity: Entity) -> ModelComponent? {
@@ -228,6 +262,83 @@ private extension Entity {
     }
 }
 
+// MARK: - Rigs
+
+/// A model that a file's skeletons and blend shapes move, whichever kind of file it's from.
+struct FileRig {
+
+    struct Mesh {
+        let node: Node
+        /// Which of the skeletons moves it, if any does.
+        let skeleton: Int?
+        /// The mesh as it's bound, in the skeleton's space, with streams of its joints' indices and weights.
+        let mesh: SceneCore.MeshBuffer
+        let shapes: [MeshDeformation.Shape]
+    }
+
+    /// The node whose entity it becomes.
+    let root: Node
+    let skeletons: [MeshResource.Skeleton]
+    /// Where each mesh is in the root's space.
+    let placements: [Matrix4x4]
+    let meshes: [Mesh]
+    /// Each skeleton's joints, in their parents' spaces, as its animation has them at a time.
+    let joints: (Double) -> [JointTransforms]
+    /// How much of each blend shape its animation has at a time, by name.
+    let weights: (Double) -> [String: Float]
+    /// Whether it starts as the file's nodes are posed, rather than at rest.
+    let startsPosed: Bool
+
+    init(_ rig: USDRig) {
+        root = rig.root
+        skeletons = rig.skeletons.map { Self.skeleton($0.path, $0.joints, $0.parents, $0.inverseBinds, $0.rest) }
+        placements = rig.meshes.map { rig.placements[$0.skeleton] }
+        meshes = rig.meshes.map { mesh in
+            Mesh(node: mesh.node, skeleton: mesh.skeleton, mesh: mesh.mesh, shapes: mesh.shapes.map { .init(name: $0.name, offsets: $0.offsets) })
+        }
+        joints = { time in rig.skeletons.map { JointTransforms($0.transforms(at: time).map { Transform(matrix: $0) }) } }
+        weights = { time in
+            rig.skeletons.reduce(into: [:]) { weights, skeleton in weights.merge(skeleton.weights(at: time)) { first, _ in first } }
+        }
+        startsPosed = false
+    }
+
+    /// A glTF animation poses the file's nodes, which these are then read from.
+    init(_ rig: GLTFRig) {
+        root = rig.root
+        let isSkinned = !rig.joints.isEmpty
+        skeletons = isSkinned ? [Self.skeleton(rig.name, rig.joints, rig.parents, rig.inverseBinds, rig.rest)] : []
+        placements = rig.meshes.map { _ in rig.placement }
+        meshes = rig.meshes.map { mesh in
+            Mesh(node: mesh.node, skeleton: isSkinned ? 0 : nil, mesh: mesh.mesh, shapes: mesh.shapes.map {
+                .init(name: $0.name, offsets: $0.offsets, normals: $0.normals, tangents: $0.tangents)
+            })
+        }
+        joints = { _ in isSkinned ? [JointTransforms(rig.transforms().map { Transform(matrix: $0) })] : [] }
+        weights = { _ in rig.weights() }
+        startsPosed = true
+    }
+
+    private static func skeleton(_ id: String, _ joints: [String], _ parents: [Int?], _ inverseBinds: [Matrix4x4],
+                                 _ rest: [Matrix4x4]) -> MeshResource.Skeleton {
+        .init(id: id, joints: joints.indices.map {
+            .init(name: joints[$0], parentIndex: parents[$0], inverseBindPoseMatrix: inverseBinds[$0], restPoseTransform: Transform(matrix: rest[$0]))
+        })
+    }
+
+    /// Gives each skeleton's joints and each part's blend shapes on an entity made of it, at a time.
+    @MainActor
+    func pose(_ target: Entity, at time: Double, joints setJoints: (JointTransforms, String) -> Void,
+              shapes setShapes: (BlendShapeWeights, Int) -> Void) {
+        for (skeleton, joints) in zip(skeletons, joints(time)) { setJoints(joints, skeleton.id) }
+        let shapes = weights(time)
+        guard !shapes.isEmpty, let mesh = target.components[ModelComponent.self]?.mesh else { return }
+        for (index, names) in BlendShapeWeightsMapping(meshResource: mesh).data.map(\.weightNames).enumerated() {
+            setShapes(BlendShapeWeights(names.map { shapes[$0] ?? 0 }), index)
+        }
+    }
+}
+
 // MARK: - Nodes to entities
 
 /// Makes entities of SceneGraph nodes, sharing a mesh resource and materials between nodes that share a geometry.
@@ -240,26 +351,21 @@ struct NodeConverter {
     private(set) var converted: [(Node, Entity)] = []
 
     /// The rigs given to it, by their roots, and the entity each became.
-    private var rigs: [ObjectIdentifier: USDRig] = [:]
-    private(set) var rigged: [(USDRig, Entity)] = []
+    private var rigs: [ObjectIdentifier: FileRig] = [:]
+    private(set) var rigged: [(FileRig, Entity)] = []
     /// The nodes whose meshes are their rig's to draw.
     private var skinned: Set<ObjectIdentifier> = []
 
-    mutating func add(_ rig: USDRig) {
+    mutating func add(_ rig: FileRig) {
         rigs[ObjectIdentifier(rig.root)] = rig
         skinned.formUnion(rig.meshes.map { ObjectIdentifier($0.node) })
     }
 
     /// A rig's meshes in one, each a model placed by its skeleton, as RealityKit has them.
-    private mutating func model(for rig: USDRig) -> ModelComponent? {
+    private mutating func model(for rig: FileRig) -> ModelComponent? {
         var contents = MeshResource.Contents(), materials: [any Material] = [], known: [MaterialDescriptor] = []
-        for skeleton in rig.skeletons {
-            contents.skeletons.insert(.init(id: skeleton.path, joints: skeleton.joints.indices.map {
-                .init(name: skeleton.joints[$0], parentIndex: skeleton.parents[$0], inverseBindPoseMatrix: skeleton.inverseBinds[$0],
-                      restPoseTransform: Transform(matrix: skeleton.rest[$0]))
-            }))
-        }
-        for source in rig.meshes where !source.node.isHidden {
+        for skeleton in rig.skeletons { contents.skeletons.insert(skeleton) }
+        for (source, place) in zip(rig.meshes, rig.placements) where !source.node.isHidden {
             guard let geometry = source.node.geometry else { continue }
             let list = geometry.materials
             let places = (0 ..< max(source.mesh.submeshes.map { $0.materialIndex + 1 }.max() ?? 1, 1)).map { index -> Int in
@@ -281,16 +387,22 @@ struct NodeConverter {
                 part.materialIndex = places[min(part.materialIndex, places.count - 1)]
                 for shape in source.shapes where shape.offsets.count == source.mesh.vertexCount {
                     part[MeshBuffers.blendShapeOffsets(named: shape.name)] = MeshBuffer(vertices.map { shape.offsets[$0] })
+                    if let turns = shape.normals {
+                        part[MeshBuffers.blendShapeNormals(named: shape.name)] = MeshBuffer(vertices.map { turns[$0] })
+                    }
+                    if let turns = shape.tangents {
+                        part[MeshBuffers.blendShapeTangents(named: shape.name)] = MeshBuffer(vertices.map { turns[$0] })
+                    }
                 }
-                guard let joints, let weights else { return }
+                guard let skeleton = source.skeleton, let joints, let weights else { return }
                 let width = joints.componentCount
-                part.skeletonID = rig.skeletons[source.skeleton].path
+                part.skeletonID = rig.skeletons[skeleton].id
                 part.jointInfluences = .init(influences: MeshBuffer(vertices.flatMap { vertex in
                     (vertex * width ..< (vertex + 1) * width).map { MeshJointInfluence(jointIndex: Int(joints.data[$0]), weight: weights.data[$0]) }
                 }), influencesPerVertex: width)
             }
             contents.models.insert(.init(id: id, parts: parts))
-            contents.instances.insert(.init(id: "\(id)-0", model: id, at: rig.placements[source.skeleton]))
+            contents.instances.insert(.init(id: "\(id)-0", model: id, at: place))
         }
         return (try? MeshResource(from: contents)).map { ModelComponent(mesh: $0, materials: materials) }
     }
@@ -309,6 +421,10 @@ struct NodeConverter {
         if let rig, let model = model(for: rig) {
             entity.components.set(model)
             entity.addPoses(for: model.mesh)
+            if rig.startsPosed {
+                rig.pose(entity, at: 0, joints: { _ = entity.setAnimatedValue($0, .joints(pose: $1)) },
+                         shapes: { _ = entity.setAnimatedValue($0, .blendShapes(.index($1))) })
+            }
             rigged.append((rig, entity))
         }
         if let light = node.light {
@@ -453,7 +569,7 @@ struct FileAnimation: PlayableAnimation {
     }
 
     struct RigBinding {
-        let rig: USDRig
+        let rig: FileRig
         /// The child indices of the entity it became.
         let path: [Int]
     }
@@ -501,16 +617,8 @@ struct FileAnimation: PlayableAnimation {
         return { time, _, output in
             let code = pose(time)
             for (rig, target) in rigs {
-                var shapes: [String: Float] = [:]
-                for skeleton in rig.skeletons {
-                    let joints = JointTransforms(skeleton.transforms(at: code).map { Transform(matrix: $0) })
-                    output.write(joints, to: .joints(pose: skeleton.path), on: target)
-                    shapes.merge(skeleton.weights(at: code)) { first, _ in first }
-                }
-                guard !shapes.isEmpty, let mesh = target.components[ModelComponent.self]?.mesh else { continue }
-                for (index, names) in BlendShapeWeightsMapping(meshResource: mesh).data.map(\.weightNames).enumerated() {
-                    output.write(BlendShapeWeights(names.map { shapes[$0] ?? 0 }), to: .blendShapes(.index(index)), on: target)
-                }
+                rig.pose(target, at: code, joints: { output.write($0, to: .joints(pose: $1), on: target) },
+                         shapes: { output.write($0, to: .blendShapes(.index($1)), on: target) })
             }
             for (binding, target) in targets {
                 var transform = NodeConverter.transform(of: binding.node)
