@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import SceneReality
 import SceneCore
-@_spi(SceneEngine) import SceneGraph
+@_spi(SceneEngine) @testable import SceneGraph
 
 @Suite("Particle emitters")
 @MainActor
@@ -143,13 +143,13 @@ struct ParticleTests {
         }
     }
 
-    @Test("A spawned emitter bursts its birth rate from each particle that dies, where it died, at its velocity's share")
+    @Test("Spawned on death, a frame bears its share of the rate where particles died, at their velocity's share")
     func spawnsOnDeath() throws {
-        let (scene, entity) = spawning(.onDeath)
+        let (scene, entity) = spawning(.onDeath) { $0.spawnedEmitter?.birthRate = 300 }
         for _ in 0..<60 { scene.update(deltaTime: 1.0 / 60) }
         let runtime = try #require(scene.particleEmitters[ObjectIdentifier(entity)])
         let spawned = runtime.spawnedState.particles
-        // About 10 born a second, each dying a quarter of a second later.
+        // About 10 born a second, each dying a quarter of a second later, in a frame bearing a sixtieth of 300.
         #expect(spawned.count % 5 == 0 && (30...45).contains(spawned.count))
         for particle in spawned {
             #expect(abs(particle.velocity.x - 1) < 1e-4 && abs(particle.velocity.y) < 1e-4)
@@ -158,27 +158,41 @@ struct ParticleTests {
         }
     }
 
-    @Test("Spawned on birth, particles take their parent's colour when asked, and spread at the spread factor's speed")
+    @Test("Spawned on birth, a frame bears as many however many are born, up at the spread's speed, in their colour")
     func spawnsOnBirth() throws {
-        let (scene, entity) = spawning(.onBirth, speed: 0, life: 10) {
-            $0.mainEmitter.color = .constant(.single(.red))
-            $0.spawnedEmitter?.color = .constant(.single(.blue))
-            $0.spawnInheritsParentColor = true
-            $0.spawnSpreadFactor = 1
+        for rate in [Float(120), 2400] {
+            let (scene, entity) = spawning(.onBirth, speed: 0, life: 10) {
+                $0.mainEmitter.birthRate = rate
+                $0.mainEmitter.color = .constant(.single(.red))
+                $0.spawnedEmitter?.birthRate = 300
+                $0.spawnedEmitter?.color = .constant(.single(.blue))
+                $0.spawnInheritsParentColor = true
+                $0.spawnSpreadFactor = 1
+            }
+            for _ in 0..<30 { scene.update(deltaTime: 1.0 / 60) }
+            let runtime = try #require(scene.particleEmitters[ObjectIdentifier(entity)])
+            let spawned = runtime.spawnedState.particles
+            #expect((140...150).contains(spawned.count))
+            let red = try #require(runtime.state.particles.first?.color)
+            #expect(spawned.allSatisfy { $0.color == red })
+            #expect(spawned.allSatisfy { ($0.velocity - SIMD3(0, 1, 0)).length < 1e-4 })
+            // Both are drawn.
+            let view = Matrix4x4.lookAt(eye: SIMD3(0, 0, 5), target: .zero, up: SIMD3(0, 1, 0))
+            #expect(runtime.meshes(view: view).count == 2)
         }
-        for _ in 0..<30 { scene.update(deltaTime: 1.0 / 60) }
+    }
+
+    @Test("A burst's particles bear none on birth")
+    func burstsDoNotSpawn() throws {
+        let (scene, entity) = spawning(.onBirth) {
+            $0.isEmitting = false
+            $0.spawnedEmitter?.birthRate = 1000
+        }
+        scene.update(deltaTime: 0)
+        entity.components[ParticleEmitterComponent.self]?.burst()
+        for _ in 0..<10 { scene.update(deltaTime: 1.0 / 60) }
         let runtime = try #require(scene.particleEmitters[ObjectIdentifier(entity)])
-        let parents = runtime.state.particles, spawned = runtime.spawnedState.particles
-        #expect(!parents.isEmpty)
-        #expect(spawned.count == parents.count * 5)
-        let red = try #require(parents.first?.color)
-        #expect(spawned.allSatisfy { $0.color == red })
-        #expect(spawned.allSatisfy { abs($0.velocity.length - 1) < 1e-4 })
-        // Different ways.
-        #expect(spawned.contains { $0.velocity.x > 0.1 } && spawned.contains { $0.velocity.x < -0.1 })
-        // Both are drawn.
-        let view = Matrix4x4.lookAt(eye: SIMD3(0, 0, 5), target: .zero, up: SIMD3(0, 1, 0))
-        #expect(runtime.meshes(view: view).count == 2)
+        #expect(!runtime.state.particles.isEmpty && runtime.spawnedState.particles.isEmpty)
     }
 
     @Test("Spawned on update, each living particle bears the spawned birth rate each second")
@@ -271,11 +285,10 @@ struct ParticleTests {
         scene.update(deltaTime: 0.1)
         let runtime = try #require(scene.particleEmitters[ObjectIdentifier(entity)])
         let system = runtime.system
-        let curve = try #require(system.curves[.color])
-        let start = curve.value(at: 0), middle = curve.value(at: 0.5), end = curve.value(at: 1)
-        // A quarter of the way at half its life.
-        #expect(abs(middle.z - (start.z + (end.z - start.z) * 0.25)) < 0.01)
-        #expect(abs(middle.x - (start.x + (end.x - start.x) * 0.25)) < 0.01)
+        let range = try #require(system.colorRange)
+        #expect(range.startA == range.startB && range.startA.x > 0.99 && range.startA.z < 0.01)
+        #expect(range.endA == range.endB && (range.endA?.z ?? 0) > 0.99)
+        #expect(system.colorEvolutionPower == 2)
         #expect(system.fieldSpace == .emitter)
         #expect(system.orientation == .free && system.freeAxis == SIMD3(0, 1, 0))
         #expect(abs(system.freeAxisVariation - 30) < 1e-4)
@@ -337,5 +350,247 @@ struct ParticleTests {
         #expect(last.material.lightingModel == .unlit)
         #expect(last.material.writesToDepthBuffer == false)
         #expect(last.mesh.vertexCount > 0)
+    }
+
+    // MARK: As RealityKit's do, by measuring them in an ARView
+
+    /// Particles born at once, unmoving but for what `configure` sets, after a second and a half; their scene, which
+    /// their entity lives as long as, and their emitter.
+    private func burst(_ count: Int = 1, seconds: Double = 1.5, turned: simd_quatf? = nil, scale: Float = 1,
+                       _ configure: (inout ParticleEmitterComponent) -> Void) throws -> (scene: SceneReality.Scene, emitter: ParticleEmitterRuntime) {
+        let (scene, entity) = emitting {
+            $0.emitterShape = .point
+            $0.birthDirection = .local
+            $0.speed = 0
+            $0.burstCount = count
+            $0.isEmitting = false
+            $0.mainEmitter.lifeSpan = 100
+            $0.mainEmitter.lifeSpanVariation = 0
+            configure(&$0)
+        }
+        if let turned { entity.orientation = turned }
+        entity.scale = SIMD3(repeating: scale)
+        scene.update(deltaTime: 0)
+        entity.components[ParticleEmitterComponent.self]?.burst()
+        if seconds == 0 { scene.update(deltaTime: 1e-6) }
+        for _ in 0..<Int((seconds * 120).rounded()) { scene.update(deltaTime: 1.0 / 120) }
+        return (scene, try #require(scene.particleEmitters[ObjectIdentifier(entity)]))
+    }
+
+    /// Where one such particle got to in the world.
+    private func moved(turned: simd_quatf? = nil, scale: Float = 1,
+                       _ configure: (inout ParticleEmitterComponent) -> Void) throws -> SIMD3<Float> {
+        let (scene, runtime) = try burst(turned: turned, scale: scale, configure)
+        let particle = try #require(runtime.state.particles.first)
+        guard runtime.system.isLocal else { return particle.position }
+        return try withExtendedLifetime(scene) {
+            try #require(runtime.entity).worldMatrix.transformPoint(particle.position)
+        }
+    }
+
+    private func near(_ a: SIMD3<Float>, _ b: SIMD3<Float>, _ tolerance: Float = 0.02) -> Bool {
+        (a - b).length < tolerance
+    }
+
+    @Test("The acceleration is the world's, divided by the mass; damping slows by a power of e")
+    func acceleration() throws {
+        let side = SIMD3<Float>(1, 0, 0), quarter = simd_quatf(angle: .pi / 2, axis: SIMD3(0, 0, 1))
+        #expect(near(try moved { $0.mainEmitter.acceleration = side }, side * 1.125))
+        #expect(near(try moved { $0.mainEmitter.acceleration = side; $0.mainEmitter.mass = 2 }, side * 0.5625))
+        for inherits in [false, true] {
+            #expect(near(try moved(turned: quarter, scale: 2) {
+                $0.mainEmitter.acceleration = side
+                $0.particlesInheritTransform = inherits
+            }, side * 1.125))
+        }
+        #expect(near(try moved { $0.speed = 1; $0.mainEmitter.dampingFactor = 3 }, SIMD3(0, 0.33, 0)))
+        // Masses that could stray below zero are drawn from what's above it.
+        let masses = try burst(2000, seconds: 0) { $0.mainEmitter.massVariation = 2 }.emitter.state.particles.map(\.mass)
+        #expect(masses.allSatisfy { $0 > 0 && $0 <= 3 } && abs(masses.reduce(0, +) / 2000 - 1.5) < 0.08)
+        // Thrown no way, it stays.
+        #expect(near(try moved { $0.speed = 1; $0.emissionDirection = .zero }, .zero, 1e-5))
+    }
+
+    @Test("An attraction pulls as hard from anywhere, by the mass; a vortex turns clockwise looking down it, whatever the mass")
+    func attractionAndVortex() throws {
+        for distance in [Float(3), 30] {
+            #expect(near(try moved {
+                $0.mainEmitter.attractionStrength = 1
+                $0.mainEmitter.attractionCenter = SIMD3(distance, 0, 0)
+            }, SIMD3(1.125, 0, 0)))
+        }
+        #expect(near(try moved {
+            $0.mainEmitter.attractionStrength = 1
+            $0.mainEmitter.attractionCenter = SIMD3(3, 0, 0)
+            $0.mainEmitter.mass = 2
+        }, SIMD3(0.5625, 0, 0)))
+        for mass in [Float(1), 2] {
+            let place = try moved {
+                $0.speed = 0.5
+                $0.mainEmitter.vortexStrength = 1
+                $0.mainEmitter.vortexDirection = SIMD3(0, 0, 1)
+                $0.mainEmitter.mass = mass
+            }
+            // RealityKit's got to 0.26 after 1.47 s.
+            #expect((0.25...0.3).contains(place.x) && (0.68...0.75).contains(place.y))
+        }
+    }
+
+    @Test("The noise pushes about half its strength each way, repeats each metre at a scale of one, and ignores the mass")
+    func noise() throws {
+        func places(_ scale: Float, mass: Float = 1) throws -> [SIMD3<Float>] {
+            try burst(256, seconds: 0.5) {
+                $0.emitterShape = .box
+                $0.birthLocation = .vertices(count: SIMD3(16, 16, 1))
+                $0.emitterShapeSize = SIMD3(1, 1, 0)
+                $0.mainEmitter.noiseStrength = 0.1
+                $0.mainEmitter.noiseScale = scale
+                $0.mainEmitter.mass = mass
+            }.emitter.state.particles.enumerated().map { index, particle in
+                let start = SIMD3((Float(index % 16) + 0.5) / 8 - 1, (Float(index / 16) + 0.5) / 8 - 1, 0)
+                return (particle.position - start) / 0.125
+            }
+        }
+        let pushes = try places(1)
+        let mean = (pushes.map { $0.lengthSquared }.reduce(0, +) / Float(3 * pushes.count)).squareRoot()
+        #expect((0.03...0.06).contains(mean))
+        #expect(try places(1, mass: 2) == pushes)
+        // An eighth of a metre apart at a scale of 8, each is at the same place of the noise.
+        let same = try places(8)
+        #expect(same.allSatisfy { near($0, same[0], 2e-3) } && same[0].length > 1e-3)
+    }
+
+    @Test("Shapes reach their size either side of their middle, and throw particles out as they do unstretched")
+    func shapes() throws {
+        let size = SIMD3<Float>(1, 0.6, 0.4)
+        func born(_ shape: ParticleEmitterComponent.EmitterShape, _ location: ParticleEmitterComponent.BirthLocation,
+                  _ amount: Float = 2 * .pi) throws -> [ParticleSystem.Particle] {
+            try burst(4000, seconds: 0) {
+                $0.emitterShape = shape
+                $0.birthLocation = location
+                $0.birthDirection = .normal
+                $0.emitterShapeSize = size
+                $0.radialAmount = amount
+                $0.speed = 1
+            }.emitter.state.particles
+        }
+        func spread(_ particles: [ParticleSystem.Particle], _ way: (ParticleSystem.Particle) -> SIMD3<Float>) -> SIMD3<Float> {
+            let total = particles.map { way($0) * way($0) }.reduce(.zero, +) / Float(particles.count)
+            return SIMD3(total.x.squareRoot(), total.y.squareRoot(), total.z.squareRoot())
+        }
+        // Root mean squares of places and ways out measured in RealityKit, as parts of the size.
+        let measured: [(ParticleEmitterComponent.EmitterShape, ParticleEmitterComponent.BirthLocation, SIMD3<Float>)] = [
+            (.plane, .surface, SIMD3(0.58, 0, 0.58)), (.box, .surface, SIMD3(0.745, 0.745, 0.745)),
+            (.box, .volume, SIMD3(0.58, 0.58, 0.58)), (.sphere, .surface, SIMD3(0.575, 0.58, 0.58)),
+            (.sphere, .volume, SIMD3(0.447, 0.45, 0.45)), (.cone, .surface, SIMD3(0.5, 0.59, 0.5)),
+            (.cone, .volume, SIMD3(0.355, 0.59, 0.355)), (.cylinder, .surface, SIMD3(0.705, 0.58, 0.705)),
+            (.cylinder, .volume, SIMD3(0.5, 0.58, 0.5)), (.torus, .surface, SIMD3(0.712, 0.712, 0.142)),
+            (.torus, .volume, SIMD3(0.71, 0.71, 0.102)),
+        ]
+        for (shape, location, expected) in measured {
+            let particles = try born(shape, location)
+            #expect(particles.count == 4000)
+            #expect(near(spread(particles) { $0.position / size }, expected, 0.03), "\(shape) \(location)")
+            #expect(particles.allSatisfy { abs($0.velocity.length - 1) < 1e-3 })
+        }
+        #expect(try born(.plane, .surface).allSatisfy { near($0.velocity, SIMD3(0, 1, 0), 1e-4) })
+        #expect(try born(.cone, .surface).allSatisfy { abs($0.velocity.y - 0.447) < 1e-3 })
+        #expect(try born(.sphere, .surface).allSatisfy { near($0.velocity, $0.position / size, 1e-3) })
+        // A quarter of the way around: from x toward z, or toward y about a torus.
+        #expect(try born(.sphere, .surface, .pi / 2).allSatisfy { $0.position.x > -1e-4 && $0.position.z > -1e-4 })
+        #expect(try born(.torus, .surface, .pi / 2).allSatisfy { $0.position.x > -1e-4 && $0.position.y > -1e-4 })
+        // Places on a grid come in turn, across first and then up.
+        let grid = try born(.box, .vertices(count: SIMD3(3, 4, 5)))
+        #expect(near(grid[0].position / size, SIMD3(-2.0 / 3, -0.75, -0.8), 1e-4))
+        #expect(near(grid[4].position / size, SIMD3(0, -0.25, -0.8), 1e-4))
+        #expect(near(grid[12].position / size, SIMD3(-2.0 / 3, -0.75, -0.4), 1e-4))
+        #expect(near(try born(.torus, .vertices(count: SIMD3(1, 1, 1)))[0].position, SIMD3(-0.9, 0, 0), 1e-4))
+    }
+
+    @Test("Opacity curves fade as RealityKit's; a random colour lies between its two")
+    func fadesAndColors() throws {
+        func fades(_ curve: ParticleEmitterComponent.ParticleEmitter.OpacityCurve) throws -> [Float] {
+            let system = try burst(seconds: 0) { $0.mainEmitter.opacityCurve = curve }.emitter.system
+            return [0.104, 0.349, 0.595, 0.842].map { system.curves[.opacity]?.value(at: $0).x ?? 1 }
+        }
+        let measured: [(ParticleEmitterComponent.ParticleEmitter.OpacityCurve, [Float])] = [
+            (.constant, [1, 1, 1, 1]), (.linearFadeOut, [0.896, 0.651, 0.405, 0.158]),
+            (.linearFadeIn, [0.102, 0.349, 0.593, 0.84]), (.easeFadeIn, [0.007, 0.12, 0.352, 0.702]),
+            (.easeFadeOut, [0.989, 0.879, 0.648, 0.296]), (.gradualFadeInOut, [0.312, 0.887, 0.958, 0.486]),
+            (.quickFadeInOut, [0.095, 0.783, 0.919, 0.239]),
+        ]
+        for (curve, expected) in measured {
+            for (ours, apple) in zip(try fades(curve), expected) { #expect(abs(ours - apple) < 0.02, "\(curve)") }
+        }
+        let red = RealityColor(red: 1, green: 0, blue: 0, alpha: 1), blue = RealityColor(red: 0, green: 0, blue: 1, alpha: 1)
+        let particles = try burst(200, seconds: 0) {
+            $0.mainEmitter.color = .evolving(start: .random(a: red, b: blue), end: .random(a: red, b: blue))
+        }.emitter.state.particles
+        for color in particles.flatMap({ [$0.color, $0.endColor ?? .zero] }) {
+            #expect(abs(color.x + color.z - 1) < 0.01 && color.y < 0.01)
+        }
+        #expect(particles.contains { $0.color.x > 0.8 } && particles.contains { $0.color.x < 0.2 })
+        #expect(particles.contains { abs($0.color.x - ($0.endColor?.x ?? 0)) > 0.3 })
+    }
+
+    @Test("A particle's size is half its width; it's stretched by its speed, facing the screen only")
+    func drawnSizes() throws {
+        /// How far the quad reaches either side of its middle, seen from the front.
+        func reach(turned: simd_quatf? = nil, scale: Float = 1,
+                   _ configure: (inout ParticleEmitterComponent) -> Void) throws -> SIMD3<Float> {
+            let (scene, runtime) = try burst(seconds: 0.5, turned: turned, scale: scale) {
+                $0.mainEmitter.size = 0.3
+                $0.mainEmitter.sizeMultiplierAtEndOfLifespan = 1
+                $0.mainEmitter.opacityCurve = .constant
+                $0.mainEmitter.billboardMode = .billboard
+                configure(&$0)
+            }
+            let view = Matrix4x4.lookAt(eye: SIMD3(0, 0, 50), target: .zero, up: SIMD3(0, 1, 0))
+            let corners = try withExtendedLifetime(scene) { try #require(runtime.meshes(view: view).first?.0.positions) }
+            let low = corners.reduce(SIMD3(repeating: Float.infinity)) { SIMD3(min($0.x, $1.x), min($0.y, $1.y), min($0.z, $1.z)) }
+            let high = corners.reduce(SIMD3(repeating: -Float.infinity)) { SIMD3(max($0.x, $1.x), max($0.y, $1.y), max($0.z, $1.z)) }
+            return (high - low) / 2
+        }
+        let half = simd_quatf(angle: 0.5, axis: SIMD3(0, 0, 1))
+        #expect(near(try reach { _ in }, SIMD3(0.3, 0.3, 0), 1e-3))
+        #expect(near(try reach(scale: 2) { _ in }, SIMD3(0.3, 0.3, 0), 1e-3))
+        #expect(near(try reach(scale: 2) { $0.particlesInheritTransform = true }, SIMD3(0.6, 0.6, 0), 1e-3))
+        #expect(near(try reach { $0.speed = 0.5; $0.mainEmitter.stretchFactor = 1 }, SIMD3(0.3, 0.45, 0), 2e-3))
+        #expect(near(try reach { $0.speed = 0.5; $0.mainEmitter.stretchFactor = 3 }, SIMD3(0.3, 0.75, 0), 2e-3))
+        #expect(near(try reach(scale: 2) {
+            $0.speed = 0.25
+            $0.mainEmitter.stretchFactor = 1
+            $0.particlesInheritTransform = true
+        }, SIMD3(0.6, 0.75, 0), 2e-3))
+        #expect(near(try reach {
+            $0.speed = 0.5
+            $0.mainEmitter.stretchFactor = 1
+            $0.mainEmitter.billboardMode = .billboardYAligned
+        }, SIMD3(0.3, 0.3, 0), 1e-2))
+        // Free ones lie in the xy plane, turned about their axis by their angle, or by the entity they move with.
+        let free = ParticleEmitterComponent.ParticleEmitter.BillboardMode.free(axis: SIMD3(0, 1, 0), variation: 0)
+        #expect(near(try reach { $0.mainEmitter.billboardMode = free }, SIMD3(0.3, 0.3, 0), 1e-3))
+        #expect(near(try reach(turned: half) { $0.mainEmitter.billboardMode = free }, SIMD3(0.3, 0.3, 0), 1e-3))
+        #expect(near(try reach { $0.mainEmitter.billboardMode = free; $0.mainEmitter.angle = 0.5 },
+                     SIMD3(0.263, 0.3, 0.144), 2e-3))
+        #expect(near(try reach(turned: half) {
+            $0.mainEmitter.billboardMode = free
+            $0.particlesInheritTransform = true
+        }, SIMD3(0.407, 0.407, 0), 2e-3))
+    }
+
+    @Test("Image sequences play half a frame late")
+    func sequenceTiming() {
+        func shown(_ mode: ParticleSystem.ImageSequenceMode, first: Float = 0, rate: Float = 4) -> [Int] {
+            [Float](arrayLiteral: 0.2, 0.5, 0.75, 0.95, 1.06, 1.3, 1.5, 1.7).map {
+                ParticleSystem.Particle(position: .zero, velocity: .zero, age: $0, lifeSpan: 3, size: 1, angle: 0,
+                                        angularVelocity: 0, color: .one, frame: first, frameRate: rate)
+                    .lateFrame(of: 4, mode: mode)
+            }
+        }
+        #expect(shown(.looping) == [0, 1, 2, 3, 0, 0, 1, 2])
+        #expect(shown(.playOnce) == [0, 1, 2, 3, 3, 3, 3, 3])
+        #expect(shown(.autoReverse) == [0, 1, 2, 3, 3, 2, 1, 0])
+        #expect(shown(.looping, first: 2, rate: 0) == [Int](repeating: 1, count: 8))
     }
 }
