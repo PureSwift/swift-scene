@@ -202,6 +202,7 @@ struct ShaderGraphRenderTests {
         let view = ARView(frame: CGRect(x: 0, y: 0, width: 64, height: 64), backend: backend)
         view.mapsTones = false
         view.environment.background = .color(.blue)
+        view.environment.lighting.resource = darkness
         let anchor = AnchorEntity(), camera = Entity()
         var lens = OrthographicCameraComponent()
         lens.scale = 1
