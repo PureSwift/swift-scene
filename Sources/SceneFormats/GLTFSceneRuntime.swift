@@ -53,7 +53,7 @@ public final class GLTFSceneRuntime: SceneSystem {
             return zip(a, b).map { $0 + ($1 - $0) * t }
         }
     }
-    private struct Deformation {
+    struct Deformation {
         var node: Node
         var owner: Node
         var base: MeshBuffer
@@ -61,6 +61,9 @@ public final class GLTFSceneRuntime: SceneSystem {
         var inverseBinds: [Matrix4x4]
         var morphs: [[VertexSemantic: [Float]]]
         var weights: [Float]
+        var skinName: String?
+        /// Its morph targets' names.
+        var shapeNames: [String]
     }
     private var clips: [[Track]] = []
 
@@ -68,10 +71,10 @@ public final class GLTFSceneRuntime: SceneSystem {
     public var animationDurations: [Float] {
         clips.map { tracks in tracks.compactMap { $0.times.last }.max() ?? 0 }
     }
-    private var initialTransforms: [(Node, LocalTransform)] = []
+    private(set) var initialTransforms: [(Node, LocalTransform)] = []
     private var previousAnimation: Int?
-    private var deformations: [Deformation] = []
-    private var morphWeights: [ObjectIdentifier: [Float]] = [:]
+    var deformations: [Deformation] = []
+    private(set) var morphWeights: [ObjectIdentifier: [Float]] = [:]
 
     init(storage: GLTFStorage, nodes: [Node], primitiveNodes: [[Node]]) throws(SceneFormatError) {
         let document = storage.document
@@ -147,9 +150,12 @@ public final class GLTFSceneRuntime: SceneSystem {
                     throw .malformed("Invalid morph weights", offset: nil)
                 }
                 if !joints.isEmpty || !morphs.isEmpty {
+                    let names = mesh.extras?.targetNames ?? []
                     deformations.append(Deformation(node: node, owner: nodes[index], base: base,
                         joints: joints, inverseBinds: inverseBinds, morphs: morphs,
-                        weights: definition.weights ?? mesh.weights ?? Array(repeating: 0, count: morphs.count)))
+                        weights: definition.weights ?? mesh.weights ?? Array(repeating: 0, count: morphs.count),
+                        skinName: definition.skin.flatMap { document.skins?[$0].name },
+                        shapeNames: morphs.indices.map { names.indices.contains($0) ? names[$0] : "Shape \($0 + 1)" }))
                 }
             }
         }
