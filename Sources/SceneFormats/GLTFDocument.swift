@@ -17,7 +17,20 @@ struct GLTFDocument: Decodable {
         var attributes: [String: Int]; var indices: Int?; var material: Int?; var mode: Int?
         var targets: [[String: Int]]?
     }
-    struct Mesh: Decodable { var name: String?; var primitives: [Primitive]; var weights: [Float]? }
+    struct Mesh: Decodable {
+        /// Where exporters name the morph targets. It may hold anything, so what isn't that is passed over.
+        struct Extras: Decodable {
+            var targetNames: [String]?
+
+            private enum CodingKeys: CodingKey { case targetNames }
+
+            init(from decoder: any Decoder) throws {
+                targetNames = (try? decoder.container(keyedBy: CodingKeys.self))
+                    .flatMap { try? $0.decode([String].self, forKey: .targetNames) }
+            }
+        }
+        var name: String?; var primitives: [Primitive]; var weights: [Float]?; var extras: Extras?
+    }
     struct Node: Decodable {
         struct Extensions: Decodable {
             struct PunctualLight: Decodable { var light: Int }
