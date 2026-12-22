@@ -88,8 +88,8 @@ public struct ParticleEmitterComponent: Component {
         public enum BillboardMode: Hashable, Sendable {
             case billboard
             case billboardYAligned
-            /// Drawn in the plane the axis is the normal of, in the emitter's space; each particle's axis lies within
-            /// `variation` radians of it.
+            /// In the world's xy plane, or the entity's when particles inherit its transform, turned by the particle's
+            /// angle about the axis; each particle's axis lies within `variation` radians of it.
             case free(axis: SIMD3<Float>, variation: Float)
         }
 
@@ -184,7 +184,7 @@ public struct ParticleEmitterComponent: Component {
         public var stretchFactor: Float = 0
         public var sortOrder: SortOrder = .increasingDepth
         public var blendMode: BlendMode = .alpha
-        /// The image each particle shows; a plain square when nil.
+        /// The image each particle shows; a soft dot when nil.
         public var image: TextureResource?
         public var imageSequence: ImageSequence?
         public var color: ParticleColor = .evolving(start: .single(particleColor(1, 0.387, 0, 1)),
@@ -196,12 +196,13 @@ public struct ParticleEmitterComponent: Component {
     public var emitterShape: EmitterShape = .plane
     public var birthLocation: BirthLocation = .surface
     public var birthDirection: BirthDirection = .normal
-    /// The shape's extent along each axis.
+    /// How far the shape reaches from its middle along each axis.
     public var emitterShapeSize = SIMD3<Float>(repeating: 0.1)
     public var speed: Float = 0.5
     public var speedVariation: Float = 0
     public var emissionDirection = SIMD3<Float>(0, 1, 0)
     public var radialAmount: Float = 2 * .pi
+    /// Kept but not used: RealityKit draws the torus's tube a fifth as thick as its ring, whatever this is.
     public var torusInnerRadius: Float = 0.25
     public var spawnOccasion: SpawnOccasion = .onDeath
     public var spawnVelocityFactor: Float = 1
@@ -239,7 +240,8 @@ public struct ParticleEmitterComponent: Component {
         restartRequests &+= 1
     }
 
-    /// Ready-made emitters, close to RealityKit's: Apple's images aren't drawn, so each shows a soft dot.
+    /// Ready-made emitters, close to RealityKit's: in place of Apple's images, each shows a round glow that fades out as
+    /// its image does on average.
     public struct Presets {
 
         public static var fireworks: ParticleEmitterComponent {
@@ -267,9 +269,35 @@ public struct ParticleEmitterComponent: Component {
             c.mainEmitter.size = 0.004
             c.mainEmitter.sizeMultiplierAtEndOfLifespan = 1
             c.mainEmitter.spreadingAngle = 0.1
-            c.mainEmitter.image = .particleDot
-            c.mainEmitter.imageSequence = ParticleEmitter.ImageSequence()
-            c.spawnedEmitter = ParticleEmitter()
+            c.mainEmitter.image = .particleGlowFireworks
+            c.mainEmitter.imageSequence = particleSequence(2, first: 0, variation: 3, rate: 0, rateVariation: 0, .looping)
+            var spawned = ParticleEmitter()
+            spawned.acceleration = SIMD3(0, -0.15, 0)
+            spawned.angleVariation = 2
+            spawned.attractionCenter = SIMD3(0, -3, -3)
+            spawned.billboardMode = .billboard
+            spawned.birthRate = 39000
+            spawned.birthRateVariation = 8000
+            spawned.blendMode = .additive
+            spawned.color = .constant(.single(particleColor(1, 1, 1, 1)))
+            spawned.dampingFactor = 4
+            spawned.lifeSpan = 1.8
+            spawned.lifeSpanVariation = 0.5
+            spawned.mass = 0.75
+            spawned.massVariation = 0.5
+            spawned.noiseAnimationSpeed = 0.2
+            spawned.noiseScale = 3
+            spawned.noiseStrength = 0.02
+            spawned.opacityCurve = .linearFadeOut
+            spawned.size = 0.03
+            spawned.sizeMultiplierAtEndOfLifespan = 0.01
+            spawned.sizeMultiplierAtEndOfLifespanPower = 0.03
+            spawned.sizeVariation = 0.01
+            spawned.sortOrder = .increasingID
+            spawned.spreadingAngle = 3
+            spawned.image = .particleGlowFireworks
+            spawned.imageSequence = particleSequence(2, first: 0, variation: 3, rate: 12, rateVariation: 3, .looping)
+            c.spawnedEmitter = spawned
             return c
         }
 
@@ -297,8 +325,8 @@ public struct ParticleEmitterComponent: Component {
             c.mainEmitter.sizeMultiplierAtEndOfLifespan = 8
             c.mainEmitter.sizeMultiplierAtEndOfLifespanPower = 0.2
             c.mainEmitter.sortOrder = .decreasingDepth
-            c.mainEmitter.image = .particleDot
-            c.mainEmitter.imageSequence = ParticleEmitter.ImageSequence()
+            c.mainEmitter.image = .particleGlowImpact
+            c.mainEmitter.imageSequence = particleSequence(4, first: 2, variation: 6, rate: 0, rateVariation: 0, .playOnce)
             return c
         }
 
@@ -331,9 +359,32 @@ public struct ParticleEmitterComponent: Component {
             c.mainEmitter.sizeMultiplierAtEndOfLifespan = 0.35
             c.mainEmitter.sizeMultiplierAtEndOfLifespanPower = 3
             c.mainEmitter.sizeVariation = 0.004
-            c.mainEmitter.image = .particleDot
-            c.mainEmitter.imageSequence = ParticleEmitter.ImageSequence()
-            c.spawnedEmitter = ParticleEmitter()
+            c.mainEmitter.image = .particleGlowMagic
+            c.mainEmitter.imageSequence = particleSequence(4, first: 0, variation: 2, rate: 30, rateVariation: 0, .looping)
+            var spawned = ParticleEmitter()
+            spawned.acceleration = SIMD3(0, -0.04, 0)
+            spawned.angle = 0.745
+            spawned.angleVariation = 0.25
+            spawned.angularSpeed = 0.25
+            spawned.attractionCenter = SIMD3(0, 0, 0)
+            spawned.billboardMode = .billboard
+            spawned.birthRate = 25
+            spawned.blendMode = .additive
+            spawned.color = .constant(.random(a: particleColor(1, 0.253, 1, 0.04), b: particleColor(0, 0.991, 1, 0.04)))
+            spawned.colorEvolutionPower = 0
+            spawned.dampingFactor = 3
+            spawned.lifeSpan = 0.75
+            spawned.lifeSpanVariation = 0.25
+            spawned.massVariation = 2
+            spawned.noiseAnimationSpeed = 0.25
+            spawned.noiseStrength = 0.1
+            spawned.opacityCurve = .gradualFadeInOut
+            spawned.sizeMultiplierAtEndOfLifespan = 0
+            spawned.sizeVariation = 0.004
+            spawned.sortOrder = .increasingID
+            spawned.image = .particleGlowMagic
+            spawned.imageSequence = particleSequence(4, first: 2, variation: 4, rate: 24, rateVariation: 0, .autoReverse)
+            c.spawnedEmitter = spawned
             return c
         }
 
@@ -363,8 +414,24 @@ public struct ParticleEmitterComponent: Component {
             c.mainEmitter.sizeVariation = 0.001
             c.mainEmitter.spreadingAngle = 0.02
             c.mainEmitter.stretchFactor = 3
-            c.mainEmitter.image = .particleDot
-            c.spawnedEmitter = ParticleEmitter()
+            c.mainEmitter.image = .particleGlowRain
+            var spawned = ParticleEmitter()
+            spawned.acceleration = SIMD3(0, -3, 0)
+            spawned.attractionCenter = SIMD3(0, -3, -3)
+            spawned.billboardMode = .billboard
+            spawned.birthRate = 300
+            spawned.blendMode = .additive
+            spawned.color = .constant(.single(particleColor(1, 1, 1, 0.42)))
+            spawned.lifeSpan = 0.06
+            spawned.lifeSpanVariation = 0.004
+            spawned.noiseScale = 0
+            spawned.opacityCurve = .constant
+            spawned.size = 0.001
+            spawned.sizeMultiplierAtEndOfLifespan = 1
+            spawned.sortOrder = .increasingID
+            spawned.spreadingAngle = 1.2
+            spawned.stretchFactor = 0.3
+            c.spawnedEmitter = spawned
             return c
         }
 
@@ -393,7 +460,7 @@ public struct ParticleEmitterComponent: Component {
             c.mainEmitter.sizeMultiplierAtEndOfLifespan = 0.8
             c.mainEmitter.sizeMultiplierAtEndOfLifespanPower = 10
             c.mainEmitter.sizeVariation = 0.002
-            c.mainEmitter.image = .particleDot
+            c.mainEmitter.image = .particleGlowSnow
             return c
         }
 
@@ -427,11 +494,41 @@ public struct ParticleEmitterComponent: Component {
             c.mainEmitter.sizeVariation = 0.003
             c.mainEmitter.spreadingAngle = 0.2
             c.mainEmitter.stretchFactor = 12
-            c.mainEmitter.image = .particleDot
-            c.spawnedEmitter = ParticleEmitter()
+            c.mainEmitter.image = .particleGlowSparks
+            var spawned = ParticleEmitter()
+            spawned.acceleration = SIMD3(0, -2, 0)
+            spawned.attractionCenter = SIMD3(0, 0, 0)
+            spawned.billboardMode = .billboard
+            spawned.birthRate = 400
+            spawned.blendMode = .additive
+            spawned.color = .constant(.single(particleColor(1, 1, 1, 1)))
+            spawned.lifeSpan = 0.25
+            spawned.lifeSpanVariation = 0
+            spawned.noiseScale = 0.4
+            spawned.noiseStrength = 3
+            spawned.opacityCurve = .constant
+            spawned.size = 0.001
+            spawned.sizeMultiplierAtEndOfLifespan = 1.3
+            spawned.sizeMultiplierAtEndOfLifespanPower = 0
+            spawned.sizeVariation = 0.001
+            spawned.sortOrder = .increasingID
+            spawned.image = .particleGlowSparks
+            c.spawnedEmitter = spawned
             return c
         }
     }
+}
+
+/// A sequence of as many columns as rows, as the presets give them.
+private func particleSequence(_ side: Int, first: Int, variation: Int, rate: Float, rateVariation: Float,
+                              _ mode: ParticleEmitterComponent.ParticleEmitter.ImageSequence.AnimationRepeatMode)
+    -> ParticleEmitterComponent.ParticleEmitter.ImageSequence {
+    var sequence = ParticleEmitterComponent.ParticleEmitter.ImageSequence()
+    (sequence.rowCount, sequence.columnCount) = (side, side)
+    (sequence.initialFrame, sequence.initialFrameVariation) = (.init(first), .init(variation))
+    (sequence.frameRate, sequence.frameRateVariation) = (rate, rateVariation)
+    sequence.animationMode = mode
+    return sequence
 }
 
 /// An sRGB colour, as the presets give them.
@@ -447,20 +544,53 @@ func particleColor(_ red: Float, _ green: Float, _ blue: Float, _ alpha: Float) 
 
 extension TextureResource {
 
-    /// A white dot fading out to its edge, which the presets' particles show.
-    static let particleDot: TextureResource = {
-        let size = 32
-        var pixels = [UInt8](repeating: 255, count: size * size * 4)
-        for y in 0..<size {
-            for x in 0..<size {
-                let dx = (Float(x) + 0.5) / Float(size) * 2 - 1, dy = (Float(y) + 0.5) / Float(size) * 2 - 1
-                let fade = max(0, 1 - (dx * dx + dy * dy).squareRoot())
-                pixels[(y * size + x) * 4 + 3] = UInt8((fade * fade * (3 - 2 * fade) * 255).rounded())
+    /// What RealityKit's particles without an image show, as measured.
+    static let particleDot = particleGlow([0.965, 0.96, 0.944, 0.911, 0.864, 0.797, 0.716, 0.617, 0.502, 0.39, 0.282,
+                                           0.184, 0.106, 0.05, 0.016, 0.004, 0])
+
+    // How the presets' images fade on average, over all their frames, as measured, no brighter than white.
+    static let particleGlowFireworks = particleGlow([
+        1, 1, 0.999, 0.876, 0.804, 0.774, 0.696, 0.6, 0.536, 0.306, 0.127,
+        0.054, 0.026, 0.015, 0.009, 0.006, 0.004, 0,
+    ], side: 2)
+    static let particleGlowImpact = particleGlow([
+        0.186, 0.174, 0.179, 0.175, 0.17, 0.168, 0.158, 0.154, 0.138, 0.125, 0.109,
+        0.093, 0.075, 0.057, 0.042, 0.028, 0.018, 0.01, 0.005, 0,
+    ], side: 4)
+    static let particleGlowMagic = particleGlow([
+        1, 0.971, 0.279, 0.102, 0.037, 0.018, 0.008, 0.003, 0,
+    ], side: 4)
+    static let particleGlowRain = particleGlow([
+        1, 1, 0.989, 0.947, 0.883, 0.821, 0.767, 0.729, 0.709, 0.697, 0.682,
+        0.649, 0.596, 0.523, 0.423, 0.312, 0.216, 0.143, 0.09, 0.055, 0.032,
+    ])
+    static let particleGlowSnow = particleGlow([
+        0.778, 0.782, 0.778, 0.775, 0.768, 0.757, 0.739, 0.714, 0.678, 0.627, 0.563,
+        0.487, 0.402, 0.319, 0.242, 0.174, 0.12, 0.078, 0.049, 0.028, 0.014,
+    ])
+    static let particleGlowSparks = particleGlow([
+        1, 1, 1, 1, 1, 1, 0.729, 0.372, 0.165, 0.078, 0.042,
+        0.025, 0.016, 0.01, 0.007, 0.004, 0,
+    ])
+
+    /// White dots, `side` across and down, whose opacity is given at each twentieth of the way from a dot's middle to
+    /// the edges of its part of the image.
+    private static func particleGlow(_ fade: [Float], side: Int = 1) -> TextureResource {
+        let size = 64
+        var pixels = [UInt8](repeating: 255, count: size * size * side * side * 4)
+        for y in 0..<(size * side) {
+            for x in 0..<(size * side) {
+                let dx = (Float(x % size) + 0.5) / Float(size) * 2 - 1, dy = (Float(y % size) + 0.5) / Float(size) * 2 - 1
+                let at = (dx * dx + dy * dy).squareRoot() * 20, step = Int(at)
+                let near = step < fade.count ? fade[step] : 0
+                let far = step + 1 < fade.count ? fade[step + 1] : 0
+                let opacity = at < 20 ? near + (far - near) * (at - Float(step)) : 0
+                pixels[(y * size * side + x) * 4 + 3] = UInt8((opacity * 255).rounded())
             }
         }
-        return TextureResource(image: ImageBuffer(width: size, height: size, format: .rgba8, pixels: pixels),
+        return TextureResource(image: ImageBuffer(width: size * side, height: size * side, format: .rgba8, pixels: pixels),
                                semantic: .color)
-    }()
+    }
 }
 
 // MARK: - Simulation
@@ -479,16 +609,11 @@ final class ParticleEmitterRuntime {
     private var nextParent = 0
     var bursts = 0
     var restarts = 0
-    private var shapeKey: ShapeKey?
-
-    private struct ShapeKey: Hashable {
-        var shape: ParticleEmitterComponent.EmitterShape
-        var size: SIMD3<Float>
-        var torusInnerRadius: Float
-    }
 
     init(entity: Entity, component: ParticleEmitterComponent) {
         self.entity = entity
+        system.rules = .realityKit
+        spawned.rules = .realityKit
         state = Self.state(component, salt: 0)
         spawnedState = Self.state(component, salt: 1)
         bursts = component.burstRequests
@@ -551,7 +676,9 @@ final class ParticleEmitterRuntime {
         Self.apply(emitter, to: spawned)
         spawned.fieldSpace = system.fieldSpace
         spawned.emitterShape = nil
-        spawned.birthDirection = .random
+        // Thrown up from the parent, whichever way the emitter's own are, and spread about that.
+        spawned.birthDirection = .constant
+        spawned.emittingDirection = SIMD3(0, 1, 0)
         spawned.velocity = component.spawnSpreadFactor
         spawned.velocityVariation = component.spawnSpreadFactorVariation * 2
         spawned.isLocal = false
@@ -571,23 +698,22 @@ final class ParticleEmitterRuntime {
                           velocity: velocity * component.spawnVelocityFactor,
                           color: component.spawnInheritsParentColor ? parent.color : nil)
         }
-        func burstCount() -> Int {
-            max(Int((rate + (rateVariation > 0 ? Float.random(in: -rateVariation...rateVariation) : 0)).rounded()), 0)
-        }
+        // While any is born or dies, a frame bears its share of the rate's particles from them, however many they
+        // are; each one living bears a share of its own.
+        let parents: [ParticleSystem.Particle], shares: Int
         switch component.spawnOccasion {
-        case .onBirth:
-            for parent in born { bear(burstCount(), from: parent) }
-        case .onDeath:
-            for parent in died { bear(burstCount(), from: parent) }
-        case .onUpdate:
-            let parents = state.particles
-            pendingSpawns += max(rate, 0) * seconds * Float(parents.count)
-            while pendingSpawns >= 1, !parents.isEmpty {
-                pendingSpawns -= 1
-                nextParent = (nextParent + 1) % parents.count
-                bear(1, from: parents[nextParent])
-            }
-            if parents.isEmpty { pendingSpawns = 0 }
+        case .onBirth: (parents, shares) = (born, min(born.count, 1))
+        case .onDeath: (parents, shares) = (died, min(died.count, 1))
+        case .onUpdate: (parents, shares) = (state.particles, state.particles.count)
+        }
+        if shares > 0 {
+            let strayed = rate + (rateVariation > 0 ? Float.random(in: -rateVariation...rateVariation) : 0)
+            pendingSpawns += max(strayed, 0) * seconds * Float(shares)
+        }
+        while pendingSpawns >= 1, !parents.isEmpty {
+            pendingSpawns -= 1
+            nextParent = (nextParent + 1) % parents.count
+            bear(1, from: parents[nextParent])
         }
         // Births come only from bursts, which say where; the entity places the fields and free axes.
         spawned.advance(spawnedState, by: seconds, emitter: world)
@@ -610,17 +736,7 @@ final class ParticleEmitterRuntime {
     private func configure(_ component: ParticleEmitterComponent, world: Matrix4x4) {
         let emitter = component.mainEmitter
 
-        let key = ShapeKey(shape: component.emitterShape, size: component.emitterShapeSize,
-                           torusInnerRadius: component.torusInnerRadius)
-        if key != shapeKey {
-            shapeKey = key
-            system.emitterShape = Self.shape(key)
-        }
-        switch component.birthLocation {
-        case .surface: system.birthLocation = .surface
-        case .volume: system.birthLocation = .volume
-        case .vertices: system.birthLocation = .vertex
-        }
+        system.birthShape = Self.shape(component)
         switch component.birthDirection {
         case .normal:
             system.birthDirection = .surfaceNormal
@@ -633,7 +749,6 @@ final class ParticleEmitterRuntime {
             system.birthDirection = .constant
             system.emittingDirection = (world.inverted ?? .identity).transformDirection(component.emissionDirection)
         }
-        if component.emissionDirection == .zero, component.birthDirection != .normal { system.birthDirection = .random }
         system.velocity = component.speed
         system.velocityVariation = component.speedVariation * 2
         system.isLocal = component.particlesInheritTransform
@@ -704,7 +819,7 @@ final class ParticleEmitterRuntime {
         case .opaque: system.blendMode = .replace
         }
         system.isLightingEnabled = emitter.isLightingEnabled
-        system.image = emitter.image.map { .texture(.image($0.image)) }
+        system.image = .texture(.image((emitter.image ?? .particleDot).image))
         let sequence = emitter.imageSequence ?? ParticleEmitterComponent.ParticleEmitter.ImageSequence()
         system.imageSequenceRowCount = sequence.rowCount
         system.imageSequenceColumnCount = sequence.columnCount
@@ -719,24 +834,12 @@ final class ParticleEmitterRuntime {
         }
 
         var curves: [ParticleSystem.Property: ParticleSystem.Curve] = [:]
-        let (base, spread, end) = Self.colors(emitter.color)
-        system.color = base
-        system.colorVariation = spread
-        if let end {
-            // An evolving colour runs between the midpoints of its ends, by its life to the evolution's power.
-            let power = max(emitter.colorEvolutionPower, 0.001)
-            if power == 1 {
-                curves[.color] = ParticleSystem.Curve(keyTimes: [0, 1], values: [base, end])
-            } else {
-                let times: [Float] = (0...16).map { Float($0) / 16 }
-                curves[.color] = ParticleSystem.Curve(keyTimes: times, values: times.map {
-                    base + (end - base) * Elementary.pow($0, power)
-                })
-            }
-        }
+        system.colorRange = Self.colors(emitter.color)
+        system.colorEvolutionPower = emitter.colorEvolutionPower
         if let opacity = Self.opacity(emitter.opacityCurve) { curves[.opacity] = opacity }
         if emitter.sizeMultiplierAtEndOfLifespan != 1 {
-            let times: [Float] = [0, 0.25, 0.5, 0.75, 1]
+            // Closer together early on, where a small power changes it quickly.
+            let times: [Float] = (0...24).map { Float($0 * $0) / 576 }
             let power = max(emitter.sizeMultiplierAtEndOfLifespanPower, 0.001)
             let scale = emitter.sizeMultiplierAtEndOfLifespan
             curves[.size] = ParticleSystem.Curve(keyTimes: times, scalars: times.map {
@@ -746,56 +849,57 @@ final class ParticleEmitterRuntime {
         system.curves = curves
     }
 
-    /// The colour at birth, how far it may stray, and the colour at death when it evolves.
+    /// The colours particles are born between, and those they turn to by their deaths when they evolve.
     private static func colors(_ color: ParticleEmitterComponent.ParticleEmitter.ParticleColor)
-        -> (SIMD4<Float>, SIMD4<Float>, SIMD4<Float>?) {
-        func value(_ value: ParticleEmitterComponent.ParticleEmitter.ParticleColor.ColorValue) -> (SIMD4<Float>, SIMD4<Float>) {
+        -> ParticleSystem.ColorRange {
+        func ends(_ value: ParticleEmitterComponent.ParticleEmitter.ParticleColor.ColorValue)
+            -> (SIMD4<Float>, SIMD4<Float>) {
             switch value {
-            case .single(let c): return (c.linearRGBA, .zero)
-            case .random(let a, let b):
-                let a = a.linearRGBA, b = b.linearRGBA
-                return ((a + b) / 2, SIMD4(abs(a.x - b.x), abs(a.y - b.y), abs(a.z - b.z), abs(a.w - b.w)))
+            case .single(let c): (c.linearRGBA, c.linearRGBA)
+            case .random(let a, let b): (a.linearRGBA, b.linearRGBA)
             }
         }
-        switch color {
-        case .constant(let c):
-            let (base, spread) = value(c)
-            return (base, spread, nil)
-        case .evolving(let start, let end):
-            let (base, spread) = value(start)
-            return (base, spread, value(end).0)
+        return switch color {
+        case .constant(let c): ParticleSystem.ColorRange(start: ends(c))
+        case .evolving(let start, let end): ParticleSystem.ColorRange(start: ends(start), end: ends(end))
         }
     }
 
     private static func opacity(_ curve: ParticleEmitterComponent.ParticleEmitter.OpacityCurve) -> ParticleSystem.Curve? {
-        switch curve {
+        func along(_ fade: (Float) -> Float) -> ParticleSystem.Curve {
+            ParticleSystem.Curve(scalars: (0...32).map { fade(Float($0) / 32) })
+        }
+        return switch curve {
         case .constant: nil
-        case .linearFadeOut: ParticleSystem.Curve(keyTimes: [0, 1], scalars: [1, 0])
-        case .linearFadeIn: ParticleSystem.Curve(keyTimes: [0, 1], scalars: [0, 1])
-        case .gradualFadeInOut: ParticleSystem.Curve(keyTimes: [0, 0.5, 1], scalars: [0, 1, 0])
-        case .quickFadeInOut: ParticleSystem.Curve(keyTimes: [0, 0.1, 0.9, 1], scalars: [0, 1, 1, 0])
-        case .easeFadeIn: ParticleSystem.Curve(keyTimes: [0, 0.25, 0.5, 0.75, 1], scalars: [0, 0.06, 0.25, 0.56, 1])
-        case .easeFadeOut: ParticleSystem.Curve(keyTimes: [0, 0.25, 0.5, 0.75, 1], scalars: [1, 0.56, 0.25, 0.06, 0])
+        case .linearFadeOut: ParticleSystem.Curve(scalars: [1, 0])
+        case .linearFadeIn: ParticleSystem.Curve(scalars: [0, 1])
+        case .gradualFadeInOut: along { max(Elementary.sin($0 * .pi), 0) }
+        case .quickFadeInOut: along { Elementary.sin($0 * .pi) * Elementary.sin($0 * .pi) }
+        case .easeFadeIn: along { $0 * $0 }
+        case .easeFadeOut: along { 1 - $0 * $0 }
         }
     }
 
-    /// The shape particles are born on, its extents the component's size; nil for a point.
-    private static func shape(_ key: ShapeKey) -> SceneCore.MeshBuffer? {
-        let s = key.size
-        let primitive: Primitive
-        switch key.shape {
+    /// The shape particles are born on; nil for a point.
+    private static func shape(_ component: ParticleEmitterComponent) -> ParticleBirthShape? {
+        let kind: ParticleBirthShape.Kind
+        switch component.emitterShape {
         case .point: return nil
-        case .plane: primitive = .floor(width: s.x, length: s.z)
-        case .box: primitive = .box(width: s.x, height: s.y, length: s.z)
-        case .sphere: primitive = .sphere(radius: s.x / 2, segmentCount: 16)
-        case .cone: primitive = .cone(topRadius: 0, bottomRadius: s.x / 2, height: s.y, radialSegmentCount: 16)
-        case .cylinder: primitive = .cylinder(radius: s.x / 2, height: s.y, radialSegmentCount: 16)
-        case .torus:
-            let ring = s.x / 2
-            primitive = .torus(ringRadius: ring, pipeRadius: max(ring * min(key.torusInnerRadius, 1), 0.0001),
-                               ringSegmentCount: 24, pipeSegmentCount: 8)
+        case .plane: kind = .plane
+        case .box: kind = .box
+        case .sphere: kind = .sphere
+        case .cone: kind = .cone
+        case .cylinder: kind = .cylinder
+        case .torus: kind = .torus
         }
-        return primitive.makeMesh()
+        let location: ParticleBirthShape.Location = switch component.birthLocation {
+        case .surface: .surface
+        case .volume: .volume
+        case .vertices(let count):
+            .grid(SIMD3(Int(clamping: count.x), Int(clamping: count.y), Int(clamping: count.z)))
+        }
+        return ParticleBirthShape(kind: kind, location: location, size: component.emitterShapeSize,
+                                  radialAmount: component.radialAmount)
     }
 }
 
