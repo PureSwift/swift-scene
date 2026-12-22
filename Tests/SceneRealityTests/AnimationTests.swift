@@ -324,23 +324,19 @@ struct AnimationTests {
         let (view, _) = stage()
         view.scene.anchors[0].addChild(file)
         let mover = try #require(file.findEntity(named: "Mover"))
-        var model: ModelEntity? = nil
-        mover.visit { if model == nil, let found = $0 as? ModelEntity { model = found } }
-        let triangle = try #require(model)
-        let before = try #require(triangle.model?.mesh)
+        // A morphed mesh is its node's own model.
+        let triangle = try #require(mover as? ModelEntity)
+        let mesh = try #require(triangle.model?.mesh)
         file.playAnimation(named: "Slide")
         begin(view)
         view.update(atTime: 0.5)
         #expect(close(mover.position, SIMD3(1, 0, 0)))
-        let morphed = try #require(triangle.model?.mesh)
-        #expect(morphed !== before)
-        #expect(close(morphed.mesh.positions[1], SIMD3(1, 0, 0.5)))
-        // The entity's own mesh changes in place as it plays on.
+        #expect(triangle.blendWeights == [[0.5]])
+        #expect(close(triangle.drawnMesh(mesh).mesh.positions[1], SIMD3(1, 0, 0.5)))
         view.update(atTime: 0.75)
-        #expect(triangle.model?.mesh === morphed)
-        #expect(close(morphed.mesh.positions[1], SIMD3(1, 0, 0.75)))
-        // The mesh it started with, which others may share, stays as it was.
-        #expect(close(before.mesh.positions[1], SIMD3(1, 0, 0)))
+        #expect(close(triangle.drawnMesh(mesh).mesh.positions[1], SIMD3(1, 0, 0.75)))
+        // Its mesh resource, which others may share, stays as it was.
+        #expect(triangle.model?.mesh === mesh && close(mesh.mesh.positions[1], SIMD3(1, 0, 0)))
     }
 
     // MARK: Blending
