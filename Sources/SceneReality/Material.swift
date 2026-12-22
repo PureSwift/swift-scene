@@ -462,9 +462,10 @@ public struct SimpleMaterial: DescribedMaterial {
     /// Whether it hides what's behind it.
     public var writesDepth = true
 
+    /// White and matte, where one made with a colour is polished unless it's told otherwise, as in RealityKit.
     public init() {
         color = PhysicallyBasedMaterial.BaseColor(tint: .white)
-        roughness = 0.0
+        roughness = 1.0
         metallic = 0.0
     }
 
