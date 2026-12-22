@@ -311,7 +311,8 @@ USD stage's time samples and skinning, and each glTF animation, become `availabl
 played by posing the file's nodes as SceneUSD and SceneFormats play them and copying the poses onto the entities. A USD
 `SkelRoot` becomes one `ModelEntity`, as RealityKit makes it, with a model for each mesh its skeletons move: its
 `jointTransforms` and `blendWeights` are the file's animation's to change, or an app's, and a `GeometricPin` on a
-joint goes where the joint does.
+joint goes where the joint does. A glTF node with a skinned or morphed mesh is one `ModelEntity` too, with a model for
+each of the mesh's primitives, joints named as their nodes and blend shapes as its `targetNames`, so its animations blend.
 
 A `MeshDeformerComponent` changes a model's vertices before it's drawn: by its poses and blend shapes, or by an app's
 own `MeshDeformer`, on the CPU or in a Metal encoder. A `NavigationMeshResource` is made of triangles as Recast makes
@@ -498,7 +499,8 @@ What differs from RealityKit, for now:
   feed, and keeps `receivesDynamicLighting` without using it.
 - Blended values are written into components, so a value stays where the animations left it. An animation played
   backwards blends in and out as it does forwards, where RealityKit's blends jump. A loaded glTF file's skinned or
-  morphed mesh doesn't blend, and has no `jointTransforms`: the animation with at least half its weight shows its own.
+  morphed points and lines don't blend, and have no `jointTransforms`: the animation with at least half its weight shows
+  its own.
 - Meshes are deformed on the CPU, and what a deformer does on the GPU is read back. Splats are sorted and laid out on
   the CPU.
 - What RealityKit has for a headset alone is seen on a flat screen. A view attached to an entity is drawn
