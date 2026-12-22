@@ -1,3 +1,4 @@
+import SceneCore
 import SceneFormats
 
 /// Decodes Crate scalar and array values, token/path vectors and token/path list operations.
@@ -134,7 +135,7 @@ public struct USDCValueReader: Sendable {
         case 6: return .number(String(inline ? UInt64(bits) : try reader.uint64()))
         case 7:
             guard bits <= UInt16.max else { throw .malformed("Invalid USDC half", offset: nil) }
-            return try number(Double(Float16(bitPattern: UInt16(bits))))
+            return try number(Double(HalfFloat.float(fromBits: UInt16(bits))))
         case 8: return try number(Double(Float(bitPattern: bits)))
         // A double, or (Crate 0.9) a time code.
         case 9, 56: return try number(inline ? Double(Float(bitPattern: bits)) : Double(bitPattern: reader.uint64()))
@@ -161,7 +162,7 @@ public struct USDCValueReader: Sendable {
                 switch type {
                 case 16: components.append(try number(Double(bitPattern: reader.uint64())))
                 case 17: components.append(try number(Double(Float(bitPattern: reader.uint32()))))
-                default: components.append(try number(Double(Float16(bitPattern: reader.uint16()))))
+                default: components.append(try number(Double(HalfFloat.float(fromBits: reader.uint16()))))
                 }
             }
             // Crate stores the imaginary vector first; USD syntax puts the real part first.
@@ -177,7 +178,7 @@ public struct USDCValueReader: Sendable {
                     switch scalar {
                     case 0: components.append(try number(Double(bitPattern: reader.uint64())))
                     case 1: components.append(try number(Double(Float(bitPattern: reader.uint32()))))
-                    case 2: components.append(try number(Double(Float16(bitPattern: reader.uint16()))))
+                    case 2: components.append(try number(Double(HalfFloat.float(fromBits: reader.uint16()))))
                     default: components.append(.number(String(Int32(bitPattern: try reader.uint32()))))
                     }
                 }
@@ -410,7 +411,7 @@ public struct USDCValueReader: Sendable {
                 for _ in 0..<size {
                     let value: Double
                     switch type {
-                    case 7: value = Double(Float16(bitPattern: try reader.uint16()))
+                    case 7: value = Double(HalfFloat.float(fromBits: try reader.uint16()))
                     case 8: value = Double(Float(bitPattern: try reader.uint32()))
                     default: value = Double(bitPattern: try reader.uint64())
                     }
@@ -429,7 +430,7 @@ public struct USDCValueReader: Sendable {
                     values.append(lookup[Int(integer)])
                 } else {
                     let signed = Int32(bitPattern: integer)
-                    let value = type == 7 ? Double(Float16(signed)) : (type == 8 ? Double(Float(signed)) : Double(signed))
+                    let value = type == 7 ? Double(HalfFloat.float(fromBits: HalfFloat.bits(from: Double(signed)))) : (type == 8 ? Double(Float(signed)) : Double(signed))
                     guard value.isFinite else { throw .malformed("USDC compressed floating-point overflow", offset: nil) }
                     values.append(.number(String(value)))
                 }
