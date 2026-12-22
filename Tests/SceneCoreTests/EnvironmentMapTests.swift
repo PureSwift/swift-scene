@@ -67,6 +67,17 @@ struct EnvironmentMapTests {
         #expect(justAbove(FilteredEnvironment.levelCount - 1) > 0.4)
     }
 
+    @Test("Rough reflections keep a lamp's glow far from it, as GGX's long tails do")
+    func tails() {
+        #expect(FilteredEnvironment.weight(cosine: -0.1, roughness: 1) == 0)
+        let peak = FilteredEnvironment.weight(cosine: 1, roughness: 0.6)
+        #expect(abs(peak * Elementary.pow(0.6, 8) - 1) < 1e-3)
+        // 50° away, a cosine power with the same peak would leave a fiftieth of this.
+        let far = FilteredEnvironment.weight(cosine: Elementary.cos(50 * .pi / 180), roughness: 0.6)
+        #expect(abs(far / peak - 0.133) < 0.002)
+        #expect(FilteredEnvironment.reach(ofRoughness: 0.2) > 0.8 && FilteredEnvironment.reach(ofRoughness: 0.6) == 0)
+    }
+
     @Test("8-bit images are sRGB, read as linear light")
     func sRGB() {
         let image = ImageBuffer(width: 1, height: 1, format: .rgba8, pixels: [128, 255, 0, 255])

@@ -492,9 +492,11 @@ What differs from RealityKit, for now:
 - An `ARView`'s `showStatistics` writes its frame rate, time to make a frame and number of entities, on Apple's platforms
   and only in a window.
 - Only the OpenGL backends map tones, bloom, lay decals and shine images, the last not on OpenGL ES 2.0.
-- Without an environment to light by, an ambient and a directional light, scaled by the intensity exponent, stand in
-  for RealityKit's default lighting. Environments are read at run time, not compiled, and only the OpenGL backends draw
-  skyboxes and light by environment.
+- Without an environment to light by, a view is lit by a studio made to light matte and rough surfaces much as
+  RealityKit's does on a Mac; polished ones reflect its lamps, but not the shapes of RealityKit's room. As there, the
+  intensity exponent leaves it alone, and a `RealityRenderer` has no light of its own. Environments are read at run
+  time, not compiled, and only the OpenGL backends draw skyboxes and light by environment, OpenGL ES 2.0 without
+  skyboxes or reflections.
 - Only the OpenGL backends draw clearcoat and `OcclusionMaterial`, which shows the view's background, not a camera
   feed, and keeps `receivesDynamicLighting` without using it.
 - Blended values are written into components, so a value stays where the animations left it. An animation played

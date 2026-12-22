@@ -5,14 +5,17 @@ import SceneCore
 import SceneSDL
 import SDL3Swift
 
+/// Surroundings that give no light.
+let darkness = EnvironmentResource(name: "darkness", image: ImageBuffer(
+    width: 2, height: 1, format: .rgba8, pixels: [0, 0, 0, 255, 0, 0, 0, 255]))
+
 /// A white floor, a cube floating a metre above it, a camera looking straight down from four metres, and nothing
 /// lighting it but the light given: the light's from above and to the left, so the cube's shadow falls to its right,
 /// where the camera sees it.
 @MainActor
 private func stage(_ view: ARView, light: Entity) -> ARView {
     view.environment.background = .color(.black)
-    // Too dim to see: the stand-in lights.
-    view.environment.lighting.intensityExponent = -20
+    view.environment.lighting.resource = darkness
     let anchor = AnchorEntity()
     let floor = ModelEntity(mesh: .generatePlane(width: 6, depth: 6),
                             materials: [SimpleMaterial(color: .white, roughness: 1.0, isMetallic: false)])

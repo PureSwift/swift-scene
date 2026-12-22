@@ -116,8 +116,7 @@ struct FinishTests {
             var surroundings = ARView.Environment()
             surroundings.background = .color(.black)
             surroundings.lighting.resource = environment
-            // So little that it's none: a renderer that keeps light in 32 bits shows what's left of 2⁻³⁰.
-            if environment == nil { surroundings.lighting.intensityExponent = -200 }
+            surroundings.hasStudio = false
             var encoder = RealityFrameEncoder(scene: scene, environment: surroundings, time: 0)
             encoder.mapsTones = mapsTones
             let backend = try Self.shared ?? SDLOffscreenRenderBackend(profile: .core)

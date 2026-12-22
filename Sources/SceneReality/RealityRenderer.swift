@@ -74,6 +74,7 @@ public class RealityRenderer {
         var environment = ARView.Environment()
         environment.lighting.resource = lighting.resource
         environment.lighting.intensityExponent = lighting.intensityExponent
+        environment.hasStudio = false
         var encoder = RealityFrameEncoder(scene: scene, environment: environment, time: Float(time))
         encoder.mapsTones = cameraSettings.isToneMappingEnabled
         let scheduled: (@Sendable () -> Void)? = if let whenScheduled { { whenScheduled(self) } } else { nil }
@@ -118,7 +119,7 @@ public class RealityRenderer {
         }
     }
 
-    /// The light of the surroundings.
+    /// The light of the surroundings. There's none without a resource, as in RealityKit.
     public struct ImageBasedLight {
         public var resource: EnvironmentResource?
         public var intensityExponent: Float = 0
@@ -354,7 +355,9 @@ public extension LightmapComponent {
                                           opacity: 1, castsShadow: false))
                 }
             }
-            var encoder = RealityFrameEncoder(scene: root.scene ?? Scene(), environment: ARView.Environment(), time: 0)
+            var environment = ARView.Environment()
+            environment.hasStudio = false
+            var encoder = RealityFrameEncoder(scene: root.scene ?? Scene(), environment: environment, time: 0)
             encoder.flatDraws = draws
             return encoder
         }

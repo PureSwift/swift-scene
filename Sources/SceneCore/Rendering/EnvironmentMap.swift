@@ -100,10 +100,21 @@ public struct FilteredEnvironment: Sendable {
     /// The roughness a level is blurred for: from 0 at level 0 to 1 at the last.
     public static func roughness(ofLevel level: Int) -> Float { Float(level) / Float(levelCount - 1) }
 
-    /// The cosine power a roughness blurs by: the one the standard program's specular highlight takes.
-    public static func exponent(forRoughness roughness: Float) -> Float {
-        let r = min(max(roughness, 0.05), 1)
-        return min(max(2 / (r * r * r * r) - 2, 1), 2048)
+    /// How much of the light an angle away from the mirror direction, given by its cosine, a roughness reflects: GGX's
+    /// spread of facets, seen from straight on, by the light's own angle to the surface. Its long tails keep a bright
+    /// lamp's glow on rough surfaces well away from its reflection.
+    package static func weight(cosine: Float, roughness: Float) -> Float {
+        guard cosine > 0 else { return 0 }
+        let alpha = roughness * roughness
+        let d = 0.5 * (1 + cosine) * (alpha * alpha - 1) + 1
+        return cosine / (d * d)
+    }
+
+    /// The cosine of the angle that all but a fiftieth of what a roughness reflects is within: 0 for the hemisphere.
+    package static func reach(ofRoughness roughness: Float) -> Float {
+        // GGX's facets leave a² / (tan² + a²) of the light beyond twice an angle.
+        let tangent = 7 * roughness * roughness
+        return max((1 - tangent * tangent) / (1 + tangent * tangent), 0)
     }
 
     /// Nine spherical-harmonic coefficients, bands 0 to 2, of the light a matte white surface gives off, so
@@ -158,36 +169,44 @@ public struct FilteredEnvironment: Sendable {
         let band: [Float] = [1, 2.0 / 3, 2.0 / 3, 2.0 / 3, 0.25, 0.25, 0.25, 0.25, 0.25]
         harmonics = (0..<9).map { coefficients[$0] * band[$0] }
 
-        // Level 0 is the image itself, downsampled; each rougher level gathers the level of half its size, by the
-        // cosine power its roughness gives, over the hemisphere around each of its pixels' directions.
+        // Level 0 is the image itself, downsampled; each rougher level gathers the level of half its size, or 32 × 16, by how
+        // its roughness reflects, over the hemisphere around each of its pixels' directions.
         var levels = [Self.image(base, width: baseWidth, height: baseHeight)]
         for level in 1..<Self.levelCount {
             let (width, height) = sizes[level]
-            let sourceLevel = min(level + 1, Self.levelCount - 1)
+            let sourceLevel = min(level + 1, 3)
             let (sourceWidth, sourceHeight) = sizes[sourceLevel]
             let gathered = Self.texels(width: sourceWidth, height: sourceHeight)
             let light = downsampled[sourceLevel]
-            let exponent = Self.exponent(forRoughness: Self.roughness(ofLevel: level))
-            // Where the lobe falls below a thousandth of its peak: texels further off are skipped.
-            let cutoff = max(Elementary.pow(0.001, 1 / exponent), 0)
+            let roughness = Self.roughness(ofLevel: level)
+            let cutoff = Self.reach(ofRoughness: roughness)
             var pixels = [SIMD4<Float>](repeating: SIMD4(0, 0, 0, 1), count: width * height)
             for y in 0..<height {
-                // Only the rows whose elevation is within the lobe's reach of this row's.
+                // Only the rows within reach of this one, and how many texels to either side in each are.
                 let elevation = (Float(y) + 0.5) / Float(height) * .pi
-                let reach = Elementary.acos(cutoff) + .pi / Float(sourceHeight)
-                let rows = (0..<sourceHeight).filter { row in
-                    abs((Float(row) + 0.5) / Float(sourceHeight) * .pi - elevation) <= reach
+                var rows: [(row: Int, span: Float)] = []
+                for row in 0..<sourceHeight {
+                    let other = (Float(row) + 0.5) / Float(sourceHeight) * .pi
+                    let cosine = (cutoff - Elementary.cos(elevation) * Elementary.cos(other)) / (Elementary.sin(elevation) * Elementary.sin(other))
+                    guard cosine < 1 else { continue }
+                    rows.append((row: row, span: Elementary.acos(max(cosine, -1)) / (2 * .pi) * Float(sourceWidth)))
                 }
                 for x in 0..<width {
                     let direction = EnvironmentMap.direction(at: SIMD2((Float(x) + 0.5) / Float(width), (Float(y) + 0.5) / Float(height)))
                     var sum = SIMD3<Float>(repeating: 0)
                     var weight: Float = 0
-                    for row in rows {
-                        for index in row * sourceWidth ..< (row + 1) * sourceWidth {
+                    let column = (Float(x) + 0.5) / Float(width) * Float(sourceWidth) - 0.5
+                    for (row, span) in rows {
+                        let first = Int((column - span).rounded(.up))
+                        let last = min(Int((column + span).rounded(.down)), first + sourceWidth - 1)
+                        guard first <= last else { continue }
+                        for place in first...last {
+                            // Around the back, where the image's edges meet.
+                            let index = row * sourceWidth + (place + sourceWidth) % sourceWidth
                             let texel = gathered[index]
                             let c = direction.dot(texel.direction)
                             guard c > cutoff else { continue }
-                            let w = Elementary.pow(c, exponent) * texel.solidAngle
+                            let w = Self.weight(cosine: c, roughness: roughness) * texel.solidAngle
                             sum += SIMD3(light[index].x, light[index].y, light[index].z) * w
                             weight += w
                         }

@@ -53,9 +53,7 @@ struct ARViewTests {
             Issue.record("The frame has no lights")
             return
         }
-        // The directional light, then the environment's stand-ins.
-        #expect(lights.first?.light.kind == .directional)
-        #expect(lights.count == 3)
+        #expect(lights.map(\.light.kind) == [.directional])
 
         let draws = frame.drawCalls
         #expect(draws.count == 4)
@@ -72,7 +70,6 @@ struct ARViewTests {
         let backend = HeadlessRenderBackend()
         let view = ARView(frame: CGRect(x: 0, y: 0, width: 10, height: 10), backend: backend)
         view.environment.background = .color(.white)
-        view.environment.lighting.intensityExponent = 1
         let anchor = AnchorEntity()
         anchor.addChild(ModelEntity(mesh: .generateBox(size: 1)))
         view.scene.addAnchor(anchor)
@@ -85,8 +82,8 @@ struct ARViewTests {
         }
         #expect(uniforms.viewMatrix.columns.3 == SIMD4(0, 0, -2, 1))
         #expect(view.cameraTransform.translation == SIMD3(0, 0, 2))
-        #expect(lights.map(\.light.kind) == [.ambient, .directional])
-        #expect(close(lights[0].light.intensity, 800))
+        #expect(lights.isEmpty)
+        #expect(frame.commands.contains(.setEnvironment(StudioEnvironment.lighting)))
         // A model with no materials draws in plain white.
         #expect(frame.drawCalls.first?.material.diffuse.color == SIMD4(1, 1, 1, 1))
     }
