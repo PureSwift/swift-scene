@@ -113,6 +113,8 @@ public final class ParticleSystem {
         public var angularVelocity: Float
         /// Its colour at birth, linear RGBA, before any curve.
         public var color: SIMD4<Float>
+        /// The colour it's turned to by its death, linear RGBA; it keeps its own when nil.
+        public var endColor: SIMD4<Float>?
         /// What the force fields' pull is divided by.
         public var mass: Float = 1
         /// The image sequence's frame it shows at birth.
@@ -136,6 +138,24 @@ public final class ParticleSystem {
                 let step = wrapped(index, cycle)
                 return step < count ? step : cycle - step
             }
+        }
+
+        /// The frame it shows at its age as RealityKit plays a sequence: half a frame late, so the first shows for a
+        /// frame and a half and the last for half of one, and turning back shows the last frame twice.
+        func lateFrame(of count: Int, mode: ImageSequenceMode) -> Int {
+            guard count > 1 else { return 0 }
+            let reached = frame + frameRate * age, all = Float(count)
+            guard reached.isFinite else { return 0 }
+            func wrapped(_ value: Float, _ length: Float) -> Float { value - (value / length).rounded(.down) * length }
+            let at: Float
+            switch mode {
+            case .playOnce: at = min(max(reached, 0), all)
+            case .looping: at = wrapped(reached, all)
+            case .autoReverse:
+                let step = wrapped(reached, 2 * all)
+                at = step > all ? 2 * all - step : step
+            }
+            return min(max(Int((at - 0.5).rounded(.down)), 0), count - 1)
         }
 
         /// How far through its life it is, 0 to 1.
@@ -267,6 +287,47 @@ public final class ParticleSystem {
     /// Curves over each particle's life.
     public var curves: [Property: Curve] = [:]
 
+    // MARK: RealityKit
+
+    /// Whose particles they are, where SceneKit's and RealityKit's move or look unlike each other.
+    @_spi(SceneEngine)
+    public enum Rules: Hashable, Sendable {
+        case sceneKit
+        /// - The acceleration is always the world's, and is divided by the mass, as the attraction is.
+        /// - The attraction pulls as hard from anywhere; the vortex turns the other way, whatever the mass.
+        /// - The noise is a field that repeats, its features smaller the greater its scale.
+        /// - A particle thrown along no direction stays where it is.
+        /// - Masses are never drawn below zero, and a size below zero is as good as one above.
+        /// - The size is half a quad's width, scaled with the emitter when `isLocal`.
+        /// - Only screen-aligned particles stretch: their length is multiplied by one and the stretch factor times the
+        ///   speed seen, then turned by their angle.
+        /// - Free particles lie in the xy plane, turned by their angle about their axis.
+        /// - Image sequences play half a frame late.
+        case realityKit
+    }
+    @_spi(SceneEngine) public var rules: Rules = .sceneKit
+
+    /// Where particles are born in place of `emitterShape` and `birthLocation`, when there is one.
+    @_spi(SceneEngine) public var birthShape: ParticleBirthShape?
+
+    /// Colours particles are born with and turn to: each particle's is between the two of a pair, at a place of its
+    /// own, and takes the place of `color` and its variation.
+    @_spi(SceneEngine)
+    public struct ColorRange: Hashable, Sendable {
+        public var startA: SIMD4<Float>
+        public var startB: SIMD4<Float>
+        public var endA: SIMD4<Float>?
+        public var endB: SIMD4<Float>?
+
+        public init(start: (SIMD4<Float>, SIMD4<Float>), end: (SIMD4<Float>, SIMD4<Float>)? = nil) {
+            (startA, startB) = start
+            (endA, endB) = (end?.0, end?.1)
+        }
+    }
+    @_spi(SceneEngine) public var colorRange: ColorRange?
+    /// The power of how far through its life a particle is that's how far it's turned to its end colour.
+    @_spi(SceneEngine) public var colorEvolutionPower: Float = 1
+
     // MARK: Drawing
 
     /// The image each particle shows; a plain square when nil.
@@ -297,11 +358,14 @@ public final class ParticleSystem {
         material.diffuse = image.map { MaterialProperty($0) } ?? .color(SIMD4(1, 1, 1, 1))
         material.emission = .color(SIMD4(0, 0, 0, 1))
         material.blendMode = blendMode
-        material.alphaMode = .blend
+        // RealityKit's opaque particles cover what's behind their whole quad, dark where they fade out.
+        material.alphaMode = coversBehind ? .opaque : .blend
         material.writesToDepthBuffer = false
         material.isDoubleSided = true
         return material
     }
+
+    private var coversBehind: Bool { rules == .realityKit && blendMode == .replace }
 
     // MARK: Simulation
 
@@ -330,14 +394,17 @@ public final class ParticleSystem {
     private func step(_ state: ParticleEmitterState, by seconds: Float, emitter: Matrix4x4) {
         var kept: [Particle] = []
         kept.reserveCapacity(state.particles.count)
-        let fields = ForceFields(self, emitter: emitter, time: state.clock)
+        let fields = ForceFields(self, emitter: emitter, state: state)
+        // RealityKit's is the world's, even for particles that move with their emitter.
+        let pull = rules == .realityKit && isLocal
+            ? (emitter.inverted ?? .identity).transformDirection(acceleration) : acceleration
         for var particle in state.particles {
             particle.age += seconds
             guard particle.age < particle.lifeSpan else {
                 if state.recordsLifeEvents { state.died.append(particle) }
                 continue
             }
-            particle.velocity += acceleration * seconds
+            particle.velocity += pull / (rules == .realityKit ? particle.mass : 1) * seconds
             if let fields { particle.velocity += fields.acceleration(of: particle) * seconds }
             if dampingFactor > 0 { particle.velocity *= Elementary.pow(2.7182817, -dampingFactor * seconds) }
             particle.position += particle.velocity * seconds
@@ -358,7 +425,7 @@ public final class ParticleSystem {
             var particle = bear(state, emitter: emitter)
             let head = state.random.unit() * seconds
             particle.age = head
-            particle.velocity += acceleration * head
+            particle.velocity += pull / (rules == .realityKit ? particle.mass : 1) * head
             particle.position += particle.velocity * head
             particle.angle += particle.angularVelocity * head
             if particle.age < particle.lifeSpan {
@@ -369,17 +436,16 @@ public final class ParticleSystem {
     }
 
     /// Bears a number of particles at once, whatever the emission's timing, from where the emitter is: each with
-    /// `velocity` added to its own, and `color` in place of its own when there is one.
+    /// `velocity` added to its own, and `color` in place of its own when there is one. They aren't kept as births.
     @_spi(SceneEngine)
     public func burst(_ state: ParticleEmitterState, count: Int, emitter: Matrix4x4,
                       velocity: SIMD3<Float> = .zero, color: SIMD4<Float>? = nil) {
         for _ in 0..<max(count, 0) where state.particles.count < maximumParticleCount {
             var particle = bear(state, emitter: emitter)
             particle.velocity += velocity
-            if let color { particle.color = color }
+            if let color { (particle.color, particle.endColor) = (color, nil) }
             guard particle.lifeSpan > 0 else { continue }
             state.particles.append(particle)
-            if state.recordsLifeEvents { state.born.append(particle) }
         }
     }
 
@@ -426,7 +492,8 @@ public final class ParticleSystem {
     private func bear(_ state: ParticleEmitterState, emitter: Matrix4x4) -> Particle {
         var random = state.random
         defer { state.random = random }
-        let birth = birthPoint(&random)
+        let birth = birthShape?.point(state.births, &random) ?? birthPoint(&random)
+        state.births &+= 1
         var direction: SIMD3<Float>
         switch birthDirection {
         case .constant: direction = Self.spread(emittingDirection.normalizedOrZ, degrees: spreadingAngle, &random)
@@ -438,10 +505,16 @@ public final class ParticleSystem {
             position = emitter.transformPoint(position)
             direction = emitter.transformDirection(direction).normalizedOrZ
         }
+        if rules == .realityKit, birthDirection == .constant, emittingDirection == .zero { direction = .zero }
         let speed = velocity + random.centred(velocityVariation)
         var tint = color + SIMD4(random.centred(colorVariation.x), random.centred(colorVariation.y),
                                  random.centred(colorVariation.z), random.centred(colorVariation.w))
         tint = simdClamp(tint, 0, 1)
+        var endTint: SIMD4<Float>?
+        if let range = colorRange {
+            tint = range.startA + (range.startB - range.startA) * random.unit()
+            if let a = range.endA, let b = range.endB { endTint = a + (b - a) * random.unit() }
+        }
         // Drawn only with a variation, so the other draws stay as they were.
         let axis = orientation == .free && freeAxisVariation > 0
             ? Self.spread(freeAxis.normalizedOrZ, degrees: freeAxisVariation, &random) : SIMD3<Float>.zero
@@ -450,17 +523,26 @@ public final class ParticleSystem {
             velocity: direction * speed,
             age: 0,
             lifeSpan: max(0, lifeSpan + random.centred(lifeSpanVariation)),
-            size: max(0, size + random.centred(sizeVariation)),
+            size: rules == .realityKit ? abs(size + random.centred(sizeVariation))
+                : max(0, size + random.centred(sizeVariation)),
             angle: angle + random.centred(angleVariation),
             angularVelocity: angularVelocity + random.centred(angularVelocityVariation),
             color: tint,
-            mass: max(mass + random.centred(massVariation), 0.001),
+            endColor: endTint,
+            mass: max(drawnMass(&random), 0.001),
             frame: imageSequenceFrameCount > 1
                 ? (imageSequenceInitialFrame + random.centred(imageSequenceInitialFrameVariation)).rounded() : 0,
             frameRate: imageSequenceFrameCount > 1
                 ? imageSequenceFrameRate + random.centred(imageSequenceFrameRateVariation) : 0,
             freeAxis: axis
         )
+    }
+
+    /// RealityKit draws a mass evenly from what's above zero of the range it may stray in.
+    private func drawnMass(_ random: inout ParticleRandom) -> Float {
+        let least = mass - massVariation / 2
+        guard rules == .realityKit, least < 0 else { return mass + random.centred(massVariation) }
+        return random.unit() * max(mass + massVariation / 2, 0)
     }
 
     /// The attraction, vortex and noise, placed where particles are: in the world, or the emitter's space when local.
@@ -473,12 +555,13 @@ public final class ParticleSystem {
         var noise: Float
         var noiseScale: Float
         var noiseOffset: SIMD3<Float>
+        var rules: Rules
         /// From where particles are to the fields' space, and back, for the noise; nil when they're the same.
         var toFields: Matrix4x4?
         var fromFields: Matrix4x4 = .identity
 
         /// Nil when no field pulls.
-        init?(_ system: ParticleSystem, emitter: Matrix4x4, time: Float) {
+        init?(_ system: ParticleSystem, emitter: Matrix4x4, state: ParticleEmitterState) {
             guard system.attractionStrength != 0 || system.vortexStrength != 0 || system.noiseStrength != 0 else {
                 return nil
             }
@@ -500,11 +583,17 @@ public final class ParticleSystem {
                 toFields = fields.inverted ?? .identity
             }
             noiseScale = max(system.noiseScale, 0.0001)
-            noiseOffset = SIMD3(repeating: time * system.noiseAnimationSpeed)
+            rules = system.rules
+            noiseOffset = SIMD3(repeating: state.clock * system.noiseAnimationSpeed)
+            if rules == .realityKit {
+                // It drifts by about two of the field's features a second.
+                noiseOffset = noiseOffset * (2 / Float(3).squareRoot()) + state.noiseOffset
+            }
         }
 
         func acceleration(of particle: Particle) -> SIMD3<Float> {
             let p = particle.position
+            if rules == .realityKit { return repeatingAcceleration(at: p, mass: particle.mass) }
             var a = (center - p) * attraction
             a += axis.cross(p - origin) * vortex
             if noise != 0 {
@@ -516,6 +605,56 @@ public final class ParticleSystem {
                 }
             }
             return a / particle.mass
+        }
+
+        /// The fields as RealityKit's pull.
+        private func repeatingAcceleration(at p: SIMD3<Float>, mass: Float) -> SIMD3<Float> {
+            var a = (p - origin).cross(axis) * vortex
+            let toCenter = center - p, distance = toCenter.length
+            if distance > 1e-6 { a += toCenter * (attraction / (distance * mass)) }
+            if noise != 0 {
+                let place = (toFields?.transformPoint(p) ?? p) * noiseScale * Float(Self.period) + noiseOffset
+                let field = Self.repeatingNoise(place)
+                a += (toFields == nil ? field
+                      : fromFields.transformDirection(field).normalizedOrZ * field.length) * noise
+            }
+            return a
+        }
+
+        /// Features of the repeating noise in a metre, at a scale of one, after which it repeats.
+        static let period: Int32 = 11
+
+        /// Gradient noise that repeats every `period`, each part about half on average and seldom over one.
+        static func repeatingNoise(_ p: SIMD3<Float>) -> SIMD3<Float> {
+            guard p.x.isFinite, p.y.isFinite, p.z.isFinite else { return .zero }
+            let size = Float(period)
+            let q = p - (p / size).rounded(.down) * size
+            let floor = q.rounded(.down), f = q - floor
+            let t = f * f * f * (f * (f * 6 - SIMD3(repeating: 15)) + SIMD3(repeating: 10))
+            var total = SIMD3<Float>.zero
+            for corner in 0..<8 {
+                let step = SIMD3(Float(corner & 1), Float(corner >> 1 & 1), Float(corner >> 2))
+                let cell = floor + step, from = f - step
+                let x = UInt64(cell.x) % UInt64(period), y = UInt64(cell.y) % UInt64(period)
+                let z = UInt64(cell.z) % UInt64(period)
+                var hash = ParticleRandom(seed: x | y << 8 | z << 16)
+                let bits = hash.next()
+                let near = t * step + (SIMD3(repeating: 1) - t) * (SIMD3(repeating: 1) - step)
+                total += SIMD3(slope(bits, from), slope(bits >> 16, from), slope(bits >> 32, from))
+                    * (near.x * near.y * near.z)
+            }
+            return total * 1.7
+        }
+
+        /// How far along one of the twelve ways from a cube's middle to its edges a place is.
+        private static func slope(_ bits: UInt64, _ p: SIMD3<Float>) -> Float {
+            let way = Int(bits & 0xFFFF) % 12
+            let (a, b) = switch way / 4 {
+            case 0: (p.x, p.y)
+            case 1: (p.x, p.z)
+            default: (p.y, p.z)
+            }
+            return (way & 1 == 0 ? a : -a) + (way & 2 == 0 ? b : -b)
         }
 
         /// A smooth field of vectors, each part between -1 and 1: random values at whole-numbered points, blended
@@ -575,6 +714,14 @@ public final class ParticleSystem {
         return (u * (sinTheta * Elementary.cos(phi)) + v * (sinTheta * Elementary.sin(phi)) + axis * cosTheta).normalized
     }
 
+    /// A vector turned about an axis, counter-clockwise looking down it.
+    private static func turned(_ v: SIMD3<Float>, about axis: SIMD3<Float>, degrees: Float) -> SIMD3<Float> {
+        guard degrees != 0, axis.lengthSquared > 1e-12 else { return v }
+        let axis = axis.normalized, turn = radians(degrees: degrees)
+        let (c, s) = (Elementary.cos(turn), Elementary.sin(turn))
+        return v * c + axis.cross(v) * s + axis * (axis.dot(v) * (1 - c))
+    }
+
     // MARK: Drawing
 
     /// The particles as quads in world space, facing a camera, in the order they are drawn.
@@ -619,12 +766,17 @@ public final class ParticleSystem {
         let emitterUp = emitter.transformDirection(SIMD3(0, 1, 0)).normalizedOrZ
         let columns = max(imageSequenceColumnCount, 1), rows = max(imageSequenceRowCount, 1)
         let frames = imageSequenceFrameCount
+        let isRealityKit = rules == .realityKit
+        let scale = isRealityKit && isLocal ? emitter.transformDirection(SIMD3(1, 0, 0)).length : 1
 
         for item in placed {
             let particle = item.particle
             let life = particle.lifeFraction
             var size = particle.size
             var color = particle.color
+            if let end = particle.endColor {
+                color += (end - color) * Elementary.pow(life, max(colorEvolutionPower, 0))
+            }
             var angle = particle.angle
             if let curve = curves[.size] { size *= curve.value(at: life).x }
             if let curve = curves[.color] { color = curve.value(at: life) }
@@ -647,6 +799,15 @@ public final class ParticleSystem {
                 var toEye = eye - item.position
                 toEye.y = 0
                 right = up.cross(toEye.normalizedOrZ).normalizedOrZ
+            case .free where isRealityKit:
+                let axis = particle.freeAxis == .zero ? freeAxis : particle.freeAxis
+                (right, up) = (Self.turned(SIMD3(1, 0, 0), about: axis, degrees: angle),
+                               Self.turned(SIMD3(0, 1, 0), about: axis, degrees: angle))
+                if isLocal {
+                    right = emitter.transformDirection(right).normalizedOrZ
+                    up = emitter.transformDirection(up).normalizedOrZ
+                }
+                angle = 0
             case .free:
                 // In the plane of its axis, upright toward the emitter's up where it can be.
                 let axis = particle.freeAxis == .zero ? freeAxis : particle.freeAxis
@@ -659,7 +820,23 @@ public final class ParticleSystem {
             var width = size
             var height = size
             let speed = item.velocity.length
-            if stretchFactor > 0, speed > 0 {
+            if isRealityKit {
+                width = 2 * size * scale
+                height = width
+                if stretchFactor > 0, orientation == .billboardScreenAligned {
+                    let along = item.velocity - cameraBack * item.velocity.dot(cameraBack)
+                    if along.lengthSquared > 1e-12 {
+                        up = along.normalized
+                        right = up.cross(cameraBack).normalizedOrZ
+                        height *= 1 + stretchFactor * along.length / max(scale, 1e-6)
+                    }
+                }
+                if angle != 0 {
+                    let turn = radians(degrees: angle)
+                    let (c, s) = (Elementary.cos(turn), Elementary.sin(turn))
+                    (right, up) = (right * c + up * s, up * c - right * s)
+                }
+            } else if stretchFactor > 0, speed > 0 {
                 // Lengthened along the path as it crosses the view.
                 let facing = right.cross(up).normalizedOrZ
                 let along = item.velocity - facing * item.velocity.dot(facing)
@@ -684,11 +861,13 @@ public final class ParticleSystem {
                 center - right * width + up * height,
             ]
             // Its frame's cell of the image, v down from the top.
-            let frame = particle.frame(of: frames, mode: imageSequenceAnimationMode)
+            let frame = isRealityKit ? particle.lateFrame(of: frames, mode: imageSequenceAnimationMode)
+                : particle.frame(of: frames, mode: imageSequenceAnimationMode)
             let column = Float(frame % columns), row = Float(frame / columns)
             let uLeft = column / Float(columns), uRight = (column + 1) / Float(columns)
             let vTop = row / Float(rows), vBottom = (row + 1) / Float(rows)
             coordinates += [SIMD2(uLeft, vBottom), SIMD2(uRight, vBottom), SIMD2(uRight, vTop), SIMD2(uLeft, vTop)]
+            if coversBehind { color = SIMD4(color.x * color.w, color.y * color.w, color.z * color.w, 1) }
             colors += [color, color, color, color]
             // Facing the eye, so a lit particle is lit on the side that's seen.
             var facing = right.cross(up).normalizedOrZ
@@ -717,7 +896,7 @@ public final class ParticleEmitterState {
     public internal(set) var particles: [ParticleSystem.Particle] = []
     /// Whether births and deaths are kept in `born` and `died`, for whoever takes them.
     public var recordsLifeEvents = false
-    /// Particles as they were born, while `recordsLifeEvents`, since they were last taken.
+    /// Particles as they were born, but not those of a burst, while `recordsLifeEvents`, since they were last taken.
     public internal(set) var born: [ParticleSystem.Particle] = []
     /// Particles as they were when they died, while `recordsLifeEvents`, since they were last taken.
     public internal(set) var died: [ParticleSystem.Particle] = []
@@ -732,12 +911,20 @@ public final class ParticleEmitterState {
     var cycle: Cycle?
     var pendingBirths: Float = 0
     var hasWarmedUp = false
+    /// Particles born so far.
+    var births = 0
+    /// Where in RealityKit's repeating noise its emitter is.
+    let noiseOffset: SIMD3<Float>
     var random: ParticleRandom
     /// The system's generation it was started in.
     let generation: Int
 
     public init(seed: UInt64?, generation: Int) {
-        random = ParticleRandom(seed: seed ?? .random(in: 1 ... .max))
+        let seed = seed ?? .random(in: 1 ... .max)
+        random = ParticleRandom(seed: seed)
+        // Drawn apart, so the particles' own draws stay as they were.
+        var other = ParticleRandom(seed: ~seed)
+        noiseOffset = SIMD3(other.unit(), other.unit(), other.unit()) * 11
         self.generation = generation
     }
 
