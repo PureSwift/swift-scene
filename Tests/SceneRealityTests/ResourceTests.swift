@@ -104,6 +104,13 @@ struct ResourceTests {
         #expect(pbr.descriptor.alphaMode == .mask(cutoff: 0.5))
     }
 
+    @Test("A bare material's matte, as RealityKit's are, and a simple one made with a colour's polished")
+    func defaultRoughness() {
+        #expect(SimpleMaterial().descriptor.roughness.contents == .scalar(1) && PhysicallyBasedMaterial().descriptor.roughness.contents == .scalar(1))
+        #expect(SimpleMaterial(color: .red, isMetallic: false).descriptor.roughness.contents == .scalar(0))
+        #expect(SimpleMaterial().descriptor.metalness.contents == .scalar(0) && PhysicallyBasedMaterial().descriptor.metalness.contents == .scalar(0))
+    }
+
     @Test("Textures carry their image into materials, and replacing one changes them")
     func textures() throws {
         let red = ImageBuffer(width: 1, height: 1, format: .rgba8, pixels: [255, 0, 0, 255])
