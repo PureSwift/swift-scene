@@ -176,6 +176,7 @@ struct LightmapTests {
         let view = ARView(frame: CGRect(x: 0, y: 0, width: 32, height: 32), backend: backend)
         view.mapsTones = false
         view.environment.background = .color(.blue)
+        view.environment.lighting.resource = darkness
         let bake = LightmapResource.BakeDescriptor.finalShadedColor(.init(sourceAtlasReference: .init()))
         let resource = try LightmapResource(atlasTextures: [image([0, 255, 0, 255])], perEntityData: [.init(perPartData: [.init(bakeDescriptor: bake)])])
         let anchor = AnchorEntity(world: [0, 0, -3])
