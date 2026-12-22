@@ -499,6 +499,8 @@ extension MeshResource.Contents {
         var tangents: [SIMD4<Float>] = []
         // A shader finds no tangent where there are none, so they're drawn with only when every part has them.
         let hasTangents = !placed.isEmpty && placed.allSatisfy { $0.part.tangents?.count == $0.part.positions.count }
+        var colors: [SIMD4<Float>] = []
+        let hasColors = placed.contains { $0.part[MeshBuffers.colors] != nil }
         let sets = (0..<8).filter { set in placed.contains { $0.part.coordinates(set) != nil } }
         var coordinates = [[SIMD2<Float>]](repeating: [], count: 8)
         var indices: [Int] = []
@@ -536,6 +538,9 @@ extension MeshResource.Contents {
                     return SIMD4(isPlaced ? transform.transformDirection(along[i]).normalizedOrZero : along[i], side)
                 }
             }
+            if hasColors {
+                colors += fitted(part[MeshBuffers.colors], .one) ?? Array(repeating: .one, count: count)
+            }
             for set in sets {
                 // RealityKit's v runs up; swift-scene's, as SceneKit's, down.
                 coordinates[set] += (part.coordinates(set).map { fitted($0, .zero)! } ?? Array(repeating: .zero, count: count))
@@ -554,7 +559,21 @@ extension MeshResource.Contents {
             guard influences != nil || !part.blendShapeNames.isEmpty else { continue }
             deformed.append(MeshDeformation.Part(
                 weights: "\(model)/\(part.id)-\(index)", base: base, count: count, transform: transform,
-                shapes: part.blendShapeNames.map { ($0, fitted(part.blendShapeOffsets(named: $0), .zero) ?? []) },
+                shapes: part.blendShapeNames.map { name in
+                    // Turned with the normals and tangents, and by as much as those were made longer or shorter.
+                    func turns(_ buffer: MeshBuffer<SIMD3<Float>>?, _ along: [SIMD3<Float>]?, by matrix: Matrix4x4) -> [SIMD3<Float>]? {
+                        guard let turns = fitted(buffer, .zero), let along else { return nil }
+                        guard isPlaced else { return turns }
+                        return zip(turns, along).map { turn, along in
+                            let length = matrix.transformDirection(along).length
+                            return length > 0 ? matrix.transformDirection(turn) / length : .zero
+                        }
+                    }
+                    return MeshDeformation.Shape(
+                        name: name, offsets: fitted(part.blendShapeOffsets(named: name), .zero) ?? [],
+                        normals: turns(part[MeshBuffers.blendShapeNormals(named: name)], own, by: turned),
+                        tangents: hasTangents ? turns(part[MeshBuffers.blendShapeTangents(named: name)], part.tangents?.elements, by: transform) : nil)
+                },
                 skeleton: part.skeletonID, influences: influences?.influences.elements ?? [],
                 influencesPerVertex: part.vertexInfluences))
         }
@@ -562,6 +581,7 @@ extension MeshResource.Contents {
         var streams = [VertexStream(semantic: .position, vectors: positions),
                        VertexStream(semantic: .normal, vectors: normals)]
         if hasTangents { streams.append(VertexStream(semantic: .tangent, vectors: tangents)) }
+        if hasColors { streams.append(VertexStream(semantic: .color, vectors: colors)) }
         for set in sets { streams.append(VertexStream(semantic: .textureCoordinate(set), vectors: coordinates[set])) }
         let mesh = SceneCore.MeshBuffer(vertexCount: positions.count, streams: streams, indices: IndexBuffer(indices),
                                         submeshes: submeshes)
@@ -586,7 +606,7 @@ extension MeshResource.Contents {
             }
         }
         let positions = mesh.positions
-        let normals = vectors(.normal), tangents = vectors(.tangent)
+        let normals = vectors(.normal), tangents = vectors(.tangent), colors = vectors(.color)
         let coordinates = (0..<8).map { vectors(.textureCoordinate($0)) }
         var parts: [MeshResource.Part] = []
         for (number, submesh) in mesh.submeshes.enumerated() {
@@ -611,6 +631,7 @@ extension MeshResource.Contents {
                 part.tangents = MeshBuffer(vertices.map { tangents[$0].xyz })
                 part.bitangents = MeshBuffer(vertices.map { normals[$0].xyz.cross(tangents[$0].xyz) * tangents[$0].w })
             }
+            if let colors { part[MeshBuffers.colors] = MeshBuffer(vertices.map { colors[$0] }) }
             for (set, values) in coordinates.enumerated() {
                 guard let values else { continue }
                 part[MeshBuffers.textureCoordinates(set)] = MeshBuffer(vertices.map { SIMD2(values[$0].x, 1 - values[$0].y) })
@@ -651,6 +672,13 @@ struct MeshPartRange {
 /// What blend shapes and joints do to a mesh, part by part. The vertices are moved here, not by the GPU.
 struct MeshDeformation {
 
+    struct Shape {
+        var name: String
+        var offsets: [SIMD3<Float>]
+        var normals: [SIMD3<Float>]?
+        var tangents: [SIMD3<Float>]?
+    }
+
     struct Part {
         /// What `BlendShapeWeightsSet` knows its weights by.
         var weights: String
@@ -658,7 +686,7 @@ struct MeshDeformation {
         var count: Int
         /// The instance's place, which its vertices are drawn at already.
         var transform: Matrix4x4
-        var shapes: [(name: String, offsets: [SIMD3<Float>])]
+        var shapes: [Shape]
         var skeleton: String?
         var influences: [MeshJointInfluence]
         var influencesPerVertex: Int
@@ -685,6 +713,17 @@ struct MeshDeformation {
                     for (index, offset) in shape.offsets.enumerated() where offset != .zero {
                         set(get(positions, part.base + index, 3) + part.transform.transformDirection(offset) * weight,
                             &positions, part.base + index, 3)
+                    }
+                    guard turningNormals else { continue }
+                    if normals != nil, let turns = shape.normals {
+                        for (index, turn) in turns.enumerated() where turn != .zero {
+                            set(get(normals!, part.base + index, 3) + turn * weight, &normals!, part.base + index, 3)
+                        }
+                    }
+                    if tangents != nil, let turns = shape.tangents {
+                        for (index, turn) in turns.enumerated() where turn != .zero {
+                            set(get(tangents!, part.base + index, 4) + turn * weight, &tangents!, part.base + index, 4)
+                        }
                     }
                 }
             }
