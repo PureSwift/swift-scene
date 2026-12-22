@@ -1,3 +1,4 @@
+import SceneCore
 import SceneFormats
 
 /// Writes one layer's prims and metadata as USDA text or as a Crate (USDC 0.8.0) file, the formats SceneUSD reads.
@@ -499,7 +500,7 @@ private struct CrateWriter {
             let offset = UInt64(data.count)
             append(integer)
             return Self.representation(6, payload: offset)
-        case 7: return Self.representation(7, inline: true, payload: UInt64(Float16(try Self.number(value)).bitPattern))
+        case 7: return Self.representation(7, inline: true, payload: UInt64(HalfFloat.bits(from: try Self.number(value))))
         case 8: return Self.representation(8, inline: true, payload: UInt64(Float(try Self.number(value)).bitPattern))
         case 9:
             let number = try Self.number(value)
@@ -551,7 +552,7 @@ private struct CrateWriter {
         case 6:
             guard case .number(let spelling) = value, let integer = UInt64(spelling) else { throw .malformed("USD uint64 expected", offset: nil) }
             append(integer)
-        case 7: append(Float16(try Self.number(value)).bitPattern)
+        case 7: append(HalfFloat.bits(from: try Self.number(value)))
         case 8: append(Float(try Self.number(value)).bitPattern)
         case 9: append(try Self.number(value).bitPattern)
         case 10, 11, 12:
@@ -570,7 +571,7 @@ private struct CrateWriter {
                 switch type {
                 case 16: append(component.bitPattern)
                 case 17: append(Float(component).bitPattern)
-                default: append(Float16(component).bitPattern)
+                default: append(HalfFloat.bits(from: component))
                 }
             }
         case 19...30:
@@ -579,7 +580,7 @@ private struct CrateWriter {
                 switch (type - 19) % 4 {
                 case 0: append(component.bitPattern)
                 case 1: append(Float(component).bitPattern)
-                case 2: append(Float16(component).bitPattern)
+                case 2: append(HalfFloat.bits(from: component))
                 default: append(UInt32(bitPattern: Int32(component)))
                 }
             }
