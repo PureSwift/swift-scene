@@ -60,6 +60,10 @@ let package = Package(
         .executable(name: "scene-convert", targets: ["scene-convert"]),
         .executable(name: "scene-viewer", targets: ["scene-viewer"]),
     ],
+    traits: [
+        .trait(name: "SDL", description: "Draws SCNView, SCNRenderer and ARView offscreen with SDL's OpenGL contexts. Without it, SceneSCN and SceneReality need no SDL3, and take a render backend from their caller."),
+        .default(enabledTraits: ["SDL"]),
+    ],
     dependencies: [
         .package(url: "https://github.com/PureSwift/SDL.git", branch: "master"),
         // The Swift API is newer than the last tag.
@@ -98,7 +102,7 @@ let package = Package(
             name: "SceneReality",
             // SceneGraph's primitives give generated meshes; SceneFormats and SceneUSD read files into entities;
             // SceneSDL draws ARView offscreen.
-            dependencies: ["SceneCore", "SceneGraph", "SceneFormats", "SceneUSD", "SceneSDL"],
+            dependencies: ["SceneCore", "SceneGraph", "SceneFormats", "SceneUSD", .target(name: "SceneSDL", condition: .when(traits: ["SDL"]))],
             swiftSettings: swiftSettings
         ),
         // RealityKit's collision and physics over Physics3D, so SceneReality needs no physics.
@@ -184,7 +188,7 @@ let package = Package(
         .target(
             name: "SceneSCN",
             // SceneSDL draws SCNView and SCNRenderer offscreen.
-            dependencies: ["SceneCore", "SceneGraph", "SceneFormats", "SceneUSD", "SceneSDL"],
+            dependencies: ["SceneCore", "SceneGraph", "SceneFormats", "SceneUSD", .target(name: "SceneSDL", condition: .when(traits: ["SDL"]))],
             swiftSettings: swiftSettings
         ),
         // SceneKit's physics (SCNPhysicsBody, SCNPhysicsShape, SCNPhysicsWorld, its joints) on ScenePhysics: a module
