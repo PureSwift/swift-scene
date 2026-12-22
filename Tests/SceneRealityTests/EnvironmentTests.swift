@@ -37,24 +37,26 @@ struct EnvironmentTests {
         return (ARView(frame: CGRect(x: 0, y: 0, width: 64, height: 36), backend: backend), backend)
     }
 
-    @Test("Without an environment, stand-in lights light the scene and nothing is drawn behind it")
-    func standIn() throws {
+    @Test("Without an environment, a studio lights the scene, whatever the exponent, and nothing is drawn behind it")
+    func studio() throws {
         let (view, backend) = view()
+        view.environment.lighting.intensityExponent = 3
         let anchor = AnchorEntity()
         anchor.addChild(ModelEntity(mesh: .generateBox(size: 1)))
         view.scene.addAnchor(anchor)
         view.renderFrame(atTime: 0)
         let frame = try #require(backend.lastFrame)
         #expect(!frame.commands.contains { if case .drawBackground = $0 { true } else { false } })
-        #expect(!frame.commands.contains { if case .setEnvironment = $0 { true } else { false } })
+        let set = frame.commands.compactMap { if case .setEnvironment(let e) = $0 { e } else { nil } }
+        #expect(set == [StudioEnvironment.lighting] && set.first?.intensity == 1)
         guard case .setLights(let lights) = frame.commands[1] else {
             Issue.record("The frame has no lights")
             return
         }
-        #expect(lights.contains { $0.light.kind == .ambient })
+        #expect(lights.isEmpty)
     }
 
-    @Test("A skybox is drawn behind the scene and lights it, in place of the stand-ins, scaled by the exponent")
+    @Test("A skybox is drawn behind the scene and lights it, in place of the studio, scaled by the exponent")
     func skybox() throws {
         let (view, backend) = view()
         let sky = try EnvironmentResource(equirectangular: skyImage(sky: SIMD3(0.2, 0.4, 1), ground: SIMD3(0.4, 0.3, 0.1)))
@@ -124,7 +126,7 @@ struct EnvironmentTests {
         func parts(_ entity: ModelEntity) -> Int { entity.model?.mesh.mesh.submeshes.count ?? 0 }
         let expected = Array(repeating: false, count: parts(plain)) + Array(repeating: true, count: parts(lit) + parts(child))
         #expect(lighting == expected)
-        let set = frame.commands.compactMap { if case .setEnvironment(let e) = $0 { e } else { nil } }
+        let set = frame.commands.compactMap { if case .setEnvironment(let e) = $0 { e } else { nil } }.filter { $0.map == room.map }
         #expect(set.first?.intensity == 4)
         let turned = try #require(set.first?.rotation.act(SIMD3(0, 0, -1)))
         #expect((turned - SIMD3(-1, 0, 0)).length < 1e-5)
@@ -239,7 +241,7 @@ struct EnvironmentRenderTests {
         view.environment.background = .color(.black)
         let red = try EnvironmentResource(equirectangular: skyImage(sky: SIMD3(1, 0, 0), ground: SIMD3(1, 0, 0)))
         let blue = try EnvironmentResource(equirectangular: skyImage(sky: SIMD3(0, 0, 1), ground: SIMD3(0, 0, 1)))
-        // A dark environment for the view, so no stand-in lights add their own.
+        // A dark environment for the view, so the studio adds none of its own.
         view.environment.lighting.resource = try EnvironmentResource(equirectangular: skyImage(sky: .zero, ground: .zero))
         let lamp = Entity()
         var mirror = PhysicallyBasedMaterial()
