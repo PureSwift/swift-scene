@@ -37,7 +37,7 @@ struct TexelWriter {
             case .uInt16: append(UInt64(Self.unormWide(v, 65535)), count: 2)
             case .uInt24: append(UInt64(Self.unormWide(v, 16_777_215)), count: 3)
             case .uInt32: append(UInt64(Self.unormWide(v, 4_294_967_295)), count: 4)
-            case .float16, .float16SR: append(UInt64(Float16(v).bitPattern), count: 2)
+            case .float16, .float16SR: append(UInt64(HalfFloat.bits(from: v)), count: 2)
             case .float32: append(UInt64(v.bitPattern), count: 4)
             }
         }
