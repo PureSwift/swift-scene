@@ -51,6 +51,7 @@ enum ParticleScenarios {
         o.record("hasSpawnedEmitter", component.spawnedEmitter != nil)
         o.record("timing", timing(component.timing))
         o.group("main") { record(component.mainEmitter, &$0) }
+        if let spawned = component.spawnedEmitter { o.group("spawned") { record(spawned, &$0) } }
     }
 
     static func record(_ emitter: ParticleEmitterComponent.ParticleEmitter, _ o: inout Observations) {
@@ -87,6 +88,17 @@ enum ParticleScenarios {
         o.record("blendMode", emitter.blendMode)
         o.record("hasImage", emitter.image != nil)
         o.record("hasImageSequence", emitter.imageSequence != nil)
+        if let sequence = emitter.imageSequence {
+            o.group("sequence") { o in
+                o.record("rowCount", sequence.rowCount)
+                o.record("columnCount", sequence.columnCount)
+                o.record("initialFrame", sequence.initialFrame)
+                o.record("initialFrameVariation", sequence.initialFrameVariation)
+                o.record("frameRate", sequence.frameRate)
+                o.record("frameRateVariation", sequence.frameRateVariation)
+                o.record("animationMode", sequence.animationMode)
+            }
+        }
         o.record("color", color(emitter.color))
     }
 
