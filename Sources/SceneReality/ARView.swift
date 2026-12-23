@@ -604,3 +604,7 @@ final class FrameDrawer {
         return try read(encoder, target)
     }
 }
+
+#if canImport(ARKit) && os(iOS)
+extension ARView: @preconcurrency ARSessionProviding {}
+#endif
