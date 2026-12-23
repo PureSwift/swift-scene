@@ -13,6 +13,42 @@ public enum HalfFloat {
         return Float(bitPattern: sign | UInt32(exponent - 15 + 127) << 23 | mantissa << 13)
     }
 
+    /// The shortest decimal that reads back as the same half, the closest to it of those and the even one of a tie,
+    /// spelled as Swift spells a `Float16`: `0.1`, `6e-08`, `4112.0`.
+    public static func description(fromBits bits: UInt16) -> String {
+        let value = float(fromBits: bits)
+        // Swift spells an integer, as every half from 1024 up is, with all its digits.
+        guard value.isFinite, value.rounded(.towardZero) != value else { return value.description }
+        // Exact: a half has 11 significant bits, and the largest power of ten used here 28 more.
+        let magnitude = Double(Swift.abs(value))
+        func power(_ n: Int) -> Double { (0..<n).reduce(1) { value, _ in value * 10 } }
+        // The power of ten of the leading digit.
+        var leading = 0
+        while magnitude >= power(leading + 1) { leading += 1 }
+        while leading <= 0, magnitude * power(-leading) < 1 { leading -= 1 }
+        for digits in 1...5 {
+            // The value's digits up to this one, the next digit up, and which of the two it's closer to.
+            let shift = digits - 1 - leading
+            let lower: Double, remainder: Double, unit: Double
+            if shift >= 0 {
+                let scaled = magnitude * power(shift)
+                lower = scaled.rounded(.down)
+                (remainder, unit) = (scaled - lower, 1)
+            } else {
+                let whole = UInt32(magnitude), divisor = UInt32(power(-shift))
+                lower = Double(whole / divisor)
+                (remainder, unit) = (Double(whole % divisor), Double(divisor))
+            }
+            let upperFirst = remainder * 2 > unit || (remainder * 2 == unit && lower.truncatingRemainder(dividingBy: 2) == 1)
+            for candidate in upperFirst ? [lower + 1, lower] : [lower, lower + 1] {
+                let decimal = shift >= 0 ? candidate / power(shift) : candidate * power(-shift)
+                // A short decimal's nearest single-precision number prints as that decimal.
+                if Self.bits(from: decimal) == bits & 0x7FFF { return Float(value < 0 ? -decimal : decimal).description }
+            }
+        }
+        return value.description
+    }
+
     /// Rounds to nearest, ties to even.
     public static func bits(from value: Double) -> UInt16 {
         var single = Float(value)
