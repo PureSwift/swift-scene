@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Compares Apple's RealityKit API with SceneReality's, from the compiler's symbol graphs of each.
+"""Compares Apple's RealityKit API with SceneReality's, or its USDKit's with SceneUSDKit's, from the compiler's symbol graphs of each.
 
-usage: parity.py <apple graphs> <our graphs> [--types | --missing PREFIX... | --declarations PREFIX... | --overloads]
+usage: parity.py <apple graphs> <our graphs> [--types | --missing PREFIX... | --declarations PREFIX... | --overloads |
+                                             --conformances]
 
 Symbols match by their path, or that of a type they're inherited from or an alias names, and argument labels ("Entity.move(to:relativeTo:)"), so a match says the name is there,
 not that its types or behaviour are the same. Deprecated, obsoleted and underscored symbols aren't counted, nor are
@@ -9,12 +10,15 @@ those conformances write by themselves (==, hash, raw values, Codable).
 
 Overloads whose labels are the same count once, so --overloads lists where Apple has more of them than we do. A generic one
 can stand for several of theirs, and one that returns at once for an async one, so what it lists is to be read, not zero.
+
+--conformances lists the protocols Apple's types conform to and ours of the same name don't.
 """
 import collections, glob, json, os, sys
 
 # Extensions of these modules' types are theirs to name, so the module isn't part of a path.
 CONFORMANCES = {"==(_:_:)", "!=(_:_:)", "hash(into:)", "hashValue", "rawValue", "RawValue", "init(rawValue:)", "init(from:)",
-                "encode(to:)", "ArrayLiteralElement", "Element", "Iterator", "Index", "Indices", "SubSequence", "allCases", "AllCases"}
+                "encode(to:)", "ArrayLiteralElement", "Element", "Iterator", "Index", "Indices", "SubSequence", "allCases", "AllCases", "StringLiteralType", "ExtendedGraphemeClusterLiteralType", "UnicodeScalarLiteralType",
+                "FloatLiteralType", "StringInterpolation"}
 
 overloads = collections.defaultdict(set)
 
@@ -64,6 +68,22 @@ def related(directory):
             found[path].add(paths[target])
     return found
 
+def conformances(directory):
+    """The protocols each type conforms to, by name, but underscored ones and those the compiler finds by itself."""
+    paths, relations, found = {}, [], collections.defaultdict(set)
+    for path in glob.glob(os.path.join(directory, "*.symbols.json")):
+        graph = json.load(open(path))
+        for symbol in graph["symbols"]:
+            paths[symbol["identifier"]["precise"]] = ".".join(symbol["pathComponents"])
+        relations += [r for r in graph["relationships"] if r["kind"] == "conformsTo"]
+    for relation in relations:
+        source = paths.get(relation["source"])
+        target = paths.get(relation["target"], relation.get("targetFallback", "")).split(".")[-1]
+        if source and target and not any(p.startswith("_") for p in source.split(".") + [target]):
+            if target not in ("BitwiseCopyable", "Copyable", "Escapable", "SendableMetatype"):
+                found[source].add(target)
+    return found
+
 class Ours(dict):
     """Our symbols, with those a type has through another: code that uses them compiles, though they're declared on the
     other, as CustomMaterial.Roughness.scale is on PhysicallyBasedMaterial.Roughness, its alias's type, and HasTransform.move
@@ -106,6 +126,16 @@ if mode == "--overloads":
             print(f"{path}: {len(own)} of {len(theirs)}")
             for declaration in sorted(theirs):
                 print(f"    {declaration}")
+    sys.exit()
+
+if mode == "--conformances":
+    theirs, own, others = conformances(sys.argv[1]), conformances(sys.argv[2]), related(sys.argv[2])
+    def conforms(path, name, depth=0):
+        return name in own[path] or depth < 6 and any(conforms(o, name, depth + 1) for o in others.get(path, ()))
+    for path in sorted(theirs):
+        missing = sorted(name for name in theirs[path] if not conforms(path, name))
+        if missing and path in apple and path in ours:
+            print(f"{path}: {', '.join(missing)}")
     sys.exit()
 
 groups = collections.defaultdict(lambda: [0, 0])
