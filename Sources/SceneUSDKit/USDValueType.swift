@@ -187,7 +187,9 @@ extension UInt: USDPrim.Attribute.Value { public static var valueType: USDPrim.A
 extension UInt32: USDPrim.Attribute.Value { public static var valueType: USDPrim.Attribute.ValueType { .uint32 } }
 extension UInt64: USDPrim.Attribute.Value { public static var valueType: USDPrim.Attribute.ValueType { .uint64 } }
 extension UInt8: USDPrim.Attribute.Value { public static var valueType: USDPrim.Attribute.ValueType { .uchar } }
+#if !((os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64))
 extension Float16: USDPrim.Attribute.Value { public static var valueType: USDPrim.Attribute.ValueType { .half } }
+#endif
 extension Float: USDPrim.Attribute.Value { public static var valueType: USDPrim.Attribute.ValueType { .float } }
 extension Double: USDPrim.Attribute.Value { public static var valueType: USDPrim.Attribute.ValueType { .double } }
 extension String: USDPrim.Attribute.Value { public static var valueType: USDPrim.Attribute.ValueType { .string } }
@@ -198,20 +200,28 @@ extension USDLayer.TimeCode: USDPrim.Attribute.Value { public static var valueTy
 extension USDValue.Matrix2d: USDPrim.Attribute.Value { public static var valueType: USDPrim.Attribute.ValueType { .matrix2d } }
 extension USDValue.Matrix3d: USDPrim.Attribute.Value { public static var valueType: USDPrim.Attribute.ValueType { .matrix3d } }
 extension USDValue.Matrix4d: USDPrim.Attribute.Value { public static var valueType: USDPrim.Attribute.ValueType { .matrix4d } }
+#if !((os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64))
 extension USDValue.Quath: USDPrim.Attribute.Value { public static var valueType: USDPrim.Attribute.ValueType { .quath } }
+#endif
 extension USDValue.Quatf: USDPrim.Attribute.Value { public static var valueType: USDPrim.Attribute.ValueType { .quatf } }
 extension USDValue.Quatd: USDPrim.Attribute.Value { public static var valueType: USDPrim.Attribute.ValueType { .quatd } }
 extension USDValue.Vec2d: USDPrim.Attribute.Value { public static var valueType: USDPrim.Attribute.ValueType { .double2 } }
 extension USDValue.Vec2f: USDPrim.Attribute.Value { public static var valueType: USDPrim.Attribute.ValueType { .float2 } }
+#if !((os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64))
 extension USDValue.Vec2h: USDPrim.Attribute.Value { public static var valueType: USDPrim.Attribute.ValueType { .half2 } }
+#endif
 extension USDValue.Vec2i: USDPrim.Attribute.Value { public static var valueType: USDPrim.Attribute.ValueType { .int2 } }
 extension USDValue.Vec3d: USDPrim.Attribute.Value { public static var valueType: USDPrim.Attribute.ValueType { .double3 } }
 extension USDValue.Vec3f: USDPrim.Attribute.Value { public static var valueType: USDPrim.Attribute.ValueType { .float3 } }
+#if !((os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64))
 extension USDValue.Vec3h: USDPrim.Attribute.Value { public static var valueType: USDPrim.Attribute.ValueType { .half3 } }
+#endif
 extension USDValue.Vec3i: USDPrim.Attribute.Value { public static var valueType: USDPrim.Attribute.ValueType { .int3 } }
 extension USDValue.Vec4d: USDPrim.Attribute.Value { public static var valueType: USDPrim.Attribute.ValueType { .double4 } }
 extension USDValue.Vec4f: USDPrim.Attribute.Value { public static var valueType: USDPrim.Attribute.ValueType { .float4 } }
+#if !((os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64))
 extension USDValue.Vec4h: USDPrim.Attribute.Value { public static var valueType: USDPrim.Attribute.ValueType { .half4 } }
+#endif
 extension USDValue.Vec4i: USDPrim.Attribute.Value { public static var valueType: USDPrim.Attribute.ValueType { .int4 } }
 
 extension USDPrim.Attribute.Value where Self: USDValueProtocol {
