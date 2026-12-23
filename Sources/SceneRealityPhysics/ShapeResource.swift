@@ -118,7 +118,11 @@ public final class ShapeResource: Hashable, @unchecked Sendable {
     }
 
     @MainActor
-    public static func generateStaticMesh(from mesh: MeshResource) async throws -> ShapeResource {
+    public static func generateStaticMesh(from mesh: MeshResource) async throws -> ShapeResource { try staticMesh(of: mesh) }
+
+    /// `generateStaticMesh(from:)`, at once.
+    @_spi(SceneRealityEngine) @MainActor
+    public static func staticMesh(of mesh: MeshResource) throws -> ShapeResource {
         let buffer = mesh.mesh
         var indices: [UInt32] = []
         for submesh in buffer.submeshes {
