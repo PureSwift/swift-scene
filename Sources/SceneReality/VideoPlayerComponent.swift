@@ -5,7 +5,7 @@ import VideoToolbox
 import SceneCore
 
 /// How a video's shown, as RealityKit's `VideoPlaybackController`. One view's shown: the first of a video with two.
-public class VideoPlaybackController {
+public class VideoPlaybackController: @unchecked Sendable {
 
     public enum ViewingMode: Hashable, Sendable {
         case mono
