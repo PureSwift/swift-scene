@@ -138,7 +138,10 @@ extension Entity {
     /// An entity's forms, chosen by name from sets such as colours or sizes, as RealityKit's
     /// `Entity.ConfigurationCatalog`.
     @MainActor
-    public struct ConfigurationCatalog {
+    public struct ConfigurationCatalog: Equatable {
+
+        /// Whether their sets are the same, whatever entities the choices give, as RealityKit has it.
+        public nonisolated static func == (lhs: Self, rhs: Self) -> Bool { lhs.configurationSets == rhs.configurationSets }
 
         /// One choice of a set.
         public struct Configuration: Identifiable, Hashable, Sendable {
@@ -151,7 +154,13 @@ extension Entity {
         }
 
         /// Choices of which one is made.
-        public struct ConfigurationSet: Identifiable, Sendable {
+        public struct ConfigurationSet: Identifiable, Equatable, Sendable {
+
+            /// Whether they've the same choices, whichever is the default, as RealityKit has it.
+            public static func == (lhs: Self, rhs: Self) -> Bool {
+                lhs.id == rhs.id && lhs.configurations == rhs.configurations
+            }
+
             public typealias ID = String
             public let id: String
             public let configurations: [String: Configuration]
