@@ -235,15 +235,26 @@ extension Entity {
 
 /// What a portal's surface is made of, as RealityKit's `PortalMaterial`: the world its entity's `PortalComponent` shows,
 /// over black.
-public struct PortalMaterial: DescribedMaterial {
+public struct PortalMaterial: DescribedMaterial, @unchecked Sendable {
 
     public typealias FaceCulling = MaterialParameterTypes.FaceCulling
     public typealias TriangleFillMode = MaterialParameterTypes.TriangleFillMode
 
     /// A graph for a portal's surface. Kept, but for how it moves the surface: the world behind shows all through it.
-    public struct Program: Sendable {
+    public struct Program: Hashable, Sendable {
 
-        public struct Descriptor: @unchecked Sendable {
+        /// Whether they draw the same graph the same way.
+        public static func == (lhs: Program, rhs: Program) -> Bool { lhs.descriptor == rhs.descriptor }
+
+        public func hash(into hasher: inout Hasher) { hasher.combine(descriptor.shaderGraph.name) }
+
+        public struct Descriptor: Equatable, @unchecked Sendable {
+
+            /// Whether they're the same but for functions' constants, which can't be compared.
+            public static func == (lhs: Self, rhs: Self) -> Bool {
+                lhs.shaderGraph == rhs.shaderGraph && lhs.inputValues == rhs.inputValues
+            }
+
             public var shaderGraph: ShaderGraph
             public var inputValues: [String: MaterialParameters.Value]
 
