@@ -25,7 +25,14 @@ public extension System {
 }
 
 /// Where a system runs relative to another, as RealityKit's `SystemDependency`.
-public enum SystemDependency {
+public enum SystemDependency: Equatable, @unchecked Sendable {
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        switch (lhs, rhs) {
+        case (.before(let a), .before(let b)), (.after(let a), .after(let b)): a == b
+        default: false
+        }
+    }
+
     case before(any System.Type)
     case after(any System.Type)
 }
