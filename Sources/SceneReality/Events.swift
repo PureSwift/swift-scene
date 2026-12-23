@@ -4,7 +4,7 @@
 #endif
 
 /// Something that happens in a scene, as RealityKit's `Event`.
-public protocol Event {}
+public protocol Event: Sendable {}
 
 /// What events come from: a scene, or an entity in one, as RealityKit's `EventSource`.
 @MainActor
@@ -20,31 +20,31 @@ public protocol EntityEvent: Event {
 public enum ComponentEvents {
 
     /// An entity in the scene was given a component, or an entity with one joined it.
-    public struct DidAdd: ComponentEvent {
+    public struct DidAdd: ComponentEvent, @unchecked Sendable {
         public let entity: Entity
         public let componentType: any Component.Type
     }
 
     /// A component's entity began to take part in the scene: it joined it enabled, or was enabled there.
-    public struct DidActivate: ComponentEvent {
+    public struct DidActivate: ComponentEvent, @unchecked Sendable {
         public let entity: Entity
         public let componentType: any Component.Type
     }
 
     /// A component was set again.
-    public struct DidChange: ComponentEvent {
+    public struct DidChange: ComponentEvent, @unchecked Sendable {
         public let entity: Entity
         public let componentType: any Component.Type
     }
 
     /// A component's entity is about to stop taking part.
-    public struct WillDeactivate: ComponentEvent {
+    public struct WillDeactivate: ComponentEvent, @unchecked Sendable {
         public let entity: Entity
         public let componentType: any Component.Type
     }
 
     /// A component is about to go, or its entity to leave the scene.
-    public struct WillRemove: ComponentEvent {
+    public struct WillRemove: ComponentEvent, @unchecked Sendable {
         public let entity: Entity
         public let componentType: any Component.Type
     }
