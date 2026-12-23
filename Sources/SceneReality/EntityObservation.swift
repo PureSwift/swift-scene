@@ -2,7 +2,7 @@ import Observation
 import SceneCore
 
 /// What an entity tells observers of, as key paths for an `ObservationRegistrar`.
-final class EntityObservation: Observable, @unchecked Sendable {
+final class EntityObservation: Observation.Observable, @unchecked Sendable {
 
     private let registrar = ObservationRegistrar()
 
@@ -100,3 +100,9 @@ extension Entity {
         }
     }
 }
+
+/// Entities can be given to what takes anything observable, as RealityKit's can. Only what's read through `observable`
+/// is followed.
+extension Entity: Observation.Observable {}
+
+extension AnimationPlaybackController: Observation.Observable {}
