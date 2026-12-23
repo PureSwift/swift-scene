@@ -27,7 +27,7 @@ public struct ModelComponent: Component {
 
 /// How opaque an entity and those below it draw, as RealityKit's `OpacityComponent`: 0 to 1, multiplied down the
 /// hierarchy.
-public struct OpacityComponent: Component {
+public struct OpacityComponent: Component, Equatable {
 
     public var opacity: Float
 
@@ -42,7 +42,7 @@ public struct OpacityComponent: Component {
 let realityLightUnit: Float = 2043.7
 
 /// Light from far away in one direction, its entity's -z, as RealityKit's `DirectionalLightComponent`.
-public struct DirectionalLightComponent: Component {
+public struct DirectionalLightComponent: Component, Equatable {
 
     public typealias Color = Material.Color
 
@@ -74,7 +74,7 @@ public struct DirectionalLightComponent: Component {
 }
 
 /// Light from a point in every direction, as RealityKit's `PointLightComponent`.
-public struct PointLightComponent: Component {
+public struct PointLightComponent: Component, Equatable {
 
     public typealias Color = Material.Color
 
@@ -116,7 +116,7 @@ public struct PointLightComponent: Component {
 }
 
 /// Light from a point in a cone about its entity's -z, as RealityKit's `SpotLightComponent`.
-public struct SpotLightComponent: Component {
+public struct SpotLightComponent: Component, Equatable {
 
     public typealias Color = Material.Color
 
@@ -170,7 +170,7 @@ private func candela(_ lumens: Float) -> Float {
 // MARK: - Cameras
 
 /// A perspective lens looking down its entity's -z, as RealityKit's `PerspectiveCameraComponent`.
-public struct PerspectiveCameraComponent: Component {
+public struct PerspectiveCameraComponent: Component, Equatable {
 
     /// In metres.
     public var near: Float
