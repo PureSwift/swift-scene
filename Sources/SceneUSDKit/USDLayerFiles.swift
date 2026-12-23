@@ -41,6 +41,7 @@ extension USDLayer {
             try read(URL(fileURLWithPath: identifier), into: data)
         }
         data.isDirty = false
+        guard options.createsNew else { return USDLayer(data: SdfLayerData.registerOpened(data)) }
         SdfLayerData.register(data)
         return USDLayer(data: data)
     }
@@ -140,8 +141,7 @@ extension USDLayer {
                                 isAnonymous: false, filePath: identifier)
         try parse(Array(file.data), into: data, source: identifier)
         data.isDirty = false
-        SdfLayerData.register(data)
-        return data
+        return SdfLayerData.registerOpened(data)
     }
 
     /// The path of a package's first file, which is its layer.
