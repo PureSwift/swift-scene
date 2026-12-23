@@ -9,19 +9,19 @@ import Metal
 /// A material a network of nodes shades, as RealityKit's `ShaderGraphMaterial`: from a USD file's `Material`, as Reality
 /// Composer Pro makes, from MaterialX, or made in code. The OpenGL backends draw it, but for OpenGL ES 2.0; a graph's
 /// nodes that aren't drawn read as their inputs' defaults, and are named by `undrawnNodes`.
-public struct ShaderGraphMaterial: DescribedMaterial {
+public struct ShaderGraphMaterial: DescribedMaterial, @unchecked Sendable {
 
     public typealias FaceCulling = MaterialParameterTypes.FaceCulling
     public typealias TriangleFillMode = MaterialParameterTypes.TriangleFillMode
 
     /// Why a parameter can't be set.
-    public enum Error: Swift.Error, Hashable, Sendable {
+    public enum Error: LocalizedError, Hashable, Sendable {
         case parameterNameNotFound
         case incorrectTypeForParameterName
     }
 
     /// Why a file's material can't be read.
-    public enum LoadError: Swift.Error, Hashable, Sendable {
+    public enum LoadError: LocalizedError, Hashable, Sendable {
         case invalidURL
         case invalidTypeFound
         case materialNameNotFound
@@ -29,9 +29,21 @@ public struct ShaderGraphMaterial: DescribedMaterial {
     }
 
     /// A graph made ready to draw.
-    public struct Program: Sendable {
+    public struct Program: Hashable, Sendable {
 
-        public struct Descriptor: @unchecked Sendable {
+        /// Whether they draw the same graph the same way.
+        public static func == (lhs: Program, rhs: Program) -> Bool { lhs.descriptor == rhs.descriptor }
+
+        public func hash(into hasher: inout Hasher) { hasher.combine(descriptor.shaderGraph.name) }
+
+        public struct Descriptor: Equatable, @unchecked Sendable {
+
+            /// Whether they're the same but for functions' constants, which can't be compared.
+            public static func == (lhs: Self, rhs: Self) -> Bool {
+                lhs.shaderGraph == rhs.shaderGraph && lhs.lightingModel == rhs.lightingModel && lhs.blendMode == rhs.blendMode
+                    && lhs.isColorDitheringEnabled == rhs.isColorDitheringEnabled && lhs.inputValues == rhs.inputValues
+            }
+
             public var shaderGraph: ShaderGraph
             public var lightingModel: LightingModel
             /// Kept, not drawn.

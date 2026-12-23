@@ -474,8 +474,11 @@ swift run reality-underwater
 
 `Tools/realitykit-parity/run.sh` compares the API with Apple's, from the compiler's symbol graphs of each: every
 public symbol of RealityKit 27 for macOS, and with `PLATFORM=ios` or `PLATFORM=visionos` for those, that isn't deprecated
-has its like here, by name and argument labels. That says code using it compiles, not that it all draws: what doesn't is
-below. `--overloads` lists where Apple has more forms of one than there are here, which a generic one stands for.
+has its like here, by name and argument labels, but `USDStageComponent`, `USDPlayer` and `USDRenderError`. That says code
+using it compiles, not that it all draws: what doesn't is below. `--overloads` lists where Apple has more forms of one
+than there are here, which a generic one stands for, and `--conformances` which protocols Apple's types conform to that
+ours don't: only `CustomMaterial`'s functions, which aren't a `MaterialFunction`. With `FRAMEWORK=usdkit` it compares
+Apple's USDKit with SceneUSDKit, which has all of it.
 
 `Tools/realitykit-oracle` runs the scenarios in `Tests/SceneRealityTests/Scenarios` against Apple's RealityKit on a
 Mac and records what they observe; the tests compare SceneReality with that on every platform. Covered: transforms
@@ -525,6 +528,8 @@ What differs from RealityKit, for now:
 - Behaviour trees are read from JSON of swift-scene's own shape, as Apple documents none for theirs.
 - Sound files are WAV and AIFF without compression, but on Apple's platforms, where Core Audio reads them. They're read
   whole, and a spatial sound is placed by its level in each of two channels, not by how ears hear.
+- Particle emitters are saved as RealityKit saves them, and each reads the other's. As there, an emitter's image isn't
+  saved; its collisions, which aren't used here, are lost.
 - `RealityRenderer`, video and Metal post-processing need Metal, and their frames are drawn with OpenGL and copied.
 - `.reality` files aren't read, and Metal's shader libraries aren't run: a `CustomMaterial` made with one throws.
 - Physics steps as RealityKit's was measured to, by a sixtieth of a second and at most four times an update, so it runs
@@ -1042,7 +1047,8 @@ layer-offset fields are read; relocates are rejected, as are fields whose value 
 `SceneUSDKit` is Apple's USDKit API built on SceneUSD, under its own module name so it builds on every platform,
 beside Apple's framework too. On platforms without Apple's framework, the `USDKit` module re-exports it, so
 `import USDKit` works unchanged; on Apple platforms `USDKit` is empty and `import USDKit` is Apple's framework.
-`Docs/USDKitPlan.md` has the plan; the API follows the macOS 27.2 SDK's `USDKit.swiftinterface`.
+`Docs/USDKitPlan.md` has the plan; the API follows the macOS 27.3 SDK's `USDKit`, and has every public symbol of it that
+isn't deprecated, as `FRAMEWORK=usdkit Tools/realitykit-parity/run.sh` checks.
 
 - **Values (done):** `USDValue` (with OpenUSD's C++ type names, as Apple's reports them), `USDArray`, the vector,
   quaternion and matrix types, `USDLayer.AssetPath`, `TimeCode`, `TimeOffset` and `PathExpression`, and

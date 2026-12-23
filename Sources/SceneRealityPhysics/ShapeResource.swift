@@ -7,7 +7,7 @@ public import ARKit
 
 /// A collision shape, as RealityKit's `ShapeResource`: a box, sphere, capsule, convex hull or static mesh, or several,
 /// each placed in the shape's space. Capsules stand along y, their height including their caps.
-public final class ShapeResource: Hashable, @unchecked Sendable {
+public final class ShapeResource: Resource, Hashable, @unchecked Sendable {
 
     enum Geometry: Hashable, Sendable {
         case box(halfExtents: SIMD3<Float>)
@@ -264,7 +264,7 @@ public enum ShapeResourceError: LocalizedError {
 }
 
 /// How a body's surfaces slide and bounce, as RealityKit's `PhysicsMaterialResource`.
-public final class PhysicsMaterialResource: @unchecked Sendable {
+public final class PhysicsMaterialResource: Resource, @unchecked Sendable {
 
     let staticFriction: Float
     let dynamicFriction: Float

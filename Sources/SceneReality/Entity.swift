@@ -403,7 +403,7 @@ extension Entity {
         }
 
         /// Goes through a collection's elements in order.
-        public struct IndexingIterator<Elements: Collection>: IteratorProtocol {
+        public struct IndexingIterator<Elements: Collection>: IteratorProtocol, Sequence {
             let elements: Elements
             var index: Elements.Index
 

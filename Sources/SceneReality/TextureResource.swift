@@ -13,10 +13,13 @@ import Metal
 ///
 /// Materials draw the first of an array's or a 3D texture's images; cubes make environments. Compression is kept but
 /// not done, and the mipmaps the backends draw are their own.
-public final class TextureResource: Resource, @unchecked Sendable {
+public final class TextureResource: Resource, Equatable, @unchecked Sendable {
+
+    /// Whether they're one texture, not whether they look the same.
+    public static func == (lhs: TextureResource, rhs: TextureResource) -> Bool { lhs === rhs }
 
     /// What a texture's values mean.
-    public enum Semantic: Hashable, Sendable {
+    public enum Semantic: Hashable, Sendable, Codable {
         case color
         case hdrColor
         case normal
@@ -25,20 +28,22 @@ public final class TextureResource: Resource, @unchecked Sendable {
     }
 
     /// How a texture's values could be packed. Kept: they're drawn unpacked.
-    public struct Compression: Hashable, Sendable {
+    public struct Compression: Hashable, Sendable, Codable {
 
-        public enum ASTCBlockSize: Hashable, Sendable {
+        public enum ASTCBlockSize: Hashable, Sendable, Codable {
             case block4x4, block5x4, block5x5, block6x5, block6x6, block8x5, block8x6, block8x8
             case block10x5, block10x6, block10x8, block10x10, block12x10, block12x12
         }
 
-        public enum ASTCQuality: Hashable, Sendable {
+        public enum ASTCQuality: Hashable, Sendable, Codable {
             case fast, normal, high, exhaustive
         }
 
-        private enum Kind: Hashable { case `default`, none, astc(ASTCBlockSize, ASTCQuality) }
+        private enum Kind: Hashable, Codable { case `default`, none, astc(ASTCBlockSize, ASTCQuality) }
 
         private var kind: Kind
+
+        private enum CodingKeys: String, CodingKey { case kind = "type" }
 
         public static var `default`: Compression { Compression(kind: .default) }
         public static var none: Compression { Compression(kind: .none) }
@@ -48,10 +53,28 @@ public final class TextureResource: Resource, @unchecked Sendable {
         }
     }
 
-    public struct CreateOptions: Sendable {
+    public struct CreateOptions: Sendable, Codable {
         public var semantic: Semantic?
         public var compression: Compression = .default
         public var mipmapsMode: MipmapsMode = .allocateAndGenerateAll
+
+        private enum CodingKeys: String, CodingKey { case semantic, compression, mipmapsMode, reduceMemoryPeakInternal }
+
+        public init(from decoder: any Decoder) throws {
+            let values = try decoder.container(keyedBy: CodingKeys.self)
+            semantic = try values.decodeIfPresent(Semantic.self, forKey: .semantic)
+            compression = try values.decode(Compression.self, forKey: .compression)
+            mipmapsMode = try values.decode(MipmapsMode.self, forKey: .mipmapsMode)
+        }
+
+        public func encode(to encoder: any Encoder) throws {
+            var values = encoder.container(keyedBy: CodingKeys.self)
+            try values.encodeIfPresent(semantic, forKey: .semantic)
+            try values.encode(compression, forKey: .compression)
+            try values.encode(mipmapsMode, forKey: .mipmapsMode)
+            // RealityKit can't read them without it.
+            try values.encode(false, forKey: .reduceMemoryPeakInternal)
+        }
 
         public init(semantic: Semantic?) {
             self.semantic = semantic
@@ -69,7 +92,7 @@ public final class TextureResource: Resource, @unchecked Sendable {
         }
     }
 
-    public enum MipmapsMode: Hashable, Sendable {
+    public enum MipmapsMode: Hashable, Sendable, Codable {
         case none
         case allocateAll
         case allocateAndGenerateAll

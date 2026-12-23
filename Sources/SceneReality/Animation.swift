@@ -94,7 +94,7 @@ extension Quaternion: Interpolable {
     static func difference(from a: Quaternion, to b: Quaternion) -> Quaternion { (b * a.inverse).normalized }
 }
 
-extension Transform: Interpolable {
+extension Transform: AnimatableData, Interpolable {
     static func mix(_ a: Transform, _ b: Transform, _ t: Float) -> Transform {
         Transform(scale: a.scale + (b.scale - a.scale) * t,
                   rotation: .slerp(from: a.rotation, to: b.rotation, t: t),

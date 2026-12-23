@@ -69,7 +69,7 @@ public struct AccessibilityComponent: Component {
         public static let decrement = SupportedActions(rawValue: 1 << 2)
     }
 
-    public struct CustomContent {
+    public struct CustomContent: Equatable {
         public var label: LocalizedStringResource
         public var value: LocalizedStringResource
         public var importance: AXCustomContent.Importance
@@ -90,7 +90,7 @@ public struct AccessibilityComponent: Component {
 
     #if canImport(UIKit) && !os(watchOS)
     /// What a rotor steps through.
-    public enum RotorType {
+    public enum RotorType: Equatable {
         case system(UIAccessibilityCustomRotor.SystemRotorType)
         case custom(LocalizedStringResource)
     }
@@ -126,7 +126,7 @@ public enum AccessibilityEvents {
 
     #if canImport(UIKit) && !os(watchOS)
     /// A rotor's asked for its next item, or the one before: give `resultHandler` it.
-    public struct RotorNavigation: Event, EntityEvent {
+    public struct RotorNavigation: Event, EntityEvent, @unchecked Sendable {
         public let rotorType: AccessibilityComponent.RotorType
         public let hostEntity: Entity
         public let currentItem: Any?

@@ -3,7 +3,18 @@ import SceneCore
 /// An environment that lights the entities that receive it, as RealityKit's `ImageBasedLightComponent`: its
 /// entity is the light, and entities with an `ImageBasedLightReceiverComponent` naming it are lit by it, in place of
 /// the view's environment. A blend of two environments mixes their light.
-public struct ImageBasedLightComponent: Component {
+public struct ImageBasedLightComponent: Component, Equatable {
+
+    /// Whether they light by the same environments, the same way.
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        guard lhs.intensityExponent == rhs.intensityExponent, lhs.inheritsRotation == rhs.inheritsRotation else { return false }
+        return switch (lhs.source, rhs.source) {
+        case (.none, .none): true
+        case (.single(let a), .single(let b)): a === b
+        case (.blend(let a, let b, let blend), .blend(let c, let d, let other)): a === c && b === d && blend == other
+        default: false
+        }
+    }
 
     public enum Source {
         case none
@@ -48,7 +59,7 @@ public struct ImageBasedLightComponent: Component {
 
 /// Lights an entity, and those below it that don't name their own, by an image-based light, as RealityKit's
 /// `ImageBasedLightReceiverComponent`.
-public struct ImageBasedLightReceiverComponent: Component {
+public struct ImageBasedLightReceiverComponent: Component, Equatable {
 
     /// The entity whose `ImageBasedLightComponent` lights this one.
     public var imageBasedLight: Entity

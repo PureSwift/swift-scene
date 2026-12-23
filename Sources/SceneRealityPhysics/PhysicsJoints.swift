@@ -243,7 +243,12 @@ public struct PhysicsCustomJoint: SimulatedJoint {
 
 /// Joints of any type, in order, as RealityKit's `PhysicsJoints`.
 public struct PhysicsJoints: BidirectionalCollection, MutableCollection, RangeReplaceableCollection,
-                             ExpressibleByArrayLiteral {
+                             ExpressibleByArrayLiteral, Equatable {
+
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        func same<J: PhysicsJoint>(_ a: J, _ b: any PhysicsJoint) -> Bool { a == b as? J }
+        return lhs.count == rhs.count && zip(lhs, rhs).allSatisfy { same($0, $1) }
+    }
 
     private var joints: [any PhysicsJoint] = []
 
@@ -275,7 +280,7 @@ public struct PhysicsJoints: BidirectionalCollection, MutableCollection, RangeRe
 }
 
 /// The joints of the simulation its entity governs, as RealityKit's `PhysicsJointsComponent`.
-public struct PhysicsJointsComponent: Component {
+public struct PhysicsJointsComponent: Component, Equatable {
 
     public var joints: PhysicsJoints
 

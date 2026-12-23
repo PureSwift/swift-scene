@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import SceneCore
 #if canImport(simd)
 public import simd
@@ -197,7 +198,7 @@ public extension HasSceneUnderstanding {
 }
 
 /// Whose body an entity follows, as RealityKit's `BodyTrackingComponent`: kept, as none's tracked.
-public struct BodyTrackingComponent: Component {
+public struct BodyTrackingComponent: Component, Equatable {
 
     public enum Target: Hashable, Sendable {
         case any
@@ -513,7 +514,7 @@ public class PhotogrammetrySession: Identifiable {
         }
     }
 
-    public enum Result {
+    public enum Result: Sendable {
         case modelFile(URL)
         case modelEntity(ModelEntity)
         case bounds(BoundingBox)
@@ -544,7 +545,7 @@ public class PhotogrammetrySession: Identifiable {
         public let points: [Point]
     }
 
-    public enum Output {
+    public enum Output: Sendable {
         case inputComplete
         case requestError(Request, any Swift.Error)
         case requestComplete(Request, Result)
@@ -616,7 +617,7 @@ public class PhotogrammetrySession: Identifiable {
 /// Takes the photographs a model's made from, as RealityKit's `ObjectCaptureSession`. It isn't supported here:
 /// `isSupported` is false, and one that's started fails.
 @MainActor
-public class ObjectCaptureSession: Identifiable {
+public class ObjectCaptureSession: Identifiable, Observation.Observable {
     public typealias ID = ObjectIdentifier
 
     public enum Error: Swift.Error, LocalizedError {

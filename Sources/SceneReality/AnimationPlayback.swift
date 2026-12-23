@@ -294,7 +294,7 @@ public enum AnimationEvents {
         public let rootMotionTransform: Transform
         let answer: Answer
 
-        final class Answer {
+        final class Answer: @unchecked Sendable {
             var suppresses = false
         }
 

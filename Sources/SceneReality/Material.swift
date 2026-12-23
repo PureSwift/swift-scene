@@ -148,7 +148,24 @@ extension RealityCGColor {
 public enum MaterialParameters {
 
     /// A texture as a material uses it.
-    public struct Texture {
+    public struct Texture: Equatable {
+
+        /// Whether they read one texture's same channels at the same coordinates, however smoothly, as RealityKit has it.
+        public static func == (lhs: Texture, rhs: Texture) -> Bool {
+            #if canImport(Metal)
+            guard lhs.channels == rhs.channels else { return false }
+            #endif
+            return lhs.resource === rhs.resource && lhs.uvIndex == rhs.uvIndex
+        }
+
+        #if canImport(Metal)
+        private var channels: [MTLTextureSwizzle] { [swizzle.red, swizzle.green, swizzle.blue, swizzle.alpha] }
+        #endif
+
+        func hash(into hasher: inout Hasher) {
+            hasher.combine(ObjectIdentifier(resource))
+            hasher.combine(uvIndex)
+        }
 
         public var resource: TextureResource
 
@@ -304,7 +321,7 @@ public enum MaterialParameters {
     }
 
     /// A value a shader graph's parameter takes.
-    public enum Value {
+    public enum Value: Equatable {
         case textureResource(TextureResource)
         case texture(Texture)
         case float(Float)
@@ -332,18 +349,32 @@ public enum MaterialParameters {
 }
 
 /// A colour or a texture, as RealityKit's older materials took, `MaterialColorParameter`.
-public enum MaterialColorParameter {
+public enum MaterialColorParameter: Hashable {
     case color(RealityColor)
     case texture(TextureResource)
+
+    public func hash(into hasher: inout Hasher) {
+        switch self {
+        case .color(let color): hasher.combine(color)
+        case .texture(let texture): hasher.combine(ObjectIdentifier(texture))
+        }
+    }
 }
 
 /// A number or a texture, as RealityKit's older materials took, `MaterialScalarParameter`.
-public enum MaterialScalarParameter: ExpressibleByFloatLiteral, ExpressibleByIntegerLiteral {
+public enum MaterialScalarParameter: Hashable, ExpressibleByFloatLiteral, ExpressibleByIntegerLiteral {
     public typealias FloatLiteralType = Float
     public typealias IntegerLiteralType = Int
 
     case float(Float)
     case texture(TextureResource)
+
+    public func hash(into hasher: inout Hasher) {
+        switch self {
+        case .float(let value): hasher.combine(value)
+        case .texture(let texture): hasher.combine(ObjectIdentifier(texture))
+        }
+    }
 
     public init(floatLiteral value: Float) {
         self = .float(value)
@@ -500,7 +531,12 @@ public struct UnlitMaterial: DescribedMaterial {
     public typealias TriangleFillMode = MaterialParameterTypes.TriangleFillMode
 
     /// How a material is drawn, made once for any number of them.
-    public final class Program: Sendable {
+    public final class Program: Hashable, Sendable {
+
+        /// Whether they draw the same.
+        public static func == (lhs: Program, rhs: Program) -> Bool { lhs.descriptor == rhs.descriptor }
+
+        public func hash(into hasher: inout Hasher) { hasher.combine(descriptor) }
 
         public struct Descriptor: Hashable, Sendable {
             /// Whether a view's tone curve applies to it. If not, it's shown as its colour is.
@@ -588,7 +624,12 @@ public struct PhysicallyBasedMaterial: DescribedMaterial {
     public typealias TriangleFillMode = MaterialParameterTypes.TriangleFillMode
 
     /// How a material is drawn, made once for any number of them.
-    public final class Program: Sendable {
+    public final class Program: Hashable, Sendable {
+
+        /// Whether they draw the same.
+        public static func == (lhs: Program, rhs: Program) -> Bool { lhs.descriptor == rhs.descriptor }
+
+        public func hash(into hasher: inout Hasher) { hasher.combine(descriptor) }
 
         public struct Descriptor: Hashable, Sendable {
             public var blendMode: MaterialParameterTypes.BlendMode?
@@ -608,7 +649,7 @@ public struct PhysicallyBasedMaterial: DescribedMaterial {
     }
 
     /// Whether, and how much, what's behind it shows through.
-    public enum Blending {
+    public enum Blending: Hashable {
         case opaque
         case transparent(opacity: Opacity)
 
@@ -734,11 +775,16 @@ public struct PhysicallyBasedMaterial: DescribedMaterial {
     }
 
     /// How much of what's behind it the surface hides, 0 to 1. With a texture, its red channel times the scale.
-    public struct Opacity: ExpressibleByFloatLiteral {
+    public struct Opacity: Hashable, ExpressibleByFloatLiteral {
         public typealias FloatLiteralType = Float
         public static let textureSemantic = TextureResource.Semantic.scalar
         public var scale: Float
         public var texture: Texture?
+
+        public func hash(into hasher: inout Hasher) {
+            hasher.combine(scale)
+            texture?.hash(into: &hasher)
+        }
 
         public init(floatLiteral value: Float) {
             scale = value
@@ -1096,7 +1142,7 @@ public struct PhysicallyBasedMaterial: DescribedMaterial {
 /// A material that draws nothing and hides what's behind it, as RealityKit's `OcclusionMaterial`: the view's
 /// background shows through it. It writes depth, not colour, before anything else is drawn. Without AR there are no
 /// shadows to receive, so `receivesDynamicLighting` is kept but not used.
-public struct OcclusionMaterial: DescribedMaterial {
+public struct OcclusionMaterial: DescribedMaterial, @unchecked Sendable {
 
     public var receivesDynamicLighting: Bool
 

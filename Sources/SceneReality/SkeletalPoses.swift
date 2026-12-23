@@ -271,7 +271,7 @@ public struct BlendShapeWeightsSet: Collection, Equatable {
 }
 
 /// Which weights a mesh takes.
-public class BlendShapeWeightsMapping {
+public class BlendShapeWeightsMapping: Resource, @unchecked Sendable {
     let data: [BlendShapeWeightsData]
 
     public init(blendShapeName: String, weightNames: [String]) {

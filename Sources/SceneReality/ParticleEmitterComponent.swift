@@ -18,7 +18,7 @@ import SceneCore
 /// lies in the plane of its axis, each particle's axis within the variation, in radians, of it.
 public struct ParticleEmitterComponent: Component {
 
-    public enum EmitterShape: Hashable, Sendable {
+    public enum EmitterShape: Hashable, Sendable, Codable {
         case point
         case plane
         case box
@@ -28,13 +28,13 @@ public struct ParticleEmitterComponent: Component {
         case torus
     }
 
-    public enum BirthLocation: Hashable, Sendable {
+    public enum BirthLocation: Hashable, Sendable, Codable {
         case surface
         case volume
         case vertices(count: SIMD3<UInt>)
     }
 
-    public enum BirthDirection: Hashable, Sendable {
+    public enum BirthDirection: Hashable, Sendable, Codable {
         /// Along `emissionDirection` in world space.
         case world
         /// Along `emissionDirection` in the entity's space.
@@ -44,7 +44,7 @@ public struct ParticleEmitterComponent: Component {
     }
 
     /// When the spawned emitter emits from each of the main emitter's particles.
-    public enum SpawnOccasion: Hashable, Sendable {
+    public enum SpawnOccasion: Hashable, Sendable, Codable {
         case onBirth
         case onUpdate
         case onDeath
@@ -64,12 +64,12 @@ public struct ParticleEmitterComponent: Component {
     }
 
     /// When the emitter emits.
-    public enum Timing: Hashable, Sendable {
+    public enum Timing: Hashable, Sendable, Codable {
         case once(warmUp: TimeInterval? = nil, emit: VariableDuration)
         case repeating(warmUp: TimeInterval? = nil, emit: VariableDuration, idle: VariableDuration? = nil)
 
         /// A duration, which each cycle draws up to its variation either way of.
-        public struct VariableDuration: Hashable, Sendable {
+        public struct VariableDuration: Hashable, Sendable, Codable {
             public let duration: TimeInterval
             public let variation: TimeInterval?
 
@@ -85,7 +85,7 @@ public struct ParticleEmitterComponent: Component {
 
         public typealias Color = RealityColor
 
-        public enum BillboardMode: Hashable, Sendable {
+        public enum BillboardMode: Hashable, Sendable, Codable {
             case billboard
             case billboardYAligned
             /// In the world's xy plane, or the entity's when particles inherit its transform, turned by the particle's
@@ -93,7 +93,7 @@ public struct ParticleEmitterComponent: Component {
             case free(axis: SIMD3<Float>, variation: Float)
         }
 
-        public enum OpacityCurve: Hashable, Sendable {
+        public enum OpacityCurve: Hashable, Sendable, Codable {
             case linearFadeOut
             case linearFadeIn
             case gradualFadeInOut
@@ -103,7 +103,7 @@ public struct ParticleEmitterComponent: Component {
             case constant
         }
 
-        public enum SortOrder: Hashable, Sendable {
+        public enum SortOrder: Hashable, Sendable, Codable {
             case increasingDepth
             case decreasingDepth
             case increasingID
@@ -113,27 +113,27 @@ public struct ParticleEmitterComponent: Component {
             case unsorted
         }
 
-        public enum BlendMode: Hashable, Sendable {
+        public enum BlendMode: Hashable, Sendable, Codable {
             case alpha
             case opaque
             case additive
         }
 
         /// A grid of frames in the image, read left to right and top to bottom, played over each particle's life.
-        public struct ImageSequence: Hashable, Sendable {
-            public enum AnimationRepeatMode: Hashable, Sendable {
+        public struct ImageSequence: Hashable, Sendable, Codable {
+            public enum AnimationRepeatMode: Hashable, Sendable, Codable {
                 case playOnce
                 case looping
                 case autoReverse
             }
 
-            public var rowCount = 1
-            public var columnCount = 1
+            public var rowCount = 3
+            public var columnCount = 3
             public var initialFrame = 0
             public var initialFrameVariation = 0
-            public var frameRate: Float = 0
+            public var frameRate: Float = 9
             public var frameRateVariation: Float = 0
-            public var animationMode: AnimationRepeatMode = .playOnce
+            public var animationMode: AnimationRepeatMode = .looping
 
             public init() {}
         }

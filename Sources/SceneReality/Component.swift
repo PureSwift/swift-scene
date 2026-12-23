@@ -55,6 +55,21 @@ public extension Transform {
     }
 }
 
+extension BoundingBox: Codable {
+    private enum CodingKeys: String, CodingKey { case min, max }
+
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(min: try values.decode(SIMD3<Float>.self, forKey: .min), max: try values.decode(SIMD3<Float>.self, forKey: .max))
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var values = encoder.container(keyedBy: CodingKeys.self)
+        try values.encode(min, forKey: .min)
+        try values.encode(max, forKey: .max)
+    }
+}
+
 public extension BoundingBox {
 
     /// The radius of the sphere about the centre that holds the box; 0 for an empty box.
