@@ -2,7 +2,7 @@ import Foundation
 
 /// Who in a shared session an entity belongs to, as RealityKit's `SynchronizationComponent`. There's no one to share
 /// with here unless a scene is given a `SynchronizationService`: entities are the app's own.
-public struct SynchronizationComponent: Component {
+public struct SynchronizationComponent: Component, Equatable {
 
     public enum OwnershipTransferMode: Codable, Hashable, Sendable {
         /// Ownership goes to whoever asks.
@@ -22,6 +22,11 @@ public struct SynchronizationComponent: Component {
     public internal(set) var isOwner = true
 
     public var ownershipTransferMode = OwnershipTransferMode.autoAccept
+
+    /// Whether they're owned the same way, whatever their identifiers, as RealityKit has it.
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.isOwner == rhs.isOwner && lhs.ownershipTransferMode == rhs.ownershipTransferMode
+    }
 
     public init() {
         identifier = UInt64.random(in: .min ... .max)
@@ -49,7 +54,7 @@ public protocol SynchronizationService: AnyObject {
 /// reason to send them, with `Scene.post`.
 public enum SynchronizationEvents {
 
-    public struct OwnershipRequest: Event, EntityEvent {
+    public struct OwnershipRequest: Event, EntityEvent, @unchecked Sendable {
         public let entity: Entity
         public let requester: any SynchronizationPeerID
         /// Gives it to them.
@@ -64,7 +69,7 @@ public enum SynchronizationEvents {
         public var eventEntity: Entity? { entity }
     }
 
-    public struct OwnershipChanged: Event, EntityEvent {
+    public struct OwnershipChanged: Event, EntityEvent, @unchecked Sendable {
         public let entity: Entity
         /// Nil for the app itself.
         public let newOwner: (any SynchronizationPeerID)?
