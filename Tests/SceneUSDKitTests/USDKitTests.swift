@@ -166,7 +166,9 @@ import simd
             #expect(USDValue.Matrix4f(float.projectiveTransform) == float)
             #expect(USDValue.Matrix4d(float.projectiveTransform) == matrix)
         }
+        #if !((os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64))
         #expect(USDValue.Vec3h(1, 2, 3).simd == SIMD3<Float16>(1, 2, 3))
+        #endif
     }
 }
 #endif

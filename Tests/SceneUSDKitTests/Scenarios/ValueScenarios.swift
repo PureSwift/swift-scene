@@ -25,7 +25,9 @@ enum ValueScenarios {
         observe(&o, "uint32", UInt32(7))
         observe(&o, "uint64", UInt64(7))
         observe(&o, "uint8", UInt8(7))
+        #if !((os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64))
         observe(&o, "half", Float16(0.5))
+        #endif
         observe(&o, "float", Float(0.25))
         observe(&o, "double", Double(0.125))
         observe(&o, "string", "text")
@@ -33,9 +35,11 @@ enum ValueScenarios {
         observe(&o, "path", USDLayer.Path("/World/Prim.attribute"))
         observe(&o, "asset", USDLayer.AssetPath("textures/color.png"))
         observe(&o, "timeCode", USDLayer.TimeCode(12.5))
+        #if !((os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64))
         observe(&o, "vec2h", USDValue.Vec2h(1, 2))
         observe(&o, "vec3h", USDValue.Vec3h(1, 2, 3))
         observe(&o, "vec4h", USDValue.Vec4h(1, 2, 3, 4))
+        #endif
         observe(&o, "vec2f", USDValue.Vec2f(1, 2))
         observe(&o, "vec3f", USDValue.Vec3f(1, 2, 3))
         observe(&o, "vec4f", USDValue.Vec4f(1, 2, 3, 4))
@@ -45,7 +49,9 @@ enum ValueScenarios {
         observe(&o, "vec2i", USDValue.Vec2i(1, 2))
         observe(&o, "vec3i", USDValue.Vec3i(1, 2, 3))
         observe(&o, "vec4i", USDValue.Vec4i(1, 2, 3, 4))
+        #if !((os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64))
         observe(&o, "quath", USDValue.Quath(real: 1, imaginary: USDValue.Vec3h(0, 0.5, 0)))
+        #endif
         observe(&o, "quatf", USDValue.Quatf(real: 1, imaginary: USDValue.Vec3f(0, 0.5, 0)))
         observe(&o, "quatd", USDValue.Quatd(real: 1, imaginary: USDValue.Vec3d(0, 0.5, 0)))
         observe(&o, "matrix2d", USDValue.Matrix2d(1, 2, 3, 4))

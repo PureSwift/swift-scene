@@ -152,6 +152,7 @@ enum ObjectScenarios {
             stage.defaultPrim = nil
             o.record("cleared.defaultPrim", stage.defaultPrim?.path.description ?? "nil")
         }
+        #if !((os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64))
         observations.group("halves") { o in
             // Half-precision metadata, kept in custom data.
             let half: Float16 = 1.5
@@ -167,6 +168,7 @@ enum ObjectScenarios {
             o.record("quath.set", (try? world.setMetadata("customData", keyPath: "q", value: quat)) != nil)
             o.record("quath", world.metadata("customData", keyPath: "q").map { (value: USDValue.Quath) in "\(value.real)" } ?? "nil")
         }
+        #endif
         observations.group("specs", specs)
         observations.group("relocated", relocated)
         observations.group("package", package)

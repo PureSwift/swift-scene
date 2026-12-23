@@ -170,7 +170,9 @@ extension UInt32: USDStage.Object.MetadataValue {}
 extension UInt64: USDStage.Object.MetadataValue {}
 extension Float: USDStage.Object.MetadataValue {}
 extension Double: USDStage.Object.MetadataValue {}
+#if !((os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64))
 extension Float16: USDStage.Object.MetadataValue {}
+#endif
 extension String: USDStage.Object.MetadataValue {}
 extension USDToken: USDStage.Object.MetadataValue {}
 extension USDValue.Matrix2d: USDStage.Object.MetadataValue {}
@@ -178,7 +180,9 @@ extension USDValue.Matrix3d: USDStage.Object.MetadataValue {}
 extension USDValue.Matrix4d: USDStage.Object.MetadataValue {}
 extension USDValue.Quatf: USDStage.Object.MetadataValue {}
 extension USDValue.Quatd: USDStage.Object.MetadataValue {}
+#if !((os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64))
 extension USDValue.Quath: USDStage.Object.MetadataValue {}
+#endif
 extension USDValue.Vec2d: USDStage.Object.MetadataValue {}
 extension USDValue.Vec2f: USDStage.Object.MetadataValue {}
 extension USDValue.Vec2i: USDStage.Object.MetadataValue {}
@@ -188,9 +192,11 @@ extension USDValue.Vec3i: USDStage.Object.MetadataValue {}
 extension USDValue.Vec4d: USDStage.Object.MetadataValue {}
 extension USDValue.Vec4f: USDStage.Object.MetadataValue {}
 extension USDValue.Vec4i: USDStage.Object.MetadataValue {}
+#if !((os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64))
 extension USDValue.Vec2h: USDStage.Object.MetadataValue {}
 extension USDValue.Vec3h: USDStage.Object.MetadataValue {}
 extension USDValue.Vec4h: USDStage.Object.MetadataValue {}
+#endif
 
 extension USDStage.Object: USDStage.Object.MetadataCollection { public var _object: USDStage.Object { self } }
 extension USDPrim: USDStage.Object.MetadataCollection { public var _object: USDStage.Object { USDStage.Object(self) } }

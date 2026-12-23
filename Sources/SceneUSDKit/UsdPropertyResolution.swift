@@ -1,3 +1,6 @@
+#if (os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64)
+import SceneCore
+#endif
 #if canImport(Darwin)
 import Darwin
 #elseif canImport(Glibc)
@@ -146,16 +149,25 @@ enum UsdValueResolution {
         }
         let s0 = 1 - alpha
         func float(_ p: Float, _ q: Float) -> Float { Float(Double(p) * s0 + Double(q) * alpha) }
+        #if !((os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64))
         func half(_ p: Float16, _ q: Float16) -> Float16 { Float16(Double(p) * s0 + Double(q) * alpha) }
+        #endif
         // Vectors scale each component in double, round it to the component type, then add in that type.
         func vf(_ p: Float, _ q: Float) -> Float { Float(Double(p) * s0) + Float(Double(q) * alpha) }
+        #if !((os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64))
         func vh(_ p: Float16, _ q: Float16) -> Float16 { Float16(Float(Float16(Double(p) * s0)) + Float(Float16(Double(q) * alpha))) }
+        #endif
         func vd(_ p: Double, _ q: Double) -> Double { p * s0 + q * alpha }
         func stored(_ value: some Hashable) -> USDValue._Stored { USDValue._Stored(typeName: a.typeName, value: AnyHashable(value)) }
         switch (a.value.base, b.value.base) {
         case let (p as Double, q as Double): return stored(p * s0 + q * alpha)
         case let (p as Float, q as Float): return stored(float(p, q))
+        #if (os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64)
+        case let (p as _USDHalves, q as _USDHalves) where p.bits.count == q.bits.count:
+            return stored(lerp(p, q, alpha))
+        #else
         case let (p as Float16, q as Float16): return stored(half(p, q))
+        #endif
         case let (p as USDLayer.TimeCode, q as USDLayer.TimeCode): return stored(USDLayer.TimeCode(p.value * s0 + q.value * alpha))
         case let (p as USDValue.Vec2d, q as USDValue.Vec2d): return stored(USDValue.Vec2d(vd(p.x, q.x), vd(p.y, q.y)))
         case let (p as USDValue.Vec3d, q as USDValue.Vec3d): return stored(USDValue.Vec3d(vd(p.x, q.x), vd(p.y, q.y), vd(p.z, q.z)))
@@ -165,10 +177,12 @@ enum UsdValueResolution {
         case let (p as USDValue.Vec3f, q as USDValue.Vec3f): return stored(USDValue.Vec3f(vf(p.x, q.x), vf(p.y, q.y), vf(p.z, q.z)))
         case let (p as USDValue.Vec4f, q as USDValue.Vec4f):
             return stored(USDValue.Vec4f(vf(p.x, q.x), vf(p.y, q.y), vf(p.z, q.z), vf(p.w, q.w)))
+        #if !((os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64))
         case let (p as USDValue.Vec2h, q as USDValue.Vec2h): return stored(USDValue.Vec2h(vh(p.x, q.x), vh(p.y, q.y)))
         case let (p as USDValue.Vec3h, q as USDValue.Vec3h): return stored(USDValue.Vec3h(vh(p.x, q.x), vh(p.y, q.y), vh(p.z, q.z)))
         case let (p as USDValue.Vec4h, q as USDValue.Vec4h):
             return stored(USDValue.Vec4h(vh(p.x, q.x), vh(p.y, q.y), vh(p.z, q.z), vh(p.w, q.w)))
+        #endif
         case let (p as USDValue.Matrix2d, q as USDValue.Matrix2d):
             var m = p; for i in 0..<4 { m._storage[i] = vd(p._storage[i], q._storage[i]) }; return stored(m)
         case let (p as USDValue.Matrix3d, q as USDValue.Matrix3d):
@@ -181,15 +195,37 @@ enum UsdValueResolution {
         case let (p as USDValue.Quatf, q as USDValue.Quatf):
             let (s0, s1) = slerpScales(dot: Double((0..<4).reduce(Float(0)) { $0 + p._storage[$1] * q._storage[$1] }), alpha)
             var r = p; for i in 0..<4 { r._storage[i] = Float(Double(p._storage[i]) * s0) + Float(Double(q._storage[i]) * s1) }; return stored(r)
+        #if !((os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64))
         case let (p as USDValue.Quath, q as USDValue.Quath):
             let (s0, s1) = slerpScales(dot: Double((0..<4).reduce(Float(0)) { $0 + Float(p._storage[$1]) * Float(q._storage[$1]) }), alpha)
             var r = p
             for i in 0..<4 { r._storage[i] = Float16(Float(Float16(Double(p._storage[i]) * s0)) + Float(Float16(Double(q._storage[i]) * s1))) }
             return stored(r)
+        #endif
         default:
             return nil
         }
     }
+
+    #if (os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64)
+    /// Halves interpolated as `lerp` interpolates `Float16` and its vectors and quaternions, by bit pattern.
+    private static func lerp(_ p: _USDHalves, _ q: _USDHalves, _ alpha: Double) -> _USDHalves {
+        let s0 = 1 - alpha
+        // `Float(Float16(x))`, and a `Float16` as a `Float`.
+        func rounded(_ x: Double) -> Float { HalfFloat.float(fromBits: HalfFloat.bits(from: x)) }
+        func float(_ bits: UInt16) -> Float { HalfFloat.float(fromBits: bits) }
+        let x = p.values, y = q.values
+        switch p.typeName {
+        case "pxr_half::half":
+            return _USDHalves(typeName: p.typeName, [x[0] * s0 + y[0] * alpha])
+        case "GfQuath":
+            let (s0, s1) = slerpScales(dot: Double(p.bits.indices.reduce(Float(0)) { $0 + float(p.bits[$1]) * float(q.bits[$1]) }), alpha)
+            return _USDHalves(typeName: p.typeName, bits: x.indices.map { HalfFloat.bits(from: rounded(x[$0] * s0) + rounded(y[$0] * s1)) })
+        default:
+            return _USDHalves(typeName: p.typeName, bits: x.indices.map { HalfFloat.bits(from: rounded(x[$0] * s0) + rounded(y[$0] * alpha)) })
+        }
+    }
+    #endif
 
     /// `GfSlerp`'s weights for the two quaternions, from their dot product.
     private static func slerpScales(dot: Double, _ alpha: Double) -> (Double, Double) {

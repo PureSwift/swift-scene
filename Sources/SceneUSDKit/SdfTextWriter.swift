@@ -272,7 +272,15 @@ enum SdfTextWriter {
         case let value as Int64: return String(value)
         case let value as UInt64: return String(value)
         case let value as UInt8: return String(value)
+        #if (os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64)
+        // As `Float16` prints: a lone half's double, a quaternion's doubles, and a vector's own spelling.
+        case let value as _USDHalves:
+            if value.isScalar { return number(value.values[0]) }
+            if value.typeName == "GfQuath" { return "(" + value.values.map(number).joined(separator: ", ") + ")" }
+            return "(" + value.descriptions.map { $0.hasSuffix(".0") ? String($0.dropLast(2)) : $0 }.joined(separator: ", ") + ")"
+        #else
         case let value as Float16: return number(Double(value))
+        #endif
         case let value as Float: return number(Float(value))
         case let value as Double: return number(value)
         case let value as String: return quoted(value)
@@ -319,7 +327,9 @@ enum SdfTextWriter {
         switch value {
         case let q as USDValue.Quatd: return (0..<4).map { number(q._storage[$0]) }
         case let q as USDValue.Quatf: return (0..<4).map { number(q._storage[$0]) }
+        #if !((os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64))
         case let q as USDValue.Quath: return (0..<4).map { number(Double(q._storage[$0])) }
+        #endif
         default: return nil
         }
     }

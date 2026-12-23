@@ -133,6 +133,70 @@ import Testing
         #expect(b.fields.filter { a.fields[$0.key] != nil } == a.fields, "\(file) \(a.path): \(b.fields) vs \(a.fields)")
     }
 
+    /// Half-precision values read, write as USDA and Crate, and interpolate alike where Swift has `Float16` and
+    /// where it hasn't: rounded to nearest, ties to even, as `Float16(_:)` rounds.
+    @Test func keepsHalfPrecisionValues() throws {
+        let layer = try USDLayer(displayName: "Halves")
+        try layer.importContents(from: """
+            #usda 1.0
+
+            def "P"
+            {
+                half h = 0.1
+                half tiny = 1e-7
+                half big = 65519
+                half2 w = (0.333, -0.0001)
+                half3 v = (1, 2.5, 65504)
+                half4 x = (2049, 2051, -0, 6e-8)
+                quath q = (1, 0, 0.5, 0)
+                half[] list = [0.1, 4097]
+                half3[] points = [(1, 2, 3), (0.1, 0.2, 0.3)]
+                half a0 = 0
+                half a1 = 1
+                half3 b0 = (0, 0, 0)
+                half3 b1 = (1, 2, 3)
+                quath c0 = (1, 0, 0, 0)
+                quath c1 = (0, 1, 0, 0)
+            }
+            """)
+        let crate = try USDLayer(displayName: "Crate")
+        try SdfCrateReader.read(try SdfCrateWriter.write(layer.data), into: crate.data)
+        let text = try USDLayer(displayName: "Text")
+        let written = SdfTextWriter.write(layer.data)
+        try text.importContents(from: written)
+        func defaults(_ layer: USDLayer) -> [String: String] {
+            Dictionary(uniqueKeysWithValues: Self.observed(layer).compactMap { spec in
+                spec.fields["default"].map { (String(spec.path.split(separator: ".").last!), $0) }
+            })
+        }
+        let expected = [
+            "h": "0.0999755859375", "tiny": "1.1920928955078125e-07", "big": "65504.0",
+            "w": "(0.3330078125, -0.00010001659393310547)", "v": "(1.0, 2.5, 65504.0)",
+            // Ties go to the even pattern.
+            "x": "(2048.0, 2052.0, -0.0, 5.960464477539063e-08)", "q": "(1.0, 0.0, 0.5, 0.0)",
+            "list": "[0.0999755859375, 4096.0]", "points": "[(1.0, 2.0, 3.0), (0.0999755859375, 0.199951171875, 0.300048828125)]",
+            "a0": "0.0", "a1": "1.0", "b0": "(0.0, 0.0, 0.0)", "b1": "(1.0, 2.0, 3.0)",
+            "c0": "(1.0, 0.0, 0.0, 0.0)", "c1": "(0.0, 1.0, 0.0, 0.0)",
+        ]
+        #expect(defaults(layer) == expected)
+        #expect(defaults(crate) == expected)
+        #expect(defaults(text) == expected)
+        // A lone half and a quaternion write their doubles; vectors write the shortest digits that read back.
+        for line in ["half h = 0.0999755859375", "half2 w = (0.333, -0.0001)", "half4 x = (2048, 2052, -0, 6e-08)",
+                     "quath q = (1, 0, 0.5, 0)", "half[] list = [0.0999755859375, 4096]", "half3[] points = [(1, 2, 3), (0.1, 0.2, 0.3)]"] {
+            #expect(written.contains("    " + line + "\n"), "\(line)")
+        }
+
+        func value(_ name: String) throws -> USDValue._Stored {
+            try #require(layer.field(at: USDLayer.Path("/P." + name), name: "default")?.stored)
+        }
+        for (a, b, interpolated) in [("a0", "a1", "0.300048828125"), ("b0", "b1", "(0.300048828125, 0.60009765625, 0.89990234375)"),
+                                     ("c0", "c1", "(0.89111328125, 0.4541015625, 0.0, 0.0)")] {
+            let result = try #require(UsdValueResolution.lerp(try value(a), try value(b), 0.3))
+            #expect(Self.canon(result) == interpolated, "\(a) to \(b)")
+        }
+    }
+
     /// Layers save `.usdc` as Crate and `.usda` as USDA; `.usd` as Crate, unless it's the layer's own file read as USDA.
     @Test func savesInTheFormatTheExtensionNames() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("SdfReadingTests-\(UUID())")
@@ -212,7 +276,11 @@ import Testing
         case let v as Int64: return "\(v)"
         case let v as UInt64: return "\(v)"
         case let v as UInt8: return "\(v)"
+        #if (os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64)
+        case let v as _USDHalves: return v.isScalar ? "\(v.values[0])" : "(" + v.values.map { "\($0)" }.joined(separator: ", ") + ")"
+        #else
         case let v as Float16: return "\(Double(v))"
+        #endif
         case let v as Float: return "\(Double(v))"
         case let v as Double: return "\(v)"
         case let v as String: return v
@@ -236,7 +304,9 @@ import Testing
         case let v as USDLayer.ListOperation<USDPrim.Payload>: return edits(v) { arc($0.assetPath, $0.primPath, $0.layerOffset) }
         case let v as USDValue.Quatf: return "(" + [v.real, v.imaginary.x, v.imaginary.y, v.imaginary.z].map { "\(Double($0))" }.joined(separator: ", ") + ")"
         case let v as USDValue.Quatd: return "(" + [v.real, v.imaginary.x, v.imaginary.y, v.imaginary.z].map { "\($0)" }.joined(separator: ", ") + ")"
+        #if !((os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64))
         case let v as USDValue.Quath: return "(" + [v.real, v.imaginary.x, v.imaginary.y, v.imaginary.z].map { "\(Double($0))" }.joined(separator: ", ") + ")"
+        #endif
         default: break
         }
         // Vectors and matrices: their components, as doubles.
@@ -250,15 +320,21 @@ import Testing
         switch value {
         case let v as USDValue.Vec2d: return tuple(floats(v._storage, 2))
         case let v as USDValue.Vec2f: return tuple(floats(v._storage, 2))
+        #if !((os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64))
         case let v as USDValue.Vec2h: return tuple(floats(v._storage, 2))
+        #endif
         case let v as USDValue.Vec2i: return tuple((0..<2).map { "\(v._storage[$0])" })
         case let v as USDValue.Vec3d: return tuple(floats(v._storage, 3))
         case let v as USDValue.Vec3f: return tuple(floats(v._storage, 3))
+        #if !((os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64))
         case let v as USDValue.Vec3h: return tuple(floats(v._storage, 3))
+        #endif
         case let v as USDValue.Vec3i: return tuple((0..<3).map { "\(v._storage[$0])" })
         case let v as USDValue.Vec4d: return tuple(floats(v._storage, 4))
         case let v as USDValue.Vec4f: return tuple(floats(v._storage, 4))
+        #if !((os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64))
         case let v as USDValue.Vec4h: return tuple(floats(v._storage, 4))
+        #endif
         case let v as USDValue.Vec4i: return tuple((0..<4).map { "\(v._storage[$0])" })
         case let v as USDValue.Matrix2d: return matrix(floats(v._storage, 4), 2)
         case let v as USDValue.Matrix2f: return matrix(floats(v._storage, 4), 2)

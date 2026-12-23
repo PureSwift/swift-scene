@@ -168,13 +168,21 @@ enum UsdTransformMath {
         switch base {
         case let v as Double: return [v]
         case let v as Float: return [Double(v)]
+        #if (os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64)
+        case let v as _USDHalves where v.isScalar || v.typeName == "GfVec3h" || v.typeName == "GfQuath": return v.values
+        #else
         case let v as Float16: return [Double(v)]
+        #endif
         case let v as USDValue.Vec3d: return [v.x, v.y, v.z]
         case let v as USDValue.Vec3f: return [Double(v.x), Double(v.y), Double(v.z)]
+        #if !((os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64))
         case let v as USDValue.Vec3h: return [Double(v.x), Double(v.y), Double(v.z)]
+        #endif
         case let q as USDValue.Quatd: return (0..<4).map { q._storage[$0] }
         case let q as USDValue.Quatf: return (0..<4).map { Double(q._storage[$0]) }
+        #if !((os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64))
         case let q as USDValue.Quath: return (0..<4).map { Double(q._storage[$0]) }
+        #endif
         case let m as USDValue.Matrix4d: return (0..<16).map { m._storage[$0] }
         default: return []
         }

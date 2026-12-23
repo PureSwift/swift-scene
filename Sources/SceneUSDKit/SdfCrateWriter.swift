@@ -1,3 +1,6 @@
+#if (os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64)
+import SceneCore
+#endif
 import SceneUSD
 
 /// Writes a layer's specs and fields as a Crate (`.usdc`) file, as OpenUSD 26.11 writes one: version 0.8.0 (0.9.0
@@ -227,7 +230,11 @@ private struct CrateWriter {
         case let value as UInt64:
             if let small = UInt32(exactly: value) { return Self.representation(6, UInt64(small), inline: true) }
             return try outOfLine(6) { $0.append(value) }
+        #if (os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64)
+        case let value as _USDHalves where value.isScalar: return Self.representation(7, UInt64(value.bits[0]), inline: true)
+        #else
         case let value as Float16: return Self.representation(7, UInt64(value.bitPattern), inline: true)
+        #endif
         case let value as Float: return Self.representation(8, UInt64(value.bitPattern), inline: true)
         case let value as Double: return try double(value, type: 9)
         case let value as USDLayer.TimeCode:
@@ -266,7 +273,11 @@ private struct CrateWriter {
         case let value as UInt32: append(value)
         case let value as Int64: append(value)
         case let value as UInt64: append(value)
+        #if (os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64)
+        case let value as _USDHalves where value.isScalar: append(value.bits[0])
+        #else
         case let value as Float16: append(value.bitPattern)
+        #endif
         case let value as Float: append(value.bitPattern)
         case let value as Double: append(value)
         case let value as USDLayer.TimeCode: append(value.value)
@@ -291,15 +302,21 @@ private struct CrateWriter {
         switch value {
         case let v as USDValue.Vec2d: return (19, .double, values(v._storage) { $0 })
         case let v as USDValue.Vec2f: return (20, .float, values(v._storage) { Double($0) })
+        #if !((os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64))
         case let v as USDValue.Vec2h: return (21, .half, values(v._storage) { Double($0) })
+        #endif
         case let v as USDValue.Vec2i: return (22, .int, values(v._storage) { Double($0) })
         case let v as USDValue.Vec3d: return (23, .double, values(v._storage) { $0 })
         case let v as USDValue.Vec3f: return (24, .float, values(v._storage) { Double($0) })
+        #if !((os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64))
         case let v as USDValue.Vec3h: return (25, .half, values(v._storage) { Double($0) })
+        #endif
         case let v as USDValue.Vec3i: return (26, .int, values(v._storage) { Double($0) })
         case let v as USDValue.Vec4d: return (27, .double, values(v._storage) { $0 })
         case let v as USDValue.Vec4f: return (28, .float, values(v._storage) { Double($0) })
+        #if !((os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64))
         case let v as USDValue.Vec4h: return (29, .half, values(v._storage) { Double($0) })
+        #endif
         case let v as USDValue.Vec4i: return (30, .int, values(v._storage) { Double($0) })
         case let m as USDValue.Matrix2d: return (13, .double, (0..<4).map { m._storage[$0] })
         case let m as USDValue.Matrix3d: return (14, .double, (0..<9).map { m._storage[$0] })
@@ -307,7 +324,18 @@ private struct CrateWriter {
         // GfQuat keeps its imaginary part first.
         case let q as USDValue.Quatd: return (16, .double, quaternion(values(q._storage) { $0 }))
         case let q as USDValue.Quatf: return (17, .float, quaternion(values(q._storage) { Double($0) }))
+        #if (os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64)
+        case let h as _USDHalves:
+            switch h.typeName {
+            case "GfVec2h": return (21, .half, h.values)
+            case "GfVec3h": return (25, .half, h.values)
+            case "GfVec4h": return (29, .half, h.values)
+            case "GfQuath": return (18, .half, quaternion(h.values))
+            default: return nil
+            }
+        #else
         case let q as USDValue.Quath: return (18, .half, quaternion(values(q._storage) { Double($0) }))
+        #endif
         default: return nil
         }
     }
@@ -430,7 +458,11 @@ private struct CrateWriter {
         switch scalar {
         case .double: append(value)
         case .float: append(Float(value).bitPattern)
+        #if (os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64)
+        case .half: append(HalfFloat.bits(from: value))
+        #else
         case .half: append(Float16(value).bitPattern)
+        #endif
         case .int: append(Int32(value))
         }
     }

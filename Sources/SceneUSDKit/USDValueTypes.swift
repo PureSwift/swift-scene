@@ -47,6 +47,7 @@ extension USDValue {
         }
     }
 
+    #if !((os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64))
     /// A 2-component `Float16` vector (`GfVec2h`).
     @frozen public struct Vec2h: Sendable {
         internal var _storage: SIMD2<Float16>
@@ -67,6 +68,7 @@ extension USDValue {
             set { _storage[index] = newValue }
         }
     }
+    #endif
 
     /// A 2-component `Int32` vector (`GfVec2i`).
     @frozen public struct Vec2i: Sendable {
@@ -143,6 +145,7 @@ extension USDValue {
         }
     }
 
+    #if !((os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64))
     /// A 3-component `Float16` vector (`GfVec3h`).
     @frozen public struct Vec3h: Sendable {
         internal var _storage: SIMD3<Float16>
@@ -167,6 +170,7 @@ extension USDValue {
             set { _storage[index] = newValue }
         }
     }
+    #endif
 
     /// A 3-component `Int32` vector (`GfVec3i`).
     @frozen public struct Vec3i: Sendable {
@@ -255,6 +259,7 @@ extension USDValue {
         }
     }
 
+    #if !((os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64))
     /// A 4-component `Float16` vector (`GfVec4h`).
     @frozen public struct Vec4h: Sendable {
         internal var _storage: SIMD4<Float16>
@@ -283,6 +288,7 @@ extension USDValue {
             set { _storage[index] = newValue }
         }
     }
+    #endif
 
     /// A 4-component `Int32` vector (`GfVec4i`).
     @frozen public struct Vec4i: Sendable {
@@ -351,6 +357,7 @@ extension USDValue {
         public static var identity: Quatd { Quatd(real: 1, imaginary: Vec3d()) }
     }
 
+    #if !((os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64))
     /// A `Float16` quaternion (`GfQuath`): a real part and an imaginary vector.
     @frozen public struct Quath: Sendable {
         internal var _storage: SIMD4<Float16>
@@ -368,6 +375,7 @@ extension USDValue {
         public static var zero: Quath { Quath() }
         public static var identity: Quath { Quath(real: 1, imaginary: Vec3h()) }
     }
+    #endif
 
     /// A 2×2 `Double` matrix (`GfMatrix2d`), row by row.
     @frozen public struct Matrix2d: Sendable {
@@ -635,6 +643,7 @@ extension USDValue.Vec2f: CustomStringConvertible {
     public var description: String { "(" + (0..<2).map { "\(_storage[$0])" }.joined(separator: ", ") + ")" }
 }
 
+#if !((os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64))
 extension USDValue.Vec2h: Equatable {
     public static func == (lhs: USDValue.Vec2h, rhs: USDValue.Vec2h) -> Bool { lhs._storage == rhs._storage }
 }
@@ -656,6 +665,7 @@ extension USDValue.Vec2h: ExpressibleByArrayLiteral {
 extension USDValue.Vec2h: CustomStringConvertible {
     public var description: String { "(" + (0..<2).map { "\(_storage[$0])" }.joined(separator: ", ") + ")" }
 }
+#endif
 
 extension USDValue.Vec2i: Equatable {
     public static func == (lhs: USDValue.Vec2i, rhs: USDValue.Vec2i) -> Bool { lhs._storage == rhs._storage }
@@ -723,6 +733,7 @@ extension USDValue.Vec3f: CustomStringConvertible {
     public var description: String { "(" + (0..<3).map { "\(_storage[$0])" }.joined(separator: ", ") + ")" }
 }
 
+#if !((os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64))
 extension USDValue.Vec3h: Equatable {
     public static func == (lhs: USDValue.Vec3h, rhs: USDValue.Vec3h) -> Bool { lhs._storage == rhs._storage }
 }
@@ -744,6 +755,7 @@ extension USDValue.Vec3h: ExpressibleByArrayLiteral {
 extension USDValue.Vec3h: CustomStringConvertible {
     public var description: String { "(" + (0..<3).map { "\(_storage[$0])" }.joined(separator: ", ") + ")" }
 }
+#endif
 
 extension USDValue.Vec3i: Equatable {
     public static func == (lhs: USDValue.Vec3i, rhs: USDValue.Vec3i) -> Bool { lhs._storage == rhs._storage }
@@ -811,6 +823,7 @@ extension USDValue.Vec4f: CustomStringConvertible {
     public var description: String { "(" + (0..<4).map { "\(_storage[$0])" }.joined(separator: ", ") + ")" }
 }
 
+#if !((os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64))
 extension USDValue.Vec4h: Equatable {
     public static func == (lhs: USDValue.Vec4h, rhs: USDValue.Vec4h) -> Bool { lhs._storage == rhs._storage }
 }
@@ -832,6 +845,7 @@ extension USDValue.Vec4h: ExpressibleByArrayLiteral {
 extension USDValue.Vec4h: CustomStringConvertible {
     public var description: String { "(" + (0..<4).map { "\(_storage[$0])" }.joined(separator: ", ") + ")" }
 }
+#endif
 
 extension USDValue.Vec4i: Equatable {
     public static func == (lhs: USDValue.Vec4i, rhs: USDValue.Vec4i) -> Bool { lhs._storage == rhs._storage }
@@ -883,6 +897,7 @@ extension USDValue.Quatd: CustomStringConvertible {
     public var description: String { "(real: \(real), imaginary: \(imaginary))" }
 }
 
+#if !((os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64))
 extension USDValue.Quath: Equatable {
     public static func == (lhs: USDValue.Quath, rhs: USDValue.Quath) -> Bool { lhs._storage == rhs._storage }
 }
@@ -896,6 +911,7 @@ extension USDValue.Quath: BitwiseCopyable {}
 extension USDValue.Quath: CustomStringConvertible {
     public var description: String { "(real: \(real), imaginary: \(imaginary))" }
 }
+#endif
 
 extension USDValue.Matrix2d: Equatable {
     public static func == (lhs: USDValue.Matrix2d, rhs: USDValue.Matrix2d) -> Bool { lhs._storage == rhs._storage }
