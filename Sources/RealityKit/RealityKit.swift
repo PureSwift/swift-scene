@@ -8,6 +8,9 @@
 #if canImport(SceneRealityPhysics)
 @_exported import SceneRealityPhysics
 #endif
+#if canImport(SceneRealityUSD)
+@_exported import SceneRealityUSD
+#endif
 #if canImport(SceneRealityText)
 @_exported import SceneRealityText
 #endif
