@@ -26,7 +26,18 @@ import Testing
         ],
     ]
 
+    #if (os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64)
+    /// Apple's USDKit has no half-precision types where Swift has no `Float16`, and neither has this one.
+    static let halfPrecision: [String: [String]] = [
+        "values": ["half.", "vec2h.", "vec3h.", "vec4h.", "quath."],
+        "objects": ["halves."],
+    ]
+    #endif
+
     static func isPending(_ scenario: String, _ key: String) -> Bool {
+        #if (os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64)
+        if halfPrecision[scenario]?.contains(where: key.hasPrefix) == true { return true }
+        #endif
         if scenario == "schemas" { return !isComparedSchemaKey(key) }
         return pending[scenario]?.contains { key.hasPrefix($0.prefix) } ?? false
     }
