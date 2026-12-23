@@ -151,7 +151,18 @@ public struct CustomMaterial: DescribedMaterial {
     public typealias TriangleFillMode = MaterialParameterTypes.TriangleFillMode
 
     /// A material's functions, and how it's lit and blended, made once for any number of them.
-    public final class Program: Sendable {
+    public final class Program: Hashable, Sendable {
+
+        /// Whether they draw the same.
+        public static func == (lhs: Program, rhs: Program) -> Bool {
+            lhs.descriptor == rhs.descriptor && lhs.surfaceShader == rhs.surfaceShader && lhs.geometryModifier == rhs.geometryModifier
+        }
+
+        public func hash(into hasher: inout Hasher) {
+            hasher.combine(descriptor)
+            hasher.combine(surfaceShader)
+            hasher.combine(geometryModifier)
+        }
 
         public struct Descriptor: Hashable, Sendable {
             public var lightingModel = LightingModel.lit
