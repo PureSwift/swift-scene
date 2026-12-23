@@ -16,7 +16,12 @@ public import Metal
 /// Its entities are kept in one SceneCore `EntityStore`: an anchor added to the scene moves there with everything below
 /// it.
 @MainActor
-public final class Scene: EventSource, Identifiable {
+public final class Scene: EventSource, Identifiable, Hashable {
+
+    /// Whether they're one scene.
+    public nonisolated static func == (lhs: Scene, rhs: Scene) -> Bool { lhs === rhs }
+
+    public nonisolated func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(self)) }
 
     public var name: String
 
