@@ -80,7 +80,9 @@ extension Int64: _USDKeptAsItself { public static var _cppTypeName: String { "lo
 extension UInt64: _USDKeptAsItself { public static var _cppTypeName: String { "unsigned long long" } }
 extension Int8: _USDKeptAsItself { public static var _cppTypeName: String { "char" } }
 extension UInt8: _USDKeptAsItself { public static var _cppTypeName: String { "unsigned char" } }
+#if !((os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64))
 extension Float16: _USDKeptAsItself { public static var _cppTypeName: String { "pxr_half::half" } }
+#endif
 extension Float: _USDKeptAsItself { public static var _cppTypeName: String { "float" } }
 extension Double: _USDKeptAsItself { public static var _cppTypeName: String { "double" } }
 extension String: _USDKeptAsItself { public static var _cppTypeName: String { "string" } }
@@ -102,19 +104,27 @@ extension UInt: USDValueProtocol {
 
 extension USDValue.Vec2d: _USDKeptAsItself { public static var _cppTypeName: String { "GfVec2d" } }
 extension USDValue.Vec2f: _USDKeptAsItself { public static var _cppTypeName: String { "GfVec2f" } }
+#if !((os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64))
 extension USDValue.Vec2h: _USDKeptAsItself { public static var _cppTypeName: String { "GfVec2h" } }
+#endif
 extension USDValue.Vec2i: _USDKeptAsItself { public static var _cppTypeName: String { "GfVec2i" } }
 extension USDValue.Vec3d: _USDKeptAsItself { public static var _cppTypeName: String { "GfVec3d" } }
 extension USDValue.Vec3f: _USDKeptAsItself { public static var _cppTypeName: String { "GfVec3f" } }
+#if !((os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64))
 extension USDValue.Vec3h: _USDKeptAsItself { public static var _cppTypeName: String { "GfVec3h" } }
+#endif
 extension USDValue.Vec3i: _USDKeptAsItself { public static var _cppTypeName: String { "GfVec3i" } }
 extension USDValue.Vec4d: _USDKeptAsItself { public static var _cppTypeName: String { "GfVec4d" } }
 extension USDValue.Vec4f: _USDKeptAsItself { public static var _cppTypeName: String { "GfVec4f" } }
+#if !((os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64))
 extension USDValue.Vec4h: _USDKeptAsItself { public static var _cppTypeName: String { "GfVec4h" } }
+#endif
 extension USDValue.Vec4i: _USDKeptAsItself { public static var _cppTypeName: String { "GfVec4i" } }
 extension USDValue.Quatd: _USDKeptAsItself { public static var _cppTypeName: String { "GfQuatd" } }
 extension USDValue.Quatf: _USDKeptAsItself { public static var _cppTypeName: String { "GfQuatf" } }
+#if !((os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64))
 extension USDValue.Quath: _USDKeptAsItself { public static var _cppTypeName: String { "GfQuath" } }
+#endif
 extension USDValue.Matrix2d: _USDKeptAsItself { public static var _cppTypeName: String { "GfMatrix2d" } }
 extension USDValue.Matrix2f: _USDKeptAsItself { public static var _cppTypeName: String { "GfMatrix2f" } }
 extension USDValue.Matrix3d: _USDKeptAsItself { public static var _cppTypeName: String { "GfMatrix3d" } }
@@ -163,7 +173,9 @@ struct _VtValue: Hashable, @unchecked Sendable, CustomDebugStringConvertible {
         case let value as Bool: return value ? "1" : "0"
         case let value as Double: return _CPP.number(value)
         case let value as Float: return _CPP.number(Double(value))
+        #if !((os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64))
         case let value as Float16: return _CPP.number(Double(value))
+        #endif
         case let value as String: return value
         case let value as USDToken: return value.string
         case let value as _Dictionary:
@@ -203,24 +215,34 @@ protocol _VtStreamable { var _vtText: String { get } }
 
 private func vt(_ value: Double) -> String { _CPP.number(value) }
 private func vt(_ value: Float) -> String { _CPP.number(Double(value)) }
+#if !((os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64))
 private func vt(_ value: Float16) -> String { _CPP.number(Double(value)) }
+#endif
 private func vt(_ value: Int32) -> String { "\(value)" }
 
 extension USDValue.Vec2d: _VtStreamable { var _vtText: String { _VtValue.tuple(_storage, 2, vt) } }
 extension USDValue.Vec2f: _VtStreamable { var _vtText: String { _VtValue.tuple(_storage, 2, vt) } }
+#if !((os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64))
 extension USDValue.Vec2h: _VtStreamable { var _vtText: String { _VtValue.tuple(_storage, 2, vt) } }
+#endif
 extension USDValue.Vec2i: _VtStreamable { var _vtText: String { _VtValue.tuple(_storage, 2, vt) } }
 extension USDValue.Vec3d: _VtStreamable { var _vtText: String { _VtValue.tuple(_storage, 3, vt) } }
 extension USDValue.Vec3f: _VtStreamable { var _vtText: String { _VtValue.tuple(_storage, 3, vt) } }
+#if !((os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64))
 extension USDValue.Vec3h: _VtStreamable { var _vtText: String { _VtValue.tuple(_storage, 3, vt) } }
+#endif
 extension USDValue.Vec3i: _VtStreamable { var _vtText: String { _VtValue.tuple(_storage, 3, vt) } }
 extension USDValue.Vec4d: _VtStreamable { var _vtText: String { _VtValue.tuple(_storage, 4, vt) } }
 extension USDValue.Vec4f: _VtStreamable { var _vtText: String { _VtValue.tuple(_storage, 4, vt) } }
+#if !((os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64))
 extension USDValue.Vec4h: _VtStreamable { var _vtText: String { _VtValue.tuple(_storage, 4, vt) } }
+#endif
 extension USDValue.Vec4i: _VtStreamable { var _vtText: String { _VtValue.tuple(_storage, 4, vt) } }
 extension USDValue.Quatd: _VtStreamable { var _vtText: String { _VtValue.tuple(_storage, 4, vt) } }
 extension USDValue.Quatf: _VtStreamable { var _vtText: String { _VtValue.tuple(_storage, 4, vt) } }
+#if !((os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64))
 extension USDValue.Quath: _VtStreamable { var _vtText: String { _VtValue.tuple(_storage, 4, vt) } }
+#endif
 extension USDValue.Matrix2d: _VtStreamable { var _vtText: String { _VtValue.matrix(_storage, 2, vt) } }
 extension USDValue.Matrix2f: _VtStreamable { var _vtText: String { _VtValue.matrix(_storage, 2, vt) } }
 extension USDValue.Matrix3d: _VtStreamable { var _vtText: String { _VtValue.matrix(_storage, 3, vt) } }
