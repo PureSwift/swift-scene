@@ -11,7 +11,7 @@ public import ARKit
 extension AnchoringComponent.Target {
 
     /// Which hand, or which hand's controller.
-    public enum Chirality: Hashable, Sendable {
+    public enum Chirality: Hashable, Sendable, Codable {
         case either
         case left
         case right
@@ -75,7 +75,7 @@ extension AnchoringComponent {
     /// A controller or stylus held in a hand.
     public struct AccessoryAnchoringSource: Hashable, Sendable {
 
-        public struct AccessoryType: Hashable, Sendable {
+        public struct AccessoryType: Hashable, Sendable, Codable {
             public let identifier: String
             public let chirality: Target.Chirality
 
