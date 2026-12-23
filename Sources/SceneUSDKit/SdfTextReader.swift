@@ -553,7 +553,11 @@ struct SdfTextReader {
         case "uint": return USDValue(try integer(UInt32.self))
         case "int64": return USDValue(try integer(Int64.self))
         case "uint64": return USDValue(try integer(UInt64.self))
+        #if (os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64)
+        case "half": return USDValue(stored: _USDHalves.stored("pxr_half::half", [try number()]))
+        #else
         case "half": return USDValue(Float16(try number()))
+        #endif
         case "float": return USDValue(Float(try number()))
         case "double": return USDValue(try number())
         case "timecode": return USDValue(USDLayer.TimeCode(try number()))
@@ -576,15 +580,25 @@ struct SdfTextReader {
             let m = try rows(4)
             return USDValue(USDValue.Matrix4d(m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8], m[9], m[10], m[11],
                                               m[12], m[13], m[14], m[15]))
+        #if (os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64)
+        case "quath": return USDValue(stored: _USDHalves.stored("GfQuath", try numbers(4)))
+        #else
         case "quath": let q = try numbers(4); return USDValue(USDValue.Quath(real: Float16(q[0]), imaginary: .init(Float16(q[1]), Float16(q[2]), Float16(q[3]))))
+        #endif
         case "quatf": let q = try numbers(4); return USDValue(USDValue.Quatf(real: Float(q[0]), imaginary: .init(Float(q[1]), Float(q[2]), Float(q[3]))))
         case "quatd": let q = try numbers(4); return USDValue(USDValue.Quatd(real: q[0], imaginary: .init(q[1], q[2], q[3])))
         case "int2": let v = try numbers(2); return USDValue(USDValue.Vec2i(Int32(v[0]), Int32(v[1])))
         case "int3": let v = try numbers(3); return USDValue(USDValue.Vec3i(Int32(v[0]), Int32(v[1]), Int32(v[2])))
         case "int4": let v = try numbers(4); return USDValue(USDValue.Vec4i(Int32(v[0]), Int32(v[1]), Int32(v[2]), Int32(v[3])))
+        #if (os(macOS) || targetEnvironment(macCatalyst)) && arch(x86_64)
+        case "half2": return USDValue(stored: _USDHalves.stored("GfVec2h", try numbers(2)))
+        case "half3": return USDValue(stored: _USDHalves.stored("GfVec3h", try numbers(3)))
+        case "half4": return USDValue(stored: _USDHalves.stored("GfVec4h", try numbers(4)))
+        #else
         case "half2": let v = try numbers(2); return USDValue(USDValue.Vec2h(Float16(v[0]), Float16(v[1])))
         case "half3": let v = try numbers(3); return USDValue(USDValue.Vec3h(Float16(v[0]), Float16(v[1]), Float16(v[2])))
         case "half4": let v = try numbers(4); return USDValue(USDValue.Vec4h(Float16(v[0]), Float16(v[1]), Float16(v[2]), Float16(v[3])))
+        #endif
         case "float2": let v = try numbers(2); return USDValue(USDValue.Vec2f(Float(v[0]), Float(v[1])))
         case "float3": let v = try numbers(3); return USDValue(USDValue.Vec3f(Float(v[0]), Float(v[1]), Float(v[2])))
         case "float4": let v = try numbers(4); return USDValue(USDValue.Vec4f(Float(v[0]), Float(v[1]), Float(v[2]), Float(v[3])))
