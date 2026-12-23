@@ -44,7 +44,7 @@ extension Transform {
 }
 
 @available(macOS 26.0, iOS 26.0, tvOS 26.0, visionOS 26.0, *)
-extension Transform {
+extension Transform: ProjectiveTransformable3DFloat {
 
     /// The scale, rotation and translation of Spatial's transform.
     public init(projectiveTransform: ProjectiveTransform3DFloat) {
@@ -131,14 +131,14 @@ public class MultipeerConnectivityService: SynchronizationService {
 
 public extension PointLightComponent {
     /// Has a light fall on the surroundings, as RealityKit's: kept, as there's only the scene to light.
-    struct SurroundingsLight: Component {
+    struct SurroundingsLight: Component, Equatable {
         public init() {}
     }
 }
 
 public extension SpotLightComponent {
     /// Has a light fall on the surroundings, as RealityKit's: kept, as there's only the scene to light.
-    struct SurroundingsLight: Component {
+    struct SurroundingsLight: Component, Equatable {
         public init() {}
     }
 }
