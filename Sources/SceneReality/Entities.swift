@@ -184,7 +184,7 @@ public extension DirectionalLightComponent {
 
     /// Shadows for a directional light, as RealityKit's: with one on the light's entity, what casts shadows shades
     /// what the camera sees out to the maximum distance, in metres.
-    struct Shadow: Component {
+    struct Shadow: Component, Equatable {
 
         /// How the maximum distance is split between shadow maps. Kept: swift-scene chooses its own.
         public struct Cascades: Hashable, Sendable {
@@ -273,11 +273,11 @@ public extension SpotLightComponent {
 
     /// Shadows for a spot light, as RealityKit's: with one on the light's entity, what casts shadows shades what's
     /// beyond it in the light's cone.
-    struct Shadow: Component {
+    struct Shadow: Component, Equatable {
 
         /// How smooth shadows' edges are. Kept: swift-scene's have one quality.
         public struct QualityMode: Hashable, Sendable {
-            enum Level { case low, medium, high }
+            enum Level: Hashable { case low, medium, high }
             let level: Level
             public static var low: QualityMode { QualityMode(level: .low) }
             public static var medium: QualityMode { QualityMode(level: .medium) }
