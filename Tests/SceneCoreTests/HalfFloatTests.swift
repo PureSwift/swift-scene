@@ -14,6 +14,28 @@ struct HalfFloatTests {
         }
     }
 
+    #if !(os(macOS) && arch(x86_64))
+    /// Where `Float16` exists, every pattern reads as it does, and every double rounds as it does.
+    @Test func matchesFloat16() {
+        for bits in UInt16.min...UInt16.max {
+            let expected = Float(Float16(bitPattern: bits))
+            let value = HalfFloat.float(fromBits: bits)
+            if expected.isNaN {
+                #expect(value.isNaN, "\(bits)")
+            } else {
+                #expect(value.bitPattern == expected.bitPattern, "\(bits)")
+            }
+            // Halfway to the next pattern, and just either side of halfway, so a tie and both neighbours are tried.
+            let next = Double(Float16(bitPattern: bits &+ 1))
+            guard expected.isFinite, next.isFinite else { continue }
+            let halfway = (Double(expected) + next) / 2
+            for probe in [halfway, halfway.nextDown, halfway.nextUp] {
+                #expect(HalfFloat.bits(from: probe) == Float16(probe).bitPattern, "\(probe)")
+            }
+        }
+    }
+    #endif
+
     @Test func roundsToNearestEven() {
         #expect(HalfFloat.bits(from: Float(1)) == 0x3C00)
         #expect(HalfFloat.bits(from: Float(65504)) == 0x7BFF)
