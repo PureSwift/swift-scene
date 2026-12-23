@@ -450,7 +450,7 @@ struct NodeConverter {
         return local.pivot == nil ? local.transform : Transform(matrix: local.matrix)
     }
 
-    private mutating func model(for geometry: Geometry) -> (MeshResource, [any Material]) {
+    mutating func model(for geometry: Geometry) -> (MeshResource, [any Material]) {
         let key = ObjectIdentifier(geometry)
         if let made = meshes[key] { return made }
         let mesh = MeshResource(mesh: geometry.mesh)

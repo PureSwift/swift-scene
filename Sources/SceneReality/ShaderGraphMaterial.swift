@@ -394,10 +394,14 @@ private final class USDShaderGraphReader {
     private var names: [String: String] = [:]
     private var resources: [String: TextureResource] = [:]
     private var material = ""
+    /// Names an argument for each texture, by the input it's for and its file, instead of reading it.
+    private let textureName: ((String, String) -> String)?
+    private var textures: [ShaderGraph.NodeDefinition.Input] = []
 
-    init(stage: USDStage, read: @escaping (String) -> [UInt8]?) {
+    init(stage: USDStage, textureName: ((String, String) -> String)? = nil, read: @escaping (String) -> [UInt8]?) {
         self.stage = stage
         self.read = read
+        self.textureName = textureName
     }
 
     static func type(_ name: String?) -> ShaderGraph.DataType? {
@@ -457,7 +461,7 @@ private final class USDShaderGraphReader {
     /// What a property's connected to, or holds, through the graphs between.
     private func source(_ prim: USDPrim, _ property: String, depth: Int = 0) -> Source? {
         guard depth < 64 else { return nil }
-        if prim.path == material, property.hasPrefix("inputs:") { return .argument(String(property.dropFirst(7))) }
+        if textureName == nil, prim.path == material, property.hasPrefix("inputs:") { return .argument(String(property.dropFirst(7))) }
         if let connected = prim[property: property + ".connect"]?.value {
             let path: String
             switch connected {
@@ -482,6 +486,7 @@ private final class USDShaderGraphReader {
         if let known = names[prim.path] { return known }
         var id = ""
         if case .string(let text)? = prim[property: "info:id"]?.value { id = text }
+        if textureName != nil, id.hasPrefix("UsdPrimvarReader_"), let reader = primvarReader(prim, String(id.dropFirst(17))) { return reader }
         let definition = ShaderGraph.NodeLibrary.shared.definition(named: id) ?? ShaderGraph.NodeLibrary.shared.definition(named: "ND_" + id)
             ?? (id == "UsdPreviewSurface" ? ShaderGraph.NodeLibrary.shared.definition(named: "ND_UsdPreviewSurface_surfaceshader") : nil)
             ?? ShaderGraph.NodeDefinition(name: id, functionalName: id, group: nil, availability: [:],
@@ -490,9 +495,37 @@ private final class USDShaderGraphReader {
         let name = builder.name(prim.name)
         names[prim.path] = name
         builder.nodes[name] = .init(name: name, data: .definition(definition))
-        for input in definition.inputs { connect(source(prim, "inputs:" + input.name), input.type, prim.path + ".inputs:" + input.name, to: name, input.name) }
+        for input in definition.inputs {
+            // What leads to the surface is made for the input it leads to.
+            let before = leading
+            if definition.outputs.first?.type == .surfaceShader { leading = input.name }
+            defer { leading = before }
+            inputName[name] = before
+            connect(source(prim, "inputs:" + input.name), input.type, prim.path + ".inputs:" + input.name, to: name, input.name)
+        }
         return name
     }
+
+    /// A mesh's value by its name, as RealityKit's graphs read one, where its texture coordinates are `UV0` and on.
+    private func primvarReader(_ prim: USDPrim, _ type: String) -> String? {
+        let suffixes = ["float2": "vector2", "float3": "vector3", "normal": "vector3", "point": "vector3", "vector": "vector3", "float4": "vector4",
+                        "int": "integer", "matrix": "matrix44"]
+        guard let definition = ShaderGraph.NodeLibrary.shared.definition(named: "ND_geompropvalue_" + (suffixes[type] ?? type)) else { return nil }
+        let name = builder.name(prim.name)
+        names[prim.path] = name
+        builder.nodes[name] = .init(name: name, data: .definition(definition))
+        if case .value(.string(let wanted))? = source(prim, "inputs:varname") {
+            let set = wanted == "st" ? "0" : wanted.hasPrefix("st") ? String(wanted.dropFirst(2)) : ""
+            builder.constant(.string(Int(set).map { "UV\($0)" } ?? wanted), prim.path + ".inputs:varname", into: name, "geomprop")
+        }
+        if let port = definition.inputs.first(where: { $0.name == "default" }) {
+            connect(source(prim, "inputs:fallback"), port.type, prim.path + ".inputs:fallback", to: name, "default")
+        }
+        return name
+    }
+
+    /// The surface's input that's being followed.
+    private var leading: String?
 
     private func port(_ property: USDProperty, _ prefix: String) -> (String, ShaderGraph.DataType)? {
         guard property.name.hasPrefix(prefix) else { return nil }
@@ -504,11 +537,47 @@ private final class USDShaderGraphReader {
     private func connect(_ source: Source?, _ type: ShaderGraph.DataType, _ path: String, to node: String, _ port: String) {
         switch source {
         case nil: break
+        case .node(let from, var output) where textureName != nil:
+            let outputs = builder.nodes[from]?.outputs ?? []
+            if outputs.count == 1 { output = outputs[0].name }
+            var from = from
+            if type == .float3, outputs.first(where: { $0.name == output })?.type == .cgColor3,
+               let convert = ShaderGraph.NodeLibrary.shared.definition(named: "ND_convert_color3_vector3") {
+                let name = builder.name("convert")
+                builder.nodes[name] = .init(name: name, data: .definition(convert))
+                builder.edges.append(.init(outputNode: from, outputPort: output, inputNode: name, inputPort: "in"))
+                (from, output) = (name, "out")
+            }
+            builder.edges.append(.init(outputNode: from, outputPort: output, inputNode: node, inputPort: port))
+        case .value(.string(let wrap)) where textureName != nil && (port == "wrapS" || port == "wrapT"):
+            // MaterialX's names for them.
+            let known = ["repeat": "periodic", "black": "constant", "clamp": "clamp", "mirror": "mirror"]
+            if let mode = known[wrap] { builder.constant(.string(mode), path, into: node, port) }
         case .node(let from, let output): builder.edges.append(.init(outputNode: from, outputPort: output, inputNode: node, inputPort: port))
         case .argument(let name): builder.edges.append(.init(outputNode: "Arguments", outputPort: name, inputNode: node, inputPort: port))
+        case .value(.asset(let file)) where textureName != nil:
+            guard !file.isEmpty, let name = textureName?(inputName[node] ?? port, file) else { break }
+            if !textures.contains(where: { $0.name == name }) { textures.append(.init(name: name, type: .texture)) }
+            builder.edges.append(.init(outputNode: "Arguments", outputPort: name, inputNode: node, inputPort: port))
         case .value(let held):
             if let value = value(held, type) { builder.constant(value, path, into: node, port) }
         }
+    }
+
+    /// The first input of a surface each node leads to.
+    private var inputName: [String: String] = [:]
+
+    /// A material as `USDPlayer` gives it: with a surface and a vertex output, and textures its only arguments.
+    func playerGraph(of prim: USDPrim) throws -> ShaderGraph {
+        material = prim.path
+        for (output, type) in [("surface", ShaderGraph.DataType.surfaceShader), ("vertex", .geometryModifier)] {
+            let found = output == "surface" ? source(prim, "outputs:mtlx:surface") ?? source(prim, "outputs:surface") : source(prim, "outputs:realitykit:vertex")
+            connect(found, type, output, to: "Result", output)
+        }
+        let graph = try builder.graph(named: prim.name, inputs: textures,
+                                      outputs: [.init(name: "surface", type: .surfaceShader), .init(name: "vertex", type: .geometryModifier)], resources: [:])
+        graph.primvarMappings = ["UV0": .uv0, "UV1": .uv1]
+        return graph
     }
 
     func graph(of prim: USDPrim) throws -> ShaderGraph {
@@ -618,5 +687,45 @@ private final class MaterialXReader {
             connect(input, port.type, in: scope, to: name, port.name)
         }
         return name
+    }
+}
+
+extension ShaderGraph {
+
+    /// The graph of a composed stage's material as `USDPlayer` gives it. `textureName` names the argument for each texture,
+    /// by the surface's input it's for and its file.
+    @_spi(SceneRealityEngine) public static func player(of path: String, in stage: USDStage, textureName: @escaping (String, String) -> String) throws -> ShaderGraph {
+        guard let prim = stage.prim(at: path) else { throw ShaderGraphError.unreadable("No material \(path)") }
+        return try USDShaderGraphReader(stage: stage, textureName: textureName, read: { _ in nil }).playerGraph(of: prim)
+    }
+
+    /// The graph of meshes without a material, grey or in their own colours, node for node as RealityKit's.
+    @_spi(SceneRealityEngine) public static func playerDefault(usesVertexColors: Bool) throws -> ShaderGraph {
+        var builder = GraphBuilder()
+        func add(_ name: String, _ definition: String) throws {
+            guard let found = NodeLibrary.shared.definition(named: definition) else { throw ShaderGraphError.nodeNotFound([definition]) }
+            builder.nodes[name] = Node(name: name, data: .definition(found))
+        }
+        func join(_ from: String, _ to: String, _ port: String) {
+            builder.edges.append(Edge(outputNode: from, outputPort: "out", inputNode: to, inputPort: port))
+        }
+        try add("node_0", "ND_UsdPreviewSurface_surfaceshader")
+        builder.constant(.int(0), "useSpecularWorkflow_1", into: "node_0", "useSpecularWorkflow")
+        if let black = Value(.cgColor3, [0, 0, 0]) { builder.constant(black, "specularColor_2", into: "node_0", "specularColor") }
+        if usesVertexColors {
+            try add("node_3", "ND_geomcolor_color4")
+            try add("node_4", "ND_convert_color4_color3")
+            try add("node_5", "ND_extract_color4")
+            join("node_3", "node_4", "in")
+            join("node_3", "node_5", "in")
+            builder.constant(.int(3), "index_6", into: "node_5", "index")
+            join("node_4", "node_0", "diffuseColor")
+            join("node_5", "node_0", "opacity")
+        } else if let grey = Value(.cgColor3, [0.5, 0.5, 0.5]) {
+            builder.constant(grey, "diffuseColor_3", into: "node_0", "diffuseColor")
+        }
+        join("node_0", "Result", "surface")
+        return try builder.graph(named: "defaultSurface", inputs: [],
+                                 outputs: [.init(name: "surface", type: .surfaceShader), .init(name: "vertex", type: .geometryModifier)], resources: [:])
     }
 }

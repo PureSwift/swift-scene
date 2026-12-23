@@ -221,6 +221,12 @@ public struct USDSceneDecoder: SceneAssetDecoder {
         return result
     }
 
+    private static func isInvisible(_ visibility: USDValue) throws(SceneFormatError) -> Bool {
+        let token = try USDRead.string(visibility)
+        guard ["inherited", "invisible"].contains(token) else { throw USDRead.invalid("Invalid visibility") }
+        return token == "invisible"
+    }
+
     static func number(_ value: USDValue?) -> Double? {
         guard case .number(let spelling)? = value else { return nil }
         return Double(spelling)
@@ -289,9 +295,12 @@ public struct USDSceneDecoder: SceneAssetDecoder {
         } else { local = transform.matrix }
         try USDTransform.assign(local, to: result)
         if let visibility = try USDRead.attribute(prim, "visibility", types: ["token"]) {
-            let token = try USDRead.string(visibility)
-            guard ["inherited", "invisible"].contains(token) else { throw USDRead.invalid("Invalid visibility") }
-            result.isHidden = token == "invisible"
+            result.isHidden = try Self.isInvisible(visibility)
+        }
+        if let samples = prim[property: "visibility"]?.timeSamples, !samples.isEmpty {
+            var track = USDSceneRuntime.VisibilityTrack(node: result, samples: [])
+            for sample in samples where sample.value != .blocked { track.samples.append((sample.time, try Self.isInvisible(sample.value))) }
+            if !track.samples.isEmpty { animation.runtime.visibilities.append(track) }
         }
         if USDDistantLight.types.contains(prim.typeName ?? ""), !geometryOnly { result.light = try USDDistantLight.decode(prim, strict: strict) }
         if prim.typeName == "Camera", !geometryOnly { result.camera = try USDCamera.decode(prim, strict: strict) }

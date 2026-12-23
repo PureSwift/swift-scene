@@ -116,6 +116,10 @@ import SceneFormats
         }
     }
 
+    @Test func noSchemasAreAnEmptyList() throws {
+        #expect(try parse("def Mesh \"M\" (apiSchemas = None) {}").prim(at: "/M")?.metadata["apiSchemas"] == .array([]))
+    }
+
     @Test func prependedAndAppendedSchemasCombine() throws {
         let stage = try parse("def Mesh \"M\" (append apiSchemas = [\"B\"] prepend apiSchemas = [\"A\"]) {}")
         #expect(stage.prim(at: "/M")?.metadata["apiSchemas"] == .array([.string("A"), .string("B")]))

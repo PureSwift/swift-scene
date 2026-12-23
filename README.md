@@ -37,7 +37,8 @@ side by side; SceneReality reads files and makes its primitives through SceneGra
 | `SceneRealityText` | RealityKit's `MeshResource.generateText`, in its own module so SceneReality needs no font libraries: glyph outlines from FreeType (over [PureSwift/swift-freetype](https://github.com/PureSwift/swift-freetype)), fonts found by [PureSwift/FontConfig](https://github.com/PureSwift/FontConfig) or CoreText, set in lines and frames and extruded; checked against Apple's framework |
 | `SceneRealityUI` | `RealityView` and its gestures, cameras and effects, views attached to entities, popovers from them, picking entities up with a `ManipulationComponent`, and `Model3D`, where there's SwiftUI |
 | `SceneRealityComputeGraph` | RealityKit's `ComputeGraphComponent`, where there's Apple's ComputeGraph framework (macOS 27 and its like), which runs the graphs |
-| `RealityKit` | `SceneReality`, `SceneRealityPhysics` and `SceneRealityText`, re-exported, on platforms without Apple's RealityKit. Not built on a Mac, where `import RealityKit` is Apple's framework and the `RealityKit` product is those three and the two above |
+| `SceneRealityUSD` | USD stages in RealityKit scenes, as Apple's USDKit adds to its RealityKit: `USDStageComponent` draws a `SceneUSDKit` stage as it's edited and as time goes on, and `USDPlayer` gives a renderer of your own what changes from frame to frame; checked against Apple's framework |
+| `RealityKit` | `SceneReality`, `SceneRealityPhysics`, `SceneRealityText` and `SceneRealityUSD`, re-exported, on platforms without Apple's RealityKit. Not built on a Mac, where `import RealityKit` is Apple's framework and the `RealityKit` product is those four, `SceneRealityUI` and `SceneRealityComputeGraph` |
 | `SceneFormats` | `ThreeDMFDecoder`: QuickDraw 3D metafiles, binary (either byte order, parsed with [apple/swift-binary-parsing](https://github.com/apple/swift-binary-parsing)) and text, ported from Quesa — geometry, attributes, textures, lights, cameras, view hints and styles; `WavefrontOBJDecoder` and `MTLDecoder`: Wavefront OBJ and material libraries; `PNGDecoder` (over [PureSwift/swift-png](https://github.com/PureSwift/swift-png)) and `TextureImageLoader` for PNG/JPEG textures via [PureSwift/swift-jpeg](https://github.com/PureSwift/swift-jpeg); `GLTFDecoder` for glTF/GLB with animation and CPU skinning, `ColladaDecoder`, `SCNArchiveDecoder`, and `SceneAssetFile` for local resources and dependency tracking |
 | `SceneUSD` | Pure-Swift USDA and USDC (Crate) reading and writing, USDZ I/O, and composition of sublayers, inherits, variants, references, payloads and specializes, with instancing, layer offsets and value clips; scene import with time-sampled animation, UsdSkel skinning, every UsdLux light type and display colors; static triangle export |
 | `SceneModel` | *(in progress)* A Swift-first Model I/O: assets, meshes, materials, textures and animation with Model I/O's conventions, the engine under Perry's Model I/O provider. So far: the data model, mesh generators and operations, OBJ, PLY, STL and USD import and export, textures, skeletons and animation, baking, voxels, light probes and photometric lights, each checked against recorded Model I/O output. Like everything it links, it imports FoundationEssentials at most; see [the plan](Docs/ModelIOPlan.md) |
@@ -306,6 +307,21 @@ and `WillRemoveEntity` as they join and leave a scene, and `subscribe(to:on:)` c
 meshes become `ModelEntity`s with physically based or unlit materials, and lights and cameras become their
 components.
 
+A `USDStageComponent` draws a `USDStage` at its entity, at a `timeCode`, and again as the stage is edited:
+
+```swift
+import SceneRealityUSD
+import SceneUSDKit
+
+let stage = try USDStage.open(url)
+entity.components.set(await USDStageComponent(stage))
+stage.prim(at: "/World/Box").attribute(named: "size")?.setValue(4.0)   // Drawn at the scene's next update.
+```
+
+Its meshes can be hit by raycasts, unless `allowsHitTesting` is false. One made without a stage draws what
+`USDStageComponent.render(_:to:at:)` gives it. `USDPlayer`, for drawing a stage with Metal some other way, gives the
+meshes, materials, textures and deformations that its `update(timeCode:)` finds added, changed or removed.
+
 Animations play on entities in a scene, which moves them on before its systems run: `move(to:relativeTo:duration:)`,
 and `playAnimation` with `FromToByAnimation`, `SampledAnimation`, `OrbitAnimation`, `AnimationGroup` and
 `AnimationView` definitions, or `AnimationResource.sequence`, `group` and `repeat`. They time as RealityKit's do, with
@@ -525,6 +541,13 @@ What differs from RealityKit, for now:
 - Compute graphs need Apple's ComputeGraph framework, so there are none off its platforms, or before macOS 27. An
   output's wireframe, render order and depth settings aren't used.
 - Shader graphs' nodes that aren't drawn read as their inputs' defaults, and `undrawnNodes` names them.
+- A `USDStageComponent`'s meshes are hit by raycasts at once, where RealityKit's were measured to be missed until their
+  `CollisionComponent`s are set again, and their bounds follow the stage's edits. Point clouds and curves are drawn by
+  neither.
+- `USDPlayer` gives each of a mesh's `GeomSubset`s its own material, and the faces in none the mesh's; RealityKit's gives
+  those faces a subset's. It tells a mesh of the material that takes an edited one's place, which RealityKit's leaves
+  out. Texture levels are plain averages, 16-bit images are given as 8-bit ones, shader graphs' nodes are named after
+  their prims, and it needs Metal.
 - Behaviour trees are read from JSON of swift-scene's own shape, as Apple documents none for theirs.
 - Sound files are WAV and AIFF without compression, but on Apple's platforms, where Core Audio reads them. They're read
   whole, and a spatial sound is placed by its level in each of two channels, not by how ears hear.

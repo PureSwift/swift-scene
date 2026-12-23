@@ -40,7 +40,8 @@ let package = Package(
         .library(name: "SceneRealityText", targets: ["SceneRealityText"]),
         .library(name: "SceneRealityUI", targets: ["SceneRealityUI"]),
         .library(name: "SceneRealityComputeGraph", targets: ["SceneRealityComputeGraph"]),
-        .library(name: "RealityKit", targets: buildsRealityKitModule ? ["RealityKit"] : ["SceneReality", "SceneRealityPhysics", "SceneRealityText", "SceneRealityUI", "SceneRealityComputeGraph"]),
+        .library(name: "SceneRealityUSD", targets: ["SceneRealityUSD"]),
+        .library(name: "RealityKit", targets: buildsRealityKitModule ? ["RealityKit"] : ["SceneReality", "SceneRealityPhysics", "SceneRealityText", "SceneRealityUI", "SceneRealityComputeGraph", "SceneRealityUSD"]),
         .library(name: "SceneFormats", targets: ["SceneFormats"]),
         .library(name: "SceneUSD", targets: ["SceneUSD"]),
         .library(name: "USDKit", targets: ["USDKit"]),
@@ -130,6 +131,12 @@ let package = Package(
             swiftSettings: swiftSettings
         ),
         // RealityKit's compute graphs, over Apple's ComputeGraph framework. Empty where there's none.
+        // USD stages in RealityKit scenes, as Apple's USDKit adds to RealityKit.
+        .target(
+            name: "SceneRealityUSD",
+            dependencies: ["SceneReality", "SceneUSDKit", .target(name: "SceneRealityPhysics", condition: .when(platforms: [.linux, .macOS, .macCatalyst, .iOS, .tvOS, .visionOS]))],
+            swiftSettings: swiftSettings
+        ),
         .target(
             name: "SceneRealityComputeGraph",
             dependencies: ["SceneReality", "SceneCore"],
@@ -408,7 +415,7 @@ let package = Package(
         .testTarget(
             name: "SceneRealityTests",
             dependencies: [
-                "SceneReality", "SceneRealityPhysics", "SceneRealityText", "SceneRealityUI", "SceneRealityComputeGraph", "SceneCore", "SceneGraph", "SceneUSD",
+                "SceneReality", "SceneRealityPhysics", "SceneRealityText", "SceneRealityUI", "SceneRealityComputeGraph", "SceneRealityUSD", "SceneUSDKit", "SceneCore", "SceneGraph", "SceneUSD",
                 // Draws RealityKit scenes through the OpenGL backend.
                 "SceneSDL",
                 // The underwater demo's scene, drawn whole.
@@ -451,6 +458,8 @@ if buildsRealityKitModule {
             .target(name: "SceneRealityPhysics", condition: .when(platforms: [.linux])),
             // Text, where there's FreeType and FontConfig.
             .target(name: "SceneRealityText", condition: .when(platforms: [.linux])),
+            // USD stages, whose hit testing needs physics.
+            .target(name: "SceneRealityUSD", condition: .when(platforms: [.linux])),
         ],
         swiftSettings: swiftSettings
     ))

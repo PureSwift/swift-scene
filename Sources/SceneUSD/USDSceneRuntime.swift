@@ -11,6 +11,7 @@ import SceneGraph
 ///   interpolate linearly, quaternions spherically; before the first and after the last they hold.
 /// - **Transforms.** A prim whose operations have samples is re-posed from them each update, its reset of the
 ///   parent's transform included.
+/// - **Visibility.** A prim whose visibility has samples is shown or hidden by the last at or before the time.
 /// - **Points.** A mesh whose points have samples is rebuilt from them, its face normals with them.
 /// - **Skinning.** Each joint's local transform comes from the skeleton's `SkelAnimation`, or its rest transform for
 ///   joints the animation doesn't name. A point moves by the influences' weighted sum of joint skel-space
@@ -29,6 +30,11 @@ public final class USDSceneRuntime: SceneSystem {
         var node: Node
         var operations: [USDTransformOperation]
         var resets: Bool
+    }
+
+    struct VisibilityTrack {
+        var node: Node
+        var samples: [(time: Double, isHidden: Bool)]
     }
 
     struct PointsTrack {
@@ -65,6 +71,7 @@ public final class USDSceneRuntime: SceneSystem {
     }
 
     var transforms: [TransformTrack] = []
+    var visibilities: [VisibilityTrack] = []
     var points: [PointsTrack] = []
     var skeletons: [Skeleton] = []
     var skins: [Skin] = []
@@ -76,7 +83,7 @@ public final class USDSceneRuntime: SceneSystem {
         self.timeCodesPerSecond = timeCodesPerSecond
     }
 
-    var isEmpty: Bool { transforms.isEmpty && points.isEmpty && skins.isEmpty }
+    var isEmpty: Bool { transforms.isEmpty && visibilities.isEmpty && points.isEmpty && skins.isEmpty }
 
     /// The time code `time` plays.
     public var timeCode: Double {
@@ -111,6 +118,10 @@ public final class USDSceneRuntime: SceneSystem {
                 local = inverse * local
             }
             try USDTransform.assign(local, to: track.node)
+        }
+        for track in visibilities {
+            let hidden = (track.samples.last { $0.time <= timeCode } ?? track.samples[0]).isHidden
+            if track.node.isHidden != hidden { track.node.isHidden = hidden }
         }
         for track in points {
             let built = try USDMesh.build(track.prim, points: Self.sample(track.samples, at: timeCode))

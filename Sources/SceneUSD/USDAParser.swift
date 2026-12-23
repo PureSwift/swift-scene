@@ -377,8 +377,9 @@ struct USDAParser {
                 _ = try accept(59)
                 continue
             }
-            let value = try value(depth: depth + 1)
+            var value = try value(depth: depth + 1)
             if name == "apiSchemas" {
+                if value == .blocked { value = .array([]) }
                 guard case .array(let values) = value,
                       values.allSatisfy({ if case .string = $0 { return true }; return false }) else {
                     throw malformed("USD API schemas must be a token list")

@@ -7,8 +7,9 @@
 extension UsdStageData {
     /// The stage as one anonymous layer; with `sourceComment`, its documentation names the root layer, as
     /// `UsdStage::Export` adds.
-    func flattened(sourceComment: Bool) -> SdfLayerData {
-        var flattener = UsdFlattener(stage: self, layer: SdfLayerData(identifier: "anon:flattened", displayName: "",
+    /// With `assets`, each asset path is a name `assets` has the file's place for, wherever the layer naming it is.
+    func flattened(sourceComment: Bool, assets: UsdAssetNames? = nil) -> SdfLayerData {
+        var flattener = UsdFlattener(stage: self, assets: assets, layer: SdfLayerData(identifier: "anon:flattened", displayName: "",
                                                                          isAnonymous: true, filePath: nil))
         flattener.writeStageMetadata(sourceComment: sourceComment)
         if let root = prim("/") {
@@ -46,13 +47,15 @@ extension UsdStageData {
 /// Writes a stage's composed prims into a layer.
 private struct UsdFlattener {
     let stage: UsdStageData
+    let assets: UsdAssetNames?
     let layer: SdfLayerData
     /// The prototypes instances reference: each the instance it's composed from, by the sites they share.
     private var prototypes: [(key: String, name: String, instance: UsdPrimEntry)] = []
     private var written = 0
 
-    init(stage: UsdStageData, layer: SdfLayerData) {
+    init(stage: UsdStageData, assets: UsdAssetNames?, layer: SdfLayerData) {
         self.stage = stage
+        self.assets = assets
         self.layer = layer
     }
 
@@ -147,6 +150,7 @@ private struct UsdFlattener {
     private func anchored(_ value: USDValue, _ nodes: [UsdNode], _ field: String) -> USDValue {
         guard let source = nodes.first(where: { $0.field(field) != nil })?.layer else { return value }
         return value.mappingAssetPaths { path in
+            if let assets { return UsdStageData.anchor(path, at: source).map { assets.name($0, authored: path) } ?? path }
             guard path.hasPrefix("./") || path.hasPrefix("../") else { return path }
             return UsdStageData.anchor(path, at: source) ?? path
         }

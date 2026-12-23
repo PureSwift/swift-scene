@@ -113,9 +113,9 @@ enum SdfTextWriter {
             case "payload": lines += listOperation("payload", field.value, USDPrim.Payload.self, payload)
             case "inheritPaths": lines += listOperation("inherits", field.value, USDLayer.Path.self) { "<" + $0.text + ">" }
             case "specializes": lines += listOperation("specializes", field.value, USDLayer.Path.self) { "<" + $0.text + ">" }
-            case "apiSchemas": lines += listOperation("apiSchemas", field.value, USDToken.self) { quoted($0.string) }
+            case "apiSchemas": lines += listOperation("apiSchemas", field.value, USDToken.self, bracketsOne: true) { quoted($0.string) }
             case "variantSetNames": lines += listOperation("variantSets", field.value, String.self) { quoted($0) }
-            case "clipSets": lines += listOperation("clipSets", field.value, String.self) { quoted($0) }
+            case "clipSets": lines += listOperation("clipSets", field.value, String.self, bracketsOne: true) { quoted($0) }
             case "variantSelection":
                 let selections = field.value.variantSelectionValue ?? [:]
                 let entries = selections.keys.sorted().map { indent + "    string " + $0 + " = " + quoted(selections[$0]!) }
@@ -141,15 +141,18 @@ enum SdfTextWriter {
         out += indent + ")"
     }
 
-    /// A list operation's statements: `delete`, `prepend` and `append`, or the explicit list.
-    private static func listOperation<T: USDLayer._ListOperationElement>(_ key: String, _ value: USDValue, _ type: T.Type, _ item: (T) -> String) -> [String] {
-        edits(value, type, item).map { ($0.operation.map { $0 + " " } ?? "") + key + " = " + $0.items }
+    /// A list operation's statements: `delete`, `prepend` and `append`, or the explicit list. Some lists have brackets
+    /// around one item alone, and can't be read without.
+    private static func listOperation<T: USDLayer._ListOperationElement>(_ key: String, _ value: USDValue, _ type: T.Type, bracketsOne: Bool = false,
+                                                                         _ item: (T) -> String) -> [String] {
+        edits(value, type, bracketsOne: bracketsOne, item).map { ($0.operation.map { $0 + " " } ?? "") + key + " = " + $0.items }
     }
 
     /// A list operation's lists: each with its operation word, or none for the explicit list.
-    private static func edits<T: USDLayer._ListOperationElement>(_ value: USDValue, _ type: T.Type, _ item: (T) -> String) -> [(operation: String?, items: String)] {
+    private static func edits<T: USDLayer._ListOperationElement>(_ value: USDValue, _ type: T.Type, bracketsOne: Bool = false,
+                                                                 _ item: (T) -> String) -> [(operation: String?, items: String)] {
         guard let operation = value.value(as: USDLayer.ListOperation<T>.self) else { return [] }
-        func items(_ items: [T]) -> String { items.count == 1 ? item(items[0]) : list(items.map(item)) }
+        func items(_ items: [T]) -> String { items.count == 1 && !bracketsOne ? item(items[0]) : list(items.map(item)) }
         if operation.isExplicit {
             let explicit = operation.items(for: .explicit)
             return [(nil, explicit.isEmpty ? "None" : items(explicit))]

@@ -184,4 +184,74 @@ import Testing
         try stage.reload()
         #expect(!stage.prim(at: "/World/Unsaved").isValid && stage.prim(at: "/World/FromRoot").isValid)
     }
+
+    /// Lists of one item, as Apple's USDKit writes them: some keep their brackets, which it can't read them without.
+    @Test func writesListsAsApple() throws {
+        let text = """
+            #usda 1.0
+
+            def "A"
+            {
+            }
+
+            def "B"
+            {
+            }
+
+            def "One" (
+                apiSchemas = ["CollectionAPI:a"]
+                clipSets = ["c"]
+                inherits = </A>
+                payload = </B>
+                references = </A>
+                specializes = </B>
+                variantSets = "v"
+            )
+            {
+                custom rel r = </A>
+                variantSet "v" = {
+                    "x" {
+
+                    }
+                }
+            }
+
+            def "Edits" (
+                delete apiSchemas = ["CollectionAPI:d"]
+                prepend apiSchemas = ["CollectionAPI:a"]
+                append apiSchemas = ["CollectionAPI:b"]
+                prepend clipSets = ["c"]
+                prepend inherits = </A>
+                prepend payload = </B>
+                prepend references = </A>
+                append specializes = </B>
+                append variantSets = "v"
+            )
+            {
+                variantSet "v" = {
+                    "x" {
+
+                    }
+                }
+            }
+
+            def "Empty" (
+                apiSchemas = None
+                clipSets = None
+                references = None
+            )
+            {
+            }
+
+            """
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("SceneUSDKitTests-\(UUID())")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let (before, after) = (folder.appendingPathComponent("before.usda"), folder.appendingPathComponent("after.usda"))
+        try Data(text.utf8).write(to: before)
+        try USDLayer.open(before.path).export(to: after)
+        // Blank lines aside.
+        func lines(_ text: String) -> [Substring] { text.split(separator: "\n").filter { !$0.allSatisfy(\.isWhitespace) } }
+        #expect(lines(String(decoding: try Data(contentsOf: after), as: UTF8.self)) == lines(text))
+    }
 }
