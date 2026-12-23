@@ -207,6 +207,9 @@ backend.
 SceneSDL is part of the `SDL` package trait, which is on by default. A package that brings its own render backend can
 turn it off with `traits: []` in its dependency on swift-scene; SceneSCN and SceneReality then build without SDL3.
 
+The `QuartzCore` trait, on by default as well, has SceneSCN use QuartzCore's `CAAnimation` classes on Apple's platforms.
+Without it, SceneSCN has its own there too, for a package that has a module named QuartzCore.
+
 `hitTest(_:options:)`, `projectPoint` and `unprojectPoint` work on a view's bounds, or on the last frame an
 `SCNRenderer` drew, in points from the top left on every platform, with depths from 0 at the near plane to 1 at the
 far one. Hit tests meet triangles in the node's own space, by SceneKit's options: search mode, back faces (except on

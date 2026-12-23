@@ -62,7 +62,8 @@ let package = Package(
     ],
     traits: [
         .trait(name: "SDL", description: "Draws SCNView, SCNRenderer and ARView offscreen with SDL's OpenGL contexts. Without it, SceneSCN and SceneReality need no SDL3, and take a render backend from their caller."),
-        .default(enabledTraits: ["SDL"]),
+        .trait(name: "QuartzCore", description: "Uses QuartzCore's animation classes in SceneSCN where there are any. Without it, SceneSCN has its own everywhere."),
+        .default(enabledTraits: ["SDL", "QuartzCore"]),
     ],
     dependencies: [
         .package(url: "https://github.com/PureSwift/SDL.git", branch: "master"),

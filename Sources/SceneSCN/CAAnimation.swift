@@ -1,7 +1,11 @@
-#if canImport(QuartzCore)
+// The package trait of this name decides, and a build without SwiftPM has no traits.
+#if canImport(QuartzCore) && (QuartzCore || !SWIFT_PACKAGE)
 @_exported import QuartzCore
 #else
 import Foundation
+#if canImport(CoreGraphics)
+@_exported import CoreGraphics
+#endif
 
 // Core Animation's animation classes, where there is no QuartzCore: as much as a SceneKit app gives a particle
 // property controller. Nothing plays them on their own.
