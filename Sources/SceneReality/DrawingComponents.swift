@@ -286,25 +286,25 @@ public struct ModelDebugOptionsComponent: Component, Hashable, Sendable {
 
     /// What's drawn. The surface's own vectors, texture coordinates and light apart from the rest are kept, and draw
     /// the model as it is.
-    public enum VisualizationMode: Hashable, Sendable {
-        case none
-        case normal
-        case tangent
-        case bitangent
-        case baseColor
-        case textureCoordinates
-        case finalColor
-        case finalAlpha
-        case roughness
-        case metallic
-        case ambientOcclusion
-        case specular
-        case emissive
-        case clearcoat
-        case clearcoatRoughness
-        case clearcoatNormal
-        case lightingDiffuse
-        case lightingSpecular
+    public enum VisualizationMode: String, Hashable, Sendable {
+        case none = "None"
+        case normal = "DerivedNormal"
+        case tangent = "DerivedTangent"
+        case bitangent = "DerivedBitangent"
+        case baseColor = "DerivedBaseColor"
+        case textureCoordinates = "VertexUV"
+        case finalColor = "FinalColor"
+        case finalAlpha = "FinalAlpha"
+        case roughness = "DerivedRoughness"
+        case metallic = "DerivedMetallic"
+        case ambientOcclusion = "DerivedAmbientOcclusion"
+        case specular = "DerivedSpecular"
+        case emissive = "DerivedEmissive"
+        case clearcoat = "DerivedClearcoat"
+        case clearcoatRoughness = "DerivedClearcoatRoughness"
+        case clearcoatNormal = "DerivedClearcoatNormal"
+        case lightingDiffuse = "IlluminationDiffuse"
+        case lightingSpecular = "IlluminationSpecular"
     }
 
     public let visualizationMode: VisualizationMode
@@ -524,7 +524,7 @@ public struct DiffuseLightProbeGroupComponent: Component {
 }
 
 /// Lights an entity by a group of probes, as RealityKit's `DiffuseLightProbeReceiverComponent`, with what else does.
-public struct DiffuseLightProbeReceiverComponent: Component {
+public struct DiffuseLightProbeReceiverComponent: Component, Equatable {
     public var probeGroup: Entity
 
     public init(probeGroup: Entity) {
