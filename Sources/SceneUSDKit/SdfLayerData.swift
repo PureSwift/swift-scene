@@ -122,6 +122,15 @@ final class SdfLayerData: @unchecked Sendable {
         registry.withLock { $0[layer.identifier] = Weak(layer: layer) }
     }
 
+    /// Registers a layer just read from its file, unless another thread did first: gives the one that's open.
+    static func registerOpened(_ layer: SdfLayerData) -> SdfLayerData {
+        registry.withLock { layers in
+            if let open = layers[layer.identifier]?.layer { return open }
+            layers[layer.identifier] = Weak(layer: layer)
+            return layer
+        }
+    }
+
     /// A new anonymous layer, `anon:0x…:<display name>`.
     static func anonymous(displayName: String) -> SdfLayerData {
         let number = anonymousCount.add(1, ordering: .relaxed).newValue

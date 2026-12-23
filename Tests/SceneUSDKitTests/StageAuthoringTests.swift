@@ -344,6 +344,20 @@ import Testing
         }
     }
 
+    /// However many threads open a file at once, they get one layer: a stage tells its layers apart by which they are.
+    @Test func threadsOpeningAFileAtOnceGetOneLayer() async throws {
+        let file = Self.fixtures.appendingPathComponent("stage/weak.usda").path
+        for round in 0..<50 {
+            // Its own spelling of the path, which nothing else has open.
+            let path = file.replacingOccurrences(of: "/weak.usda", with: "/" + String(repeating: "./", count: round + 1) + "weak.usda")
+            let layers = try await withThrowingTaskGroup(of: SdfLayerData.self) { group in
+                for _ in 0..<16 { group.addTask { try USDLayer.open(path).data } }
+                return try await group.reduce(into: [SdfLayerData]()) { $0.append($1) }
+            }
+            #expect(Set(layers.map { ObjectIdentifier($0) }).count == 1)
+        }
+    }
+
     /// A stage is told of edits made through another stage that uses its layers, and of a layer's contents being
     /// replaced, as the prims that come and go, as OpenUSD tells it.
     @Test func stagesSharingALayerAreToldOfEachOthersEdits() throws {
