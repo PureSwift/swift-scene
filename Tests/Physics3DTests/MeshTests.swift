@@ -501,11 +501,27 @@ private typealias b3Vec3 = Physics3D.b3Vec3
         let source: [UInt8] = Array(repeating: 9, count: 40)
         source.withUnsafeBufferPointer { Physics3D.b3Array_Append(&b, $0.baseAddress, 40) }
         #expect(b.count == 41 && b.capacity == 61)
-        let before = Physics3D.b3GetByteCount()
         Physics3D.b3Array_Destroy(&a)
         Physics3D.b3Array_Destroy(&b)
-        #expect(Physics3D.b3GetByteCount() == before - 128 * 4 - 61)
     }
+
+    #if os(macOS) || os(Linux)
+    /// In a process of its own, as the count is the whole process's and other tests allocate meanwhile.
+    @Test func arrayCountsItsBytes() async {
+        await #expect(processExitsWith: .success) {
+            let before = Physics3D.b3GetByteCount()
+            var a = b3Array<Int32>(), b = b3Array<UInt8>()
+            for i in 0 ..< 100 { Physics3D.b3Array_Push(&a, Int32(i)) }
+            _ = Physics3D.b3Array_AddIndex(&b)
+            let source: [UInt8] = Array(repeating: 9, count: 40)
+            source.withUnsafeBufferPointer { Physics3D.b3Array_Append(&b, $0.baseAddress, 40) }
+            #expect(Physics3D.b3GetByteCount() == before + 128 * 4 + 61)
+            Physics3D.b3Array_Destroy(&a)
+            Physics3D.b3Array_Destroy(&b)
+            #expect(Physics3D.b3GetByteCount() == before)
+        }
+    }
+    #endif
 }
 
 // MARK: Queries
