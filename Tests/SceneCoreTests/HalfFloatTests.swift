@@ -53,10 +53,12 @@ struct HalfFloatTests {
         }
     }
 
-    /// Every pattern prints as `Float16` prints it.
+    /// Every number prints as `Float16` prints it, and what isn't one as `nan`: older systems' `Float16` adds its sign
+    /// and payload.
     @Test func describesAsFloat16() {
         for bits in UInt16.min...UInt16.max {
-            #expect(HalfFloat.description(fromBits: bits) == "\(Float16(bitPattern: bits))", "\(bits)")
+            let half = Float16(bitPattern: bits)
+            #expect(HalfFloat.description(fromBits: bits) == (half.isNaN ? "nan" : "\(half)"), "\(bits)")
         }
     }
     #endif
