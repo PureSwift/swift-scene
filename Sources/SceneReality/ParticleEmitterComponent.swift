@@ -240,8 +240,8 @@ public struct ParticleEmitterComponent: Component {
         restartRequests &+= 1
     }
 
-    /// Ready-made emitters, close to RealityKit's: in place of Apple's images, each shows a round glow that fades out as
-    /// its image does on average.
+    /// Ready-made emitters, close to RealityKit's: in place of Apple's images, each shows a round glow as bright as its
+    /// image and that fades out as it does on average.
     public struct Presets {
 
         public static var fireworks: ParticleEmitterComponent {
@@ -548,18 +548,19 @@ extension TextureResource {
     static let particleDot = particleGlow([0.965, 0.96, 0.944, 0.911, 0.864, 0.797, 0.716, 0.617, 0.502, 0.39, 0.282,
                                            0.184, 0.106, 0.05, 0.016, 0.004, 0])
 
-    // How the presets' images fade on average, over all their frames, as measured, no brighter than white.
+    // How the presets' images fade on average, over all their frames, as measured. Some are many times brighter than white.
     static let particleGlowFireworks = particleGlow([
-        1, 1, 0.999, 0.876, 0.804, 0.774, 0.696, 0.6, 0.536, 0.306, 0.127,
-        0.054, 0.026, 0.015, 0.009, 0.006, 0.004, 0,
-    ], side: 2)
+        8, 13.4, 15.2, 11.4, 7.5, 4.85, 3.1, 1.9, 1.08, 0.54, 0.227,
+        0.092, 0.043, 0.023, 0.014, 0.008, 0.005, 0.003, 0.002, 0.001, 0,
+    ], side: 2, light: 0.69, tint: SIMD3(1.037, 0.998, 0.738))
     static let particleGlowImpact = particleGlow([
         0.186, 0.174, 0.179, 0.175, 0.17, 0.168, 0.158, 0.154, 0.138, 0.125, 0.109,
         0.093, 0.075, 0.057, 0.042, 0.028, 0.018, 0.01, 0.005, 0,
     ], side: 4)
     static let particleGlowMagic = particleGlow([
-        1, 0.971, 0.279, 0.102, 0.037, 0.018, 0.008, 0.003, 0,
-    ], side: 4)
+        65, 16, 1.5, 0.24, 0.09, 0.044, 0.025, 0.016, 0.011, 0.0075, 0.005,
+        0.004, 0.003, 0.0025, 0.0015, 0.001, 0,
+    ], steps: 40, side: 4, light: 0.028)
     static let particleGlowRain = particleGlow([
         1, 1, 0.989, 0.947, 0.883, 0.821, 0.767, 0.729, 0.709, 0.697, 0.682,
         0.649, 0.596, 0.523, 0.423, 0.312, 0.216, 0.143, 0.09, 0.055, 0.032,
@@ -569,23 +570,46 @@ extension TextureResource {
         0.487, 0.402, 0.319, 0.242, 0.174, 0.12, 0.078, 0.049, 0.028, 0.014,
     ])
     static let particleGlowSparks = particleGlow([
-        1, 1, 1, 1, 1, 1, 0.729, 0.372, 0.165, 0.078, 0.042,
-        0.025, 0.016, 0.01, 0.007, 0.004, 0,
-    ])
+        4.6, 4.51, 3.9, 2.84, 1.93, 1.23, 0.7, 0.35, 0.155, 0.071, 0.037,
+        0.021, 0.013, 0.008, 0.005, 0.003, 0.002, 0.001, 0,
+    ], light: 0.1744, tint: SIMD3(1.01, 1, 0.66))
 
-    /// White dots, `side` across and down, whose opacity is given at each twentieth of the way from a dot's middle to
-    /// the edges of its part of the image.
-    private static func particleGlow(_ fade: [Float], side: Int = 1) -> TextureResource {
+    /// Those whose light is brighter than white.
+    static let brightGlows = [particleGlowFireworks, particleGlowMagic, particleGlowSparks]
+
+    /// Dots, `side` across and down, whose light is given at each of the `steps` on the way from a dot's middle to the
+    /// edges of its part of the image. `light` is a dot's over all its part, 1 being white's; without it nothing's
+    /// brighter than white.
+    private static func particleGlow(_ fade: [Float], steps: Float = 20, side: Int = 1, light: Float? = nil,
+                                     tint: SIMD3<Float> = SIMD3(1, 1, 1)) -> TextureResource {
         let size = 64
+        var dot = [Float](repeating: 0, count: size * size)
+        for y in 0..<size {
+            for x in 0..<size {
+                let dx = (Float(x) + 0.5) / Float(size) * 2 - 1, dy = (Float(y) + 0.5) / Float(size) * 2 - 1
+                let at = (dx * dx + dy * dy).squareRoot() * steps, step = Int(at)
+                let near = step < fade.count ? fade[step] : 0
+                let far = step + 1 < fade.count ? fade[step + 1] : 0
+                dot[y * size + x] = at < steps ? near + (far - near) * (at - Float(step)) : 0
+            }
+        }
+        // One bright colour all over, and the shape in its opacity alone, so smaller copies of it keep its light.
+        if let light {
+            let share = light * Float(dot.count) / dot.reduce(0, +), brightest = share * (dot.max() ?? 1), color = tint * brightest
+            var pixels: [Float] = []
+            pixels.reserveCapacity(size * size * side * side * 4)
+            for y in 0..<(size * side) {
+                for x in 0..<(size * side) {
+                    pixels += [color.x, color.y, color.z, dot[y % size * size + x % size] * share / brightest]
+                }
+            }
+            return TextureResource(image: ImageBuffer(width: size * side, height: size * side, format: .rgba32Float,
+                                                      pixels: pixels.withUnsafeBytes { Array($0) }), semantic: .hdrColor)
+        }
         var pixels = [UInt8](repeating: 255, count: size * size * side * side * 4)
         for y in 0..<(size * side) {
             for x in 0..<(size * side) {
-                let dx = (Float(x % size) + 0.5) / Float(size) * 2 - 1, dy = (Float(y % size) + 0.5) / Float(size) * 2 - 1
-                let at = (dx * dx + dy * dy).squareRoot() * 20, step = Int(at)
-                let near = step < fade.count ? fade[step] : 0
-                let far = step + 1 < fade.count ? fade[step + 1] : 0
-                let opacity = at < 20 ? near + (far - near) * (at - Float(step)) : 0
-                pixels[(y * size * side + x) * 4 + 3] = UInt8((opacity * 255).rounded())
+                pixels[(y * size * side + x) * 4 + 3] = UInt8((dot[y % size * size + x % size] * 255).rounded())
             }
         }
         return TextureResource(image: ImageBuffer(width: size * side, height: size * side, format: .rgba8, pixels: pixels),
@@ -698,6 +722,9 @@ final class ParticleEmitterRuntime {
                           velocity: velocity * component.spawnVelocityFactor,
                           color: component.spawnInheritsParentColor ? parent.color : nil)
         }
+        // Births come only from bursts, which say where; the entity places the fields and free axes. Those alive move on
+        // before any's born, so a frame shows the new ones as they begin: a firework's flash.
+        spawned.advance(spawnedState, by: seconds, emitter: world)
         // While any is born or dies, a frame bears its share of the rate's particles from them, however many they
         // are; each one living bears a share of its own.
         let parents: [ParticleSystem.Particle], shares: Int
@@ -715,20 +742,33 @@ final class ParticleEmitterRuntime {
             nextParent = (nextParent + 1) % parents.count
             bear(1, from: parents[nextParent])
         }
-        // Births come only from bursts, which say where; the entity places the fields and free axes.
-        spawned.advance(spawnedState, by: seconds, emitter: world)
     }
 
     /// The particles as quads facing a view, in world space, each set with what it's drawn with: the main emitter's
     /// and the spawned emitter's.
     func meshes(view: Matrix4x4) -> [(SceneCore.MeshBuffer, MaterialDescriptor)] {
         guard let entity else { return [] }
+        // Smooth at any size, so one smaller than a pixel is as bright as its whole image is on average.
+        func material(_ system: ParticleSystem, _ emitter: ParticleEmitterComponent.ParticleEmitter?) -> MaterialDescriptor {
+            var material = system.material
+            material.diffuse.sampler.mipFilter = .linear
+            if let image = emitter?.image, TextureResource.brightGlows.contains(where: { $0 === image }) {
+                // As opaque as they're bright, up to white, as Apple's images are.
+                material.shaderModifiers[.surface] = """
+                vec3 glow_light = _surface.diffuse.rgb * _surface.diffuse.a;
+                _surface.diffuse.a = clamp(max(glow_light.r, max(glow_light.g, glow_light.b)), 1e-6, 1.0);
+                _surface.diffuse.rgb = glow_light / _surface.diffuse.a;
+                """
+            }
+            return material
+        }
+        let component = entity.components[ParticleEmitterComponent.self]
         var meshes: [(SceneCore.MeshBuffer, MaterialDescriptor)] = []
         if let mesh = system.mesh(of: state.particles, emitter: entity.worldMatrix, view: view) {
-            meshes.append((mesh, system.material))
+            meshes.append((mesh, material(system, component?.mainEmitter)))
         }
         if let mesh = spawned.mesh(of: spawnedState.particles, emitter: entity.worldMatrix, view: view) {
-            meshes.append((mesh, spawned.material))
+            meshes.append((mesh, material(spawned, component?.spawnedEmitter)))
         }
         return meshes
     }
