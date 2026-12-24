@@ -306,7 +306,8 @@ public struct USDStage: Sendable {
     public func exportFlattened(to path: FilePath) throws { try exportFlattened(to: URL(fileURLWithPath: path.description)) }
 
     /// Bundles the stage's root layer and the layers and files it depends on into a `.usdz` archive, keeping its
-    /// layers as they are on the stage. Mesh and texture compression options are preferences, and aren't applied.
+    /// layers as they are on the stage. `preferSmallTextureFiles` writes opaque PNG textures as JPEGs, which every reader
+    /// of USD opens, where they're smaller; `preferSmallMeshFiles` is a preference that isn't applied.
     public func exportPackage(to url: URL, options: ExportOptions = []) throws {
         let bytes = try exportPackage(options: options)
         do { try bytes.write(to: url) } catch { throw USDLayerError(errorDescription: "Failed to write package at '\(url.path)'.") }
@@ -318,7 +319,7 @@ public struct USDStage: Sendable {
 
     /// Bundles the stage into a USDZ archive in memory.
     public func exportPackage(options: ExportOptions = []) throws -> Data {
-        Data(try UsdPackaging.package(data))
+        Data(try UsdPackaging.package(data, textures: options.textureQuality))
     }
 
     /// Options for packaging a stage into a USDZ file.
@@ -348,6 +349,10 @@ public struct USDStage: Sendable {
         /// How much detail texture compression may lose.
         public struct TextureQuality: Hashable, Sendable {
             private let level: Int
+
+            /// The quality of the JPEGs textures are written as, and that of normal maps, which show loss sooner.
+            var jpeg: (colors: Int, normals: Int) { [(85, 95), (75, 92), (50, 85)][level] }
+
             public static var standard: TextureQuality { TextureQuality(level: 0) }
             public static var medium: TextureQuality { TextureQuality(level: 1) }
             public static var low: TextureQuality { TextureQuality(level: 2) }

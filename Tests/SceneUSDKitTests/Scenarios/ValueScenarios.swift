@@ -151,6 +151,12 @@ enum ValueScenarios {
                 }
             }
             let float3 = USDPrim.Attribute.ValueType.type(named: "float3")
+            typealias ValueType = USDPrim.Attribute.ValueType
+            o.record("statics", [ValueType.bool, .int32, .uint32, .int64, .uint64, .uchar, .half, .float, .double, .timeCode, .string, .token,
+                                 .asset, .pathExpression, .group, .opaque, .matrix4d, .frame4d, .quatf, .int3, .half2, .float3, .double4,
+                                 .point3f, .vector3d, .normal3h, .color4f, .textureCoordinate2f, .textureCoordinate3d, .invalid])
+            o.record("ofValues", [Float.valueType, Int.valueType, Double.valueType, Bool.valueType, String.valueType, USDToken.valueType,
+                                  USDValue.Vec3f.valueType, USDArray<USDValue.Vec3f>.valueType])
             o.record("color3fEqualsFloat3", USDPrim.Attribute.ValueType.type(named: "color3f") == float3)
             o.record("float3EqualsFloat3", USDPrim.Attribute.ValueType.type(named: "float3") == float3)
         }

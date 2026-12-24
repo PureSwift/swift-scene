@@ -168,7 +168,7 @@ let package = Package(
         // every platform, beside Apple's framework too.
         .target(
             name: "SceneUSDKit",
-            dependencies: ["SceneUSD"],
+            dependencies: ["SceneFormats", "SceneUSD"],
             swiftSettings: swiftSettings
         ),
         // USDKit on platforms without Apple's framework: SceneUSDKit, re-exported. Empty on Apple platforms, where
@@ -363,7 +363,7 @@ let package = Package(
         ),
         .testTarget(
             name: "SceneUSDKitTests",
-            dependencies: ["SceneUSDKit"],
+            dependencies: ["SceneCore", "SceneFormats", "SceneUSDKit"],
             resources: [.copy("Fixtures")],
             swiftSettings: swiftSettings
         ),

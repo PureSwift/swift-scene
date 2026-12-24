@@ -8,10 +8,10 @@
 import Foundation
 import USDKit
 
-// On macOS 27.0.1 (26A434), USDKit's value type registry is set up by the first use of a static value type such as
-// `.bool`, which comes back invalid itself; `ValueType.type(named:)` before then crashes. The scenarios use
-// `type(named:)`, so touch a static first.
-_ = USDPrim.Attribute.ValueType.bool
+// On macOS 27.0.1 (26A434), USDKit's value type registry is set up right only by a layer that's read before anything else
+// is used. Set up by a static value type such as `.bool`, it's left without most types, so that USDA can't be parsed and
+// schemas have no definitions; `ValueType.type(named:)` or `USDStage.open` before it's set up crashes.
+try USDLayer().importContents(from: "#usda 1.0\n")
 
 let output = URL(fileURLWithPath: CommandLine.arguments[1])
 try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)

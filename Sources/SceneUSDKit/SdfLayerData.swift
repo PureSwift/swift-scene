@@ -185,7 +185,7 @@ final class SdfLayerData: @unchecked Sendable {
 
     private func setNamesUnblocked(_ path: USDLayer.Path, _ field: String, _ names: [USDToken]) {
         clearField(path, field)
-        if !names.isEmpty { setField(path, field, .tokens(names)) }
+        if !names.isEmpty { setField(path, field, .children(names, field)) }
     }
 
     /// Creates a spec at `path`, listed by its parent in `listField`. False when one exists.
@@ -259,7 +259,7 @@ final class SdfLayerData: @unchecked Sendable {
             record(property.appending(target: path).text, .created(childType))
         }
         let sorted = Set(paths.map(\.text)).sorted().map { USDToken($0) }
-        if sorted.isEmpty { clearField(property, childField) } else { setField(property, childField, .tokens(sorted)) }
+        if sorted.isEmpty { clearField(property, childField) } else { setField(property, childField, .children(sorted, childField)) }
     }
 
     /// Every spec's path under `path`, as OpenUSD's `SdfLayer::Traverse` visits them: each list of children in the
@@ -315,6 +315,12 @@ extension USDValue {
     /// A `std::vector<TfToken>`, as a spec's children lists are.
     static func tokens(_ names: [USDToken]) -> USDValue {
         USDValue(stored: _Stored(typeName: "__1::vector<TfToken, __1::allocator<TfToken>>", value: names))
+    }
+
+    /// A list of a spec's children: names, but paths for targets and connections.
+    static func children(_ names: [USDToken], _ field: String) -> USDValue {
+        guard field == "targetChildren" || field == "connectionChildren" else { return .tokens(names) }
+        return USDValue(stored: _Stored(typeName: "__1::vector<SdfPath, __1::allocator<SdfPath>>", value: names))
     }
 
     /// A `std::vector<std::string>`, as a layer's sublayers are.

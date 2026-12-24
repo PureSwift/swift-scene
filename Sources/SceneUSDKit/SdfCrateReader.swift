@@ -48,7 +48,7 @@ enum SdfCrateReader {
                         data.specs[path.appending(target: target).text] = SdfLayerData.SpecData(
                             type: spec.type == .relationship ? .relationshipTarget : .connection)
                     }
-                    spec.fields.append((children, .tokens(operation.appliedItems.map { USDToken($0.text) })))
+                    spec.fields.append((children, .children(operation.appliedItems.map { USDToken($0.text) }, children)))
                 }
             case .prim, .variant:
                 if spec.field("specifier") == nil { spec.fields.insert(("specifier", USDValue(USDPrim.Specifier.over)), at: 0) }
@@ -96,7 +96,7 @@ enum SdfCrateReader {
             return USDValue(USDToken(try text(try reader.decode(representation))))
         case "primChildren", "properties", "variantSetChildren", "variantChildren", "primOrder", "propertyOrder",
              "targetChildren", "connectionChildren":
-            return .tokens(try SdfTextReader.items(try decoded()).map { USDToken(try SdfTextReader.text($0)) })
+            return .children(try SdfTextReader.items(try decoded()).map { USDToken(try SdfTextReader.text($0)) }, name)
         case "references": return try edit(SdfTextReader.reference)
         case "payload": return try edit { try SdfTextReader.payload($0) }
         case "inheritPaths", "specializes", "targetPaths", "connectionPaths": return try edit(SdfTextReader.path)

@@ -1108,7 +1108,7 @@ isn't deprecated, as `FRAMEWORK=usdkit Tools/realitykit-parity/run.sh` checks.
   their types, variability and fallback values, and the API schemas those build in; `isSchema` follows schema
   inheritance, and `applyAPISchema` refuses what isn't an applicable API schema. Checked against OpenUSD
   (`Fixtures/generate-schema-reference.py`) for every concrete typed and applied API schema, and against Apple's
-  USDKit for inheritance and which schemas apply (on macOS 27.0.1 it loads no schema definitions).
+  USDKit.
 - **Authoring stages (done):** prims, attributes and values, relationships, connections, metadata,
   composition arcs, variant sets, API schemas, transform operations, layer muting, up axis and units, in the edit
   target (the root layer, or a variant), checked against OpenUSD 26.11 (`Fixtures/authoring/scenarios.json`). Each
@@ -1121,8 +1121,10 @@ isn't deprecated, as `FRAMEWORK=usdkit Tools/realitykit-parity/run.sh` checks.
   arcs, variants and clips resolved away, inactive prims left out, and instances referencing `Flattened_Prototype_N`
   prims. `exportPackage` writes a USDZ with the root layer first and every layer and file it depends on, laid out as
   OpenUSD's `UsdUtils.CreateNewUsdzPackage` lays them out, each layer as the stage holds it, unsaved edits included.
-  Both are checked against OpenUSD 26.11 (`Fixtures/generate-export-reference.py`). Mesh and texture compression
-  options aren't applied: Apple's USDKit compresses meshes into a private codec only its runtime reads.
+  Both are checked against OpenUSD 26.11 (`Fixtures/generate-export-reference.py`). With
+  `preferSmallTextureFiles`, opaque PNG textures become JPEGs where they're smaller, normal maps at a higher quality,
+  as Apple's `usdcrush` makes them for the widest use; Apple's USDKit makes them AVIFs, the same at each quality.
+  `preferSmallMeshFiles` isn't applied: Apple's compresses meshes into a private codec only its runtime reads.
 - **Handles (done):** prims and properties compare, hash and describe themselves as Apple's USDKit and OpenUSD's
   `UsdDescribe` do; properties convert between kinds; predicates, time codes, references and payloads print as
   Apple's; and a stage's default prim and timing, and prim specs' children, properties, default values,
@@ -1136,8 +1138,10 @@ object.
 
 Its tests run scenarios (`Tests/SceneUSDKitTests/Scenarios`) that compile against both `SceneUSDKit` and Apple's
 USDKit: `Tools/usdkit-oracle/run.sh` runs them on Apple's (macOS 27) and records what they observe, and the tests
-compare `SceneUSDKit`'s observations with those records on every platform. On macOS 27.0.1, Apple's static value types
-(`.float3` and the rest) fail to register and are invalid, so the scenarios use `ValueType.type(named:)`.
+compare `SceneUSDKit`'s observations with those records on every platform. On macOS 27.0.1, Apple's USDKit has to read a
+layer before anything else of it is used: otherwise its static value types (`.float3` and the rest) are invalid and it
+can't parse USDA, so the tool does that first. Two things aren't compared: prim relocates in Crate files, which Apple's
+drops, and what comes from its older OpenUSD, whose collections have no `mode` and whose schemas describe their prims.
 
 ### Composition
 
