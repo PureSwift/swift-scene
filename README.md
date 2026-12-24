@@ -53,6 +53,7 @@ side by side; SceneReality reads files and makes its primitives through SceneGra
 | `SceneKit` | `SceneSCN`, re-exported, on platforms without Apple's SceneKit. Not built on a Mac, where `import SceneKit` is Apple's framework and the `SceneKit` product is `SceneSCN` |
 | `SceneQuickDraw3D` | A Swift-first QuickDraw 3D: Apple's object model (shared objects with reference counts and edit indices, shapes, every geometry type, attribute sets, transforms, styles, shaders, textures and groups), its row-vector math checked against QuickDraw 3D 1.6's own output, and views with Quesa's cameras, lights, state stack and submit loop, drawn by an interactive or wireframe renderer through any `RenderBackend`, and picked by window points, rectangles and world rays, down to a mesh's faces, edges and vertices; `Q3Metafile` reads and writes its objects as binary or text 3DMF, and `Q3File` reads them object by object from memory or path storage and writes a view's writing loop, view hints included. Its Error Manager keeps the errors, warnings and notices posted and tells registered handlers, and its class tree takes custom classes, elements and attributes, which 3DMF carries by name and attribute sets and views pass down. A `Q3Renderer` subclass can draw a frame itself into its draw context's `Q3DrawRegion`, and `Q3Controller` and `Q3Tracker` carry input devices' motion. `Q3Viewer` is the 3D Viewer, a model in a pane with controls to look around it. `libQuickDraw3D` exports QuickDraw 3D 1.6's C API over it; see [the plan](Docs/QuickDraw3DPlan.md) |
 | `SceneGL` | `OpenGLRenderer`, which draws `SceneCore` frames in any current OpenGL 3.3 Core, ES 3.0 or ES 2.0 context (`GLDialect`), loading GL by name through the context's lookup, and `OpenGLFramebuffer` |
+| `SceneMetal` | `MetalRenderBackend`, on Apple's platforms: SceneGL's renderer drawing with Metal, its GLSL, shader modifiers' and post-processing's included, translated to Metal's language as it's first used. It needs no window, and draws what the OpenGL backends do |
 | `SceneArchive` | The baked form: `Scene.archive()` writes a scene's nodes, meshes, materials, cameras, lights and constraints as one binary file, and `Scene(archive:)` reads it back without Foundation or a format's decoder, checked with [PureSwift/swift-binary-parsing](https://github.com/PureSwift/swift-binary-parsing). Builds as Embedded Swift |
 | `SceneSDL` | `SDLRenderBackend`: an SDL3 window with an OpenGL 3.3 Core / ES 3.0 context, and `SDLOffscreenRenderBackend`, drawn with SceneGL's renderer, which it re-exports |
 
@@ -204,7 +205,7 @@ toolkit hosting it calls `renderFrame(atTime:)` once per display refresh while `
 SceneKit's frame loop and returns the frame's pixels: the `SCNSceneRendererDelegate` updates, the scene moves on
 (its actions, animation players, constraints, particles and physics, as in SceneKit, and its scene time while
 `isPlaying`), then it draws. The host also handles gestures. `SCNRenderer(backend:)` draws with any other
-backend.
+backend, such as SceneMetal's `MetalRenderBackend`, which draws with Metal.
 
 SceneSDL is part of the `SDL` package trait, which is on by default. A package that brings its own render backend can
 turn it off with `traits: []` in its dependency on swift-scene; SceneSCN and SceneReality then build without SDL3.
@@ -359,7 +360,7 @@ Display P3, and keeps light brighter than white in a texture of floats.
 `RealityView` shows entities among SwiftUI's. Elsewhere what hosts it calls `renderFrame(atTime:)` once per display
 refresh, which runs the scene's systems, draws and reads the frame back, or `drawFrame(atTime:)`, which draws into
 the backend's own target, such as an `SDLRenderBackend`'s window, without reading it back. It draws offscreen with OpenGL through SceneSDL's
-`SDLOffscreenRenderBackend`, or `ARView(frame:backend:)` draws with any other backend. Without a camera entity it
+`SDLOffscreenRenderBackend`, or `ARView(frame:backend:)` draws with any other backend, such as SceneMetal's `MetalRenderBackend`. Without a camera entity it
 looks down -z from 2 m back along +z, as RealityKit's does. Translucent models draw after opaque ones, back to front.
 
 Physics comes with `SceneRealityPhysics`, which `import RealityKit` brings in: each active entity with a
@@ -588,7 +589,7 @@ What differs from RealityKit, for now:
   each, up to eight, 1024 texels square, looked up over 3 × 3 texels. A directional light's covers what the camera
   sees out to its maximum distance; a spot light's, its cone out to its range. Point lights and particles cast none,
   and `DynamicLightShadowComponent` keeps an entity and those below it from casting them.
-- Custom materials and post-processing are GLSL rather than Metal, and only the OpenGL backends run them.
+- Custom materials and post-processing are GLSL rather than Metal, and only the OpenGL backends and SceneMetal's run them.
   `prepareWithDevice` is never called.
 - Lit particles are lit diffuse only, on the side the camera sees. Each emission cycle draws its own durations, up to
   their variations either way. The particles' noise is as strong, as fine and as quick to change as RealityKit's, but
