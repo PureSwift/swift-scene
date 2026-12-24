@@ -10,7 +10,9 @@ extension AppleEntityCopier {
     mutating func copyAnimations(_ source: RealityKit.Entity, to entity: SceneReality.Entity) {
         if let library = source.components[RealityKit.AnimationLibraryComponent.self] {
             var plays = false
+            #if canImport(ComputeGraph) // An SDK from macOS 27 on.
             if #available(macOS 27, iOS 27, macCatalyst 27, visionOS 27, *) { plays = library.automaticallyPlaysDefaultAnimation }
+            #endif
             var animations: [String: SceneReality.AnimationResource] = [:]
             for (key, animation) in library.animations { animations[key] = resource(animation) }
             var copy = SceneReality.AnimationLibraryComponent(animations: animations, automaticallyPlaysDefaultAnimation: plays)
@@ -164,7 +166,9 @@ extension AppleEntityCopier {
             if parts.count < path.parts.count { miss("part of what an animation is bound to") }
             return .path(SceneReality.BindPath(parts))
         default:
+            #if canImport(ComputeGraph)
             if #available(macOS 27, iOS 27, macCatalyst 27, visionOS 27, *), source == .rootMotion { return .rootMotion }
+            #endif
             miss("what an animation is bound to")
             return nil
         }
