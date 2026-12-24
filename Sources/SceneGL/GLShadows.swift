@@ -135,6 +135,8 @@ final class GLShadows {
         gl.disable(GLConstant.blend)
         // Both sides cast, so an open mesh or a plane does too.
         gl.disable(GLConstant.cullFace)
+        // The last frame may have ended with something drawn as wires.
+        if let polygonMode = gl.polygonMode { polygonMode(GLConstant.frontAndBack, GLConstant.fill) }
         gl.enable(GLConstant.polygonOffsetFill)
         gl.useProgram(program)
         for (index, shadow) in shadows.enumerated() {
