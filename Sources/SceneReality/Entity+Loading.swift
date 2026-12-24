@@ -228,8 +228,11 @@ private extension Entity {
         var contents = MeshResource.Contents(), materials: [any Material] = [], moves = false
         func gather(_ current: Entity) {
             if let model = current.components[ModelComponent.self] {
-                let own = model.mesh.contents, place = current.transformMatrix(relativeTo: entity)
-                moves = moves || model.mesh.deformation != nil
+                let place = current.transformMatrix(relativeTo: entity), isMoved = model.mesh.deformation != nil
+                let hasStrokes = model.mesh.mesh.submeshes.contains { $0.primitive != .triangles && $0.primitive != .triangleStrip }
+                // A mesh that nothing moves keeps its lines and points in what's drawn alone.
+                let own = !isMoved && hasStrokes ? .init(model.mesh.mesh, withStrokes: true) : model.mesh.contents
+                moves = moves || isMoved
                 var names: [String: String] = [:]
                 for var source in own.models {
                     var id = source.id, number = 1
@@ -383,7 +386,7 @@ struct NodeConverter {
                 number += 1
             }
             let joints = source.mesh.stream(.jointIndices), weights = source.mesh.stream(.jointWeights)
-            let parts = MeshResource.Contents.parts(of: source.mesh, name: name) { part, vertices in
+            let parts = MeshResource.Contents.parts(of: source.mesh, name: name, withStrokes: true) { part, vertices in
                 part.materialIndex = places[min(part.materialIndex, places.count - 1)]
                 for shape in source.shapes where shape.offsets.count == source.mesh.vertexCount {
                     part[MeshBuffers.blendShapeOffsets(named: shape.name)] = MeshBuffer(vertices.map { shape.offsets[$0] })

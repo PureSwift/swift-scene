@@ -13,7 +13,7 @@ struct GLTFRigTests {
     /// first. The first primitive has a morph target that lifts it and turns its normals, and is there by a quarter. The
     /// skeleton hangs from an armature apart from the mesh. "Bend" turns the knee and moves the hip and the armature,
     /// "Hop" moves the hip and morphs.
-    private func file() throws -> URL {
+    private func file(modes: [Int] = [5, 5]) throws -> URL {
         var bytes: [UInt8] = [], views: [[String: Any]] = [], accessors: [[String: Any]] = []
         func add(_ values: [Float], _ type: String, _ width: Int) -> Int {
             let own = values.flatMap { value in withUnsafeBytes(of: value.bitPattern.littleEndian) { Array($0) } }
@@ -54,9 +54,9 @@ struct GLTFRigTests {
                 "name": "Skin", "weights": [0.25], "extras": ["targetNames": ["Lift"]],
                 "primitives": [
                     ["attributes": ["POSITION": positions, "NORMAL": normals, "COLOR_0": colors, "JOINTS_0": joints, "WEIGHTS_0": weights],
-                     "targets": [["POSITION": lifts, "NORMAL": turns]], "material": 0, "mode": 5],
+                     "targets": [["POSITION": lifts, "NORMAL": turns]], "material": 0, "mode": modes[0]],
                     ["attributes": ["POSITION": positions, "NORMAL": normals, "JOINTS_0": joints, "WEIGHTS_0": weights],
-                     "targets": [["POSITION": lifts, "NORMAL": turns]], "material": 1, "mode": 5],
+                     "targets": [["POSITION": lifts, "NORMAL": turns]], "material": 1, "mode": modes[1]],
                 ] as [[String: Any]],
             ] as [String: Any]],
             "nodes": [["name": "Body", "mesh": 0, "skin": 0, "translation": [5, 0, 0], "scale": [1, 2, 1]] as [String: Any],
@@ -72,8 +72,8 @@ struct GLTFRigTests {
         return url
     }
 
-    private func load(flat: Bool = false) throws -> (view: ARView, file: Entity, body: ModelEntity, scene: SceneGraph.Scene) {
-        let url = try file()
+    private func load(flat: Bool = false, modes: [Int] = [5, 5]) throws -> (view: ARView, file: Entity, body: ModelEntity, scene: SceneGraph.Scene) {
+        let url = try file(modes: modes)
         defer { try? FileManager.default.removeItem(at: url) }
         let view = ARView(frame: CGRect(x: 0, y: 0, width: 10, height: 10), backend: HeadlessRenderBackend()), anchor = AnchorEntity(world: .zero)
         let file = try flat ? Entity.loadModel(contentsOf: url) : Entity.load(contentsOf: url)
@@ -170,6 +170,31 @@ struct GLTFRigTests {
         // From the file's own 0.25 to 0.5.
         #expect(body.blendWeights.allSatisfy { abs($0[0] - 0.3125) < 1e-5 }, "\(body.blendWeights)")
         #expect(bend.isPlaying && hop.isPlaying)
+    }
+
+    @Test("Its lines and points move by their joints and blend shapes, and mix, as triangles do", arguments: [false, true])
+    func strokes(flat: Bool) throws {
+        // Points and a strip of lines, then a strip of triangles and lines apart.
+        for (modes, primitives, counts) in [([0, 3], [.points, .lines], [4, 6]), ([5, 1], [.triangles, .lines], [6, 4])]
+            as [([Int], [PrimitiveType], [Int])] {
+            let (view, file, body, scene) = try load(flat: flat, modes: modes)
+            let mesh = body.drawnMesh(body.model!.mesh).mesh
+            #expect(mesh.submeshes.map(\.primitive) == primitives && mesh.submeshes.map(\.range.count) == counts)
+            #expect(body.jointNames == ["Hip", "Knee"] && body.blendWeights == [[0.25], [0.25]])
+            #expect(matches(drawn(body), try expected(scene, 0, at: 0)))
+            let bend = file.playAnimation(file.availableAnimations[0])
+            view.scene.update(deltaTime: 0)
+            view.update(atTime: 0.5)
+            #expect(matches(drawn(body), try expected(scene, 0, at: 0.5)))
+            let hop = file.playAnimation(file.availableAnimations[1], handoffType: .compose)
+            hop.blendFactor = 0.25
+            view.scene.update(deltaTime: 0)
+            view.update(atTime: 0.9)
+            // Three quarters of the first at 0.9 and a quarter of the second at 0.4.
+            #expect(near(body.jointTransforms[0].translation, SIMD3(0.675, 0.2, 1.35)), "\(body.jointTransforms[0])")
+            #expect(body.blendWeights.allSatisfy { abs($0[0] - 0.2875) < 1e-5 }, "\(body.blendWeights)")
+            #expect(bend.isPlaying && hop.isPlaying)
+        }
     }
 
     @Test("Its joints and blend shapes can be moved by hand, by each copy, and in one piece")

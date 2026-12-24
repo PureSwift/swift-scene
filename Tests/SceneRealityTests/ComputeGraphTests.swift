@@ -21,7 +21,8 @@ private func canRunGraphs() -> Bool {
 
     /// A system that moves and draws what's spawned in it: nodes 1 to 5 are its emitter, its start, itself, its output and what moves it on.
     @available(macOS 27.0, iOS 27.0, tvOS 27.0, macCatalyst 27.0, visionOS 27.0, *)
-    private func component(_ topology: String = "quad", space: String = "local", materials: [Int: any SceneReality.Material] = [:]) throws -> ComputeGraphComponent {
+    private func component(_ topology: String = "quad", space: String = "local", materials: [Int: any SceneReality.Material] = [:],
+                           settings: (inout Graph.Node) -> Void = { _ in }) throws -> ComputeGraphComponent {
         func node(_ stage: Graph.Stage) throws -> Graph.Node {
             Graph.Node(definition: try #require(Graph.Library.shared.definition(stage: stage) ?? Graph.NodeDefinition.stage(stage)))
         }
@@ -29,6 +30,7 @@ private func canRunGraphs() -> Bool {
         system.setInput("capacity", Int32(64))
         system.setInput("coordinateSpace", space)
         output.setInput("topology", topology)
+        settings(&output)
         // A stage runs the nodes in it, one after another.
         system.kind = .sequence(nodes: [5])
         graph.nodes = [1: try node(.emission), 2: try node(.initialize), 3: system, 4: output]
@@ -83,6 +85,32 @@ private func canRunGraphs() -> Bool {
         made.setOutputEnabled(4, enabled: false)
         #expect(!made.isOutputEnabled(4))
         #expect(ComputeGraphComponent().resource == nil)
+    }
+
+    /// Measured in RealityKit's `RealityRenderer` on macOS 27, with a plane behind drawn after what's spawned.
+    @Test("An output's own settings order it, fill it and have it write depth, as RealityKit's do")
+    func outputSettings() throws {
+        guard #available(macOS 27.0, iOS 27.0, tvOS 27.0, macCatalyst 27.0, visionOS 27.0, *) else { return }
+        func child(_ change: (inout UnlitMaterial) -> Void = { _ in }, _ settings: (inout Graph.Node) -> Void = { _ in }) throws -> (material: UnlitMaterial, order: Int32?) {
+            var material = UnlitMaterial(color: .red)
+            change(&material)
+            var made = try component(materials: [4: material], settings: settings), found: (UnlitMaterial, Int32?)?
+            made.spawn(element: ElementSpawnParameters(position: .zero, size: SIMD2(1, 1), lifetime: 30))
+            try run(made) { entity, step in
+                step(3)
+                let child = try #require(entity.children.first)
+                found = (try #require(child.components[ModelComponent.self]?.materials.first as? UnlitMaterial), child.components[ModelSortGroupComponent.self]?.order)
+            }
+            return try #require(found)
+        }
+        let plain = try child()
+        #expect(plain.material.triangleFillMode == .fill && plain.material.writesDepth && plain.order == nil)
+        #expect(try child({ $0.triangleFillMode = .lines }).material.triangleFillMode == .fill, "an output that isn't a wireframe fills")
+        #expect(try child({ _ in }) { $0.setInput("wireframe", true) }.material.triangleFillMode == .lines)
+        #expect(try !child({ $0.writesDepth = false }).material.writesDepth)
+        #expect(try child({ $0.writesDepth = false }) { $0.setInput("writesToDepth", true) }.material.writesDepth)
+        #expect(try !child({ _ in }) { $0.setInput("writesToDepth", false) }.material.writesDepth)
+        #expect(try child({ _ in }) { $0.setInput("renderOrder", Int32(5)) }.order == 5)
     }
 
     @Test("What's spawned is drawn by a child, turned to face and moved on", arguments: ["quad", "triangle", "octagon"])

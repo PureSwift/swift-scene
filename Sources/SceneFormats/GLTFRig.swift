@@ -92,7 +92,7 @@ package struct GLTFRig {
 
 extension GLTFSceneRuntime {
 
-    /// Its rigs, which it no longer deforms, only poses the joints of. Meshes of points and lines stay its own.
+    /// Its rigs, which it no longer deforms, only poses the joints of.
     package func takeRigs() -> [GLTFRig] {
         // They rest as the file's nodes are, not as its first animation has them.
         let posed = initialTransforms.map { ($0.0, $0.0.localTransform) }
@@ -100,19 +100,14 @@ extension GLTFSceneRuntime {
         defer { for (node, transform) in posed { node.localTransform = transform } }
 
         var owners: [(owner: Node, deformations: [Deformation])] = []
-        var kept: [Deformation] = []
         for deformation in deformations {
-            guard deformation.base.submeshes.allSatisfy({ $0.primitive == .triangles || $0.primitive == .triangleStrip }) else {
-                kept.append(deformation)
-                continue
-            }
             if let index = owners.firstIndex(where: { $0.owner === deformation.owner }) {
                 owners[index].deformations.append(deformation)
             } else {
                 owners.append((deformation.owner, [deformation]))
             }
         }
-        deformations = kept
+        deformations = []
         var names: Set<String> = []
         return owners.map { owner, deformations in
             rig(owner, deformations, name: Self.unique(deformations[0].skinName ?? "Skeleton", among: &names))

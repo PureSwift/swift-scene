@@ -117,7 +117,7 @@ final class VideoSource: @unchecked Sendable {
 }
 
 /// A video for a surface, as RealityKit's `VideoMaterial`: unlit, and black before its first frame.
-public struct VideoMaterial: DescribedMaterial {
+public struct VideoMaterial: DescribedMaterial, DrawingSettable {
 
     public typealias FaceCulling = MaterialParameterTypes.FaceCulling
     public typealias TriangleFillMode = MaterialParameterTypes.TriangleFillMode

@@ -80,4 +80,36 @@ struct StudioEnvironmentTests {
         #expect(errors.allSatisfy { abs($0) < 0.3 })
         #expect(errors.map(abs).reduce(0, +) / Float(errors.count) < 0.12)
     }
+
+    /// Measured on macOS 27 in views of 400 × 300, 600 × 200 and 200 × 400 points, at two pixels a point, by what a
+    /// post-process is given: where a ball starts and ends, and its shade left to right through the middle.
+    @Test("A RealityView without a camera sees and lights balls as RealityKit's does", arguments: [
+        (width: 800, height: 600, radius: Float(0.5), columns: 266...533, rows: 165...434),
+        (800, 600, 0.1, 374...425, 274...325), (1200, 400, 0.5, 510...689, 110...289), (400, 800, 0.5, 21...378, 221...578),
+    ])
+    func realityView(width: Int, height: Int, radius: Float, columns: ClosedRange<Int>, rows: ClosedRange<Int>) throws {
+        func picture(_ material: any SceneReality.Material) throws -> (Int, Int) -> SIMD3<Float> {
+            let view = ARView(frame: CGRect(x: 0, y: 0, width: width, height: height), backend: try SDLOffscreenRenderBackend(profile: .core))
+            view.environment.background = .color(.black)
+            let anchor = AnchorEntity()
+            anchor.addChild(ModelEntity(mesh: .generateSphere(radius: radius), materials: [material]))
+            view.scene.addAnchor(anchor)
+            let image = try #require(view.renderFrame(atTime: 0))
+            return { x, y in
+                let start = y * image.bytesPerRow + x * 4
+                return SIMD3(Float(image.pixels[start]), Float(image.pixels[start + 1]), Float(image.pixels[start + 2]))
+            }
+        }
+        let red = try picture(UnlitMaterial(color: .red)), middle = (x: (columns.lowerBound + columns.upperBound) / 2, y: (rows.lowerBound + rows.upperBound) / 2)
+        let across = (0..<width).filter { red($0, middle.y).x > 100 }, down = (0..<height).filter { red(middle.x, $0).x > 100 }
+        #expect(abs(across[0] - columns.lowerBound) <= 1 && abs(across[across.count - 1] - columns.upperBound) <= 1, "\(across[0])...\(across[across.count - 1])")
+        #expect(abs(down[0] - rows.lowerBound) <= 1 && abs(down[down.count - 1] - rows.upperBound) <= 1, "\(down[0])...\(down[down.count - 1])")
+        let shade = red(middle.x, middle.y)
+        // It was 200, 35, 20 in Display P3, which is this in sRGB.
+        #expect(abs(shade.x - 218) <= 3 && shade.y <= 3 && shade.z <= 3, "\(shade)")
+        guard radius == 0.5 else { return }
+        let white = try picture(SimpleMaterial(color: .white, roughness: 1.0, isMetallic: false)), reach = Float(columns.upperBound - columns.lowerBound) / 2
+        let shades = [-0.9, -0.6, -0.3, 0, 0.3, 0.6, 0.9].map { white(middle.x + Int(reach * $0), middle.y).x }
+        #expect(zip(shades, [224, 228, 229, 227, 222, 213, 191]).allSatisfy { abs($0 - $1) <= 12 }, "\(shades)")
+    }
 }

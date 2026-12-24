@@ -31,6 +31,18 @@ protocol DescribedMaterial: Material {
     var descriptor: MaterialDescriptor { get }
 }
 
+/// A material that says how its triangles are filled and whether they write depth.
+package protocol DrawingSettable: Material {
+    var triangleFillMode: MaterialParameterTypes.TriangleFillMode { get set }
+    var writesDepth: Bool { get set }
+}
+
+extension SimpleMaterial: DrawingSettable {}
+extension UnlitMaterial: DrawingSettable {}
+extension PhysicallyBasedMaterial: DrawingSettable {}
+extension CustomMaterial: DrawingSettable {}
+extension ShaderGraphMaterial: DrawingSettable {}
+
 // MARK: - Colours
 
 #if canImport(AppKit) && !targetEnvironment(macCatalyst)

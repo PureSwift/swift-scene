@@ -446,8 +446,6 @@ struct AnimationTests {
         }
         #expect(zip(try run(6), [0, 0.15625, 0.5, 0.84375, 1, 1]).allSatisfy { close($0, $1) })
         #expect(try run(4) { index, controller in if index == 0 { controller.speed = 2 } } == [0, 0.5, 1, 1])
-        // Backwards, it blends in no differently.
-        #expect(try run(5) { index, controller in if index == 0 { controller.speed = -1 } } == run(5))
         let paused = try run(6) { index, controller in
             if index == 2 { controller.pause() }
             if index == 4 { controller.resume() }
@@ -466,6 +464,43 @@ struct AnimationTests {
         #expect(close(opacity(entity), 0.84375))
         view.scene.update(deltaTime: 0.5)
         #expect(close(opacity(entity), 0.421875))
+    }
+
+    /// How much of an animation shows over another at each tenth of a second, measured in RealityKit's `RealityRenderer`
+    /// on macOS 27.
+    @Test("Played backwards, or turned round, it blends in and out as RealityKit's does")
+    func backwardsBlends() throws {
+        func expect(_ name: String, over transition: TimeInterval = 1, _ expected: [Float], _ change: (Int, AnimationPlaybackController) -> Void) throws {
+            let (view, entity) = stage()
+            entity.playAnimation(try hold(0))
+            view.scene.update(deltaTime: 0.1)
+            let controller = entity.playAnimation(try hold(1), transitionDuration: transition, handoffType: .compose)
+            let shown = expected.indices.map { index in
+                change(index, controller)
+                view.scene.update(deltaTime: 0.1)
+                return opacity(entity)
+            }
+            #expect(zip(shown, expected).allSatisfy { close($0, $1, 2e-3) }, "\(name): \(shown), not \(expected)")
+        }
+        try expect("turned", [0, 0.028, 0.104, 0.216, 0.352, 0.784, 0.896, 0.972, 1, 0.972, 0.896, 0.784, 0.648, 0.5]) { if $0 == 4 { $1.speed = -1 } }
+        try expect("turned twice", [0, 0.028, 0.104, 0.216, 0.352, 0.5, 0.648, 0.784, 0.896, 0.216, 0.352, 0.5, 0.648, 0.5, 0.648, 0.784, 0.896, 0.972]) {
+            if $0 == 8 { $1.speed = -1 }
+            if $0 == 12 { $1.speed = 1 }
+        }
+        try expect("from the start", [0, 0.972, 0.896, 0.784, 0.648, 0.5, 0.352, 0.216, 0.104, 0.028]) { if $0 == 0 { $1.speed = -1 } }
+        try expect("from past it", [0, 1, 1, 1, 1, 1, 1]) { if $0 == 0 { ($1.speed, $1.time) = (-1, 1.2) } }
+        try expect("sought past it and back", [0, 0.028, 0.104, 0.216, 1, 1, 1, 1]) {
+            if $0 == 3 { $1.time = 1.5 }
+            if $0 == 6 { $1.time = 0.2 }
+        }
+        try expect("out", over: 0, [1, 1, 1, 1, 0.104, 0.352, 0.648, 0.896, 1]) {
+            if $0 == 0 { ($1.speed, $1.time) = (-1, 2) }
+            if $0 == 3 { $1.stop(blendOutDuration: 0.5) }
+        }
+        try expect("out, turned", over: 0, [1, 1, 1, 1, 0.957, 0.844, 0.684, 0.156, 0.043, 0, 0.043, 0.156, 0.316, 0.5]) {
+            if $0 == 3 { $1.stop(blendOutDuration: 0.8) }
+            if $0 == 6 { $1.speed = -1 }
+        }
     }
 
     @Test("Stopping with a blend-out fades the animation away over the time, then terminates it")

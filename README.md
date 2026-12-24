@@ -527,10 +527,7 @@ What differs from RealityKit, for now:
   skyboxes or reflections.
 - Only the OpenGL backends draw clearcoat and `OcclusionMaterial`, which shows the view's background, not a camera
   feed, and keeps `receivesDynamicLighting` without using it.
-- Blended values are written into components, so a value stays where the animations left it. An animation played
-  backwards blends in and out as it does forwards, where RealityKit's blends jump. A loaded glTF file's skinned or
-  morphed points and lines don't blend, and have no `jointTransforms`: the animation with at least half its weight shows
-  its own.
+- Blended values are written into components, so a value stays where the animations left it.
 - Meshes are deformed on the CPU, and what a deformer does on the GPU is read back. Splats are sorted and laid out on
   the CPU.
 - What RealityKit has for a headset alone is seen on a flat screen. A view attached to an entity is drawn
@@ -538,8 +535,7 @@ What differs from RealityKit, for now:
   images and videos are seen by one eye, `.mono`, and no depth is made for them. `RealityView`s and `Model3D`s that aren't
   given a camera are seen at 1360 points a metre. Entities are picked up with the pointer, whose `Inertia` and sounds
   aren't used. Surroundings aren't blended with or docked into.
-- Compute graphs need Apple's ComputeGraph framework, so there are none off its platforms, or before macOS 27. An
-  output's wireframe, render order and depth settings aren't used.
+- Compute graphs need Apple's ComputeGraph framework, so there are none off its platforms, or before macOS 27.
 - Shader graphs have every node of RealityKit's library, with its ports and defaults, and draw all but those Apple's
   renderer refuses too (blurs, curves, sums and mixes of whole surfaces, what another shader gave a surface, the shadow
   receiver), barycentric coordinates and post-lighting. Those read as their inputs' defaults, and `undrawnNodes` names
@@ -569,11 +565,12 @@ What differs from RealityKit, for now:
   entities are, without an impulse. A collision shape without a body counts as kinematic, or static when its
   component says so. The solver iterations stand for Box3D's sub-steps and restitution passes, scaled so
   RealityKit's defaults give Box3D's.
-- Bodies lock translation along any of the world's axes, and rotation about any of them. Rotation locked about one
-  axis alone is held by a vast inertia about it and its spin taken away before each step, so a step may turn the body
-  about it by a ten-thousandth of what it would. Static friction holds a body until a push overcomes all of it;
-  RealityKit was measured to let boxes slip at half to nine tenths of it, by their shape. Static mesh shapes collide
-  only on static bodies.
+- Bodies lock translation along any of the world's axes, and rotation about any of them. Rotation locked about one axis
+  alone is held by a vast inertia about it and its spin taken away before each step, so a step may turn the body about
+  it by a ten-thousandth of what it would. Static friction holds a body until a push overcomes all of it; RealityKit was
+  measured to let boxes slip at half to nine tenths of it as gravity leans, by their shape, and, where it's more than
+  their dynamic friction, at little more than that when `addForce` pushes them. Static mesh shapes collide only on
+  static bodies.
 - `convexCast` turns its shape in steps of at most 5°, each sweeping the hull of the shape at both its ends, so a
   turning cast may also meet what passes within a thousandth of the shape's size.
 - A distance joint whose pins are close together keeps them in its range, where RealityKit's was measured to fling its
