@@ -12,7 +12,7 @@ public final class AnimationResource: Resource {
 
     public let definition: any AnimationDefinition
 
-    init(name: String?, definition: any AnimationDefinition) {
+    package init(name: String?, definition: any AnimationDefinition) {
         self.name = name
         self.definition = definition
     }
@@ -648,6 +648,13 @@ extension AnimationDefinition {
 
     @MainActor
     func makePlayer(on entity: Entity) -> any AnimationPlayer {
+        var entity = entity
+        if self is AnimationGroup || self is AnimationView, case .path = bindTarget {
+            // Bound to an entity alone, what it's made of plays on that one, as in the animations RealityKit makes of
+            // a file's.
+            guard let bound = bindTarget.resolve(from: entity) else { return DefinitionPlayer(definition: self, sampler: nil, children: []) }
+            if bound.target == .implied { entity = bound.entity }
+        }
         if let group = self as? AnimationGroup {
             return DefinitionPlayer(definition: self, sampler: nil, children: group.group.map { $0.makePlayer(on: entity) })
         }

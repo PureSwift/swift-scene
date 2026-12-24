@@ -30,7 +30,7 @@ public struct AnimationLibraryComponent: Component, ExpressibleByDictionaryLiter
     public let automaticallyPlaysDefaultAnimation: Bool
 
     /// Animations without names.
-    public internal(set) var unkeyedResources: [AnimationResource]?
+    public package(set) var unkeyedResources: [AnimationResource]?
 
     /// Whether the default animation has been played.
     var hasPlayed = false

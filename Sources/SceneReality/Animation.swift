@@ -149,7 +149,7 @@ public struct AnimationTimingFunction: Hashable, Sendable {
     }
 
     /// The progress at a fraction of the time, both from 0 to 1.
-    func progress(_ x: Float) -> Float {
+    package func progress(_ x: Float) -> Float {
         let x = min(max(x, 0), 1)
         if isLinear || x == 0 || x == 1 { return x }
         func bezier(_ t: Float, _ a: Float, _ b: Float) -> Float {
@@ -262,7 +262,7 @@ public struct BindPath: Equatable, Sendable {
 
     public internal(set) var parts: [Part]
 
-    init(_ parts: [Part]) { self.parts = parts }
+    package init(_ parts: [Part]) { self.parts = parts }
 }
 
 /// The path RealityKit gives an animation that names no target, which takes the value its type implies.

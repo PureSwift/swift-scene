@@ -10,7 +10,8 @@ import UIKit
 #endif
 
 /// Reading files into entities, as RealityKit's `Entity(contentsOf:)` and `Entity.load`: USD (`.usdz`, `.usda`,
-/// `.usdc`, `.usd`), and the other formats SceneFormats reads (glTF, Collada, `.scn`, OBJ, 3DMF, PLY, STL).
+/// `.usdc`, `.usd`), and the other formats SceneFormats reads (glTF, Collada, `.scn`, OBJ, 3DMF, PLY, STL). `.reality`
+/// files are read through Apple's RealityKit, on its platforms, by an app that links SceneRealityAppleLoading.
 ///
 /// The file becomes an entity named after it, with an entity for each node below: a `ModelEntity` where there's a
 /// mesh, with a light or camera component where there's one of those, named as the node (a USD prim's name). Its units
@@ -28,8 +29,8 @@ extension Entity {
         try Self.read(url, into: self, name: name)
     }
 
-    /// Reads a file from a bundle by name, with or without its extension: `.usdz`, then `.reality` isn't read, then
-    /// `.usda`, `.usdc` and `.usd`.
+    /// Reads a file from a bundle by name, with or without its extension: `.usdz`, then `.reality` where it can be
+    /// read, then `.usda`, `.usdc` and `.usd`.
     public convenience init(named name: String, in bundle: Bundle? = nil) async throws {
         self.init()
         try Self.read(Self.url(named: name, in: bundle), into: self, name: name)
@@ -65,7 +66,11 @@ extension Entity {
            let url = bundle.url(forResource: file.deletingPathExtension, withExtension: file.pathExtension) {
             return url
         }
-        for ext in ["usdz", "usda", "usdc", "usd"] {
+        var extensions = ["usdz", "usda", "usdc", "usd"]
+        #if canImport(ObjectiveC)
+        if hasRealityFileReader { extensions.insert("reality", at: 1) }
+        #endif
+        for ext in extensions {
             if let url = bundle.url(forResource: name, withExtension: ext) { return url }
         }
         throw RealityKitError.resourceNotFound(name)
@@ -73,6 +78,18 @@ extension Entity {
 
     /// Reads a file as a SceneGraph scene, then makes entities of its nodes below the entity.
     static func read(_ url: URL, into root: Entity, name: String?) throws {
+        if url.pathExtension.lowercased() == "reality" {
+            #if canImport(ObjectiveC)
+            if let reader = realityFileReader {
+                do {
+                    let own = try reader.read(url, into: root)
+                    root.name = name ?? own
+                } catch { throw RealityKitError.unreadable("\(url.lastPathComponent): \(error)") }
+                return
+            }
+            #endif
+            throw RealityKitError.unreadable("\(url.lastPathComponent): .reality files are read through Apple's RealityKit, by an app that links SceneRealityAppleLoading")
+        }
         let loaded: SceneGraph.Scene
         do {
             switch url.pathExtension.lowercased() {

@@ -38,6 +38,7 @@ side by side; SceneReality reads files and makes its primitives through SceneGra
 | `SceneRealityUI` | `RealityView` and its gestures, cameras and effects, views attached to entities, popovers from them, picking entities up with a `ManipulationComponent`, and `Model3D`, where there's SwiftUI |
 | `SceneRealityComputeGraph` | RealityKit's `ComputeGraphComponent`, where there's Apple's ComputeGraph framework (macOS 27 and its like), which runs the graphs |
 | `SceneRealityUSD` | USD stages in RealityKit scenes, as Apple's USDKit adds to its RealityKit: `USDStageComponent` draws a `SceneUSDKit` stage as it's edited and as time goes on, and `USDPlayer` gives a renderer of your own what changes from frame to frame; checked against Apple's framework |
+| `SceneRealityAppleLoading` | `.reality` files, read through Apple's RealityKit into `SceneReality`'s entities, on its platforms. Linking it is enough for `Entity.load` and `Entity(contentsOf:)` to read them; `AppleRealityFile` also lists what couldn't be copied |
 | `RealityKit` | `SceneReality`, `SceneRealityPhysics`, `SceneRealityText` and `SceneRealityUSD`, re-exported, on platforms without Apple's RealityKit. Not built on a Mac, where `import RealityKit` is Apple's framework and the `RealityKit` product is those four, `SceneRealityUI` and `SceneRealityComputeGraph` |
 | `SceneFormats` | `ThreeDMFDecoder`: QuickDraw 3D metafiles, binary (either byte order, parsed with [apple/swift-binary-parsing](https://github.com/apple/swift-binary-parsing)) and text, ported from Quesa — geometry, attributes, textures, lights, cameras, view hints and styles; `WavefrontOBJDecoder` and `MTLDecoder`: Wavefront OBJ and material libraries; `PNGDecoder` (over [PureSwift/swift-png](https://github.com/PureSwift/swift-png)) and `TextureImageLoader` for PNG/JPEG textures via [PureSwift/swift-jpeg](https://github.com/PureSwift/swift-jpeg); `GLTFDecoder` for glTF/GLB with animation and CPU skinning, `ColladaDecoder`, `SCNArchiveDecoder`, and `SceneAssetFile` for local resources and dependency tracking |
 | `SceneUSD` | Pure-Swift USDA and USDC (Crate) reading and writing, USDZ I/O, and composition of sublayers, inherits, variants, references, payloads and specializes, with instancing, layer offsets and value clips; scene import with time-sampled animation, UsdSkel skinning, every UsdLux light type and display colors; static triangle export |
@@ -556,7 +557,12 @@ What differs from RealityKit, for now:
 - Particle emitters are saved as RealityKit saves them, and each reads the other's. As there, an emitter's image isn't
   saved; its collisions, which aren't used here, are lost.
 - `RealityRenderer`, video and Metal post-processing need Metal, and their frames are drawn with OpenGL and copied.
-- `.reality` files aren't read, and Metal's shader libraries aren't run: a `CustomMaterial` made with one throws.
+- `.reality` files, whose format isn't published, are read through Apple's RealityKit, so only on its platforms and by an
+  app that links `SceneRealityAppleLoading`; elsewhere they throw. RealityKit gives back no shader graphs, custom
+  materials, audio or environments, nor components it doesn't have in common with SceneReality: those are left out and
+  logged. It gives only the bounds of collision shapes, and every animation's timing curve as linear, so shapes are found
+  by casting rays at them and curves by playing them. None are written.
+- Metal's shader libraries aren't run: a `CustomMaterial` made with one throws.
 - Physics steps as RealityKit's was measured to, by a sixtieth of a second and at most four times an update, so it runs
   slow below 15 frames a second. Box3D works out each step its own way, so bodies don't land quite where RealityKit's do.
   Nothing passes through a static body for going too fast, as it was measured to in RealityKit.
