@@ -86,7 +86,10 @@ extension Entity {
         node.isHidden = !isEnabled
         if let model = components[ModelComponent.self] {
             let count = max(model.mesh.expectedMaterialCount, 1)
-            let materials = (0..<count).compactMap { RealityFrameEncoder.material(model.materials, $0) }
+            let materials = (0..<count).compactMap {
+                // Files hold no stripes: a part without a material is plain.
+                model.materials.indices.contains($0) ? RealityFrameEncoder.material(model.materials, $0) : RealityFrameEncoder.defaultMaterial
+            }
             node.geometry = Geometry(mesh: model.mesh.mesh, materials: materials.map { SceneGraph.Material($0) })
         }
         if let light = components[DirectionalLightComponent.self] {
