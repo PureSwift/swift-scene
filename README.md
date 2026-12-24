@@ -488,20 +488,20 @@ draw:
 swift run reality-underwater
 ```
 
-`Tools/realitykit-parity/run.sh` compares the API with Apple's, from the compiler's symbol graphs of each: every
-public symbol of RealityKit 27 for macOS, and with `PLATFORM=ios` or `PLATFORM=visionos` for those, that isn't deprecated
-has its like here, by name and argument labels, but `USDStageComponent`, `USDPlayer` and `USDRenderError`. That says code
-using it compiles, not that it all draws: what doesn't is below. `--overloads` lists where Apple has more forms of one
-than there are here, which a generic one stands for, and `--conformances` which protocols Apple's types conform to that
-ours don't: only `CustomMaterial`'s functions, which aren't a `MaterialFunction`. With `FRAMEWORK=usdkit` it compares
-Apple's USDKit with SceneUSDKit, which has all of it.
+`Tools/realitykit-parity/run.sh` compares the API with Apple's, from the compiler's symbol graphs of each: every public
+symbol of RealityKit 27 for macOS, and with `PLATFORM=ios` or `PLATFORM=visionos` for those, that isn't deprecated has
+its like here, by name and argument labels. That says code using it compiles, not that it all draws: what doesn't is
+below. `--overloads` lists where Apple has more forms of one than there are here, which a generic one stands for, and
+`--conformances` which protocols Apple's types conform to that ours don't: only `CustomMaterial`'s functions, which
+aren't a `MaterialFunction`. With `FRAMEWORK=usdkit` it compares Apple's USDKit with SceneUSDKit, which has all of it.
 
 `Tools/realitykit-oracle` runs the scenarios in `Tests/SceneRealityTests/Scenarios` against Apple's RealityKit on a
 Mac and records what they observe; the tests compare SceneReality with that on every platform. Covered: transforms
 and conversions between entities, `look(at:)`, generated mesh bounds, `visualBounds`, component and material
 defaults, how animation definitions and resources time, collision shapes' bounds and mass properties, physics
 defaults, raycasts, rays through a view and its hit tests, particle emitter defaults and presets, and how generated
-text is laid out.
+text is laid out. The shader graph library's nodes, ports and defaults are compared with a list of Apple's, and a value
+of each kind of node and each layer of its surfaces with what Apple's renderer drew.
 
 As RealityKit does on a Mac, decals are laid on every entity, whatever their `receiverEntities`, a USD blend shape's
 in-betweens aren't used, and subdivision surfaces aren't subdivided.
@@ -540,7 +540,13 @@ What differs from RealityKit, for now:
   aren't used. Surroundings aren't blended with or docked into.
 - Compute graphs need Apple's ComputeGraph framework, so there are none off its platforms, or before macOS 27. An
   output's wireframe, render order and depth settings aren't used.
-- Shader graphs' nodes that aren't drawn read as their inputs' defaults, and `undrawnNodes` names them.
+- Shader graphs have every node of RealityKit's library, with its ports and defaults, and draw all but those Apple's
+  renderer refuses too (blurs, curves, sums and mixes of whole surfaces, what another shader gave a surface, the shadow
+  receiver), barycentric coordinates and post-lighting. Those read as their inputs' defaults, and `undrawnNodes` names
+  them. Most of a node's values come within a hundredth of RealityKit's; surfaces' layers were measured facing the
+  camera, by an even light and by a lamp. As there, `specularIOR` changes nothing and MaterialX's sheen, thin film and
+  transmission aren't drawn. RealityKit turns colour constants into Display P3's numbers before nodes work with them,
+  where here they stay sRGB's.
 - A `USDStageComponent`'s meshes are hit by raycasts at once, where RealityKit's were measured to be missed until their
   `CollisionComponent`s are set again, and their bounds follow the stage's edits. Point clouds and curves are drawn by
   neither.
@@ -583,8 +589,9 @@ What differs from RealityKit, for now:
   `prepareWithDevice` is never called.
 - Lit particles are lit diffuse only, on the side the camera sees. Each emission cycle draws its own durations, up to
   their variations either way. The particles' noise is as strong, as fine and as quick to change as RealityKit's, but
-  not the same field. The presets show round glows that fade as Apple's images do on average, no brighter than white.
-  Particles don't write depth, so a post-process reading depth sees what's behind them.
+  not the same field. The presets show round glows as bright as Apple's images, many times white in fireworks and magic,
+  that fade as those do on average. Particles don't write depth, so a post-process reading depth sees what's behind
+  them.
 - Text is kerned by the font's `kern` table, without shaping, and each curve is cut into as many lines, up to 32, as
   keep it within a thousandth of the font's em.
 
