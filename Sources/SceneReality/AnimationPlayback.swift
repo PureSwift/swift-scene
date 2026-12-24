@@ -133,9 +133,12 @@ public final class AnimationPlaybackController: Hashable {
     /// How long it blends in over, and how much of itself it has by now.
     private let transitionDuration: TimeInterval
     private var transitionWeight: Float = 1
+    /// Whether its time has been past the end of that, from where it shows whole.
+    private var hasBlendedIn = false
     private let separatesAnimatedValue: Bool
-    /// How long it blends out over, and how far through that it is: nil until an update since it was asked to.
-    private var blendOut: (duration: TimeInterval, passed: TimeInterval?)?
+    /// How long it blends out over, how far through that it is, less as it plays backwards: nil until an update since it
+    /// was asked to; and how much of it that leaves, nil until it moves on from there.
+    private var blendOut: (duration: TimeInterval, passed: TimeInterval?, weight: Float?)?
 
     init(entity: Entity?, definition: (any AnimationDefinition)?, player: (any AnimationPlayer)?,
          layer: Int = 0, transitionDuration: TimeInterval = 0, separatesAnimatedValue: Bool = false) {
@@ -152,7 +155,7 @@ public final class AnimationPlaybackController: Hashable {
     /// How much of its value it mixes over those beneath it now. Blending out takes the place of blending in.
     var weight: Float {
         let weight = max(min(blendFactor, 1), 0)
-        if let blendOut, let passed = blendOut.passed, passed > 0 { return weight * (1 - Self.eased(passed, over: blendOut.duration)) }
+        if let left = blendOut?.weight { return weight * left }
         return weight * transitionWeight
     }
 
@@ -185,7 +188,7 @@ public final class AnimationPlaybackController: Hashable {
     public func stop(blendOutDuration: TimeInterval) {
         guard isValid, !isStopped else { return }
         guard blendOutDuration > 0 else { return stop() }
-        blendOut = (blendOutDuration, nil)
+        blendOut = (blendOutDuration, nil, nil)
     }
 
     /// Ends it without telling anyone, as its entity leaves the scene.
@@ -219,9 +222,10 @@ public final class AnimationPlaybackController: Hashable {
             if !pace.isPaused { moved = step }
             if let out = blendOut {
                 // It blends out even while it's paused.
-                let passed = out.passed.map { $0 + abs(step) } ?? 0
-                blendOut = (out.duration, passed)
-                if let before = out.passed, before >= out.duration {
+                // Backwards, RealityKit's has as much of it as forwards it has lost.
+                let passed = out.passed.map { $0 + step } ?? 0, part = Self.eased(abs(passed), over: out.duration)
+                blendOut = (out.duration, passed, out.passed == nil ? nil : pace.speed < 0 ? part : 1 - part)
+                if let before = out.passed, abs(before) >= out.duration {
                     isStopped = true
                     isComplete = true
                     return finish(player, tells: true)
@@ -231,7 +235,12 @@ public final class AnimationPlaybackController: Hashable {
             hasBegun = true
             entity?.scene?.post(AnimationEvents.PlaybackStarted(playbackController: self))
         }
-        if transitionDuration > 0 { transitionWeight = Self.eased(abs(currentTime + moved), over: transitionDuration) }
+        if transitionDuration > 0 {
+            // By the animation's time, and backwards by how far that is from the transition's end, as RealityKit has it.
+            let time = abs(currentTime + moved)
+            if time > transitionDuration { hasBlendedIn = true }
+            transitionWeight = hasBlendedIn ? 1 : Self.eased(hadBegun && pace.speed < 0 ? transitionDuration - time : time, over: transitionDuration)
+        }
         let isSeeking = soughtTime != nil
         isReversed = (hadBegun ? pace.speed : speed) < 0
         currentTime = soughtTime ?? currentTime + moved
