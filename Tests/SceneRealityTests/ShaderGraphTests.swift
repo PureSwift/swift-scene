@@ -198,6 +198,10 @@ struct ShaderGraphRenderTests {
 
     /// A one metre plane three metres off over blue, and where it's looked for.
     private func render(_ material: any Material, at points: [SIMD2<Int>] = [[32, 32]]) throws -> [SIMD3<Int>] {
+        try render(ModelEntity(mesh: .generatePlane(width: 1, height: 1), materials: [material]), at: points)
+    }
+
+    private func render(_ entity: Entity, at points: [SIMD2<Int>]) throws -> [SIMD3<Int>] {
         let backend = try SDLOffscreenRenderBackend(profile: .core)
         let view = ARView(frame: CGRect(x: 0, y: 0, width: 64, height: 64), backend: backend)
         view.mapsTones = false
@@ -209,7 +213,7 @@ struct ShaderGraphRenderTests {
         camera.components.set(lens)
         camera.position = [0, 0, 4]
         anchor.addChild(camera)
-        anchor.addChild(ModelEntity(mesh: .generatePlane(width: 1, height: 1), materials: [material]))
+        anchor.addChild(entity)
         view.scene.addAnchor(anchor)
         let image = try #require(view.renderFrame(atTime: 0))
         for (_, error) in backend.renderer.shaderModifierErrors { Issue.record("\(error)") }
@@ -217,6 +221,26 @@ struct ShaderGraphRenderTests {
             let p = point.y * image.bytesPerRow + point.x * 4
             return SIMD3(Int(image.pixels[p]), Int(image.pixels[p + 1]), Int(image.pixels[p + 2]))
         }
+    }
+
+    /// As measured of Apple's `ARView`: by the model's space alone, unlit, at any opacity, for each index without a material.
+    @Test("Parts without a material draw stripes")
+    func missingMaterials() throws {
+        func isBright(_ color: SIMD3<Int>) -> Bool? {
+            func near(_ wanted: SIMD3<Int>) -> Bool { (0..<3).allSatisfy { abs(color[$0] - wanted[$0]) <= 3 } }
+            return near([233, 0, 220]) ? true : near([180, 0, 170]) ? false : nil
+        }
+        // Middles of stripes along x, then along y, by the 64 pixels that are two metres.
+        let steps = [-4, -2, 0, 2]
+        let points = steps.map { SIMD2(32 + $0, 32) } + steps.map { SIMD2(32, 32 + $0) }
+        let plane = ModelEntity(mesh: .generatePlane(width: 1, height: 1), materials: [])
+        plane.components.set(OpacityComponent(opacity: 0.5))
+        let colors = try render(plane, at: points), drawn = colors.map(isBright)
+        #expect(drawn == [true, false, true, false, true, false, true, false], "\(colors)")
+        // The second of a split box's sides has no material of its own.
+        let box = ModelEntity(mesh: .generateBox(width: 1, height: 1, depth: 1, splitFaces: true), materials: [UnlitMaterial(color: .green)])
+        #expect(RealityFrameEncoder.material(box.model!.materials, 1) == RealityFrameEncoder.missingMaterial)
+        #expect(RealityFrameEncoder.material(box.model!.materials, 0) != RealityFrameEncoder.missingMaterial)
     }
 
     @Test("A file's graph draws its colours, its image the right way up, and moves its mesh")
@@ -310,9 +334,13 @@ struct ShaderGraphRenderTests {
         let ports = ["baseColor", "emissiveColor", "normal", "roughness", "metallic", "ambientOcclusion", "opacity", "clearcoat"]
         let nodes = ShaderNodes.entries.filter { entry in
             !entry.definition.functionalName.contains("surface_shader")
-                && ![.surfaceShader, .geometryModifier, .string].contains(entry.definition.outputs[0].type)
+                && ![.surfaceShader, .geometryModifier, .postLightingShader, .texture, .string].contains(entry.definition.outputs[0].type)
         }
         #expect(nodes.count > 900)
+        // Apple's renderer builds no surface with these but the last two, which it draws and this doesn't.
+        let refused = ["blur_", "curveadjust_", "curvelookup_", "realitykit_geometry_modifier_", "realitykit_material_parameters_"]
+            + ["ambient_occlusion", "base_color", "clearcoat", "custom_parameter", "emissive_color", "metallic", "opacity", "roughness", "specular"]
+                .map { "realitykit_surface_" + $0 } + ["realitykit_barycentric_", "realitykit_postlightingshader_"]
         // Its context is current from here on.
         let backend = try SDLRenderBackend(title: "Nodes", width: 16, height: 16, isHidden: true)
         let image = TextureResource(image: ImageBuffer(width: 1, height: 1, format: .rgba8, bytesPerRow: 4, pixels: [255, 255, 255, 255]), semantic: nil)
@@ -328,8 +356,8 @@ struct ShaderGraphRenderTests {
             try graph.connect("Surface", to: "Result", inputPort: "surface")
             for (port, (definition, output)) in zip(ports, some) {
                 try graph.addNode(.init(name: port, data: .definition(definition)))
-                if definition.inputs.contains(where: { $0.type == .texture }) {
-                    try graph.connect("Arguments", outputPort: "file", to: port, inputPort: "file")
+                for input in definition.inputs where input.type == .texture {
+                    try graph.connect("Arguments", outputPort: "file", to: port, inputPort: input.name)
                 }
                 if definition.functionalName == "swizzle" {
                     let letters = String(repeating: "x", count: output.type.componentCount ?? 1)
@@ -340,7 +368,8 @@ struct ShaderGraphRenderTests {
             var material = ShaderGraphMaterial(program: .init(drawing: .init(graph: graph, lightingModel: .lit())))
             try material.setParameter(name: "file", value: .textureResource(image))
             let names = some.map { $0.0.name }
-            #expect(material.undrawnNodes.isEmpty, "\(names)")
+            let undrawn = material.undrawnNodes.filter { name in !refused.contains { name.hasPrefix("ND_" + $0) } }
+            #expect(undrawn.isEmpty, "\(undrawn)")
             let modifiers = material.descriptor.shaderModifiers
             #expect(modifiers[.surface] != nil, "\(names)")
             do {

@@ -308,10 +308,12 @@ struct RealityFrameEncoder {
                 return group.components[DiffuseLightProbeGroupComponent.self]?.resource
                     .light(at: place.transformPoint(world.transformPoint(mesh.bounds.center)))
             }
+            let hasColors = mesh.streams.contains { $0.semantic == .color }
             var surfaces: [DrawCall] = []
             for (index, submesh) in mesh.submeshes.enumerated() {
                 guard var material = Self.material(model.materials, submesh.materialIndex) else { continue }
-                var opacity = own.opacity
+                // The stripes show whatever the model's opacity.
+                var opacity = model.materials.indices.contains(submesh.materialIndex) ? own.opacity : 1
                 if let (lightmap, owner) = own.lightmap, let bake = lightmap.bake(of: entity, owner: owner, part: index) {
                     material = lightmap.lit(material, by: bake)
                 }
@@ -320,12 +322,14 @@ struct RealityFrameEncoder {
                     material = debugging.visualized(material, opacity: opacity)
                     opacity = 1
                 }
+                if !hasColors, material.shaderUniforms["sg_colored"] != nil { material.shaderUniforms["sg_colored"] = .int(0) }
                 let places = instances?[partIndex: index]?.data.transforms.map { world * $0 } ?? [world]
-                for place in places {
+                for (number, place) in places.enumerated() {
                     let distance = instances == nil ? distance : (place.transformPoint(mesh.bounds.center) - eye).length
                     var call = DrawCall(meshKey: key, mesh: mesh, submeshIndex: index,
                                         material: material, worldTransform: place, opacity: opacity,
                                         castsShadow: own.castsShadow)
+                    if instances != nil, material.shaderUniforms["sg_instance"] != nil { call.material.shaderUniforms["sg_instance"] = .int(Int32(number)) }
                     call.clip = own.clip
                     call.glows = own.glows
                     call.probeLight = probeLight
@@ -417,20 +421,29 @@ struct RealityFrameEncoder {
         }
     }
 
-    /// The material for a part: its index's, the last for an index past the end, and the default for none.
     static func isPortal(_ materials: [any Material], _ index: Int) -> Bool {
-        !materials.isEmpty && materials[min(max(index, 0), materials.count - 1)] is PortalMaterial
+        materials.indices.contains(index) && materials[index] is PortalMaterial
     }
 
+    /// The material for a part: its index's, or stripes when there's none.
     static func material(_ materials: [any Material], _ index: Int) -> MaterialDescriptor? {
-        guard let material = materials.isEmpty ? nil : materials[min(max(index, 0), materials.count - 1)] else {
-            return defaultMaterial
-        }
-        return (material as? any DescribedMaterial)?.descriptor ?? defaultMaterial
+        guard materials.indices.contains(index) else { return missingMaterial }
+        return (materials[index] as? any DescribedMaterial)?.descriptor ?? defaultMaterial
     }
 
-    /// What a model without materials draws with: RealityKit's plain white.
     static let defaultMaterial = SimpleMaterial().descriptor
+
+    /// What parts without a material draw with: RealityKit's magenta and purple stripes, unlit, eight to a metre along x
+    /// and y in the model's own space, whatever its texture coordinates.
+    static let missingMaterial: MaterialDescriptor = {
+        var material = MaterialDescriptor(lightingModel: .unlit, diffuse: MaterialProperty(.color(SIMD4(0.815, 0, 0.718, 1))))
+        material.isToneMapped = false
+        material.shaderModifiers[.surface] = """
+        vec3 stripe_position = (scn_node.inverseModelTransform * vec4(v_worldPosition, 1.0)).xyz;
+        if (fract((stripe_position.x - stripe_position.y) * 8.0) >= 0.5) { _surface.diffuse.rgb *= 0.558; }
+        """
+        return material
+    }()
 
     func encode<Buffer: FrameCommandBuffer>(target: RenderTargetDescriptor, into buffer: inout Buffer) {
         if let flatDraws {

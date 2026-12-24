@@ -242,6 +242,8 @@ struct ShaderGraphParameters {
         for parameter in program.parameters {
             descriptor.shaderUniforms[parameter.uniform] = values[parameter.name].flatMap { Self.uniform($0, parameter.type) } ?? Self.zero(parameter.type)
         }
+        if program.readsColors { descriptor.shaderUniforms["sg_colored"] = .int(1) }
+        if program.readsInstance { descriptor.shaderUniforms["sg_instance"] = .int(0) }
         // As `ShaderGraphCompiler.samplers` has them.
         let slots: [WritableKeyPath<MaterialDescriptor, MaterialProperty>] = [\.diffuse, \.metalness, \.ambientOcclusion, \.emission, \.custom, \.normal]
         for (index, image) in program.images.enumerated() where index < slots.count {
@@ -256,10 +258,18 @@ struct ShaderGraphParameters {
                 }
             }
             // With none, black and clear: an image's default in MaterialX.
-            let picture = texture?.image ?? Self.blank
+            let resource = texture?.resource, picture = (image.isWhole ? resource?.stacked : texture?.image) ?? Self.blank
             descriptor[keyPath: slots[index]] = MaterialProperty(.texture(.image(picture)), sampler: image.sampler)
-            // Floats are light already; bytes are display colours.
-            descriptor.shaderUniforms["sg_light\(index)"] = .float(picture.format == .rgba32Float ? 1 : 0)
+            // Floats are light already, and bytes display colours to nodes that read colours, unless the texture says what it holds.
+            let isLight: Float = switch resource?.semantic {
+            case _ where picture.format == .rgba32Float: 1
+            case .raw, .scalar, .normal: 1
+            case .color, .hdrColor: -1
+            case nil: 0
+            }
+            descriptor.shaderUniforms["sg_light\(index)"] = .float(isLight)
+            descriptor.shaderUniforms["sg_levels\(index)"] = .int(Int32(resource?.mipmapLevelCount ?? 1))
+            if image.isWhole { descriptor.shaderUniforms["sg_count\(index)"] = .int(Int32(resource?.images.count ?? 1)) }
         }
     }
 

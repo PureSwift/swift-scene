@@ -110,7 +110,8 @@ struct FinishTests {
             var lens = OrthographicCameraComponent()
             lens.scale = 0.5
             camera.components.set(lens)
-            camera.position.z = 2
+            // Far enough to see all of it from straight on, as what's expected was measured at the middle of pictures.
+            camera.position.z = 100
             for entity in [camera] + entities { anchor.addChild(entity) }
             scene.addAnchor(anchor)
             var surroundings = ARView.Environment()

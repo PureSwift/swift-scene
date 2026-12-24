@@ -327,6 +327,9 @@ public final class OpenGLRenderer {
         }
     }
 
+    /// How many pixels the frame being drawn has.
+    private var frameSize: (width: Int, height: Int) = (1, 1)
+
     /// SceneKit's `scn_frame` buffer, for a program with shader modifiers.
     private func setSceneKitFrame(_ camera: CameraUniforms) {
         uniform("scn_frame.time") { gl.uniform1f($0, camera.time) }
@@ -339,6 +342,8 @@ public final class OpenGLRenderer {
         setMatrix("scn_frame.inverseProjectionTransform", camera.projectionMatrix.inverted ?? .identity)
         setMatrix("scn_frame.viewProjectionTransform", viewProjection)
         setMatrix("scn_frame.inverseViewProjectionTransform", viewProjection.inverted ?? .identity)
+        let inverse: [GLfloat] = [1 / Float(max(frameSize.width, 1)), 1 / Float(max(frameSize.height, 1))]
+        uniform("scn_frame.inverseResolution") { gl.uniform2fv($0, 1, inverse) }
     }
 
     /// SceneKit's `scn_node` buffer for a draw, for a program with shader modifiers.
@@ -435,6 +440,7 @@ public final class OpenGLRenderer {
     /// Clears the framebuffer that's bound and draws a frame's commands into it.
     private func drawCommands(of frame: RecordedCommandBuffer, clearColor: SIMD4<Float>?) {
         let target = frame.target
+        frameSize = (target.width, target.height)
         gl.viewport(0, 0, GLsizei(target.width), GLsizei(target.height))
         gl.depthMask(GLConstant.true_)
         gl.colorMask(GLConstant.true_, GLConstant.true_, GLConstant.true_, GLConstant.true_)

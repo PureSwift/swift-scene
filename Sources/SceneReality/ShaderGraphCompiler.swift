@@ -19,6 +19,10 @@ struct ShaderGraphCompiler {
         /// Whether its surface lets any through, rather than all or, past a threshold, none.
         var isTranslucent = false
         var hasClearcoat = false
+        /// Whether it asks if the mesh has colours of its own.
+        var readsColors = false
+        /// Whether it reads which of a mesh's instances it's drawing.
+        var readsInstance = false
         /// The definitions of nodes that aren't drawn: what they'd give reads as their inputs' defaults.
         var unsupported: [String] = []
     }
@@ -38,6 +42,8 @@ struct ShaderGraphCompiler {
         }
         var source: Source
         var sampler: TextureSampler
+        /// Whether it's all of a texture's slices, faces or depths, one below another, rather than its first.
+        var isWhole = false
     }
 
     /// The most images a material draws from: the textures its backends bind.
@@ -65,6 +71,10 @@ struct ShaderGraphCompiler {
         var count = 0
         var known: [String: [String: Expression]] = [:]
         var stage = Stage.surface
+        /// What the geometry modifier gives the surface, by name.
+        var attributes: Set<String> = []
+        /// Whether it gives vertices colours.
+        var hasColors = false
     }
 
     /// A graph, and, for one that's a node of another, what its arguments are there.
@@ -84,7 +94,8 @@ struct ShaderGraphCompiler {
 
     static func compile(_ graph: ShaderGraph) -> Program {
         let compiler = ShaderGraphCompiler(), scope = Scope(graph)
-        for output in graph.outputs {
+        // The mesh first: its surface reads what that gives it.
+        for output in graph.outputs.sorted(by: { $0.type == .geometryModifier && $1.type != .geometryModifier }) {
             guard let edge = graph.edge(into: graph.results.name, output.name) else { continue }
             switch output.type {
             case .surfaceShader: compiler.surface(edge, scope)
@@ -105,6 +116,9 @@ struct ShaderGraphCompiler {
             let port = edge.outputPort ?? inner.outputs.first?.name ?? ""
             guard let next = inner.edge(into: inner.results.name, port) else { return nil }
             return shader(next, Scope(inner, path: scope.path + node.name + "/", outer: (scope, node.name)))
+        }
+        if case .definition(let definition) = node.data, definition.functionalName == "dot", let next = scope.graph.edge(into: node.name, "in") {
+            return shader(next, scope)
         }
         return (node, scope)
     }
@@ -144,40 +158,105 @@ struct ShaderGraphCompiler {
             if onlyMaps, case .definition(let from) = scope.graph[edge.outputNode]?.data, !from.functionalName.hasPrefix("normal") || from.functionalName == "normal" { return }
             lines.append("_surface.normal = sg_world_normal(normalize(\(read(name, .float3))), _surface.normal, v_worldPosition, v_textureCoordinate);")
         }
-        func lit(color: String, emission: String, metallic: String, roughness: String, occlusion: String?, coat: String, coatRoughness: String) {
+        func lit(color: String, emission: String, metallic: String?, roughness: String, occlusion: String?, coat: String?, coatRoughness: String?) {
             lines.append("_surface.diffuse = vec4(\(color), sg_opacity);")
             lines.append("_surface.emission = vec4(\(emission), 1.0);")
-            lines.append("_surface.metalness = \(read(metallic, .float));")
+            lines.append("_surface.metalness = \(metallic.map { read($0, .float) } ?? "0.0");")
             lines.append("_surface.roughness = \(read(roughness, .float));")
             lines.append("_surface.ambientOcclusion = \(occlusion.map { read($0, .float) } ?? "1.0");")
-            if !isPlain(coat, 0) {
+            if let coat, let coatRoughness, !isPlain(coat, 0) {
                 state.program.hasClearcoat = true
                 lines.append("_surface.clearCoat = \(read(coat, .float));")
                 lines.append("_surface.clearCoatRoughness = \(read(coatRoughness, .float));")
             }
         }
+        func has(_ name: String, _ value: Float) -> Bool { node.inputs.contains { $0.name == name } && !isPlain(name, value) }
+        // Light that goes in and comes out beside: from lamps, spread, and from around, added.
+        func scatters(_ names: [String]) {
+            guard has(names[0], 0) else { return }
+            let weight = read(names[0], .float), color = read(names[1], .float3), radius = read(names[2], .float), scale = read(names[3], .float3)
+            lines.append("subsurface = \(weight) * (1.0 - \(read(names[4], .float)));")
+            lines.append("subsurfaceReach = clamp(toWide * \(color) * (toWide * \(scale)) * \(radius), 1e-4, 1.0);")
+            lines.append("_surface.emission.rgb += sg_radiance(_surface.normal) * \(color) * \(scale) * (0.787 * \(weight) * min(\(radius) * \(radius), 8.0));")
+        }
+        // How rough a matte surface is, by which the light from around it lessens as well.
+        func matte(_ name: String, _ share: String) {
+            guard has(name, 0) else { return }
+            lines.append("matteRoughness = clamp(\(read(name, .float)), 0.0, 1.0);")
+            lines.append("if (matteRoughness > 0.0) surroundings = \(share) * (1.0 - 0.5 * matteRoughness * matteRoughness / (matteRoughness * matteRoughness + 0.33) + 0.05 * matteRoughness);")
+        }
+        // The newer surface's: only what's given, as each costs a shader time. Its `specularIOR` changes nothing.
+        func layers() {
+            func add(_ line: String) { lines.append(line) }
+            var level = [has("specular", 0.5) ? read("specular", .float) : "0.5"]
+            if has("specularWeight", 1) { level.append(read("specularWeight", .float)) }
+            if level != ["0.5"] { add("specularLevel = \(level.joined(separator: " * "));") }
+            if has("specularColor", 1) { add("specularTint = \(read("specularColor", .float3));") }
+            if has("sheenColor", 0) { add("sheen = \(read("sheenColor", .float3));") }
+            if has("specularAnisotropyLevel", 0) {
+                add("anisotropy = \(read("specularAnisotropyLevel", .float));")
+                add("anisotropyAngle = \(read("specularAnisotropyAngle", .float));")
+            }
+            scatters(["subsurfaceWeight", "subsurfaceColor", "subsurfaceRadius", "subsurfaceRadiusScale", "subsurfaceScatterAnisotropy"])
+            matte("baseDiffuseRoughness", inverse)
+            if has("bakedIndirectIrradiance", -1) { add("bakedLight = \(read("bakedIndirectIrradiance", .float3)) * \(inverse);") }
+            for (name, target) in [("clearcoatNormal", "coatNormal"), ("bentNormal", "openNormal")] where scope.graph.edge(into: node.name, name) != nil {
+                add("\(target) = sg_world_normal(normalize(\(read(name, .float3))), normalize(v_normal), v_worldPosition, v_textureCoordinate);")
+            }
+        }
+        let inverse = "0.31830989"
+        lines.append("isGraph = true;")
         switch definition.functionalName {
         case "realitykit_pbr_surfaceshader":
             opacity(read("opacity", .float), "opacity", threshold: "opacityThreshold")
             lit(color: read("baseColor", .float3) + unpremultiplied(isPlain("hasPremultipliedAlpha", 0)), emission: read("emissiveColor", .float3),
                 metallic: "metallic", roughness: "roughness", occlusion: "ambientOcclusion", coat: "clearcoat", coatRoughness: "clearcoatRoughness")
             normal("normal")
+            layers()
+        case "realitykit_hair_surfaceshader":
+            // As a plain surface with a strand's highlights.
+            opacity(read("opacity", .float), "opacity", threshold: "opacityThreshold")
+            lit(color: read("baseColor", .float3) + unpremultiplied(isPlain("hasPremultipliedAlpha", 0)), emission: "vec3(0.0)",
+                metallic: nil, roughness: "primaryRoughness", occlusion: "ambientOcclusion", coat: nil, coatRoughness: nil)
+            lines.append("specularLevel = 0.5 * \(read("primarySpecular", .float));")
+            if has("primarySpecularColor", 1) { lines.append("specularTint = \(read("primarySpecularColor", .float3));") }
+            normal("normal")
+            // Its second highlight, and light from behind it.
+            for (weight, color, share) in [("secondarySpecular", "secondarySpecularColor", "0.0472"), ("backlitScale", "backlitColor", "0.0454")] where has(weight, 0) {
+                lines.append("_surface.emission.rgb += sg_radiance(_surface.normal) * \(read(color, .float3)) * (\(read(weight, .float)) * \(share));")
+            }
         case "UsdPreviewSurface":
             opacity(read("opacity", .float), "opacity", threshold: "opacityThreshold")
             lit(color: read("diffuseColor", .float3), emission: read("emissiveColor", .float3), metallic: "metallic", roughness: "roughness",
                 occlusion: "occlusion", coat: "clearcoat", coatRoughness: "clearcoatRoughness")
             normal("normal")
+            // At most twice what glass reflects.
+            if has("ior", 1.5) { lines.append("specularLevel = min(sg_reflectance(\(read("ior", .float))) / 0.08, 1.0);") }
         case "standard_surface":
             opacity("dot(\(read("opacity", .float3)), vec3(1.0 / 3.0))", "opacity")
-            lit(color: "\(read("base_color", .float3)) * \(read("base", .float))", emission: "\(read("emission_color", .float3)) * \(read("emission", .float))",
+            // MaterialX's surfaces take a share of what's around them, and Apple's draws none of their sheen, film or transmission.
+            let coated = has("coat", 0) && has("coat_color", 1) ? " * mix(vec3(1.0), \(read("coat_color", .float3)), \(read("coat", .float)))" : ""
+            lit(color: "\(read("base_color", .float3)) * \(read("base", .float))\(coated)", emission: "\(read("emission_color", .float3)) * \(read("emission", .float))",
                 metallic: "metalness", roughness: "specular_roughness", occlusion: nil, coat: "coat", coatRoughness: "coat_roughness")
+            lines.append("surroundings = \(inverse);")
+            if has("specular", 1) { lines.append("specularLevel = 0.5 * \(read("specular", .float));") }
+            matte("diffuse_roughness", inverse)
             normal("normal", onlyMaps: true)
         case "open_pbr_surface":
             opacity(read("geometry_opacity", .float), "geometry_opacity")
-            lit(color: "\(read("base_color", .float3)) * \(read("base_weight", .float))",
-                emission: "\(read("emission_color", .float3)) * \(read("emission_luminance", .float)) / 1000.0",
+            var coated = ""
+            if has("coat_weight", 0) {
+                let weight = read("coat_weight", .float), color = read("base_color", .float3)
+                coated = " * mix(vec3(1.0), \(read("coat_color", .float3)), \(weight)) * sg_coat_darkening(\(color), \(read("coat_ior", .float)), \(weight) * \(read("coat_darkening", .float)))"
+            }
+            lit(color: "\(read("base_color", .float3)) * \(read("base_weight", .float))\(coated)",
+                emission: "\(read("emission_color", .float3)) * \(read("emission_luminance", .float))",
                 metallic: "base_metalness", roughness: "specular_roughness", occlusion: nil, coat: "coat_weight", coatRoughness: "coat_roughness")
+            lines.append("surroundings = \(inverse);")
+            if has("specular_weight", 1) { lines.append("specularLevel = 0.5 * \(read("specular_weight", .float));") }
+            matte("base_diffuse_roughness", inverse)
             normal("geometry_normal", onlyMaps: true)
+            scatters(["subsurface_weight", "subsurface_color", "subsurface_radius", "subsurface_radius_scale", "subsurface_scatter_anisotropy"])
         case "realitykit_unlit_surfaceshader":
             state.program.isUnlit = true
             state.program.isToneMapped = !isPlain("applyPostProcessToneMap", 0)
@@ -198,6 +277,16 @@ struct ShaderGraphCompiler {
             return
         }
         state.program.surface = source(declaring: """
+        vec3 sg_radiance(vec3 normal) {
+            return u_hasEnvironment == 0 ? vec3(0.0) : environmentDiffuse(normal, u_environmentHarmonics, u_environmentRotation) * u_environmentIntensity;
+        }
+        vec3 sg_reflection(vec3 direction, float roughness) {
+            #ifndef ENVIRONMENT_DIFFUSE_ONLY
+            if (u_hasEnvironment != 0) return environmentLight(environmentUV(direction, u_environmentRotation), roughness * u_environmentLevels) * u_environmentIntensity;
+            #endif
+            return vec3(0.0);
+        }
+        float sg_reflectance(float ior) { float f = (ior - 1.0) / (ior + 1.0); return f * f; }
         vec3 sg_world_normal(vec3 t, vec3 n, vec3 position, vec2 uv) {
             vec3 q1 = dFdx(position), q2 = dFdy(position);
             vec2 st1 = dFdx(uv), st2 = dFdy(uv);
@@ -227,6 +316,7 @@ struct ShaderGraphCompiler {
         // All read before any's written: what's read is the mesh's own.
         let offset = read("modelPositionOffset", .float3), color = read("color", .float4), normal = read("normal", .float3)
         let uv0 = read("uv0", .float2), uv1 = read("uv1", .float2)
+        let bitangent = normal == nil ? nil : read("bitangent", .float3)
         var first: [String] = [], second: [String] = []
         func set(_ value: String?, _ type: String, _ target: String, _ write: (String) -> String) {
             guard let value else { return }
@@ -237,10 +327,21 @@ struct ShaderGraphCompiler {
         set(offset, "vec3", "_geometry.position") { "vec4(_geometry.position.xyz + \($0), 1.0)" }
         set(color, "vec4", "_geometry.color") { $0 }
         set(normal, "vec3", "_geometry.normal") { $0 }
+        // The mesh's tangents' other side, by its normal: which way round the coordinates go stays.
+        set(bitangent, "vec3", "_geometry.tangent.xyz") { "cross(\($0), _geometry.normal) * _geometry.tangent.w" }
         set(uv0, "vec2", "_geometry.texcoords[0]") { "vec2(\($0).x, 1.0 - \($0).y)" }
         set(uv1, "vec2", "_geometry.texcoords[1]") { "vec2(\($0).x, 1.0 - \($0).y)" }
-        guard !first.isEmpty else { return }
-        state.program.geometry = source(declaring: "", body: state.body + first + second)
+        var given: [String] = []
+        for input in definition.inputs where input.name.hasPrefix("userAttribute") {
+            // Ones that aren't given are as an input's default is, not as they are without a modifier.
+            let value = converted(self.input(input.name, of: node, scope), to: input.type), type = input.type.glsl ?? "vec4"
+            given.append("out \(type) sg_\(input.name);")
+            second.append("sg_\(input.name) = \(value);")
+            state.attributes.insert(input.name)
+        }
+        state.hasColors = color != nil
+        guard !first.isEmpty || !second.isEmpty else { return }
+        state.program.geometry = source(declaring: given.joined(separator: "\n"), body: state.body + first + second)
     }
 
     private func source(declaring functions: String, body: [String]) -> String {
@@ -253,10 +354,24 @@ struct ShaderGraphCompiler {
             }
             lines.append("\(type) \(parameter.uniform);")
         }
-        for index in state.program.images.indices { lines.append("float sg_light\(index);") }
-        lines += ["#pragma declarations", ShaderNodes.functions, functions, "#pragma body"]
+        for (index, image) in state.program.images.enumerated() {
+            lines.append("float sg_light\(index);")
+            if image.isWhole { lines.append("int sg_count\(index);") }
+            lines.append("int sg_levels\(index);")
+        }
+        if state.program.readsInstance { lines.append("int sg_instance;") }
+        if state.program.readsColors { lines.append("int sg_colored;") }
+        let functions = state.stage == .geometry ? functions
+            : ([functions] + state.attributes.sorted().map { "in \(Self.attributeType($0)) sg_\($0);" }).joined(separator: "\n")
+        let code = body.joined(separator: "\n")
+        lines += ["#pragma declarations", ShaderNodes.functions, functions]
+        if ["sg_noise", "sg_fractal", "sg_worley", "sg_hash"].contains(where: { code.contains($0) }) { lines.append(ShaderNodes.noise) }
+        if ["sg_slice", "sg_volume", "sg_cube"].contains(where: { code.contains($0) }) { lines.append(ShaderNodes.slices) }
+        lines.append("#pragma body")
         return (lines + body).joined(separator: "\n")
     }
+
+    private static func attributeType(_ name: String) -> String { name.contains("Half2") ? "vec2" : "vec4" }
 
     // MARK: Values
 
@@ -273,7 +388,15 @@ struct ShaderGraphCompiler {
         if let edge = scope.graph.edge(into: node.name, name) { return output(of: edge, scope) }
         guard let input = node.inputs.first(where: { $0.name == name }) else { return Expression(code: "0.0", type: .float) }
         if let value = input.defaultValue { return constant(value) }
+        var function = ""
+        if case .definition(let definition) = node.data { function = definition.functionalName }
         switch name {
+        case "normal" where function == "normalmap": return Expression(code: "vec3(0.0, 0.0, 1.0)", type: .float3)
+        case "tangent" where function == "normalmap": return Expression(code: "vec3(1.0, 0.0, 0.0)", type: .float3)
+        case "in" where function == "UsdTransform2d": return zero(.float2)
+        case "texcoord" where function.hasPrefix("RealityKitTextureCube"):
+            return Expression(code: place("position:object") ?? "vec3(0.0)", type: .float3)
+        case "texcoord" where input.type == .float3: return Expression(code: place("normal:world") ?? "vec3(0.0)", type: .float3)
         case "texcoord", "st", "in" where input.type == .float2: return Expression(code: place("uv0") ?? "vec2(0.0)", type: .float2)
         case "position": return Expression(code: place("position:object") ?? "vec3(0.0)", type: .float3)
         case "normal": return Expression(code: place("normal:world") ?? "vec3(0.0, 0.0, 1.0)", type: .float3)
@@ -389,6 +512,11 @@ struct ShaderGraphCompiler {
         case "uv0": return isSurface ? "vec2(v_textureCoordinate.x, 1.0 - v_textureCoordinate.y)" : "vec2(_geometry.texcoords[0].x, 1.0 - _geometry.texcoords[0].y)"
         case "uv1": return isSurface ? "vec2(v_textureCoordinate1.x, 1.0 - v_textureCoordinate1.y)" : "vec2(_geometry.texcoords[1].x, 1.0 - _geometry.texcoords[1].y)"
         case "color": return isSurface ? "v_color" : "_geometry.color"
+        // Black where a mesh has none.
+        case "ownColor":
+            if isSurface && state.hasColors { return "v_color" }
+            state.program.readsColors = true
+            return "(sg_colored != 0 ? \(isSurface ? "v_color" : "_geometry.color") : vec4(0.0, 0.0, 0.0, 1.0))"
         case "time": return "scn_frame.time"
         case "position:object", "position:model": return isSurface ? "(scn_node.inverseModelTransform * vec4(v_worldPosition, 1.0)).xyz" : "_geometry.position.xyz"
         case "position:world": return isSurface ? "v_worldPosition" : "(scn_node.modelTransform * _geometry.position).xyz"
@@ -410,6 +538,11 @@ struct ShaderGraphCompiler {
         case "world_to_view": return "scn_frame.viewTransform"
         case "view_to_projection": return "scn_frame.projectionTransform"
         case "projection_to_view": return "scn_frame.inverseProjectionTransform"
+        // From the top, and near is 1.
+        case "screen": return isSurface ? "vec4(gl_FragCoord.x, 1.0 / scn_frame.inverseResolution.y - gl_FragCoord.y, 1.0 - gl_FragCoord.z, gl_FragCoord.w)" : nil
+        case "instance":
+            state.program.readsInstance = true
+            return "sg_instance"
         default: return nil
         }
     }
@@ -428,8 +561,11 @@ struct ShaderGraphCompiler {
         }
         guard let entry = ShaderNodes[definition.name] else { return unsupported() }
         if let code = entry.code[output.name] {
+            // Vertices are only told apart as they're placed.
+            if code.contains("gl_VertexID"), state.stage == .surface { return unsupported() }
             if code.hasPrefix("@") { return placed(String(code.dropFirst()), output.type) }
             if definition.functionalName == "constant" || definition.functionalName == "dot" {
+                if output.type == .texture || output.type == .string { return input(definition.functionalName == "dot" ? "in" : "value", of: node, scope) }
                 return input(definition.functionalName == "dot" ? "in" : "value", of: node, scope)
             }
             var filled = code.replacing("{T}", with: entry.type.glsl ?? "float")
@@ -450,8 +586,20 @@ struct ShaderGraphCompiler {
         case "realitykit_cameraposition": return placed("camera:\(text("space"))")
         case "updirection": return placed("up:\(text("space"))")
         case "texcoord":
-            return placed(isSecond(node, scope) ? "uv1" : "uv0", .float2)
-        case "geomcolor": return placed("color", .float4)
+            // A mesh has two.
+            let index = input("index", of: node, scope).code
+            guard index == "0" || index == "1" else {
+                return output.type.componentCount == 4 ? Expression(code: "vec4(0.0, 0.0, 0.0, 1.0)", type: output.type) : zero(output.type)
+            }
+            guard let code = place(index == "1" ? "uv1" : "uv0") else { return unsupported() }
+            return statement(output.type.componentCount == 4 ? "vec4(\(code), 0.0, 0.0)" : converted(Expression(code: code, type: .float2), to: output.type), output.type)
+        case "geomcolor": return placed("ownColor", .float4)
+        case _ where definition.functionalName.hasPrefix("realitykit_surface_custom_attribute"):
+            // As it is without a geometry modifier, else what that gave.
+            let name = "userAttribute" + definition.name.dropFirst("ND_realitykit_surface_custom_attribute".count).replacing("_half", with: "Half")
+            guard state.stage == .surface else { return unsupported() }
+            if state.attributes.contains(name) { return Expression(code: "sg_\(name)", type: output.type) }
+            return Expression(code: name.contains("Half4") ? "vec4(0.0, 0.0, 0.0, 1.0)" : name.hasSuffix("Half2_1") ? "vec2(0.0, 1.0)" : zero(output.type).code, type: output.type)
         case "geompropvalue", "UsdPrimvarReader":
             let name = text(definition.functionalName == "geompropvalue" ? "geomprop" : "varname")
             if let set = scope.graph.primvarMappings[name] ?? Self.mappings[name] {
@@ -466,8 +614,10 @@ struct ShaderGraphCompiler {
         case "transformpoint", "transformvector", "transformnormal":
             let from = text("fromspace"), to = text("tospace")
             func isWorld(_ space: String) -> Bool { space == "world" }
-            guard isWorld(from) != isWorld(to) else { return input("in", of: node, scope) }
             let value = read("in", .float3)
+            guard isWorld(from) != isWorld(to) else {
+                return definition.functionalName == "transformnormal" ? statement("normalize(\(value))", output.type) : input("in", of: node, scope)
+            }
             let (matrix, inverse) = isWorld(to) ? ("scn_node.modelTransform", "scn_node.inverseModelTransform") : ("scn_node.inverseModelTransform", "scn_node.modelTransform")
             switch definition.functionalName {
             case "transformpoint": return statement("(\(matrix) * vec4(\(value), 1.0)).xyz", output.type)
@@ -485,8 +635,19 @@ struct ShaderGraphCompiler {
             }
             guard parts.count == output.type.componentCount, text("channels").allSatisfy({ "rgbaxyzw01".contains($0) }) else { return unsupported() }
             return statement(parts.count == 1 ? parts[0] : "\(output.type.glsl ?? "vec4")(\(parts.joined(separator: ", ")))", output.type)
-        case "image", "tiledimage", "realitykit_image", "RealityKitTexture2D", "RealityKitTexture2DLOD", "UsdUVTexture":
+        case "image", "tiledimage", "realitykit_image", "realitykit_cubeimage", "triplanarprojection", "UsdUVTexture",
+             _ where definition.functionalName.hasPrefix("RealityKitTexture") || definition.functionalName == "RealityKitImageInfo":
             return image(node, definition, output, scope, entry.type)
+        case "realitykit_environment_radiance":
+            guard state.stage == .surface else { return unsupported() }
+            // As a surface of these would reflect what's around.
+            let normal = statement("normalize(\(read("normal", .float3)))", .float3).code, rough = statement("clamp(\(read("roughness", .float)), 0.0, 1.0)", .float).code
+            let color = statement(read("baseColor", .float3), .float3).code, metal = statement(read("metallic", .float), .float).code
+            let shine = statement("mix(vec3(0.08 * \(read("specular", .float))), \(color), \(metal))", .float3).code
+            let facing = statement("clamp(abs(dot(\(normal), _surface.view)), 1e-4, 1.0)", .float).code
+            return statement(output.name == "diffuseRadiance"
+                ? "sg_radiance(\(normal)) * matteAlbedo(\(color) * (1.0 - \(metal)), 1.0 - \(shine), \(rough), \(facing))"
+                : "sg_reflection(reflect(-_surface.view, \(normal)), \(rough)) * (\(shine) * highlightAlbedo(\(rough), \(facing)).x + highlightAlbedo(\(rough), \(facing)).y)", output.type)
         default:
             return unsupported()
         }
@@ -497,29 +658,25 @@ struct ShaderGraphCompiler {
         "st": .uv0, "st0": .uv0, "UVMap": .uv0, "uv": .uv0, "uv0": .uv0, "Texture_uv": .uv0, "st1": .uv1, "uv1": .uv1,
     ]
 
-    private func isSecond(_ node: ShaderGraph.Node, _ scope: Scope) -> Bool {
-        input("index", of: node, scope).code == "1"
-    }
-
     private func image(_ node: ShaderGraph.Node, _ definition: ShaderGraph.NodeDefinition, _ output: ShaderGraph.NodeDefinition.Output, _ scope: Scope,
                        _ type: ShaderGraph.DataType) -> Expression {
-        let isUSD = definition.functionalName == "UsdUVTexture"
-        let fallback = isUSD ? "fallback" : "default"
-        func text(_ names: [String]) -> String? {
-            names.first { name in definition.inputs.contains { $0.name == name } }.map { input($0, of: node, scope).text ?? "" }
+        let function = definition.functionalName, isUSD = function == "UsdUVTexture"
+        let isCube = function.contains("Cube") || function == "realitykit_cubeimage", isVolume = function.contains("Texture3D"), isArray = function.contains("2DArray")
+        let isPixel = function.contains("Pixel"), isRead = function.hasSuffix("Read"), isInfo = function == "RealityKitImageInfo"
+        let isWhole = isCube || isVolume || isArray || (isInfo && !definition.name.contains("2d"))
+        func has(_ name: String) -> Bool { definition.inputs.contains { $0.name == name } }
+        func text(_ names: [String]) -> String? { names.first(where: has).map { input($0, of: node, scope).text ?? "" } }
+        func read(_ name: String, _ type: ShaderGraph.DataType) -> String { converted(input(name, of: node, scope), to: type) }
+        /// Whether a port's given something other than its default.
+        func isGiven(_ name: String) -> Bool {
+            guard has(name) else { return false }
+            if scope.graph.edge(into: node.name, name) != nil { return true }
+            return node.inputs.first { $0.name == name }?.defaultValue != definition.inputs.first { $0.name == name }?.defaultValue
         }
         func none() -> Expression {
-            let value = Expression(code: converted(input(fallback, of: node, scope), to: type), type: type)
+            if isInfo { return zero(output.type) }
+            let value = Expression(code: converted(input(isUSD ? "fallback" : "default", of: node, scope), to: type), type: type)
             return part(output.name, of: value, as: output.type)
-        }
-        let file = input("file", of: node, scope)
-        let source: Image.Source
-        if let parameter = file.parameter {
-            source = .parameter(parameter)
-        } else if let name = file.text, !name.isEmpty {
-            source = .resource(name)
-        } else {
-            return none()
         }
         func wrap(_ names: [String]) -> TextureWrapMode {
             switch text(names) ?? "periodic" {
@@ -532,44 +689,123 @@ struct ShaderGraphCompiler {
         func filter(_ names: [String]) -> TextureFilterMode {
             ["closest", "nearest"].contains(text(names) ?? "linear") ? .nearest : .linear
         }
-        let sampler = TextureSampler(wrapS: wrap(["uaddressmode", "s_address", "u_wrap_mode", "wrapS"]), wrapT: wrap(["vaddressmode", "t_address", "v_wrap_mode", "wrapT"]),
-                                     minificationFilter: filter(["filtertype", "min_filter"]), magnificationFilter: filter(["filtertype", "mag_filter"]),
-                                     mipFilter: filter(["filtertype", "mip_filter"]))
-        let image = Image(source: source, sampler: sampler)
-        let index: Int
-        if let known = state.program.images.firstIndex(of: image) {
-            index = known
-        } else {
+        let wraps = [wrap(["uaddressmode", "s_address", "u_wrap_mode", "wrapS"]), wrap(["vaddressmode", "t_address", "v_wrap_mode", "wrapT"]), wrap(["w_wrap_mode"])]
+        let sampler = TextureSampler(wrapS: wraps[0], wrapT: wraps[1], minificationFilter: filter(["filtertype", "min_filter", "filter"]),
+                                     magnificationFilter: filter(["filtertype", "mag_filter", "filter"]), mipFilter: filter(["filtertype", "mip_filter", "filter"]))
+        /// Which of the material's images a port's file is; nil for none, or no room.
+        func slot(_ port: String) -> Int? {
+            let file = input(port, of: node, scope)
+            let source: Image.Source
+            if let parameter = file.parameter {
+                source = .parameter(parameter)
+            } else if let name = file.text, !name.isEmpty {
+                source = .resource(name)
+            } else {
+                return nil
+            }
+            // Reading its size takes no sampler of its own.
+            if isInfo, let known = state.program.images.firstIndex(where: { $0.source == source && $0.isWhole == isWhole }) { return known }
+            let image = Image(source: source, sampler: isWhole || isRead || isInfo ? TextureSampler() : sampler, isWhole: isWhole)
+            if let known = state.program.images.firstIndex(of: image) { return known }
             guard state.program.images.count < Self.maximumImages else {
                 state.program.unsupported.append(definition.name)
-                return none()
+                return nil
             }
-            index = state.program.images.count
             state.program.images.append(image)
+            return state.program.images.count - 1
         }
-        var place = converted(input(isUSD ? "st" : "texcoord", of: node, scope), to: .float2)
-        if definition.functionalName == "tiledimage" {
-            func pair(_ name: String) -> String { converted(input(name, of: node, scope), to: .float2) }
-            place = "((\(place)) * \(pair("uvtiling")) - \(pair("uvoffset"))) * \(pair("realworldtilesize")) / \(pair("realworldimagesize"))"
+        /// Files' display colours made light: what's a colour's by its node, unless its texture says.
+        func light(_ raw: String, _ index: Int) -> String {
+            let gamma = state.stage == .surface ? "u_gamma" : "2.2"
+            let isColor = isUSD ? text(["sourceColorSpace"]) != "raw" && !["r", "g", "b", "a"].contains(output.name) : type == .cgColor3 || type == .cgColor4
+            return "vec4(pow(\(raw).rgb, vec3(sg_light\(index) \(isColor ? "> 0.5 ? 1.0 : \(gamma)" : "< -0.5 ? \(gamma) : 1.0"))), \(raw).a)"
         }
+
         let key = scope.path + node.name
+        if function == "triplanarprojection" {
+            if let known = state.known[key]?["sg:texel"] { return part(output.name, of: known, as: output.type) }
+            guard let x = slot("filex"), let y = slot("filey"), let z = slot("filez") else { return none() }
+            let place = statement(read("position", .float3), .float3).code, normal = statement("abs(\(read("normal", .float3)))", .float3).code
+            let sides = zip([x, y, z], ["yz", "xz", "xy"]).map { index, parts -> String in
+                let at = "vec2(\(place).\(parts.prefix(1)), 1.0 - \(place).\(parts.suffix(1)))"
+                let raw = statement(state.stage == .surface ? "texture(\(Self.samplers[index]), \(at))" : "textureLod(\(Self.samplers[index]), \(at), 0.0)", .float4)
+                return light(raw.code, index)
+            }
+            let texel = statement("\(sides[0]) * \(normal).x + \(sides[1]) * \(normal).y + \(sides[2]) * \(normal).z", .float4)
+            state.known[key, default: [:]]["sg:texel"] = texel
+            return part(output.name, of: texel, as: output.type)
+        }
+        guard let index = slot("file") else { return none() }
+        let name = Self.samplers[index], count = isWhole ? "sg_count\(index)" : "1"
+        if isInfo {
+            switch output.name {
+            case "width": return statement("textureSize(\(name), 0).x", .int)
+            case "height": return statement("textureSize(\(name), 0).y / \(count)", .int)
+            default: return statement("sg_levels\(index)", .int)
+            }
+        }
         let texel: Expression
         if let known = state.known[key]?["sg:texel"] {
             texel = known
         } else {
-            // An image's first row is its top, where v is 1.
-            let uv = statement(place, .float2)
-            let flips = definition.inputs.contains { $0.name == "no_flip_v" } ? "(\(input("no_flip_v", of: node, scope).code) ? \(uv.code) : vec2(\(uv.code).x, 1.0 - \(uv.code).y))"
-                : "vec2(\(uv.code).x, 1.0 - \(uv.code).y)"
-            let level = ["level", "lod"].first { name in definition.inputs.contains { $0.name == name } }
-            // Without derivatives, as in a vertex's shader, the whole image is read.
-            let read = if let level { "textureLod(\(Self.samplers[index]), \(flips), \(converted(input(level, of: node, scope), to: .float)))" }
-                else if state.stage == .geometry { "textureLod(\(Self.samplers[index]), \(flips), 0.0)" }
-                else { "texture(\(Self.samplers[index]), \(flips))" }
-            let raw = statement(read, .float4)
-            let isColor = isUSD ? text(["sourceColorSpace"]) != "raw" && !["r", "g", "b", "a"].contains(output.name) : type == .cgColor3 || type == .cgColor4
-            var value = isColor && state.stage == .surface ? "vec4(pow(\(raw.code).rgb, vec3(sg_light\(index) > 0.5 ? 1.0 : u_gamma)), \(raw.code).a)" : raw.code
-            if isUSD { value = "\(value) * \(converted(input("scale", of: node, scope), to: .float4)) + \(converted(input("bias", of: node, scope), to: .float4))" }
+            let modes = "ivec3(" + wraps.map { ["0", "1", "2", "3"][$0 == .repeat ? 0 : $0 == .clamp ? 1 : $0 == .mirror ? 2 : 3] }.joined(separator: ", ") + ")"
+            let blends = sampler.magnificationFilter == .linear ? "true" : "false"
+            let reading: String
+            if isRead {
+                // Outside, nothing.
+                let at = statement("ivec3(\(read("x", .int)), \(read("y", .int)), \(isArray ? read("index", .int) : isVolume ? read("z", .int) : "0"))", .int3).code
+                let level = isWhole ? "0" : read("lod", .int)
+                let size = statement(isWhole ? "ivec3(textureSize(\(name), 0).x, textureSize(\(name), 0).y / \(count), \(count))" : "ivec3(textureSize(\(name), \(level)), 1)", .int3).code
+                let row = isWhole ? "\(at).y + \(at).z * \(size).y" : "\(at).y"
+                reading = "(all(greaterThanEqual(\(at), ivec3(0))) && all(lessThan(\(at), \(size)))) ? texelFetch(\(name), ivec2(\(at).x, \(row)), \(level)) : vec4(0.0)"
+            } else if isCube {
+                reading = "sg_cube(\(name), \(read("texcoord", .float3)), \(count), \(blends))"
+            } else if isVolume {
+                let at = statement(read("texcoord", .float3), .float3).code, shift = isGiven("offset") ? " + vec3(\(read("offset", .int3)))" : ""
+                reading = "sg_volume(\(name), \(at)\(isPixel ? "" : " * vec3(textureSize(\(name), 0).x, textureSize(\(name), 0).y / \(count), \(count))")\(shift), \(count), \(modes), \(blends))"
+            } else {
+                var place = read(isUSD ? "st" : "texcoord", .float2)
+                if function == "tiledimage" {
+                    place = "((\(place)) * \(read("uvtiling", .float2)) - \(read("uvoffset", .float2))) * \(read("realworldtilesize", .float2)) / \(read("realworldimagesize", .float2))"
+                }
+                let uv = statement(place, .float2).code, size = "vec2(textureSize(\(name), 0))", up = "vec2(\(uv).x, 1.0 - \(uv).y)"
+                // MaterialX's and USD's images have their first row, their top, where v is 1. RealityKit's own nodes read them as textures
+                // are, whose first row's at 0, unless they're told not to flip them.
+                var at = function == "image" || function == "tiledimage" || isUSD ? up : uv
+                if has("no_flip_v"), isGiven("no_flip_v") { at = "(\(read("no_flip_v", .bool)) ? \(up) : \(uv))" }
+                if isArray {
+                    let shift = isGiven("offset") ? " + vec2(\(read("offset", .int2)))" : ""
+                    let slice = "clamp(\(read("index", .int)), 0, \(count) - 1)"
+                    reading = "sg_slice(\(name), \(at)\(isPixel ? "" : " * vec2(textureSize(\(name), 0).x, textureSize(\(name), 0).y / \(count))")\(shift), \(slice), \(count), \(modes), \(blends))"
+                } else {
+                    if isPixel || text(["coord"]) == "pixel" { at = "\(at) / \(size)" }
+                    if isGiven("offset") { at = "\(at) + vec2(\(read("offset", .int2))) / \(size)" }
+                    at = statement(at, .float2).code
+                    let least = ["min_lod_clamp", "dynamic_min_lod_clamp", "lod_min"].filter(isGiven).map { read($0, .float) }
+                    let most = ["max_lod_clamp", "lod_max"].filter(isGiven).map { read($0, .float) }
+                    func limited(_ level: String) -> String {
+                        most.reduce(least.reduce(level) { "max(\($0), \($1))" }) { "min(\($0), \($1))" }
+                    }
+                    let gradients = [("gradient_dPdx", "gradient_dPdy"), ("gradient2d_x", "gradient2d_y")].first { has($0.0) }
+                    if let level = ["level", "lod"].first(where: has) {
+                        reading = "textureLod(\(name), \(at), \(limited(read(level, .float))))"
+                    } else if state.stage == .geometry {
+                        // Without derivatives, as in a vertex's shader, the whole image is read.
+                        reading = "textureLod(\(name), \(at), \(limited("0.0")))"
+                    } else if least.isEmpty && most.isEmpty, let gradients {
+                        reading = "textureGrad(\(name), \(at), \(read(gradients.0, .float2)), \(read(gradients.1, .float2)))"
+                    } else if least.isEmpty && most.isEmpty {
+                        reading = isGiven("bias") ? "texture(\(name), \(at), \(read("bias", .float)))" : "texture(\(name), \(at))"
+                    } else {
+                        let steps = gradients.map { (read($0.0, .float2), read($0.1, .float2)) } ?? ("dFdx(\(at))", "dFdy(\(at))")
+                        let level = statement("sg_level(\(steps.0) * \(size), \(steps.1) * \(size))\(isGiven("bias") ? " + \(read("bias", .float))" : "")", .float)
+                        reading = "textureLod(\(name), \(at), \(limited(level.code)))"
+                    }
+                }
+            }
+            let raw = statement(reading, .float4)
+            var value = light(raw.code, index)
+            if isUSD { value = "\(value) * \(read("scale", .float4)) + \(read("bias", .float4))" }
             texel = statement(value, .float4)
             state.known[key, default: [:]]["sg:texel"] = texel
         }

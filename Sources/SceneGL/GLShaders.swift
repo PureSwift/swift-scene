@@ -173,6 +173,7 @@ enum GLShaders {
             mat4 inverseProjectionTransform;
             mat4 viewProjectionTransform;
             mat4 inverseViewProjectionTransform;
+            vec2 inverseResolution;
         };
         uniform SCNSceneBuffer scn_frame;
 
@@ -384,6 +385,18 @@ enum GLShaders {
             return 0.9526 * albedo * (kept * mix(smoothly, rough, a) + albedo * 0.3641 * a);
         }
 
+        // How a graph's surface shines by a lamp: tighter than by the model above, and never tighter than a power of 600.
+        float graphHighlight(vec3 n, vec3 h, float nl, float roughness) {
+            float a = roughness * roughness, power = 4.0 / (a * a + 0.0066);
+            return power * 0.1623 * pow(clamp(dot(n, h), 0.0, 1.0), power) * nl;
+        }
+
+        // What a matte surface gives back for its microscopic roughness, by Oren and Nayar.
+        float roughMatte(float r, float nl, float nv, float lv) {
+            float r2 = r * r, side = lv - nl * nv;
+            return 1.0 - 0.5 * r2 / (r2 + 0.33) + 0.45 * r2 / (r2 + 0.09) * side / (side > 0.0 ? max(max(nl, nv), 1e-4) : 1.0);
+        }
+
         // Light that gets under a surface and out beside where it went in, as the light blurred over a sphere: a
         // spherical Gaussian's, by Hill's fit of what it lights.
         float blurredLight(float nl, float reach) {
@@ -548,9 +561,19 @@ enum GLShaders {
         }.joined(separator: "\n")
     }
 
+    /// Whether GLSL gives a variable a value, by its bytes, as Embedded Swift finds no text in text.
+    private static func sets(_ name: String, in body: String) -> Bool {
+        let body = Array(body.utf8), wanted = Array((name + " = ").utf8)
+        guard body.count >= wanted.count else { return false }
+        return (0...(body.count - wanted.count)).contains { start in
+            body[start] == wanted[0] && wanted.indices.allSatisfy { body[start + $0] == wanted[$0] }
+        }
+    }
+
     static func fragment(_ modifiers: Modifiers, loans: [Loan] = []) -> String {
         // A surface modifier may turn the normal; a bent one it leaves.
-        let openNormal = loans.contains { $0.texture == .bentNormal } ? "openNormal" : "normalize(_surface.normal)"
+        let turnsOpen = modifiers.surface.map { sets("openNormal", in: $0.body) } ?? false
+        let openNormal = turnsOpen || loans.contains { $0.texture == .bentNormal } ? "openNormal" : "normalize(_surface.normal)"
         let lighting: String
         if let custom = modifiers.lightingModel {
             lighting = block(custom)
@@ -906,8 +929,6 @@ enum GLShaders {
             _surface.normal = n;
             _surface.position = v_worldPosition;
             _surface.view = normalize(u_cameraPosition - v_worldPosition);
-            // RealityKit's surfaces are seen by an orthographic camera the same way all over.
-            if (u_hasLayers != 0) _surface.view = normalize(u_eye.xyz - v_worldPosition * u_eye.w);
             _surface.shininess = u_shininess;
             _surface.metalness = metalness;
             _surface.roughness = roughness;
@@ -918,6 +939,12 @@ enum GLShaders {
             bool hasLayers = u_hasLayers != 0 && u_lightingModel == 0;
             float specularLevel = u_specularLevel;
             vec3 sheen = u_sheen;
+            // For modifiers to set: what the highlights' colour is times, and matte light from around instead of the environment's,
+            // unless negative; how much of the environment's matte light it takes, and how rough its matte part is.
+            vec3 specularTint = vec3(1.0), bakedLight = vec3(-1.0);
+            float surroundings = 1.0, matteRoughness = 0.0;
+            // Whether it's a RealityKit shader graph's, whose sheen and lacquer aren't quite its own materials'.
+            bool isGraph = false;
             float coverage = 1.0;
             vec3 coatNormal = n;
             vec3 openNormal = n;
@@ -991,7 +1018,12 @@ enum GLShaders {
                 float exponent = max(_surface.shininess * 128.0, 1.0);
                 if (u_lightingModel == 0) {
                     diffuseColor = _surface.diffuse.rgb * (1.0 - _surface.metalness);
-                    specularColor = mix(vec3(hasLayers ? 0.08 * specularLevel : 0.04), _surface.diffuse.rgb, _surface.metalness);
+                    specularColor = mix(vec3(hasLayers ? 0.08 * specularLevel : 0.04), _surface.diffuse.rgb, _surface.metalness) * specularTint;
+                    if (isGraph && _surface.clearCoat > 0.0) {
+                        // Lacquer over glass is one surface: only what's shinier than it reflects beneath it.
+                        vec3 s = sqrt(max(specularColor, vec3(0.0))), under = max(5.0 * s - 1.0, vec3(0.0)) / max(5.0 - s, vec3(1e-3));
+                        specularColor = mix(specularColor, under * under, clamp(_surface.clearCoat, 0.0, 1.0));
+                    }
                     float r = clamp(_surface.roughness, 0.05, 1.0);
                     exponent = clamp(2.0 / (r * r * r * r) - 2.0, 1.0, 2048.0);
                 }
@@ -1013,6 +1045,10 @@ enum GLShaders {
                 // What sheen and highlights leave for what's beneath them.
                 float underSheen = 1.0 - clamp(sheenReach, 0.0, 1.0);
                 vec3 kept = max(1.0 - specularColor - sheenReach, vec3(0.0));
+                // A graph's surface hides none of its matte part from lamps. They don't light its sheen, which hides their highlights,
+                // and what's around lights it by its colour twice over.
+                vec3 sheenGiven = isGraph ? sheen * sheen : sheen;
+                float underSheenFromLamps = !isGraph ? underSheen : sheenReach > 0.0 ? 0.0 : 1.0;
                 vec3 beneath = vec3(0.0);
                 vec3 sheenSum = vec3(0.0);
                 vec3 scattered = vec3(0.0);
@@ -1120,13 +1156,16 @@ enum GLShaders {
                         }
                         if (nl > 0.0) {
                             vec3 h = normalize(l + _surface.view);
-                            float rough = clamp(_surface.roughness, 0.0, 1.0), faced = max(dot(h, l), 0.0);
+                            float rough = clamp(_surface.roughness, 0.0, 1.0), faced = clamp(dot(h, l), 0.0, 1.0);
                             nl = min(nl, 1.0);
                             vec3 fresnel = specularColor + (edgeColor - specularColor) * pow(1.0 - faced, 5.0);
-                            vec3 given = matteReflection(diffuseColor, kept, rough, nl, nv, dot(l, _surface.view)) * nl;
-                            given += (highlight(_surface.normal, tangent, _surface.view, l, h, _surface.roughness, anisotropy) * fresnel
-                                + (anisotropy == 0.0 ? bouncedHighlight(specularColor, edgeColor, rough, nl, nv) : vec3(0.0))) * underSheen;
-                            given += sheen * sheenHighlight(_surface.normal, h, nl, nv, _surface.roughness);
+                            vec3 given = (isGraph ? 0.951 * diffuseColor : matteReflection(diffuseColor, kept, rough, nl, nv, dot(l, _surface.view))) * nl;
+                            if (matteRoughness > 0.0) given *= roughMatte(matteRoughness, nl, nv, dot(l, _surface.view));
+                            float shine = isGraph && anisotropy == 0.0 ? graphHighlight(_surface.normal, h, nl, rough)
+                                : highlight(_surface.normal, tangent, _surface.view, l, h, _surface.roughness, anisotropy);
+                            given += (shine * fresnel
+                                + (anisotropy == 0.0 ? bouncedHighlight(specularColor, edgeColor, rough, nl, nv) : vec3(0.0))) * underSheenFromLamps;
+                            if (!isGraph) given += sheen * sheenHighlight(_surface.normal, h, nl, nv, _surface.roughness);
                             // The lacquer over it takes what it reflects.
                             if (hasClearcoat) given *= 1.0 - clamp(_surface.clearCoat, 0.0, 1.0) * (0.04 + 0.96 * pow(1.0 - faced, 5.0));
                             beneath += _light.intensity * given;
@@ -1139,7 +1178,7 @@ enum GLShaders {
                         vec3 h = normalize(_light.direction + _surface.view);
                         if (hasLayers) {
                             clearcoatLight += _light.intensity * highlight(coatNormal, vec3(0.0), _surface.view, _light.direction, h, _surface.clearCoatRoughness, 0.0)
-                                * (0.04 + 0.96 * pow(1.0 - max(dot(h, _light.direction), 0.0), 5.0));
+                                * (0.04 + 0.96 * pow(1.0 - clamp(dot(h, _light.direction), 0.0, 1.0), 5.0));
                         } else {
                             clearcoatLight += _light.intensity * pow(max(dot(coatNormal, h), 0.0), clearcoatExponent);
                         }
@@ -1151,7 +1190,7 @@ enum GLShaders {
                 }
                 if (u_hasEnvironment != 0) {
                     vec3 n = normalize(_surface.normal);
-                    ambientLight += environmentDiffuse(\(openNormal), u_environmentHarmonics, u_environmentRotation) * u_environmentIntensity;
+                    ambientLight += bakedLight.x >= 0.0 ? bakedLight : environmentDiffuse(\(openNormal), u_environmentHarmonics, u_environmentRotation) * u_environmentIntensity * surroundings;
                     #ifndef ENVIRONMENT_DIFFUSE_ONLY
                     // A physically based surface reflects the environment, blurred by its roughness, by the split-sum
                     // approximation: Karis's fit of the BRDF's scale and bias for the specular colour.
@@ -1181,7 +1220,7 @@ enum GLShaders {
                     vec3 taken = specularColor + sheenReach, average = min(taken + (1.0 - taken) / 21.0, vec3(1.0)) * step(1e-4, taken);
                     vec3 left = max(kept - average * average / (1.0 - average * averageLoss(rough)) * facetLoss(rough, nv), vec3(0.0));
                     vec3 around = (ambientLight * matteAlbedo(diffuseColor, left, rough, nv) + ambientReflection) * _surface.ambientOcclusion
-                        + sheenSum * sheen;
+                        + sheenSum * sheenGiven;
                     vec3 under = fromWide * (toWide * diffuseColor * scattered) * (0.4821 * subsurface) + _lightingContribution.diffuse * diffuseColor + _lightingContribution.specular;
                     if (hasClearcoat) {
                         float coat = clamp(_surface.clearCoat, 0.0, 1.0), coatRoughness = clamp(_surface.clearCoatRoughness, 0.0, 1.0);
@@ -1189,6 +1228,8 @@ enum GLShaders {
                         vec2 coatSplit = highlightAlbedo(coatRoughness, clamp(abs(dot(n, v)), 1e-4, 1.0));
                         float coatShare = 0.04 * coatSplit.x + coatSplit.y;
                         around *= 1.0 - coat * coatShare;
+                        // Reflections go through a graph's lacquer both ways.
+                        if (isGraph) around -= ambientReflection * _surface.ambientOcclusion * (1.0 - coat * coatShare) * coat * coatShare;
                         under *= 1.0 - coat * 0.04;
                         #ifndef ENVIRONMENT_DIFFUSE_ONLY
                         if (u_hasEnvironment != 0) {
@@ -1209,7 +1250,7 @@ enum GLShaders {
                 if (hasClearcoat && !hasLayers) {
                     vec3 n = normalize(coatNormal);
                     vec3 v = normalize(_surface.view);
-                    float fresnel = 0.04 + 0.96 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
+                    float fresnel = 0.04 + 0.96 * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 5.0);
                     vec3 coat = clearcoatLight;
                     #ifndef ENVIRONMENT_DIFFUSE_ONLY
                     if (u_hasEnvironment != 0) {

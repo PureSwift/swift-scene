@@ -143,7 +143,12 @@ public final class ShaderGraph: Equatable, @unchecked Sendable {
                    let color = CGColor(colorSpace: space, components: [CGFloat(n[0]), CGFloat(n[1]), CGFloat(n[2]), CGFloat(alpha)]) { return color }
                 return RealityColor.make(linear: SIMD4(n[0], n[1], n[2], alpha)).cgColor
                 #else
-                return RealityColor.make(linear: SIMD4(n[0], n[1], n[2], alpha))
+                // Below none are kept too: a node's default may be, to say there's no colour.
+                var color = RealityColor.make(linear: SIMD4(n[0], n[1], n[2], alpha))
+                if n[0] < 0 { color.red = n[0] * 12.92 }
+                if n[1] < 0 { color.green = n[1] * 12.92 }
+                if n[2] < 0 { color.blue = n[2] * 12.92 }
+                return color
                 #endif
             }
             func matrix4() -> Matrix4x4 {
@@ -305,6 +310,11 @@ public final class ShaderGraph: Equatable, @unchecked Sendable {
 
         public let inputs: [Input]
         public let outputs: [Output]
+
+        /// It with other inputs or outputs.
+        func with(inputs: [Input]? = nil, outputs: [Output]? = nil) -> NodeDefinition {
+            NodeDefinition(name: name, functionalName: functionalName, group: group, availability: availability, inputs: inputs ?? self.inputs, outputs: outputs ?? self.outputs)
+        }
 
         public func isAvailable(on platform: Platform, version: OperatingSystemVersion? = nil) -> Bool {
             switch availability[platform] {
