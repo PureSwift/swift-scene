@@ -182,6 +182,26 @@ public final class TextureResource: Resource, Equatable, @unchecked Sendable {
         return made
     }
 
+    private var stack: (of: [ImageBuffer], image: ImageBuffer)?
+
+    /// Every slice, face or depth, one below another, made once.
+    var stacked: ImageBuffer {
+        let images = images
+        guard images.count > 1 else { return images[0] }
+        lock.lock()
+        defer { lock.unlock() }
+        if let stack, stack.of == images { return stack.image }
+        let first = images[0], row = first.width * first.format.bytesPerPixel
+        var pixels: [UInt8] = []
+        pixels.reserveCapacity(row * first.height * images.count)
+        for image in images {
+            for y in 0..<image.height { pixels += image.pixels[(y * image.bytesPerRow)..<(y * image.bytesPerRow + row)] }
+        }
+        let made = ImageBuffer(width: first.width, height: first.height * images.count, format: first.format, pixels: pixels)
+        stack = (images, made)
+        return made
+    }
+
     /// Every slice, face or depth.
     var images: [ImageBuffer] { read(\.images) }
 
