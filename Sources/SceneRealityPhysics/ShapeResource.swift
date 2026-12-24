@@ -54,6 +54,21 @@ public final class ShapeResource: Resource, Hashable, @unchecked Sendable {
 
     let parts: [Part]
 
+    /// The kind of its first part, for tests.
+    package var kind: String {
+        switch parts.first?.geometry {
+        case .box: "box"
+        case .sphere: "sphere"
+        case .capsule: "capsule"
+        case .convex: "convex"
+        case .staticMesh: "staticMesh"
+        case nil: "none"
+        }
+    }
+
+    /// The points of its parts, for tests.
+    package var corners: [SIMD3<Float>] { parts.flatMap(\.hullPoints) }
+
     init(parts: [Part]) {
         self.parts = parts
     }
@@ -115,6 +130,11 @@ public final class ShapeResource: Resource, Hashable, @unchecked Sendable {
         }
         let indices = faceIndices.prefix(faceIndices.count / 3 * 3).map(UInt32.init)
         return ShapeResource(parts: [Part(geometry: .staticMesh(positions: positions, indices: Array(indices)))])
+    }
+
+    /// Triangles read from elsewhere, however many corners they have.
+    package static func staticMesh(positions: [SIMD3<Float>], indices: [UInt32]) -> ShapeResource {
+        ShapeResource(parts: [Part(geometry: .staticMesh(positions: positions, indices: indices))])
     }
 
     @MainActor
