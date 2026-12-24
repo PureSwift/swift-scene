@@ -614,8 +614,8 @@ public struct UnlitMaterial: DescribedMaterial {
     }
 }
 
-/// A metallic-roughness material, as RealityKit's `PhysicallyBasedMaterial`, with its clear layer, sheen and anisotropy.
-/// Bent normals, light beneath the surface, and textures of anisotropy are kept, but not drawn.
+/// A metallic-roughness material, as RealityKit's `PhysicallyBasedMaterial`, with its clear layer, sheen, anisotropy,
+/// bent normals and light beneath the surface.
 public struct PhysicallyBasedMaterial: DescribedMaterial {
 
     public typealias Texture = MaterialParameters.Texture
