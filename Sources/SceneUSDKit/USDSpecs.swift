@@ -278,7 +278,7 @@ extension USDPrim.Spec {
     public var parent: USDPrim.Spec? {
         guard let data = spec.data, spec.path != .absoluteRoot, spec.stored != nil else { return nil }
         let owner = spec.path.owner
-        guard let type = data.spec(owner)?.type, type == .prim || type == .pseudoRoot || type == .variant else { return nil }
+        guard let type = data.spec(owner)?.type, type == .prim || type == .variant else { return nil }
         return USDPrim.Spec(unchecked: USDLayer.Spec(data: data, path: owner))
     }
 
@@ -1076,7 +1076,7 @@ extension USDValue {
 
     /// An `SdfVariantSelectionMap`: variant names by set.
     static func variantSelection(_ selections: [String: String]) -> USDValue {
-        USDValue(stored: _Stored(typeName: "__1::map<string, string, __1::less<string>, __1::allocator<__1::pair<string const, string>>>",
+        USDValue(stored: _Stored(typeName: "__1::map<string, string, __1::less<string>, __1::allocator<__1::pair<stringconst, string>>>",
                                  value: selections))
     }
 
