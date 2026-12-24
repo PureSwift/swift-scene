@@ -15,7 +15,7 @@ esac
 case "${FRAMEWORK:-realitykit}" in
   realitykit)
     theirs="RealityFoundation RealityKit _RealityKit_SwiftUI _RealityKit_ComputeGraph _USDKit_RealityKit"
-    modules="SceneCore SceneReality SceneRealityPhysics SceneRealityText SceneRealityUI SceneRealityComputeGraph" ;;
+    modules="SceneCore SceneReality SceneRealityPhysics SceneRealityText SceneRealityUI SceneRealityComputeGraph SceneRealityUSD" ;;
   usdkit)
     theirs="USDKit"
     modules="SceneUSDKit" ;;
