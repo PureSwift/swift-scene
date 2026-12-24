@@ -41,6 +41,8 @@ let package = Package(
         .library(name: "SceneRealityUI", targets: ["SceneRealityUI"]),
         .library(name: "SceneRealityComputeGraph", targets: ["SceneRealityComputeGraph"]),
         .library(name: "SceneRealityUSD", targets: ["SceneRealityUSD"]),
+        // Reads `.reality` files through Apple's RealityKit, on its platforms.
+        .library(name: "SceneRealityAppleLoading", targets: ["SceneRealityAppleLoading"]),
         .library(name: "RealityKit", targets: buildsRealityKitModule ? ["RealityKit"] : ["SceneReality", "SceneRealityPhysics", "SceneRealityText", "SceneRealityUI", "SceneRealityComputeGraph", "SceneRealityUSD"]),
         .library(name: "SceneFormats", targets: ["SceneFormats"]),
         .library(name: "SceneUSD", targets: ["SceneUSD"]),
@@ -135,6 +137,12 @@ let package = Package(
         .target(
             name: "SceneRealityUSD",
             dependencies: ["SceneReality", "SceneUSDKit", .target(name: "SceneRealityPhysics", condition: .when(platforms: [.linux, .macOS, .macCatalyst, .iOS, .tvOS, .visionOS]))],
+            swiftSettings: swiftSettings
+        ),
+        // `.reality` files, read through Apple's RealityKit into SceneReality's entities. Empty where there's none.
+        .target(
+            name: "SceneRealityAppleLoading",
+            dependencies: ["SceneReality", "SceneRealityPhysics", "SceneCore"],
             swiftSettings: swiftSettings
         ),
         .target(
@@ -415,7 +423,7 @@ let package = Package(
         .testTarget(
             name: "SceneRealityTests",
             dependencies: [
-                "SceneReality", "SceneRealityPhysics", "SceneRealityText", "SceneRealityUI", "SceneRealityComputeGraph", "SceneRealityUSD", "SceneUSDKit", "SceneCore", "SceneGraph", "SceneUSD",
+                "SceneReality", "SceneRealityPhysics", "SceneRealityText", "SceneRealityUI", "SceneRealityComputeGraph", "SceneRealityUSD", "SceneRealityAppleLoading", "SceneUSDKit", "SceneCore", "SceneGraph", "SceneUSD",
                 // Draws RealityKit scenes through the OpenGL backend.
                 "SceneSDL",
                 // The underwater demo's scene, drawn whole.
