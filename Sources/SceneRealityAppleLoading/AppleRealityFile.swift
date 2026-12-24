@@ -125,7 +125,9 @@ struct AppleEntityCopier {
         var copy = SceneReality.ModelComponent(mesh: mesh, materials: model.materials.map { material($0) })
         copy.boundsMargin = model.boundsMargin
         entity.components.set(copy)
+        #if canImport(ComputeGraph) // An SDK from macOS 27 on: older ones don't have what's new in it.
         if #available(macOS 27, iOS 27, macCatalyst 27, visionOS 27, *) { copyDeformers(source, to: entity) }
+        #endif
         if let poses = source.components[RealityKit.SkeletalPosesComponent.self] {
             entity.components.set(SceneReality.SkeletalPosesComponent(poses: poses.poses.map { pose in
                 SceneReality.SkeletalPose(id: pose.id, joints: zip(pose.jointNames, pose.jointTransforms).map { ($0, Self.transform($1)) })
@@ -140,6 +142,7 @@ struct AppleEntityCopier {
         }
     }
 
+    #if canImport(ComputeGraph)
     @available(macOS 27, iOS 27, macCatalyst 27, visionOS 27, *)
     private mutating func copyDeformers(_ source: RealityKit.Entity, to entity: SceneReality.Entity) {
         guard let component = source.components[RealityKit.MeshDeformerComponent.self] else { return }
@@ -165,6 +168,7 @@ struct AppleEntityCopier {
         }
         if !stacks.isEmpty, let made = try? SceneReality.MeshDeformerComponent(from: stacks) { entity.components.set(made) }
     }
+    #endif
 
     private mutating func mesh(_ source: RealityKit.MeshResource) -> SceneReality.MeshResource? {
         if let known = meshes[ObjectIdentifier(source)] { return known }
@@ -196,6 +200,7 @@ struct AppleEntityCopier {
         var sets: [(RealityKit.MeshBuffers.Semantic<SIMD2<Float>>, SceneReality.MeshBuffers.Semantic<SIMD2<Float>>)] = [
             (RealityKit.MeshBuffers.textureCoordinates, SceneReality.MeshBuffers.textureCoordinates),
         ]
+        #if canImport(ComputeGraph)
         if #available(macOS 27, iOS 27, macCatalyst 27, visionOS 27, *) {
             sets += [
                 (RealityKit.MeshBuffers.textureCoordinates1, SceneReality.MeshBuffers.textureCoordinates1),
@@ -207,6 +212,7 @@ struct AppleEntityCopier {
                 (RealityKit.MeshBuffers.textureCoordinates7, SceneReality.MeshBuffers.textureCoordinates7),
             ]
         }
+        #endif
         for (theirs, ours) in sets { part[ours] = perVertex(source[theirs]).map { .init($0) } }
         for name in source.blendShapeNames {
             part.setBlendShapeOffsets(named: name, buffer: perVertex(source.blendShapeOffsets(named: name)).map { .init($0) })
