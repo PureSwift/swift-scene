@@ -27,7 +27,7 @@ struct ARViewTests {
         far.position = SIMD3(0, 0, -2)
         let hidden = ModelEntity(mesh: .generateBox(size: 1))
         hidden.isEnabled = false
-        let faded = ModelEntity(mesh: .generateSphere(radius: 0.5))
+        let faded = ModelEntity(mesh: .generateSphere(radius: 0.5), materials: [SimpleMaterial()])
         faded.components.set(OpacityComponent(opacity: 0.25))
         faded.position = SIMD3(0, 0, -1)
         anchor.addChild(near)
@@ -84,8 +84,8 @@ struct ARViewTests {
         #expect(view.cameraTransform.translation == SIMD3(0, 0, 2))
         #expect(lights.isEmpty)
         #expect(frame.commands.contains(.setEnvironment(StudioEnvironment.lighting)))
-        // A model with no materials draws in plain white.
-        #expect(frame.drawCalls.first?.material.diffuse.color == SIMD4(1, 1, 1, 1))
+        // A model with no materials draws in stripes.
+        #expect(frame.drawCalls.first?.material == RealityFrameEncoder.missingMaterial)
     }
 
     @Test("drawFrame moves the scene on and draws into the backend's target without reading it back; renderFrame reads it")
