@@ -1,4 +1,9 @@
 import Foundation
+#if canImport(ImageIO)
+import ImageIO
+#endif
+import SceneCore
+import SceneFormats
 #if canImport(System)
 import System
 #endif
@@ -143,6 +148,61 @@ import Testing
         let packaged = try USDStage(archive.entries[0].data.withUnsafeBufferPointer { Data($0) }, type: .usd)
         #expect(packaged.prim(at: "/World/Added").typeName == "Sphere")
         #expect(stage.data.rootLayer.isDirty)
+    }
+
+    /// Opaque PNGs become JPEGs when small textures are preferred, as Apple's `usdcrush` makes them for the widest use; what
+    /// has alpha, or is a JPEG already, is copied. (Apple's USDKit writes AVIFs, the same at each quality.)
+    @Test func packagesSmallTextures() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("StageExportTests-\(UUID())")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        func image(alpha: UInt8 = 255, grey: Bool = false) -> ImageBuffer {
+            var noise: UInt32 = 7, pixels: [UInt8] = []
+            for y in 0..<96 {
+                for x in 0..<160 {
+                    noise = noise &* 1_664_525 &+ 1_013_904_223
+                    let grain = UInt8(noise >> 28), along = UInt8(x) + grain
+                    pixels += grey ? [along, along, along, alpha] : [along, UInt8(y * 2) + grain, 100 + grain, alpha]
+                }
+            }
+            return ImageBuffer(width: 160, height: 96, format: .rgba8, pixels: pixels)
+        }
+        let images = ["color": image(), "bump": image(), "rough": image(grey: true), "glass": image(alpha: 128), "taken": image()]
+        for (name, image) in images {
+            try Data(PNGEncoder.encode(image)).write(to: directory.appendingPathComponent(name + ".png"))
+        }
+        let photo = Data(try JPEGEncoder.encode(image(), quality: 90))
+        try photo.write(to: directory.appendingPathComponent("taken.jpg"))
+        let files = ["color.png", "bump.png", "rough.png", "glass.png", "taken.png", "taken.jpg"]
+        var text = "#usda 1.0\n\ndef Shader \"S\"\n{\n    normal3f inputs:normal.connect = </T1.outputs:rgb>\n}\n"
+        for (index, file) in files.enumerated() { text += "\ndef Shader \"T\(index)\"\n{\n    asset inputs:file = @./\(file)@\n}\n" }
+        try text.write(to: directory.appendingPathComponent("root.usda"), atomically: true, encoding: .utf8)
+        let stage = try USDStage.open(directory.appendingPathComponent("root.usda"))
+
+        #expect(try USDZArchive([UInt8](stage.exportPackage())).entries.map(\.path).sorted() == (["root.usda"] + files).sorted())
+        var sizes: [Int] = []
+        for quality in [USDStage.ExportOptions.TextureQuality.standard, .medium, .low] {
+            let archive = try USDZArchive([UInt8](stage.exportPackage(options: .preferSmallTextureFiles(quality: quality))))
+            #expect(archive.entries.map(\.path) == ["root.usda", "color.jpg", "bump.jpg", "rough.jpg", "glass.png", "taken_1.jpg", "taken.jpg"])
+            let root = String(decoding: try #require(archive["root.usda"]).data, as: UTF8.self)
+            #expect(root.contains("@./color.jpg@") && root.contains("@./taken_1.jpg@") && root.contains("@./glass.png@"))
+            #expect(try Array(#require(archive["taken.jpg"]).data) == Array(photo))
+            for (name, from) in [("color", "color"), ("bump", "bump"), ("rough", "rough"), ("taken_1", "taken")] {
+                let made = try TextureImageLoader.decodeImage(Array(#require(archive[name + ".jpg"]).data)), was = try #require(images[from])
+                #expect(made.width == 160 && made.height == 96)
+                let error = zip(made.pixels, was.pixels).reduce(0) { $0 + abs(Int($1.0) - Int($1.1)) }
+                #expect(Double(error) / Double(was.pixels.count) < 5, "\(name): \(error)")
+                #if canImport(ImageIO)
+                let bytes = try #require(archive[name + ".jpg"]).data
+                let source = try #require(CGImageSourceCreateWithData(Data(bytes) as CFData, nil))
+                let read = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+                #expect(read.width == 160 && read.height == 96 && read.colorSpace?.model == (name == "rough" ? .monochrome : .rgb))
+                #endif
+            }
+            #expect(try #require(archive["bump.jpg"]).data.count > #require(archive["color.jpg"]).data.count, "normal maps keep more")
+            sizes.append(archive.entries.reduce(0) { $0 + $1.data.count })
+        }
+        #expect(sizes == sizes.sorted(by: >) && Set(sizes).count == 3, "\(sizes)")
     }
 
     /// `save` writes the edited layers the stage uses and `saveSessionLayers` its session layers; `reload` reads them
