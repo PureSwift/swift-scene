@@ -55,6 +55,8 @@ let package = Package(
         .library(name: "QuickDraw3D", type: .dynamic, targets: ["SceneQuickDraw3DABI"]),
         .library(name: "ScenePhysics", targets: ["ScenePhysics"]),
         .library(name: "SceneGL", targets: ["SceneGL"]),
+        // Draws with Metal, on Apple's platforms; empty elsewhere.
+        .library(name: "SceneMetal", targets: ["SceneMetal"]),
         .library(name: "SceneArchive", targets: ["SceneArchive"]),
         .library(name: "SceneSDL", targets: ["SceneSDL"]),
         .library(name: "SceneSCN", targets: ["SceneSCN"]),
@@ -266,6 +268,12 @@ let package = Package(
             dependencies: ["SceneCore"],
             swiftSettings: swiftSettings
         ),
+        // SceneGL's renderer drawing with Metal, its GLSL translated.
+        .target(
+            name: "SceneMetal",
+            dependencies: ["SceneCore", "SceneGL"],
+            swiftSettings: swiftSettings
+        ),
         .target(
             name: "SceneArchive",
             dependencies: ["SceneCore", "SceneGraph", .product(name: "BinaryParsing", package: "swift-binary-parsing")],
@@ -383,6 +391,12 @@ let package = Package(
         .testTarget(
             name: "ScenePhysicsTests",
             dependencies: ["SceneCore", "SceneGraph", "ScenePhysics"],
+            swiftSettings: swiftSettings
+        ),
+        // What Metal draws, against what OpenGL does.
+        .testTarget(
+            name: "SceneMetalTests",
+            dependencies: ["SceneCore", "SceneGL", "SceneMetal", "SceneSDL", .product(name: "SDL3Swift", package: "SDL")],
             swiftSettings: swiftSettings
         ),
         .testTarget(
