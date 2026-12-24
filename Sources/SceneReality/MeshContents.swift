@@ -56,6 +56,10 @@ public extension MeshResource {
         /// The skeleton its influences' joints are in.
         public var skeletonID: String?
 
+        /// What a file's lines and points join, a pair of vertices a line and one a point, in place of triangles, which
+        /// are all that RealityKit's parts have.
+        var strokes: (primitive: PrimitiveType, indices: [UInt32])?
+
         private var storage = MeshBufferStorage()
         private var influencesPerVertex = 1
 
@@ -498,7 +502,9 @@ extension MeshResource.Contents {
         normals.reserveCapacity(vertexCount)
         var tangents: [SIMD4<Float>] = []
         // A shader finds no tangent where there are none, so they're drawn with only when every part has them.
-        let hasTangents = !placed.isEmpty && placed.allSatisfy { $0.part.tangents?.count == $0.part.positions.count }
+        // Lines and points, which seldom have any, don't keep them from the rest.
+        let hasTangents = placed.contains { $0.part.tangents != nil }
+            && placed.allSatisfy { $0.part.tangents?.count == $0.part.positions.count || $0.part.strokes != nil && $0.part.tangents == nil }
         var colors: [SIMD4<Float>] = []
         let hasColors = placed.contains { $0.part[MeshBuffers.colors] != nil }
         let sets = (0..<8).filter { set in placed.contains { $0.part.coordinates(set) != nil } }
@@ -506,14 +512,16 @@ extension MeshResource.Contents {
         var indices: [Int] = []
         var submeshes: [Submesh] = []
         var last: (model: String, index: Int)?
+        /// Their normals are none, as in a file that gives them none, but triangles' are up.
+        func missingNormal(_ part: MeshResource.Part) -> SIMD3<Float> { part.strokes == nil ? SIMD3(0, 1, 0) : .zero }
         var deformed: [MeshDeformation.Part] = []
         var ranges: [MeshPartRange] = []
 
         for (part, index, model, instance, transform) in placed {
             let points = part.positions.elements, count = points.count, base = positions.count
             ranges.append(MeshPartRange(model: model, instance: instance, part: part.id, vertices: base ..< base + count, transform: transform))
-            let triangles = part.triangleIndices?.elements ?? (0..<UInt32(count - count % 3)).map { $0 }
-            guard triangles.count % 3 == 0 else {
+            let triangles = part.strokes?.indices ?? part.triangleIndices?.elements ?? (0..<UInt32(count - count % 3)).map { $0 }
+            guard part.strokes != nil || triangles.count % 3 == 0 else {
                 throw RealityKitError.invalidMesh("\(part.id): \(triangles.count) indices aren't whole triangles")
             }
             if let past = triangles.first(where: { Int($0) >= count }) {
@@ -524,9 +532,11 @@ extension MeshResource.Contents {
                 return elements.count >= count ? Array(elements.prefix(count))
                     : elements + Array(repeating: missing, count: count - elements.count)
             }
-            let own = fitted(part.normals, SIMD3(0, 1, 0)) ?? MeshDescriptor.smoothNormals(points, stride(from: 0, to: triangles.count, by: 3).map {
-                SIMD3(Int(triangles[$0]), Int(triangles[$0 + 1]), Int(triangles[$0 + 2]))
-            })
+            let own = fitted(part.normals, missingNormal(part)) ?? (part.strokes != nil
+                ? Array(repeating: missingNormal(part), count: count)
+                : MeshDescriptor.smoothNormals(points, stride(from: 0, to: triangles.count, by: 3).map {
+                    SIMD3(Int(triangles[$0]), Int(triangles[$0 + 1]), Int(triangles[$0 + 2]))
+                }))
             let turned = transform.normalMatrix
             let isPlaced = transform != .identity
             positions += isPlaced ? points.map(transform.transformPoint) : points
@@ -537,6 +547,8 @@ extension MeshResource.Contents {
                     let side = across.map { own[i].cross(along[i]).dot($0[i]) < 0 ? Float(-1) : 1 } ?? 1
                     return SIMD4(isPlaced ? transform.transformDirection(along[i]).normalizedOrZero : along[i], side)
                 }
+            } else if hasTangents {
+                tangents += Array(repeating: SIMD4(0, 0, 0, 1), count: count)
             }
             if hasColors {
                 colors += fitted(part[MeshBuffers.colors], .one) ?? Array(repeating: .one, count: count)
@@ -551,7 +563,8 @@ extension MeshResource.Contents {
             if let last, last == (model, index) {
                 submeshes[submeshes.count - 1].range = submeshes[submeshes.count - 1].range.lowerBound..<indices.count
             } else {
-                submeshes.append(Submesh(range: start..<indices.count, materialIndex: part.materialIndex))
+                submeshes.append(Submesh(primitive: part.strokes?.primitive ?? .triangles, range: start..<indices.count,
+                                         materialIndex: part.materialIndex))
             }
             last = (model, index)
 
@@ -589,14 +602,16 @@ extension MeshResource.Contents {
     }
 
     /// What a drawn mesh is made of: one model, with a part for each of its submeshes.
-    init(_ mesh: SceneCore.MeshBuffer) {
+    init(_ mesh: SceneCore.MeshBuffer, withStrokes: Bool = false) {
         self.init()
-        models = [MeshResource.Model(id: "MeshModel", parts: Self.parts(of: mesh, name: "MeshPart"))]
+        models = [MeshResource.Model(id: "MeshModel", parts: Self.parts(of: mesh, name: "MeshPart", withStrokes: withStrokes))]
         instances = [MeshResource.Instance(id: "MeshModel-0", model: "MeshModel")]
     }
 
-    /// A drawn mesh's parts, each given more by those of the mesh's vertices it has.
-    static func parts(of mesh: SceneCore.MeshBuffer, name: String, adding: (inout MeshResource.Part, [Int]) -> Void = { _, _ in }) -> [MeshResource.Part] {
+    /// A drawn mesh's parts, each given more by those of the mesh's vertices it has. Lines and points are left out unless
+    /// they're asked for, since RealityKit's parts are of triangles.
+    static func parts(of mesh: SceneCore.MeshBuffer, name: String, withStrokes: Bool = false,
+                      adding: (inout MeshResource.Part, [Int]) -> Void = { _, _ in }) -> [MeshResource.Part] {
         func vectors(_ semantic: VertexSemantic) -> [SIMD4<Float>]? {
             guard let stream = mesh.stream(semantic) else { return nil }
             return (0..<mesh.vertexCount).map { vertex in
@@ -610,21 +625,27 @@ extension MeshResource.Contents {
         let coordinates = (0..<8).map { vectors(.textureCoordinate($0)) }
         var parts: [MeshResource.Part] = []
         for (number, submesh) in mesh.submeshes.enumerated() {
-            let triangles = mesh.triangles(in: submesh)
-            guard !triangles.isEmpty else { continue }
+            let triangles = mesh.triangles(in: submesh).flatMap { [$0.x, $0.y, $0.z] }
+            let strokes = withStrokes ? mesh.strokes(in: submesh) : nil, corners = strokes?.vertices ?? triangles
+            guard !corners.isEmpty else { continue }
             var part = MeshResource.Part(id: submesh.name ?? (number == 0 ? name : "\(name)[\(number)]"),
                                          materialIndex: submesh.materialIndex)
             // A part that's all of the mesh keeps its vertices' order.
             let isWhole = mesh.submeshes.count == 1 && mesh.indices != nil
             var vertices = isWhole ? Array(0..<mesh.vertexCount) : []
             var known: [Int: UInt32] = [:]
-            part.triangleIndices = MeshBuffers.TriangleIndices(triangles.flatMap { [$0.x, $0.y, $0.z] }.map { vertex -> UInt32 in
+            let indices = corners.map { vertex -> UInt32 in
                 if isWhole { return UInt32(vertex) }
                 if let index = known[vertex] { return index }
                 known[vertex] = UInt32(vertices.count)
                 vertices.append(vertex)
                 return UInt32(vertices.count - 1)
-            })
+            }
+            if let strokes {
+                part.strokes = (strokes.primitive, indices)
+            } else {
+                part.triangleIndices = MeshBuffers.TriangleIndices(indices)
+            }
             part.positions = MeshBuffer(vertices.map { positions[$0] })
             if let normals { part.normals = MeshBuffer(vertices.map { normals[$0].xyz }) }
             if let normals, let tangents {
@@ -640,6 +661,20 @@ extension MeshResource.Contents {
             parts.append(part)
         }
         return parts
+    }
+}
+
+private extension SceneCore.MeshBuffer {
+
+    /// A submesh's lines, two vertices each, or its points; nil for triangles.
+    func strokes(in submesh: Submesh) -> (primitive: PrimitiveType, vertices: [Int])? {
+        let vertices = submesh.range.map { vertex(at: $0) }
+        switch submesh.primitive {
+        case .triangles, .triangleStrip: return nil
+        case .points: return (.points, vertices)
+        case .lines: return (.lines, Array(vertices.dropLast(vertices.count % 2)))
+        case .lineStrip: return (.lines, zip(vertices, vertices.dropFirst()).flatMap { [$0, $1] })
+        }
     }
 }
 
