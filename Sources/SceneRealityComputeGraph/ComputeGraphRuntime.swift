@@ -89,6 +89,10 @@ final class ComputeGraphRun {
         let vertices: any MTLBuffer
         let bounds: BoundingBox
         let child = Entity()
+        /// Its node's settings: whether only its elements' edges are drawn, and whether they write depth, which without one
+        /// is as its material has it.
+        var isWireframe = false
+        var writesDepth: Bool?
         var mesh: LowLevelMesh?
         var hasColors = false
         var instances: LowLevelInstanceData?
@@ -137,6 +141,7 @@ final class ComputeGraphRun {
         // A clone brings the first's children, which draw what it left.
         for child in Array(entity.children) where Self.isOutputName(child.name) { child.removeFromParent() }
 
+        var orders: [Int32] = []
         for (id, node) in graph.nodes.sorted(by: { $0.key < $1.key }) {
             guard case .stage(let stage) = node.definition.kind, stage == .output, let slot = bindings.first(where: { $0.port.node == id && $0.port.index == 0 }),
                   let port = node.definition.inputs.firstIndex(where: { $0.name == "elements" }),
@@ -160,10 +165,18 @@ final class ComputeGraphRun {
             let low: SIMD3<Float> = system.input(named: "boundsMin") ?? SIMD3(repeating: -2), high: SIMD3<Float> = system.input(named: "boundsMax") ?? SIMD3(repeating: 2)
             let output = Output(id, topology, capacity, corners, vertices, BoundingBox(min: low, max: high))
             simulation.setBuffer(vertices, at: slot.index)
+            output.isWireframe = node.input(named: "wireframe") ?? false
+            output.writesDepth = node.input(named: "writesToDepth")
             output.child.name = "System \(source) Output \(id)"
+            orders.append(node.input(named: "renderOrder") ?? 0)
             output.child.components.set(ComputeGraphOutputComponent(outputID: id))
             entity.addChild(output.child)
             outputs.append(output)
+        }
+        // One with an order puts all of them in a group.
+        if orders.contains(where: { $0 != 0 }) {
+            let group = ModelSortGroup()
+            for (output, order) in zip(outputs, orders) { output.child.components.set(ModelSortGroupComponent(group: group, order: order)) }
         }
         for (port, texture) in resource.dependencies.textures {
             guard case .texture(let index) = pipelines.assembly.uniforms[port] else { continue }
@@ -279,11 +292,20 @@ final class ComputeGraphRun {
     /// Whether a material reads its mesh's colours: RealityKit's others don't.
     private static func readsColors(_ material: (any SceneReality.Material)?) -> Bool { material is ShaderGraphMaterial || material is CustomMaterial }
 
+    /// A material as an output's settings change it: its edges are drawn as the output says, whatever the material does.
+    private static func material(_ material: any SceneReality.Material, of output: Output) -> any SceneReality.Material {
+        guard var changed = material as? any DrawingSettable else { return material }
+        changed.triangleFillMode = output.isWireframe ? .lines : .fill
+        if let writes = output.writesDepth { changed.writesDepth = writes }
+        return changed
+    }
+
     private func draw(_ component: ComputeGraphComponent) {
         for output in outputs {
             output.child.isEnabled = component.isOutputEnabled(output.node)
             let model = component.models[output.node] ?? resource.dependencies.outputModels[output.node]
-            let material = component.materials[output.node] ?? resource.dependencies.outputMaterials[output.node]
+            // The plain white of one without a material takes no settings, as in RealityKit.
+            let material = (component.materials[output.node] ?? resource.dependencies.outputMaterials[output.node]).map { Self.material($0, of: output) }
             if output.topology == .instances {
                 guard var model, let instances = output.instances, instances.instanceCount > 0 else {
                     output.child.components.remove(ModelComponent.self)
