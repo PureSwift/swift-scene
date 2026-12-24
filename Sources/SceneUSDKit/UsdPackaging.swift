@@ -3,6 +3,7 @@ import FoundationEssentials
 #else
 import Foundation
 #endif
+import SceneFormats
 import SceneUSD
 
 // A stage packaged as USDZ, as OpenUSD's `UsdUtilsCreateNewUsdzPackage` lays one out: the root layer first, under its
@@ -10,12 +11,13 @@ import SceneUSD
 // an asset path names, each where it sits relative to the root layer's directory, or, outside that directory, in a
 // numbered directory (`0/`, `1/` …) per directory it comes from. Each layer is written from what the stage holds,
 // unsaved edits included, with its asset paths rewritten to name the package's files; other files are copied as they
-// are. Nothing is compressed. The session layer isn't packaged.
+// are, but for textures when small ones are preferred. The archive isn't compressed. The session layer isn't packaged.
 
 enum UsdPackaging {
     /// The package's bytes.
-    static func package(_ stage: UsdStageData) throws -> [UInt8] {
+    static func package(_ stage: UsdStageData, textures: USDStage.ExportOptions.TextureQuality? = nil) throws -> [UInt8] {
         var packager = Packager(root: stage.rootLayer)
+        packager.textures = textures
         return try packager.run()
     }
 
@@ -62,6 +64,10 @@ enum UsdPackaging {
         var entries: [Location: (path: String, isLayer: Bool)] = [:]
         var order: [Location] = []
         var layers: [Location: SdfLayerData] = [:]
+        /// How much of textures' detail to keep for smaller files; nil to copy them.
+        var textures: USDStage.ExportOptions.TextureQuality?
+        /// The bytes of files that aren't copied as they are.
+        var converted: [Location: [UInt8]] = [:]
 
         init(root: SdfLayerData) {
             self.root = root
@@ -86,7 +92,7 @@ enum UsdPackaging {
             }
             var files: [USDZArchive.Entry] = []
             for location in order.filter({ entries[$0]!.isLayer }) + order.filter({ !entries[$0]!.isLayer }) {
-                guard let bytes = written[location] ?? location.bytes() else { continue }
+                guard let bytes = written[location] ?? converted[location] ?? location.bytes() else { continue }
                 files.append(USDZArchive.Entry(path: entries[location]!.path, data: bytes))
             }
             do { return try USDZArchive(entries: files).encoded() } catch {
@@ -98,7 +104,8 @@ enum UsdPackaging {
         mutating func rewritten(_ source: SdfLayerData, at entry: String) -> SdfLayerData {
             let copy = SdfLayerData(identifier: entry, displayName: entry, isAnonymous: true, filePath: nil)
             copy.specs = source.specs
-            for path in Self.specPaths(source) {
+            let paths = Self.specPaths(source), normals = textures == nil ? [] : Self.normalTextures(source, paths)
+            for path in paths {
                 guard let spec = source.specs[path] else { continue }
                 for field in spec.fields {
                     let value: USDValue
@@ -123,7 +130,7 @@ enum UsdPackaging {
                     case "clips":
                         value = field.value.mappingAssetPaths { remap($0, from: source, at: entry, isLayer: true) }
                     default:
-                        value = field.value.mappingAssetPaths { remap($0, from: source, at: entry, isLayer: Self.isLayerFile($0)) }
+                        value = field.value.mappingAssetPaths { remap($0, from: source, at: entry, isLayer: Self.isLayerFile($0), isNormal: normals.contains(Self.prim(of: path))) }
                     }
                     if value != field.value { copy.specs[path]!.set(field.name, value) }
                 }
@@ -133,7 +140,8 @@ enum UsdPackaging {
 
         /// The asset path, authored in `source` (packaged at `entry`), that names the same file in the package;
         /// adds the file to the package.
-        mutating func remap(_ asset: String, from source: SdfLayerData, at entry: String, isLayer: Bool) -> String {
+        mutating func remap(_ asset: String, from source: SdfLayerData, at entry: String, isLayer: Bool,
+                            isNormal: Bool = false) -> String {
             guard !asset.isEmpty, !asset.hasPrefix("anon:"), let identifier = UsdStageData.anchor(asset, at: source) else { return asset }
             let location = Location(identifier)
             let target: String
@@ -142,13 +150,46 @@ enum UsdPackaging {
             } else {
                 // A search path (neither `./`, `../` nor absolute) goes in a numbered directory wherever it is.
                 let isSearchPath = !asset.hasPrefix("./") && !asset.hasPrefix("../") && !asset.hasPrefix("/")
-                target = entryPath(location, outside: isSearchPath)
+                let own = entryPath(location, outside: isSearchPath)
+                target = isLayer ? own : shrink(location, at: own, isNormal: isNormal) ?? own
                 entries[location] = (target, isLayer)
                 order.append(location)
                 if isLayer, let layer = UsdStageData.open(asset, anchoredAt: source) { layers[location] = layer }
             }
             return Self.relative(target, from: entry, anchored: asset.hasPrefix("./"))
         }
+
+        /// Makes an opaque PNG a JPEG where that's smaller, giving its new path in the package. Others are left: JPEGs are
+        /// small already, and hold neither alpha nor high ranges.
+        private mutating func shrink(_ location: Location, at path: String, isNormal: Bool) -> String? {
+            guard let textures, path.lowercased().hasSuffix(".png"), let bytes = location.bytes(),
+                  let image = TextureImageLoader.decode(bytes),
+                  let small = try? JPEGEncoder.encode(image, quality: isNormal ? textures.jpeg.normals : textures.jpeg.colors, keepsChroma: isNormal),
+                  small.count < bytes.count else { return nil }
+            // Under its own name, unless a file there has it.
+            let stem = String(path.dropLast(4)), place = String(location.path.dropLast(4))
+            var name = stem + ".jpg", number = 1
+            while entries.values.contains(where: { $0.path == name })
+                    || number == 1 && Location(container: location.container, path: place + ".jpg").bytes() != nil {
+                name = "\(stem)_\(number).jpg"
+                number += 1
+            }
+            converted[location] = small
+            return name
+        }
+
+        /// The prims whose outputs a surface's normal is read from.
+        static func normalTextures(_ layer: SdfLayerData, _ paths: [String]) -> Set<String> {
+            var prims: Set<String> = []
+            for path in paths where path.hasSuffix(".inputs:normal") {
+                let connections = layer.specs[path]?.field("connectionPaths")?.value(as: USDLayer.ListOperation<USDLayer.Path>.self)
+                for connection in connections?.appliedItems ?? [] { prims.insert(prim(of: connection.text)) }
+            }
+            return prims
+        }
+
+        /// The prim a property's path is of.
+        static func prim(of path: String) -> String { path.lastIndex(of: ".").map { String(path[..<$0]) } ?? path }
 
         /// Where a file goes in the package: its path below the root layer's directory, or in a numbered directory.
         mutating func entryPath(_ location: Location, outside isOutside: Bool) -> String {
