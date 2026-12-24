@@ -195,6 +195,36 @@ struct ParticleTests {
         #expect(!runtime.state.particles.isEmpty && runtime.spawnedState.particles.isEmpty)
     }
 
+    /// As RealityKit's fireworks flash: its sparks shrink to a seventh of their size within a frame.
+    @Test("Spawned particles are seen once as they're born, before they move on")
+    func spawnsAtTheirStart() throws {
+        let (scene, entity) = spawning(.onDeath) { $0.spawnedEmitter?.birthRate = 300 }
+        scene.update(deltaTime: 1.0 / 60)
+        let runtime = try #require(scene.particleEmitters[ObjectIdentifier(entity)])
+        for _ in 0..<120 where runtime.spawnedState.particles.isEmpty { scene.update(deltaTime: 1.0 / 60) }
+        #expect(!runtime.spawnedState.particles.isEmpty && runtime.spawnedState.particles.allSatisfy { $0.age == 0 })
+        scene.update(deltaTime: 1.0 / 60)
+        #expect(runtime.spawnedState.particles.contains { $0.age > 0 })
+    }
+
+    /// A dot's light over all its part of the image, white's being 1, as Apple's images were measured on average.
+    @Test("The presets' images are as bright as RealityKit's", arguments: [
+        ("fireworks", 0.69), ("impact", 0.045), ("magic", 0.028), ("rain", 0.328), ("snow", 0.248), ("sparks", 0.1744),
+    ])
+    func presetLight(name: String, light: Double) throws {
+        let presets = ["fireworks": ParticleEmitterComponent.Presets.fireworks, "impact": ParticleEmitterComponent.Presets.impact,
+                       "magic": ParticleEmitterComponent.Presets.magic, "rain": ParticleEmitterComponent.Presets.rain,
+                       "snow": ParticleEmitterComponent.Presets.snow, "sparks": ParticleEmitterComponent.Presets.sparks]
+        let image = try #require(presets[name]?.mainEmitter.image).read { $0.images[0] }
+        let numbers = image.format == .rgba32Float
+            ? image.pixels.withUnsafeBytes { bytes in (0..<(bytes.count / 4)).map { Double(bytes.loadUnaligned(fromByteOffset: $0 * 4, as: Float.self)) } }
+            : image.pixels.map { Double($0) / 255 }
+        let dots = stride(from: 0, to: numbers.count, by: 4).map { numbers[$0 + 1] * numbers[$0 + 3] }
+        let mean = dots.reduce(0, +) / Double(dots.count)
+        #expect(abs(mean - light) <= light * 0.2, "\(mean)")
+        #expect(name != "magic" || dots.max()! > 15)
+    }
+
     @Test("Spawned on update, each living particle bears the spawned birth rate each second")
     func spawnsOnUpdate() throws {
         let (scene, entity) = spawning(.onUpdate, life: 10)
