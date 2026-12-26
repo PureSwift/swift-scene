@@ -39,6 +39,8 @@ struct GLSLPreprocessor {
         var preprocessor = GLSLPreprocessor()
         preprocessor.define("__VERSION__", "330")
         preprocessor.define("GL_core_profile", "1")
+        // For a shader to tell that it's Metal's language it's becoming.
+        preprocessor.define("SCENE_METAL", "1")
         try preprocessor.run(source)
         return preprocessor.output
     }
