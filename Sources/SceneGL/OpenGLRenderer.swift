@@ -653,6 +653,7 @@ public final class OpenGLRenderer {
         if !resource.hasTextureCoordinates1 { gl.vertexAttrib4f(GLShaders.textureCoordinate1Location, 0, 0, 0, 0) }
         if !resource.hasTangents { gl.vertexAttrib4f(GLShaders.tangentLocation, 0, 0, 0, 1) }
         if !resource.hasColors { gl.vertexAttrib4f(GLShaders.colorLocation, 1, 1, 1, 1) }
+        if !program.modifiers.isEmpty { uniform("u_hasColors") { gl.uniform1i($0, resource.hasColors ? 1 : 0) } }
 
         let submesh = call.submesh
         let mode = Self.mode(submesh.primitive)
@@ -730,7 +731,12 @@ public final class OpenGLRenderer {
         bind(material.normal, unit: 2, name: "Normal")
         bind(material.ambientOcclusion, unit: 3, name: "Occlusion")
         bind(material.emission, unit: 4, name: "Emission")
-        if !program.modifiers.isEmpty { bind(material.custom, unit: 5, name: "Custom") }
+        if !program.modifiers.isEmpty {
+            bind(material.custom, unit: 5, name: "Custom")
+            // Only a modifier's compiled function reads this one. It's past the units the shader itself uses, and past all
+            // that OpenGL ES 2.0 may have, so it's left alone where nothing reads it.
+            uniform("u_roughnessTexture") { _ in bind(material.roughness, unit: 16, name: "Roughness") }
+        }
         let layers = material.layers
         uniform("u_hasLayers") { gl.uniform1i($0, layers == nil ? 0 : 1) }
         // OpenGL ES 2.0 has too few texture units for the layers' textures.

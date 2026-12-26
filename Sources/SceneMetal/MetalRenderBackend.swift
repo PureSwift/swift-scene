@@ -17,6 +17,11 @@ public final class MetalRenderBackend: SnapshotRenderBackend {
 
     private let context: MetalGL
 
+    /// What Metal said of each pipeline it couldn't make, whose draws are left out: a `CustomMaterial`'s compiled
+    /// function that calls what RealityKit's headers don't declare, or has more samplers of its own than the eight
+    /// there's room for.
+    public var pipelineErrors: [String] { context.pipelineLog }
+
     /// The framebuffer the last frame was drawn into; remade when a target's size or samples change.
     private var framebuffer: OpenGLFramebuffer?
 

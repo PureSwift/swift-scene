@@ -153,6 +153,8 @@ extension MetalGL {
         // Before the pass is begun, as what's drawn elsewhere has to have ended, and mipmaps to be made.
         let vertexTextures = program.vertexUnits.map { bound(program.units[$0]) }
         let fragmentTextures = program.fragmentUnits.map { bound(program.units[$0]) }
+        let vertexHalves = program.vertexHalves.map { bound(program.units[$0]).0 }
+        let fragmentHalves = program.fragmentHalves.map { bound(program.units[$0]).0 }
         guard let encoder = beginPass(), var pass else { return }
         let array = vertexArrays[vertexArray]
         guard let pipeline = pipeline(for: program, vertex, fragment, array, pass) else { return }
@@ -186,9 +188,30 @@ extension MetalGL {
             }
             constants.withUnsafeBytes { encoder.setVertexBytes($0.baseAddress!, length: $0.count, index: Self.constantBuffer) }
         }
-        var frame = SIMD4<Float>(1, Float(viewport.height), 0, 0)
-        encoder.setVertexBytes(&frame, length: 16, index: MetalShaderSource.frameBuffer)
-        encoder.setFragmentBytes(&frame, length: 16, index: MetalShaderSource.frameBuffer)
+        /// The frame's numbers; and for a stage whose textures share sampler places, which each reads through, with those
+        /// places' samplers: one for each way of sampling among them, while there's room.
+        func frame(_ textures: [(any MTLTexture, any MTLSamplerState)], shares: Bool) -> (bytes: [UInt8], samplers: [any MTLSamplerState]) {
+            var numbers: [Float] = [1, Float(viewport.height), 0, 0], places: [Int32] = [], samplers: [any MTLSamplerState] = []
+            if shares {
+                for (_, sampler) in textures.prefix(MetalShaderSource.sharedSamplerPlaces) {
+                    if let known = samplers.firstIndex(where: { $0 === sampler }) {
+                        places.append(Int32(known))
+                    } else if samplers.count < MetalShaderSource.sharedSamplers {
+                        places.append(Int32(samplers.count))
+                        samplers.append(sampler)
+                    } else {
+                        places.append(0)
+                    }
+                }
+                places += [Int32](repeating: 0, count: MetalShaderSource.sharedSamplerPlaces - places.count)
+                if let first = samplers.first { samplers += Array(repeating: first, count: MetalShaderSource.sharedSamplers - samplers.count) }
+            }
+            return (numbers.withUnsafeMutableBytes { Array($0) } + places.withUnsafeBytes { Array($0) }, samplers)
+        }
+        let vertexFrame = frame(vertexTextures, shares: vertex.shader.sharesSamplers)
+        let fragmentFrame = frame(fragmentTextures, shares: fragment.shader.sharesSamplers)
+        vertexFrame.bytes.withUnsafeBytes { encoder.setVertexBytes($0.baseAddress!, length: $0.count, index: MetalShaderSource.frameBuffer) }
+        fragmentFrame.bytes.withUnsafeBytes { encoder.setFragmentBytes($0.baseAddress!, length: $0.count, index: MetalShaderSource.frameBuffer) }
 
         // The uniforms.
         func set(_ bytes: [UInt8], _ index: Int, isVertex: Bool) {
@@ -213,7 +236,7 @@ extension MetalGL {
                 encoder.setVertexTexture(texture, index: index)
                 pass.vertexTextures[index] = ObjectIdentifier(texture)
             }
-            if pass.vertexSamplers[index] != ObjectIdentifier(sampler) {
+            if !vertex.shader.sharesSamplers, pass.vertexSamplers[index] != ObjectIdentifier(sampler) {
                 encoder.setVertexSamplerState(sampler, index: index)
                 pass.vertexSamplers[index] = ObjectIdentifier(sampler)
             }
@@ -223,10 +246,26 @@ extension MetalGL {
                 encoder.setFragmentTexture(texture, index: index)
                 pass.fragmentTextures[index] = ObjectIdentifier(texture)
             }
-            if pass.fragmentSamplers[index] != ObjectIdentifier(sampler) {
+            if !fragment.shader.sharesSamplers, pass.fragmentSamplers[index] != ObjectIdentifier(sampler) {
                 encoder.setFragmentSamplerState(sampler, index: index)
                 pass.fragmentSamplers[index] = ObjectIdentifier(sampler)
             }
+        }
+        for (index, sampler) in vertexFrame.samplers.enumerated() where pass.vertexSamplers[index] != ObjectIdentifier(sampler) {
+            encoder.setVertexSamplerState(sampler, index: index)
+            pass.vertexSamplers[index] = ObjectIdentifier(sampler)
+        }
+        for (index, sampler) in fragmentFrame.samplers.enumerated() where pass.fragmentSamplers[index] != ObjectIdentifier(sampler) {
+            encoder.setFragmentSamplerState(sampler, index: index)
+            pass.fragmentSamplers[index] = ObjectIdentifier(sampler)
+        }
+        for (index, texture) in vertexHalves.enumerated() where pass.vertexTextures[vertexTextures.count + index] != ObjectIdentifier(texture) {
+            encoder.setVertexTexture(texture, index: vertexTextures.count + index)
+            pass.vertexTextures[vertexTextures.count + index] = ObjectIdentifier(texture)
+        }
+        for (index, texture) in fragmentHalves.enumerated() where pass.fragmentTextures[fragmentTextures.count + index] != ObjectIdentifier(texture) {
+            encoder.setFragmentTexture(texture, index: fragmentTextures.count + index)
+            pass.fragmentTextures[fragmentTextures.count + index] = ObjectIdentifier(texture)
         }
         self.pass = pass
 
@@ -272,6 +311,16 @@ extension MetalGL {
         let descriptor = MTLRenderPipelineDescriptor()
         descriptor.vertexFunction = vertex.function
         descriptor.fragmentFunction = fragment.function
+        if !vertex.linked.isEmpty {
+            let linked = MTLLinkedFunctions()
+            linked.privateFunctions = vertex.linked
+            descriptor.vertexLinkedFunctions = linked
+        }
+        if !fragment.linked.isEmpty {
+            let linked = MTLLinkedFunctions()
+            linked.privateFunctions = fragment.linked
+            descriptor.fragmentLinkedFunctions = linked
+        }
         descriptor.rasterSampleCount = pass.samples
         descriptor.depthAttachmentPixelFormat = pass.depthFormat
         descriptor.stencilAttachmentPixelFormat = pass.stencilFormat
@@ -311,6 +360,7 @@ extension MetalGL {
             return made
         } catch {
             pipelineErrors.insert(key)
+            pipelineLog.append(error.localizedDescription)
             program.log = error.localizedDescription
             return nil
         }
@@ -428,6 +478,8 @@ extension MetalGL {
         }
         program.vertexUnits = vertex.shader.samplers.map(place)
         program.fragmentUnits = fragment.shader.samplers.map(place)
+        program.vertexHalves = vertex.shader.halves.map(place)
+        program.fragmentHalves = fragment.shader.halves.map(place)
         program.units = Array(repeating: 0, count: program.samplers.count)
         program.blocks = vertex.shader.blocks + fragment.shader.blocks.filter { !vertex.shader.blocks.contains($0) }
         program.blockBindings = Array(repeating: 0, count: program.blocks.count)

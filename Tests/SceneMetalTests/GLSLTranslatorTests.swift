@@ -161,5 +161,34 @@ struct GLSLTranslatorTests {
         #expect(shader.uniforms.map(\.offset) == [0, 16, 32, 48, 64])
         #expect(shader.uniformSize == 192)
     }
+
+    @Test func callsCompiledFunctions() throws {
+        let source = """
+            #pragma scene_metal surface f7 appSurface
+            #ifndef SCENE_METAL
+            #define realitykit_metal_surface_f7(a, b)
+            #endif
+            struct P { float x; };
+            uniform sampler2D u_a;
+            uniform sampler2D u_b;
+            out vec4 c;
+            void main() {
+                P p;
+                p.x = texture(u_a, vec2(0.5)).r + texture(u_b, vec2(0.5)).r;
+                realitykit_metal_surface_f7(p, scene_metal_half(u_b));
+                c = vec4(p.x);
+            }
+            """
+        let shader = try GLSLTranslator.translate(source, stage: .fragment)
+        #expect(shader.functions == ["f7"] && shader.halves == ["u_b"] && shader.samplers == ["u_a", "u_b"])
+        // The function's declared for the linker to find, and it's given the texture again as halves, after the samplers' own.
+        #expect(shader.source.contains("[[visible]] void appSurface(realitykit::surface_parameters);"))
+        #expect(shader.source.contains("realitykit_metal_surface_f7 ( p , _h_u_b )") && shader.source.contains("texture2d<half> _t2 [[texture(2)]]"))
+        // Its own samplers share places, which leaves the function's their room.
+        #expect(shader.sharesSamplers && shader.source.contains("array<sampler, 8> _s [[sampler(0)]]") && !shader.source.contains("sampler _s0"))
+        // Without the line that names one, the call's to nothing, as on OpenGL.
+        let plain = try GLSLTranslator.translate(source.replacing("#pragma scene_metal surface f7 appSurface", with: "").replacing("#ifndef SCENE_METAL", with: "#ifndef NOTHING"), stage: .fragment)
+        #expect(plain.functions.isEmpty && plain.halves.isEmpty && !plain.sharesSamplers && plain.source.contains("sampler _s0"))
+    }
 }
 #endif

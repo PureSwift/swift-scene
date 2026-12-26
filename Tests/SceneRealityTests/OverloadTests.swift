@@ -125,11 +125,19 @@ import Testing
     #endif
 
     #if canImport(Metal)
-    @Test func metalFunctionsArentFound() throws {
-        let library = try #require(MTLCreateSystemDefaultDevice()).makeLibrary(source: "kernel void nothing() {}", options: nil)
+    @Test func metalFunctionsAreFoundByName() throws {
+        let library = try #require(MTLCreateSystemDefaultDevice()).makeLibrary(source: "[[visible]] void something() {}", options: nil)
         #expect(throws: CustomMaterialError.surfaceShaderFunctionNotFound) {
             try CustomMaterial(surfaceShader: .init(named: "nothing", in: library), lightingModel: .lit)
         }
+        #expect(throws: CustomMaterialError.geometryModifierFunctionNotFound) {
+            try CustomMaterial(from: SimpleMaterial(), geometryModifier: .init(named: "nothing", in: library))
+        }
+        // One that's there is kept for a backend that draws with Metal, and named in the material's shader modifier.
+        let material = try CustomMaterial(surfaceShader: .init(named: "something", in: library, constantValues: MTLFunctionConstantValues()), lightingModel: .lit)
+        let surface = try #require(material.descriptor.shaderModifiers[.surface])
+        #expect(surface.contains("#pragma scene_metal surface f") && surface.contains(" something\n"))
+        #expect(material.surfaceShader == CustomMaterial.SurfaceShader(named: "something", in: library))
     }
     #endif
 

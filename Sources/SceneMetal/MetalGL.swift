@@ -1,6 +1,7 @@
 #if canImport(Metal)
 import Darwin
 import Metal
+import SceneCore
 import SceneGL
 
 /// What of OpenGL 3.3 `OpenGLRenderer` calls, drawn with Metal.
@@ -107,6 +108,8 @@ final class MetalGL {
     struct Compiled {
         let shader: MetalShaderSource
         let function: any MTLFunction
+        /// Compiled functions it calls, and RealityKit's that those call.
+        var linked: [any MTLFunction] = []
     }
 
     final class Program {
@@ -131,6 +134,9 @@ final class MetalGL {
         var samplers: [String] = []
         var vertexUnits: [Int] = []
         var fragmentUnits: [Int] = []
+        /// The same for the textures given again as halves.
+        var vertexHalves: [Int] = []
+        var fragmentHalves: [Int] = []
         var blocks: [String] = []
         var blockBindings: [Int] = []
         var vertexUniforms: [UInt8] = []
@@ -202,6 +208,8 @@ final class MetalGL {
 
     var pipelines: [PipelineKey: any MTLRenderPipelineState] = [:]
     var pipelineErrors: Set<PipelineKey> = []
+    /// What Metal said of each pipeline it couldn't make, as when a compiled function calls what isn't there.
+    var pipelineLog: [String] = []
     var depthStates: [DepthKey: any MTLDepthStencilState] = [:]
     var samplers: [SamplerKey: any MTLSamplerState] = [:]
     var programCount = 0
@@ -238,7 +246,17 @@ final class MetalGL {
                 guard let function = library.makeFunction(name: MetalShaderSource.entryPoint) else {
                     throw GLSLError(line: 0, message: "the shader has no main")
                 }
-                result = .success(Compiled(shader: shader, function: function))
+                var linked: [any MTLFunction] = []
+                if !shader.functions.isEmpty {
+                    for id in shader.functions {
+                        guard let called = MetalShaderFunctions.function(id) else {
+                            throw GLSLError(line: 0, message: "'\(id)' : the compiled function is gone")
+                        }
+                        linked.append(called)
+                    }
+                    linked += try Self.realityKitFunctions(device)
+                }
+                result = .success(Compiled(shader: shader, function: function, linked: linked))
             } catch let error as GLSLError {
                 result = .failure(error)
             } catch {
@@ -249,6 +267,17 @@ final class MetalGL {
         }
         Self.compiledLock.withLock { Self.compiled[key] = result }
         return result
+    }
+
+    nonisolated(unsafe) private static var realityKit: [UInt64: [any MTLFunction]] = [:]
+
+    /// RealityKit's functions for an app's shaders, compiled for a device.
+    private static func realityKitFunctions(_ device: any MTLDevice) throws -> [any MTLFunction] {
+        if let known = compiledLock.withLock({ realityKit[device.registryID] }) { return known }
+        let library = try device.makeLibrary(source: RealityKitShaderFunctions.library, options: nil)
+        let functions = library.functionNames.compactMap { library.makeFunction(name: $0) }
+        compiledLock.withLock { realityKit[device.registryID] = functions }
+        return functions
     }
 
     /// Metal's errors about a translated shader, at the lines of the GLSL it's from, as OpenGL gives them.

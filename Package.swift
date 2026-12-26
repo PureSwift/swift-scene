@@ -396,7 +396,9 @@ let package = Package(
         // What Metal draws, against what OpenGL does.
         .testTarget(
             name: "SceneMetalTests",
-            dependencies: ["SceneCore", "SceneGL", "SceneMetal", "SceneSDL", .product(name: "SDL3Swift", package: "SDL")],
+            dependencies: ["SceneCore", "SceneGL", "SceneMetal", "SceneReality", "SceneSDL", .product(name: "SDL3Swift", package: "SDL")],
+            // A shader library compiled against RealityKit's headers.
+            resources: [.copy("Fixtures")],
             swiftSettings: swiftSettings
         ),
         .testTarget(
