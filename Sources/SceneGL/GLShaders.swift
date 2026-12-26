@@ -191,6 +191,9 @@ enum GLShaders {
         // A material's own texture for its modifiers, as RealityKit's custom texture.
         uniform sampler2D u_customTexture;
         uniform mat4 u_customTransform;
+        // Its roughness's texture by itself, which RealityKit's compiled shaders may read, and whether its mesh has colours.
+        uniform sampler2D u_roughnessTexture;
+        uniform int u_hasColors;
         """
     }
 
