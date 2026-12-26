@@ -25,6 +25,11 @@ struct MetalShaderSource {
     static let frameBuffer = 30
 
     static let entryPoint = "shaderMain"
+    /// How many sampler places a stage that calls compiled functions keeps for its own textures, shared among them, of
+    /// the sixteen a stage may have: the rest are for the functions' own.
+    static let sharedSamplers = 8
+    /// How many textures' places in the shared ones follow the frame's numbers in its buffer.
+    static let sharedSamplerPlaces = 32
 
     var source = ""
     var uniforms: [Uniform] = []
@@ -35,6 +40,12 @@ struct MetalShaderSource {
     var samplers: [String] = []
     /// A vertex stage's inputs, each the attribute of its place.
     var attributes: [String] = []
+    /// Samplers whose textures are given again as halves, after the samplers' own, for compiled functions that read those.
+    var halves: [String] = []
+    /// Compiled functions the stage calls, by their names in `MetalShaderFunctions`, to be linked with it.
+    var functions: [String] = []
+    /// Whether its textures are read through shared sampler places, picked for each draw, rather than one each.
+    var sharesSamplers: Bool { !functions.isEmpty }
 }
 
 struct GLSLTranslator {
@@ -79,9 +90,19 @@ struct GLSLTranslator {
     private var used: Set<String> = []
     /// Uniforms that are structs of samplers, and each one's samplers' places among `samplers`.
     private var samplerStructures: [(variable: Variable, samplers: [Int])] = []
+    /// Samplers read through `scene_metal_half`.
+    private var halves: [String] = []
+    /// Compiled functions a `#pragma scene_metal` line names: whether a surface's or a geometry's, where it's kept, and its name.
+    private var functions: [(kind: String, id: String, name: String)] = []
 
     static func translate(_ source: String, stage: MetalShaderSource.Stage) throws(GLSLError) -> MetalShaderSource {
         var translator = GLSLTranslator(stage: stage, tokens: try GLSLPreprocessor.tokens(of: source))
+        for line in source.split(separator: "\n") where line.contains("#pragma") {
+            let words = line.split(whereSeparator: { $0 == " " || $0 == "\t" || $0 == "\r" }).map(String.init)
+            guard words.count == 5, words[0] == "#pragma", words[1] == "scene_metal", words[2] == "surface" || words[2] == "geometry",
+                  !translator.functions.contains(where: { $0.id == words[3] }) else { continue }
+            translator.functions.append((words[2], words[3], words[4]))
+        }
         try translator.parse()
         return try translator.write()
     }
@@ -447,6 +468,10 @@ struct GLSLTranslator {
                 writer.add("{ discard_fragment(); return \(writer.nothing); }")
                 if following == ";" { index += 1 }
             case "main": writer.add("_main")
+            // A sampler's texture as halves, which RealityKit's functions give a compiled shader.
+            case "scene_metal_half" where following == "(" && index + 2 < tokens.count && tokens[index + 2].text == ")":
+                writer.add("_h_" + tokens[index + 1].text)
+                index += 3
             // A picture drawn from the bottom row up, as OpenGL's are, or from the top down.
             case "dFdy": writer.add("_up * dfdy")
             case "dFdx": writer.add("dfdx")
@@ -556,6 +581,12 @@ struct GLSLTranslator {
             samplerStructures.append((uniform, places.map { place in place >= 0 ? place : places.first { $0 >= 0 } ?? 0 }))
         }
         uniforms.removeAll { uniform in samplerStructures.contains { $0.variable.name == uniform.name } }
+        for case .function(_, _, _, let body) in items {
+            for index in body.indices.dropLast(3) where body[index].text == "scene_metal_half" && body[index + 1].text == "(" {
+                let name = body[index + 2].text
+                if samplers.contains(where: { $0.name == name }), !halves.contains(name) { halves.append(name) }
+            }
+        }
     }
 
     private mutating func write() throws(GLSLError) -> MetalShaderSource {
@@ -573,7 +604,14 @@ struct GLSLTranslator {
         shader.uniformSize = (size + 15) / 16 * 16
         shader.blocks = blocks.map(\.name)
         shader.samplers = samplers.map(\.name)
+        shader.halves = halves
+        shader.functions = functions.map(\.id)
         let isVertex = stage == .vertex
+        let sharesSamplers = shader.sharesSamplers
+        /// The sampler a texture is read through: its own, or the shared one a draw picks for it.
+        func samplerPlace(_ number: Int) -> String {
+            sharesSamplers ? "_s[_whole.places[\(min(number, Shader.sharedSamplerPlaces - 1))]]" : "_s\(number)"
+        }
 
         var body = Writer()
         body.add("struct _Shader {")
@@ -654,17 +692,28 @@ struct GLSLTranslator {
         }
         for (number, sampler) in samplers.enumerated() {
             if !sampler.name.contains(".") {
-                take((Self.types[sampler.type] ?? "_sampler2D") + " ", Self.safe(sampler.name), "{ _t\(number), _s\(number) }")
+                take((Self.types[sampler.type] ?? "_sampler2D") + " ", Self.safe(sampler.name), "{ _t\(number), \(samplerPlace(number)) }")
             }
             entry.append((sampler.type == "sampler2DShadow" ? "depth2d<float>" : "texture2d<float>") + " _t\(number) [[texture(\(number))]]")
-            entry.append("sampler _s\(number) [[sampler(\(number))]]")
+            if !sharesSamplers { entry.append("sampler _s\(number) [[sampler(\(number))]]") }
+        }
+        if sharesSamplers, !samplers.isEmpty { entry.append("array<sampler, \(Shader.sharedSamplers)> _s [[sampler(0)]]") }
+        for (number, name) in halves.enumerated() {
+            let place = samplers.count + number
+            take("texture2d<half> ", "_h_" + name, "_t\(place)")
+            entry.append("texture2d<half> _t\(place) [[texture(\(place))]]")
         }
         for structure in samplerStructures {
             take(Self.safe(structure.variable.type) + " ", Self.safe(structure.variable.name),
-                 "{ " + structure.samplers.map { "{ _t\($0), _s\($0) }" }.joined(separator: ", ") + " }")
+                 "{ " + structure.samplers.map { "{ _t\($0), \(samplerPlace($0)) }" }.joined(separator: ", ") + " }")
         }
-        entry.append("constant float4 &_frame [[buffer(\(Shader.frameBuffer))]]")
         var structs = ""
+        if sharesSamplers {
+            structs += "struct _Frame { float4 frame; int places[\(Shader.sharedSamplerPlaces)]; };\n"
+            entry.append("constant _Frame &_whole [[buffer(\(Shader.frameBuffer))]]")
+        } else {
+            entry.append("constant float4 &_frame [[buffer(\(Shader.frameBuffer))]]")
+        }
         func builtin(_ name: String, _ type: String, _ attribute: String, _ value: String) {
             guard used.contains(name) else { return }
             members += "\(type) \(name);\n"
@@ -725,9 +774,17 @@ struct GLSLTranslator {
         }
         let hasOutput = isVertex || !outputs.isEmpty
         members += "_Shader(\(taken.joined(separator: ", ")))" + (setters.isEmpty ? "" : " : " + setters.joined(separator: ", ")) + " {}\n"
-        shader.source = Self.prelude + (isVertex ? Self.vertexPrelude : Self.fragmentPrelude) + body.text
+        var called = ""
+        if !functions.isEmpty {
+            called = RealityKitShaderFunctions.declarations + functions.map {
+                $0.kind == "surface" ? RealityKitShaderFunctions.surface(id: $0.id, name: $0.name)
+                    : RealityKitShaderFunctions.geometry(id: $0.id, name: $0.name)
+            }.joined()
+        }
+        shader.source = Self.prelude + (isVertex ? Self.vertexPrelude : Self.fragmentPrelude) + called + body.text
             + "\n#line 100000\n" + members + "};\n" + structs
             + "\(isVertex ? "vertex" : "fragment") \(hasOutput ? "_Out" : "void") \(Shader.entryPoint)(\(entry.joined(separator: ",\n    "))) {\n"
+            + (sharesSamplers ? "float4 _frame = _whole.frame;\n" : "")
             + "_Shader _shader" + (given.isEmpty ? "" : "(" + given.joined(separator: ", ") + ")") + ";\n"
             + before + "_shader._main();\n" + (hasOutput ? "_Out _out;\n" + after + "return _out;\n" : "") + "}\n"
         return shader
