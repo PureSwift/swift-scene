@@ -366,6 +366,7 @@ public final class OpenGLRenderer {
         frameNumber += 1
         let target = frame.target
         keepsLight = false
+        depthFramebuffer = nil
         if shading == .full {
             // The lights' shadow maps, before the frame they shade.
             shadows.render(frame) { drawGeometry($0) }
@@ -409,6 +410,7 @@ public final class OpenGLRenderer {
         if let destination, let finish = target.finish {
             finisher.end(into: destination, finish: finish, gamma: frameGamma, hasGlowing: hasGlowing)
             keepsLight = finish.keepsLight
+            depthFramebuffer = finisher.drawn
             program = standardProgram
             gl.useProgram(standardProgram.name)
         }
@@ -1368,6 +1370,14 @@ public final class OpenGLRenderer {
     }
 
     // MARK: Reading back
+
+    /// The framebuffer the last frame's light was kept in, linear and as bright as it is, where its finish asked for that;
+    /// nil otherwise. It lasts until the next frame.
+    public var lightFramebuffer: UInt32? { keepsLight && finisher.keptFramebuffer != 0 ? finisher.keptFramebuffer : nil }
+
+    /// The framebuffer with the last frame's depth, multisampled as the frame was, where that isn't the one the frame was
+    /// drawn into; nil otherwise. It lasts until the next frame.
+    public private(set) var depthFramebuffer: UInt32?
 
     /// The framebuffer's pixels, rows from the top: for screenshots and tests, not every frame.
     public func readPixels(width: Int, height: Int) -> ImageBuffer {
