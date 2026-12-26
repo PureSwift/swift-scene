@@ -32,12 +32,31 @@ struct Constants: Hashable, @unchecked Sendable {
     static func == (lhs: Constants, rhs: Constants) -> Bool { true }
     func hash(into hasher: inout Hasher) {}
 }
+
+/// A Metal library a shader's function is in, the same as another when it's that very library.
+struct MetalLibrary: Hashable, @unchecked Sendable {
+    let library: any MTLLibrary
+
+    static func == (lhs: MetalLibrary, rhs: MetalLibrary) -> Bool { lhs.library === rhs.library }
+    func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(library)) }
+
+    /// The function by a name, compiled with constants' values, kept for a shader modifier to call.
+    func function(named name: String, constants: MTLFunctionConstantValues) -> MetalShaderFunctions.Handle? {
+        let descriptor = MTLFunctionDescriptor()
+        descriptor.name = name
+        descriptor.constantValues = constants
+        guard let function = try? library.makeFunction(descriptor: descriptor) else { return nil }
+        return MetalShaderFunctions.add(function)
+    }
+}
 #endif
 
-/// A physically based material whose surface, and whose vertices, GLSL functions change, as RealityKit's
-/// `CustomMaterial` does with Metal ones. The functions come from a `ShaderLibrary` and see RealityKit's parameters by
-/// RealityKit's names, as fields: `params.surface.base_color` for `params.surface().set_base_color(…)`. They run where
-/// SceneKit's shader modifiers run, so only the OpenGL backends draw them.
+/// A physically based material whose surface, and whose vertices, functions change, as RealityKit's `CustomMaterial`.
+///
+/// The functions are RealityKit's compiled Metal ones, from an `MTLLibrary`, which a backend that draws with Metal
+/// runs; or GLSL ones from a `ShaderLibrary`, which see RealityKit's parameters by RealityKit's names, as fields:
+/// `params.surface.base_color` for `params.surface().set_base_color(…)`. Those run where SceneKit's shader modifiers
+/// run: in the OpenGL backends, and SceneMetal's.
 public struct CustomMaterial: DescribedMaterial {
 
     /// A function that moves a model's vertices.
@@ -64,13 +83,19 @@ public struct CustomMaterial: DescribedMaterial {
             self.constantValues = constantValues
         }
 
-        /// A Metal function, which isn't run here: a material made with it throws that it isn't found.
+        /// The Metal library the function is in, rather than a GLSL one.
+        var metalLibrary: MetalLibrary?
+
+        /// A compiled Metal function, as RealityKit's: one written against RealityKit's headers and marked
+        /// `[[visible]]`. A backend that draws with Metal runs it, and the others draw the material without it.
         public init(named name: String, in library: any MTLLibrary) {
             self.init(named: name, in: ShaderLibrary(source: ""))
+            metalLibrary = MetalLibrary(library: library)
         }
 
         public init(named name: String, in library: any MTLLibrary, constantValues: MTLFunctionConstantValues) {
-            self.init(named: name, in: ShaderLibrary(source: ""), constantValues: constantValues)
+            self.init(named: name, in: library)
+            self.constantValues = constantValues
         }
         #endif
     }
@@ -99,13 +124,19 @@ public struct CustomMaterial: DescribedMaterial {
             self.constantValues = constantValues
         }
 
-        /// A Metal function, which isn't run here: a material made with it throws that it isn't found.
+        /// The Metal library the function is in, rather than a GLSL one.
+        var metalLibrary: MetalLibrary?
+
+        /// A compiled Metal function, as RealityKit's: one written against RealityKit's headers and marked
+        /// `[[visible]]`. A backend that draws with Metal runs it, and the others draw the material without it.
         public init(named name: String, in library: any MTLLibrary) {
             self.init(named: name, in: ShaderLibrary(source: ""))
+            metalLibrary = MetalLibrary(library: library)
         }
 
         public init(named name: String, in library: any MTLLibrary, constantValues: MTLFunctionConstantValues) {
-            self.init(named: name, in: ShaderLibrary(source: ""), constantValues: constantValues)
+            self.init(named: name, in: library)
+            self.constantValues = constantValues
         }
         #endif
     }
@@ -242,6 +273,11 @@ public struct CustomMaterial: DescribedMaterial {
     /// The functions' GLSL, with what they use.
     private var surfaceFunction: String?
     private var geometryFunction: String?
+    #if canImport(Metal)
+    /// The functions compiled for Metal, where they're from a Metal library.
+    private var surfaceMetal: MetalShaderFunctions.Handle?
+    private var geometryMetal: MetalShaderFunctions.Handle?
+    #endif
 
     fileprivate var uniforms: [CustomShaderStage: [UInt8]] = [:]
     fileprivate var resources: [CustomShaderStage: Any] = [:]
@@ -268,13 +304,34 @@ public struct CustomMaterial: DescribedMaterial {
     }
 
     private mutating func setFunctions(surfaceShader: SurfaceShader?, geometryModifier: GeometryModifier?) throws {
-        if let surfaceShader {
+        #if canImport(Metal)
+        surfaceMetal = nil
+        geometryMetal = nil
+        if let surfaceShader, let library = surfaceShader.metalLibrary {
+            guard let function = library.function(named: surfaceShader.name, constants: surfaceShader.constantValues) else {
+                throw CustomMaterialError.surfaceShaderFunctionNotFound
+            }
+            surfaceMetal = function
+        }
+        if let geometryModifier, let library = geometryModifier.metalLibrary {
+            guard let function = library.function(named: geometryModifier.name, constants: geometryModifier.constantValues) else {
+                throw CustomMaterialError.geometryModifierFunctionNotFound
+            }
+            geometryMetal = function
+        }
+        let isSurfaceCompiled = surfaceMetal != nil, isGeometryCompiled = geometryMetal != nil
+        #else
+        let isSurfaceCompiled = false, isGeometryCompiled = false
+        #endif
+        surfaceFunction = nil
+        geometryFunction = nil
+        if let surfaceShader, !isSurfaceCompiled {
             guard let function = surfaceShader.library.function(named: surfaceShader.name) else {
                 throw CustomMaterialError.surfaceShaderFunctionNotFound
             }
             surfaceFunction = function
         }
-        if let geometryModifier {
+        if let geometryModifier, !isGeometryCompiled {
             guard let function = geometryModifier.library.function(named: geometryModifier.name) else {
                 throw CustomMaterialError.geometryModifierFunctionNotFound
             }
@@ -359,6 +416,21 @@ public struct CustomMaterial: DescribedMaterial {
             descriptor.shaderModifiers[.surface] = RealityShaderSource.surface(
                 surfaceFunction, calling: surfaceShader!.name, clearcoat: lightingModel == .clearcoat)
         }
+        #if canImport(Metal)
+        if let geometryMetal {
+            descriptor.shaderModifiers[.geometry] = RealityShaderSource.geometry(
+                RealityShaderSource.compiled("geometry", geometryMetal.id, geometryModifier!.name, parameters: 9),
+                calling: "realitykit_metal_geometry_" + geometryMetal.id, with: RealityShaderSource.geometryTextures + ", gl_VertexID",
+                isCompiled: true, isSurfaceCompiled: surfaceMetal != nil)
+        }
+        if let surfaceMetal {
+            descriptor.shaderModifiers[.surface] = RealityShaderSource.surface(
+                RealityShaderSource.compiled("surface", surfaceMetal.id, surfaceShader!.name, parameters: 19),
+                calling: "realitykit_metal_surface_" + surfaceMetal.id, with: RealityShaderSource.surfaceTextures
+                    + ", u_environment, u_environmentHarmonics, u_environmentRotation, u_environmentIntensity, u_environmentLevels, u_hasEnvironment",
+                isCompiled: true, isGeometryCompiled: geometryMetal != nil, isUnlit: lightingModel == .unlit, clearcoat: lightingModel == .clearcoat)
+        }
+        #endif
         if !descriptor.shaderModifiers.isEmpty {
             // A modifier for each stage, so both stages declare the parameters.
             descriptor.shaderModifiers[.geometry] = descriptor.shaderModifiers[.geometry] ?? RealityShaderSource.prelude
@@ -372,6 +444,9 @@ public struct CustomMaterial: DescribedMaterial {
                 "realitykit_metallic_scale": .float(metallic.scale),
                 "realitykit_emissive_color": .vector3(emissiveColor.color.linearRGBA.xyz),
                 "realitykit_specular_scale": .float(specular.scale),
+                "realitykit_opacity_threshold": .float(opacityThreshold ?? 0),
+                "realitykit_clearcoat_scale": .float(clearcoat.scale),
+                "realitykit_clearcoat_roughness_scale": .float(clearcoatRoughness.scale),
                 "realitykit_uv0_transform": .matrix4(placement),
                 "realitykit_uv1_transform": .matrix4(secondaryTextureCoordinateTransform.matrix),
                 "textures.base_color": .int(0),
@@ -449,6 +524,7 @@ enum RealityShaderSource {
         mat4 model_to_world;
         mat4 world_to_model;
         mat4 model_to_view;
+        mat4 world_to_view;
         mat4 view_to_projection;
         mat4 projection_to_view;
         mat3 uv0_transform;
@@ -462,6 +538,9 @@ enum RealityShaderSource {
         float metallic_scale;
         vec3 emissive_color;
         float specular_scale;
+        float opacity_threshold;
+        float clearcoat_scale;
+        float clearcoat_roughness_scale;
     };
 
     struct realitykit_geometry {
@@ -471,9 +550,11 @@ enum RealityShaderSource {
         vec3 view_direction;
         vec3 normal;
         vec4 tangent;
+        vec3 bitangent;
         vec2 uv0;
         vec2 uv1;
         vec4 color;
+        vec4 screen_position;
     };
 
     struct realitykit_surface {
@@ -519,6 +600,7 @@ enum RealityShaderSource {
         u.model_to_world = scn_node.modelTransform;
         u.world_to_model = scn_node.inverseModelTransform;
         u.model_to_view = scn_node.modelViewTransform;
+        u.world_to_view = scn_frame.viewTransform;
         u.view_to_projection = scn_frame.projectionTransform;
         u.projection_to_view = scn_frame.inverseProjectionTransform;
         u.uv0_transform = mat3(realitykit_uv0_transform[0].xyz, realitykit_uv0_transform[1].xyz,
@@ -536,6 +618,9 @@ enum RealityShaderSource {
         c.metallic_scale = realitykit_metallic_scale;
         c.emissive_color = realitykit_emissive_color;
         c.specular_scale = realitykit_specular_scale;
+        c.opacity_threshold = realitykit_opacity_threshold;
+        c.clearcoat_scale = realitykit_clearcoat_scale;
+        c.clearcoat_roughness_scale = realitykit_clearcoat_roughness_scale;
         return c;
     }
     """
@@ -549,6 +634,9 @@ enum RealityShaderSource {
     float realitykit_metallic_scale;
     vec3 realitykit_emissive_color;
     float realitykit_specular_scale;
+    float realitykit_opacity_threshold;
+    float realitykit_clearcoat_scale;
+    float realitykit_clearcoat_roughness_scale;
     mat4 realitykit_uv0_transform;
     mat4 realitykit_uv1_transform;
     """
@@ -568,7 +656,40 @@ enum RealityShaderSource {
             }
     }
 
-    static func geometry(_ function: String, calling name: String) -> String {
+    private static func halves(_ samplers: [String]) -> String { samplers.map { "scene_metal_half(\($0))" }.joined(separator: ", ") }
+
+    /// The material's own textures as halves, in the order RealityKit's compiled shaders name them: its colour, opacity,
+    /// normal, emissive colour, roughness, metallic, ambient occlusion, specular, clear layer, that's roughness and
+    /// normal, and its custom texture.
+    static let surfaceTextures = halves([
+        "u_diffuseTexture", "u_opacityTexture", "u_normalTexture", "u_emissionTexture", "u_roughnessTexture", "u_metallicRoughnessTexture",
+        "u_occlusionTexture", "u_specularTexture", "u_clearcoatTexture", "u_clearcoatRoughnessTexture", "u_clearcoatNormalTexture", "u_customTexture",
+    ])
+
+    /// Those a vertex stage has: the rest read as the nearest of these.
+    static let geometryTextures = halves([
+        "u_diffuseTexture", "u_normalTexture", "u_emissionTexture", "u_roughnessTexture", "u_metallicRoughnessTexture", "u_occlusionTexture",
+        "u_customTexture",
+    ])
+
+    /// What stands for a compiled Metal function in GLSL: a line that names it for a backend that draws with Metal to
+    /// link, and for the others nothing where it's called, so they draw the material without it.
+    static func compiled(_ kind: String, _ id: String, _ name: String, parameters: Int) -> String {
+        """
+        #pragma scene_metal \(kind) \(id) \(name)
+        #ifndef SCENE_METAL
+        #define realitykit_metal_\(kind)_\(id)(\((0..<parameters).map { "a\($0)" }.joined(separator: ", ")))
+        #endif
+        """
+    }
+
+    /// Lines for a backend that runs compiled functions alone, so the others draw the material as it is.
+    private static func onMetal(_ lines: String) -> String { "\n#ifdef SCENE_METAL\n" + lines + "\n#endif\n" }
+
+    /// A compiled Metal function reads black for the colours of a mesh that has none, as RealityKit's was measured to. Where
+    /// no compiled surface shader follows to read that, it's put back to the white the surface is drawn with.
+    static func geometry(_ function: String, calling name: String, with passed: String = "", isCompiled: Bool = false,
+                         isSurfaceCompiled: Bool = false) -> String {
         """
         \(arguments)
         #pragma declarations
@@ -585,10 +706,15 @@ enum RealityShaderSource {
             - params.geometry.world_position);
         params.geometry.normal = _geometry.normal;
         params.geometry.tangent = _geometry.tangent;
+        params.geometry.bitangent = cross(_geometry.normal, _geometry.tangent.xyz) * _geometry.tangent.w;
         params.geometry.uv0 = _geometry.texcoords[0];
         params.geometry.uv1 = _geometry.texcoords[1];
         params.geometry.color = _geometry.color;
-        \(name)(params);
+        params.geometry.screen_position = vec4(0.0);
+        \(isCompiled ? onMetal("if (u_hasColors == 0) params.geometry.color = vec4(0.0);") : "")
+        \(name)(params\(passed.isEmpty ? "" : ", " + passed));
+        \(isCompiled && !isSurfaceCompiled
+            ? onMetal("if (u_hasColors == 0 && params.geometry.color == vec4(0.0)) params.geometry.color = vec4(1.0);") : "")
         _geometry.position = vec4(params.geometry.model_position + params.geometry.model_position_offset, 1.0);
         _geometry.normal = params.geometry.normal;
         _geometry.tangent = params.geometry.tangent;
@@ -599,7 +725,11 @@ enum RealityShaderSource {
     }
 
     /// With `clearcoat`, the function's clear layer is drawn; otherwise it's read, not used, as RealityKit does.
-    static func surface(_ function: String, calling name: String, clearcoat: Bool) -> String {
+    ///
+    /// A compiled Metal function starts from RealityKit's values rather than the material's, as it was measured to: white,
+    /// or black where it's unlit, smooth, not metal and opaque. Unlit, its emissive colour is what shows.
+    static func surface(_ function: String, calling name: String, with passed: String = "", isCompiled: Bool = false,
+                        isGeometryCompiled: Bool = false, isUnlit: Bool = false, clearcoat: Bool) -> String {
         """
         \(arguments)
         #pragma declarations
@@ -627,9 +757,15 @@ enum RealityShaderSource {
         params.geometry.view_direction = _surface.view;
         params.geometry.normal = normalize(v_normal);
         params.geometry.tangent = v_tangent;
+        params.geometry.bitangent = cross(params.geometry.normal, v_tangent.xyz) * v_tangent.w;
         params.geometry.uv0 = v_textureCoordinate;
         params.geometry.uv1 = v_textureCoordinate1;
         params.geometry.color = v_color;
+        // From the top left, with the depth RealityKit's has: nearer is more, and the furthest nothing.
+        params.geometry.screen_position = vec4(gl_FragCoord.x, 1.0 / scn_frame.inverseResolution.y - gl_FragCoord.y,
+            scn_frame.projectionTransform[2][3] < -0.5
+                ? scn_frame.projectionTransform[3][2] / (scn_frame.projectionTransform[2][2] - 1.0) * gl_FragCoord.w : 1.0 - gl_FragCoord.z,
+            gl_FragCoord.w);
         params.surface.base_color = _surface.diffuse.rgb;
         params.surface.emissive_color = _surface.emission.rgb;
         params.surface.roughness = _surface.roughness;
@@ -640,7 +776,23 @@ enum RealityShaderSource {
         params.surface.normal = vec3(0.0, 0.0, 1.0);
         params.surface.clearcoat = _surface.clearCoat;
         params.surface.clearcoat_roughness = _surface.clearCoatRoughness;
-        \(name)(params);
+        \(isCompiled ? onMetal("""
+        params.surface.base_color = vec3(\(isUnlit ? "0.0" : "1.0"));
+            params.surface.emissive_color = vec3(0.0);
+            params.surface.roughness = 0.0;
+            params.surface.metallic = 0.0;
+            params.surface.ambient_occlusion = 1.0;
+            params.surface.specular = 0.0;
+            params.surface.opacity = 1.0;
+            params.surface.clearcoat = 0.0;
+            params.surface.clearcoat_roughness = 0.0;
+            \(isGeometryCompiled ? "" : "if (u_hasColors == 0) params.geometry.color = vec4(0.0);")
+        """) : "")
+        \(name)(params\(passed.isEmpty ? "" : ", " + passed));
+        \(isCompiled && isUnlit ? onMetal("""
+        params.surface.base_color = params.surface.emissive_color;
+            params.surface.emissive_color = vec3(0.0);
+        """) : "")
         _surface.diffuse = vec4(params.surface.base_color, params.surface.opacity);
         _surface.emission = vec4(params.surface.emissive_color, 1.0);
         _surface.roughness = params.surface.roughness;
