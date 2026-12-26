@@ -205,6 +205,9 @@ final class GLFrameFinisher {
 
     private var glowStrength: Float = 0
 
+    /// The framebuffer the last frame was kept in; 0 for none.
+    var keptFramebuffer: GLuint { kept.framebuffer }
+
     /// The last frame that was kept, rows from the top; nil for none.
     func readKept(width: Int, height: Int) -> ImageBuffer? {
         guard kept.framebuffer != 0, width <= self.width, height <= self.height else { return nil }

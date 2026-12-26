@@ -359,9 +359,14 @@ Display P3, and keeps light brighter than white in a texture of floats.
 `ARView` is a view where there's AppKit or UIKit, drawing itself while it's in a window, and `SceneRealityUI`'s
 `RealityView` shows entities among SwiftUI's. Elsewhere what hosts it calls `renderFrame(atTime:)` once per display
 refresh, which runs the scene's systems, draws and reads the frame back, or `drawFrame(atTime:)`, which draws into
-the backend's own target, such as an `SDLRenderBackend`'s window, without reading it back. It draws offscreen with OpenGL through SceneSDL's
-`SDLOffscreenRenderBackend`, or `ARView(frame:backend:)` draws with any other backend, such as SceneMetal's `MetalRenderBackend`. Without a camera entity it
+the backend's own target, such as an `SDLRenderBackend`'s window, without reading it back. Without a camera entity it
 looks down -z from 2 m back along +z, as RealityKit's does. Translucent models draw after opaque ones, back to front.
+
+On Apple's platforms views and `RealityRenderer` draw with Metal, through SceneMetal's `MetalRenderBackend`: a view in a
+window straight to its layer, a renderer straight to its textures, and Metal post-processing works on the frame where it
+was drawn, so nothing's read back. Elsewhere they draw offscreen with OpenGL through SceneSDL's
+`SDLOffscreenRenderBackend`. Setting `ARView.drawsWithMetal` to false has those made from then on do so on Apple's
+platforms too, their frames read back to be shown, and `ARView(frame:backend:)` draws with any backend.
 
 Physics comes with `SceneRealityPhysics`, which `import RealityKit` brings in: each active entity with a
 `CollisionComponent` or `PhysicsBodyComponent` gets a Box3D body when the scene next updates or is queried. Scenes
@@ -404,7 +409,7 @@ those headers declare written here, so a library made for RealityKit runs as it 
 ```swift
 let library = try device.makeLibrary(URL: url)
 let material = try CustomMaterial(surfaceShader: .init(named: "tint", in: library), lightingModel: .lit)
-let view = ARView(frame: frame, backend: try MetalRenderBackend(device: device))
+let model = ModelEntity(mesh: .generateSphere(radius: 0.2), materials: [material])
 ```
 
 GLSL functions run through the OpenGL backends' shader modifiers, and SceneMetal's. A `ShaderLibrary` holds the GLSL, as an `MTLLibrary` holds Metal (`ShaderLibrary.makeDefaultLibrary()`
@@ -567,7 +572,8 @@ What differs from RealityKit, for now:
   whole, and a spatial sound is placed by its level in each of two channels, not by how ears hear.
 - Particle emitters are saved as RealityKit saves them, and each reads the other's. As there, an emitter's image isn't
   saved; its collisions, which aren't used here, are lost.
-- `RealityRenderer`, video and Metal post-processing need Metal, and their frames are drawn with OpenGL and copied.
+- `RealityRenderer`, video and Metal post-processing need Metal. Video's frames, and what's drawn into a `LowLevelTexture`,
+  are read back to be drawn with.
 - `.reality` files, whose format isn't published, are read through Apple's RealityKit, so only on its platforms and by an
   app that links `SceneRealityAppleLoading`; elsewhere they throw. RealityKit gives back no shader graphs, custom
   materials, audio or environments, nor components it doesn't have in common with SceneReality: those are left out and
@@ -603,8 +609,8 @@ What differs from RealityKit, for now:
   sees out to its maximum distance; a spot light's, its cone out to its range. Point lights and particles cast none,
   and `DynamicLightShadowComponent` keeps an entity and those below it from casting them.
 - Post-processing passes are GLSL, and custom materials GLSL or compiled Metal functions; only the OpenGL backends and
-  SceneMetal's run the GLSL. `RenderCallbacks.postProcess` and `PostProcessEffect` work on Metal textures the frame is
-  copied to.
+  SceneMetal's run the GLSL. `RenderCallbacks.postProcess` and `PostProcessEffect` work on the frame as Metal
+  drew it, or on textures it's copied to where OpenGL did.
 - Lit particles are lit diffuse only, on the side the camera sees. Each emission cycle draws its own durations, up to
   their variations either way. The particles' noise is as strong, as fine and as quick to change as RealityKit's, but
   not the same field. The presets show round glows as bright as Apple's images, many times white in fireworks and magic,

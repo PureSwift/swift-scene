@@ -89,6 +89,12 @@ public final class OpenGLFramebuffer {
         return (framebuffer, color, depth)
     }
 
+    /// The framebuffer drawn into, by the name OpenGL has for it.
+    public var name: UInt32 { framebuffer }
+
+    /// The one with the finished frame, once it's resolved: the same one where it isn't multisampled.
+    public var resolvedName: UInt32 { resolveFramebuffer != 0 ? resolveFramebuffer : framebuffer }
+
     /// Makes it the framebuffer drawn into, until another, or the window's, is bound.
     public func bind() {
         gl.bindFramebuffer(GLConstant.framebuffer, framebuffer)

@@ -107,8 +107,11 @@ let package = Package(
         .target(
             name: "SceneReality",
             // SceneGraph's primitives give generated meshes; SceneFormats and SceneUSD read files into entities;
-            // SceneSDL draws ARView offscreen.
-            dependencies: ["SceneCore", "SceneGraph", "SceneFormats", "SceneUSD", .target(name: "SceneSDL", condition: .when(traits: ["SDL"]))],
+            // SceneMetal draws ARView on Apple's platforms, and SceneSDL offscreen elsewhere.
+            dependencies: [
+                "SceneCore", "SceneGraph", "SceneFormats", "SceneUSD", .target(name: "SceneSDL", condition: .when(traits: ["SDL"])),
+                .target(name: "SceneMetal", condition: .when(platforms: [.macOS, .macCatalyst, .iOS, .tvOS, .visionOS, .watchOS])),
+            ],
             swiftSettings: swiftSettings
         ),
         // RealityKit's collision and physics over Physics3D, so SceneReality needs no physics.

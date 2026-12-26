@@ -5,6 +5,7 @@ import SceneSDL
 #endif
 #if canImport(Metal)
 public import Metal
+import SceneMetal
 #endif
 #if canImport(ARKit) && os(iOS)
 public import ARKit
@@ -223,9 +224,10 @@ open class ARView: ARViewBase {
         /// Called once, with the device `postProcess` works on, before its first frame.
         public var prepareWithDevice: ((any MTLDevice) -> Void)?
 
-        /// Encodes work that makes the target from a finished frame's colour and depth. The frame is drawn with OpenGL,
-        /// so it's copied to Metal and back, and its depth drawn apart: a `postProcessPass` costs far less. It runs for
-        /// frames that are read back, as a view in a window's are, not for those `drawFrame` leaves in a backend's target.
+        /// Encodes work that makes the target from a finished frame's colour and depth, on the command buffer that drew them.
+        /// A frame drawn with OpenGL is copied to Metal and back instead, and its depth drawn apart, which costs far more
+        /// than a `postProcessPass`. It runs for frames that are shown in a window or read back, not for those `drawFrame`
+        /// leaves in a backend's target.
         public var postProcess: ((PostProcessContext) -> Void)?
         #endif
 
@@ -259,6 +261,14 @@ open class ARView: ARViewBase {
         didSet { hasPreparedEffect = false }
     }
     private var hasPreparedEffect = false
+
+    /// What work on its frames is done in.
+    private var work = MetalFrames.Work()
+
+    /// Whether views, `RealityView`'s among them, and `RealityRenderer`s draw with Metal, rather than with OpenGL through
+    /// SDL, where it's built in. Set it before making one: those there are go on as they were. A view can be given a
+    /// backend of its own instead.
+    public static var drawsWithMetal = true
     #endif
 
     /// The entity whose axes and scale gravity goes by, as it does the world's without one.
@@ -278,8 +288,9 @@ open class ARView: ARViewBase {
     /// Seconds the scene has run.
     private var sceneTime: TimeInterval = 0
 
-    /// A view drawing offscreen with OpenGL through SDL, whose video must be started before the first frame. Where SDL
-    /// isn't built in, or no context can be made, frames are drawn nowhere and come back nil.
+    /// A view drawing with Metal on Apple's platforms, and elsewhere offscreen with OpenGL through SDL, whose video must be
+    /// started before the first frame. Where SDL isn't built in, or no context can be made, frames are drawn nowhere and
+    /// come back nil.
     public convenience init(frame: CGRect = .zero, cameraMode: CameraMode, automaticallyConfigureSession: Bool = true) {
         self.init(frame: frame)
         self.automaticallyConfigureSession = automaticallyConfigureSession
@@ -331,9 +342,15 @@ open class ARView: ARViewBase {
         drawer = FrameDrawer(backend)
     }
 
-    /// An offscreen OpenGL 3.3 context, or OpenGL ES 3.0 where that's all there is.
+    /// Metal, where there is any, unless it's turned down; else an offscreen OpenGL 3.3 context, or OpenGL ES 3.0 where that's all there is.
     static func defaultDrawer() -> FrameDrawer {
+        #if canImport(Metal)
+        if drawsWithMetal, let backend = try? MetalRenderBackend() { return FrameDrawer(backend) }
+        #endif
         #if canImport(SceneSDL)
+        #if canImport(Darwin)
+        SDLVideo.start()
+        #endif
         if let backend = try? SDLOffscreenRenderBackend(profile: .core) {
             return FrameDrawer(backend)
         }
@@ -518,19 +535,95 @@ open class ARView: ARViewBase {
         let drawer = frameDrawer
         let encoder = encoder
         if read, let reader = drawer.read {
-            let frame = try reader(encoder, target)
             #if canImport(Metal)
-            if renderCallbacks.postProcess != nil || postProcessEffect != nil {
-                return try postProcessed(frame, encoder, reader)
+            if hasMetalWork {
+                if drawer.drawInMetal != nil { return try readProcessed(encoder) }
+                return try postProcessed(try reader(encoder, target), encoder, reader)
             }
             #endif
-            return frame
+            return try reader(encoder, target)
         }
         try drawer.draw(encoder, target)
         return nil
     }
 
     #if canImport(Metal)
+    /// Whether there's Metal work to do over each frame.
+    private var hasMetalWork: Bool { renderCallbacks.postProcess != nil || postProcessEffect != nil }
+
+    /// Whether its frames can go straight to a texture, as they're drawn with Metal; and what with.
+    var metalDevice: (any MTLDevice)? { frameDrawer.metalDevice }
+
+    /// Moves the scene on to a time and draws it with Metal into a texture that's asked for once the frame is drawn, and
+    /// may be nil for none, with the commands to encode showing it on. Nothing's read back, or waited for.
+    func drawFrame(atTime time: TimeInterval, into output: (any MTLCommandBuffer) -> (any MTLTexture)?) throws {
+        update(atTime: time)
+        try drawInMetal(encoder) { source, isUpsideDown, metal, commands in
+            guard let target = output(commands) else { return }
+            try metal.draw(source, isUpsideDown: isUpsideDown, .plain, over: target, commands)
+        }
+    }
+
+    /// Draws a frame with Metal, does the work there is over it, and gives it, its colours as 8-bit sRGB values, to be used.
+    private func drawInMetal(_ encoder: RealityFrameEncoder,
+                             _ use: (any MTLTexture, _ isUpsideDown: Bool, MetalFrames, any MTLCommandBuffer) throws -> Void) throws {
+        let target = target
+        guard let draw = frameDrawer.drawInMetal, let device = metalDevice, let metal = MetalFrames.on(device) else {
+            throw RealityKitError.unsupported("Frames aren't drawn with Metal")
+        }
+        try draw(encoder, target, hasMetalWork, { _ in }) { frame in
+            guard hasMetalWork else { return try use(frame.colorTexture, true, metal, frame.commandBuffer) }
+            prepareWork(on: device)
+            var effects: [(borrowing PostProcessEffectContext<any MTLCommandBuffer>) -> Void] = []
+            if let process = renderCallbacks.postProcess { effects.append { process(PostProcessContext($0)) } }
+            var effect = postProcessEffect
+            if effect != nil { effects.append { effect?.postProcess(context: $0) } }
+            let projection = encoder.cameraUniforms(aspectRatio: target.aspectRatio).projectionMatrix
+            let processed = try metal.process(frame, in: &work, projection: projection, time: sceneTime, effects)
+            if effect != nil { keep(effect) }
+            guard let plain = processed.makeTextureView(pixelFormat: .rgba8Unorm) else { throw RealityKitError.unsupported("There's no memory for a frame") }
+            try use(plain, false, metal, frame.commandBuffer)
+        }
+    }
+
+    /// A frame drawn with Metal, after the work over it, read back.
+    private func readProcessed(_ encoder: RealityFrameEncoder) throws(RenderError) -> ImageBuffer {
+        do {
+            var read: (() -> ImageBuffer)?
+            try drawInMetal(encoder) { source, _, metal, commands in
+                guard let buffer = metal.read(source, commands) else { return }
+                read = {
+                    commands.waitUntilCompleted()
+                    return metal.image(of: source, reading: buffer)
+                }
+            }
+            guard let read else { throw RenderError.targetUnavailable }
+            return read()
+        } catch let error as RenderError {
+            throw error
+        } catch {
+            throw .backendFailure("\(error)")
+        }
+    }
+
+    /// Tells what works on frames of the device it does that on, before its first.
+    private func prepareWork(on device: any MTLDevice) {
+        if let prepare = renderCallbacks.prepareWithDevice, !hasPreparedDevice {
+            hasPreparedDevice = true
+            prepare(device)
+        }
+        if var effect = postProcessEffect, !hasPreparedEffect {
+            effect.prepare(for: device)
+            keep(effect)
+        }
+    }
+
+    /// Keeps an effect as its work left it.
+    private func keep(_ effect: (any SceneReality.PostProcessEffect)?) {
+        postProcessEffect = effect
+        hasPreparedEffect = true
+    }
+
     /// A finished frame, after the Metal work over it.
     private func postProcessed(
         _ frame: ImageBuffer, _ encoder: RealityFrameEncoder,
@@ -541,19 +634,14 @@ open class ARView: ARViewBase {
         depthTarget.postProcess = MetalFrames.depthPass
         let depth = try reader(encoder, depthTarget)
         let projection = encoder.cameraUniforms(aspectRatio: depthTarget.aspectRatio).projectionMatrix
-        if let prepare = renderCallbacks.prepareWithDevice, !hasPreparedDevice {
-            hasPreparedDevice = true
-            prepare(metal.device)
-        }
+        prepareWork(on: metal.device)
         var frame = frame
         if let process = renderCallbacks.postProcess {
             frame = metal.process(frame, depth: depth, projection: projection, time: sceneTime) { process(PostProcessContext($0)) } ?? frame
         }
         if var effect = postProcessEffect {
-            if !hasPreparedEffect { effect.prepare(for: metal.device) }
             frame = metal.process(frame, depth: depth, projection: projection, time: sceneTime) { effect.postProcess(context: $0) } ?? frame
-            postProcessEffect = effect
-            hasPreparedEffect = true
+            keep(effect)
         }
         return frame
     }
@@ -568,7 +656,32 @@ final class FrameDrawer {
 
     let read: ((RealityFrameEncoder, RenderTargetDescriptor) throws(RenderError) -> ImageBuffer)?
 
+    #if canImport(Metal)
+    /// Draws a frame with Metal and leaves it on the GPU, for more to be done with it there; nil for other backends. It's
+    /// told whether the frame's depth is wanted, what to encode before it, and what after.
+    let drawInMetal: ((RealityFrameEncoder, RenderTargetDescriptor, _ needsDepth: Bool, _ prepare: (any MTLCommandBuffer) -> Void,
+                       _ body: (MetalRenderBackend.Frame) throws -> Void) throws -> Void)?
+
+    /// What it draws with, where it's Metal.
+    let metalDevice: (any MTLDevice)?
+
+    private static func drawing(with backend: MetalRenderBackend) -> (
+        RealityFrameEncoder, RenderTargetDescriptor, Bool, (any MTLCommandBuffer) -> Void, (MetalRenderBackend.Frame) throws -> Void
+    ) throws -> Void {
+        { encoder, target, needsDepth, prepare, body in
+            var target = target
+            target.finish = encoder.finish(keepingLight: target.finish?.keepsLight == true)
+            var commands = try backend.beginFrame(target: target)
+            encoder.encode(target: target, into: &commands)
+            try backend.draw(commands, needsDepth: needsDepth, prepare: prepare, then: body)
+        }
+    }
+    #endif
+
     init<Backend: RenderBackend>(_ backend: Backend) {
+        #if canImport(Metal)
+        (drawInMetal, metalDevice) = (nil, nil)
+        #endif
         draw = { encoder, target throws(RenderError) in
             var target = target
             target.finish = encoder.finish(keepingLight: target.finish?.keepsLight == true)
@@ -580,6 +693,10 @@ final class FrameDrawer {
     }
 
     init<Backend: SnapshotRenderBackend>(_ backend: Backend) {
+        #if canImport(Metal)
+        let metal = backend as? MetalRenderBackend
+        (drawInMetal, metalDevice) = (metal.map(Self.drawing(with:)), metal?.device)
+        #endif
         draw = { encoder, target throws(RenderError) in
             var target = target
             target.finish = encoder.finish(keepingLight: target.finish?.keepsLight == true)

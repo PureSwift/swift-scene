@@ -208,9 +208,9 @@ import Testing
 
     private func isClose(_ pixel: [Int], _ wanted: [Int]) -> Bool { zip(pixel, wanted).allSatisfy { abs($0 - $1) <= 2 } }
 
-    @Test(.enabled { try await hasVideo() && MTLCreateSystemDefaultDevice() != nil })
-    func rendersIntoMetalTextures() async throws {
-        let renderer = try RealityRenderer()
+    @Test("Entities are drawn into Metal textures", .enabled { try await hasVideo() && MTLCreateSystemDefaultDevice() != nil }, arguments: [true, false])
+    func rendersIntoMetalTextures(withMetal: Bool) async throws {
+        let renderer = try drawing(withMetal: withMetal) { try RealityRenderer() }
         let camera = PerspectiveCamera()
         camera.position = SIMD3(0, 0, 2)
         renderer.entities.append(camera)
@@ -261,9 +261,12 @@ import Testing
         #expect(throws: (any Error).self) { try RealityRenderer.CameraOutput(.init(colorTextures: [], viewports: [])) }
     }
 
-    @Test(.enabled { try await hasVideo() && MTLCreateSystemDefaultDevice() != nil })
-    func metalPostProcessing() throws {
-        let view = ARView(frame: CGRect(x: 0, y: 0, width: 32, height: 32), backend: try SDLOffscreenRenderBackend(profile: .core))
+    @Test("Metal work is done over frames", .enabled { try await hasVideo() && MTLCreateSystemDefaultDevice() != nil },
+          arguments: [(true, 1), (true, 4), (false, 1)])
+    func metalPostProcessing(withMetal: Bool, samples: Int) throws {
+        let view = ARView(frame: CGRect(x: 0, y: 0, width: 32, height: 32))
+        drawing(withMetal: withMetal) { #expect((view.metalDevice != nil) == withMetal) }
+        view.sampleCount = samples
         view.mapsTones = false
         view.environment.background = .color(.blue)
         let anchor = AnchorEntity(world: .zero)
@@ -299,8 +302,98 @@ import Testing
         #expect(prepared == 1)
     }
 
-    @Test(.enabled { try await hasVideo() && MTLCreateSystemDefaultDevice() != nil })
-    func surfacesAreExtractedToTheAtlas() async throws {
+    /// Makes something that draws with Metal, or with OpenGL.
+    private func drawing<Made>(withMetal: Bool, _ make: () throws -> Made) rethrows -> Made {
+        ARView.drawsWithMetal = withMetal
+        defer { ARView.drawsWithMetal = true }
+        return try make()
+    }
+
+    @Test("A view's frames go to a texture the right way up, as they're read back", .enabled { MTLCreateSystemDefaultDevice() != nil })
+    func framesGoStraightToTextures() throws {
+        let view = ARView(frame: CGRect(x: 0, y: 0, width: 32, height: 32))
+        view.environment.background = .color(.blue)
+        let anchor = AnchorEntity(world: .zero)
+        let plane = ModelEntity(mesh: .generatePlane(width: 1, height: 0.5), materials: [UnlitMaterial(color: .red)])
+        plane.position.y = 0.5
+        anchor.addChild(plane)
+        view.scene.addAnchor(anchor)
+        let target = try texture(.rgba8Unorm, 32)
+        func drawn() throws -> [UInt8] {
+            var commands: (any MTLCommandBuffer)?
+            try view.drawFrame(atTime: 0) { commands = $0; return target }
+            commands?.waitUntilCompleted()
+            #expect(commands?.status == .completed && commands?.error == nil)
+            var bytes = [UInt8](repeating: 0, count: 32 * 32 * 4)
+            target.getBytes(&bytes, bytesPerRow: 128, from: MTLRegionMake2D(0, 0, 32, 32), mipmapLevel: 0)
+            return bytes
+        }
+        let straight = try drawn(), read = try #require(view.snapshot()).pixels
+        #expect(straight == read)
+        #expect(straight[(8 * 32 + 16) * 4] > 100 && straight[(24 * 32 + 16) * 4] == 0, "red above, not below")
+        // Work over it comes between, and one frame's doesn't show in the next.
+        view.renderCallbacks.postProcess = { context in
+            let blit = context.commandBuffer.makeBlitCommandEncoder()!
+            blit.copy(from: context.sourceColorTexture, to: context.targetColorTexture)
+            blit.endEncoding()
+        }
+        #expect(try drawn() == read)
+        #expect(try #require(view.snapshot()).pixels == read)
+        plane.isEnabled = false
+        #expect(try drawn()[(8 * 32 + 16) * 4] == 0)
+        // Nowhere to go is no error: a display may have no room for a frame.
+        try view.drawFrame(atTime: 0) { _ in nil }
+    }
+
+    #if (canImport(AppKit) && !targetEnvironment(macCatalyst)) || (canImport(UIKit) && !os(watchOS))
+    @Test("A view shows Metal's frames in a layer under what's over it", .enabled { MTLCreateSystemDefaultDevice() != nil })
+    func framesAreShownInALayer() throws {
+        let view = ARView(frame: CGRect(x: 0, y: 0, width: 40, height: 30)), showing = ViewShowing(view)
+        let over = CALayer()
+        let parent = try #require(view.frameLayer)
+        parent.addSublayer(over)
+        #expect(showing.drawInMetal(view, at: 0))
+        let layer = try #require(showing.metalLayer)
+        #expect(parent.sublayers?.first === layer && parent.sublayers?.last === over)
+        let scale = view.contentScaleFactor
+        #expect(layer.isOpaque && layer.frame.size == CGSize(width: 40, height: 30) && layer.drawableSize == CGSize(width: 40 * scale, height: 30 * scale))
+        view.isBackgroundClear = true
+        view.frame.size = CGSize(width: 20, height: 10)
+        #expect(showing.drawInMetal(view, at: 1) && showing.metalLayer === layer)
+        #expect(!layer.isOpaque && layer.drawableSize == CGSize(width: 20 * scale, height: 10 * scale))
+        // Other backends' frames are read back and shown as images.
+        #expect(!showing.drawInMetal(ARView(frame: view.frame, backend: HeadlessRenderBackend()), at: 0))
+    }
+    #endif
+
+    @Test("A renderer waits for events before it draws, and tells of them after", .enabled { MTLCreateSystemDefaultDevice() != nil })
+    func rendererWaitsAndSignals() async throws {
+        let renderer = try RealityRenderer(), camera = PerspectiveCamera()
+        renderer.entities.append(camera)
+        renderer.activeCamera = camera
+        let device = try #require(MTLCreateSystemDefaultDevice()), event = try #require(device.makeSharedEvent())
+        // Two textures, as two eyes have.
+        let targets = [try texture(.rgba8Unorm, 16), try texture(.rgba8Unorm, 16)]
+        let whole = RealityRenderer.CameraOutput.RelativeViewport(originX: 0, originY: 0, width: 1, height: 1)
+        renderer.cameraSettings.colorBackground = .color(CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 1))
+        await withCheckedContinuation { continuation in
+            do {
+                try renderer.updateAndRender(deltaTime: 0, cameraOutput: .init(.init(colorTextures: targets, viewports: [whole, whole])),
+                                             onComplete: { _ in continuation.resume() },
+                                             actionsBeforeRender: [.wait(for: event, value: 1)], actionsAfterRender: [.signal(event, value: 2)])
+            } catch {
+                Issue.record("\(error)")
+                continuation.resume()
+            }
+            usleep(50_000)
+            #expect(event.signaledValue == 0 && pixel(targets[0], 8, 8) == [255, 0, 255, 255], "it waits")
+            event.signaledValue = 1
+        }
+        #expect(event.signaledValue == 2 && targets.allSatisfy { pixel($0, 8, 8) == [0, 0, 0, 255] })
+    }
+
+    @Test("Surfaces are extracted to the atlas", .enabled { try await hasVideo() && MTLCreateSystemDefaultDevice() != nil }, arguments: [true, false])
+    func surfacesAreExtractedToTheAtlas(withMetal: Bool) async throws {
         var place = LightmapResource.AtlasReference()
         place.uvScale = SIMD2(0.5, 0.5)
         let bake = try LightmapResource.MeshPartLightmapDescriptor(bakeDescriptor: .ambientOcclusion(.init(sourceAtlasReference: place)))
@@ -315,7 +408,7 @@ import Testing
         lamp.position = SIMD3(1, 0, 0.5)
         anchor.addChild(plane)
         anchor.addChild(lamp)
-        let extractor = try LightmapComponent.SurfaceExtractor(lightmapRootEntity: plane)
+        let extractor = try drawing(withMetal: withMetal) { try LightmapComponent.SurfaceExtractor(lightmapRootEntity: plane) }
         func extract(_ mode: LightmapComponent.SurfaceExtractor.ExtractionMode, slice: Int = 0) async throws -> any MTLTexture {
             let target = try texture(.rgba8Unorm_srgb), output = try RealityRenderer.CameraOutput(.singleProjection(colorTexture: target))
             await withCheckedContinuation { continuation in
