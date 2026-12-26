@@ -3,9 +3,10 @@ public import CoreGraphics
 public import Foundation
 public import Metal
 import SceneCore
+import SceneMetal
 
-/// Draws entities into Metal textures, as RealityKit's `RealityRenderer`. They're drawn with OpenGL, as a view's are,
-/// then copied: SDL's video must be running, which making one sees to.
+/// Draws entities into Metal textures, as RealityKit's `RealityRenderer`. They're drawn with Metal, unless
+/// `ARView.drawsWithMetal` was false when it was made: then with OpenGL, as a view's are, and copied.
 @MainActor
 public class RealityRenderer {
 
@@ -18,7 +19,6 @@ public class RealityRenderer {
     public init() throws {
         guard let metal = MetalFrames.shared else { throw RealityKitError.unsupported("There's no Metal device") }
         self.metal = metal
-        ViewShowing.startVideo()
         drawer = ARView.defaultDrawer()
     }
 
@@ -81,9 +81,7 @@ public class RealityRenderer {
         let completed: (@Sendable () -> Void)? = if let onComplete { { onComplete(self) } } else { nil }
         try metal.present(cameraOutput, samples: cameraSettings.antialiasing == .multisample4X ? 4 : 1,
                           over: cameraSettings.colorBackground.color, waiting: actionsBeforeRender, signalling: actionsAfterRender,
-                          whenScheduled: scheduled, onComplete: completed) { [drawer] target in
-            try drawer.image(encoder, target)
-        }
+                          whenScheduled: scheduled, onComplete: completed, encoder, with: drawer)
     }
 
     // MARK: Its types
@@ -207,69 +205,52 @@ public class RealityRenderer {
 extension MetalFrames {
 
     /// Draws frames over a camera's textures. It writes linear Display P3 colours, as bright as they are where the texture's
-    /// format can keep them, which a texture of an sRGB format encodes.
+    /// format can keep them, which a texture of an sRGB format encodes. Those Metal draws are never read back.
     func present(_ output: RealityRenderer.CameraOutput, samples: Int, over background: SIMD4<Float>,
                  waiting: [RealityRenderer.MetalEventAction] = [], signalling: [RealityRenderer.MetalEventAction] = [],
                  whenScheduled: (@Sendable () -> Void)? = nil, onComplete: (@Sendable () -> Void)? = nil,
-                 frame: (RenderTargetDescriptor) throws -> ImageBuffer) throws {
+                 _ encoder: RealityFrameEncoder, with drawer: FrameDrawer) throws {
+        func start(_ commands: any MTLCommandBuffer) {
+            for action in waiting { commands.encodeWaitForEvent(action.event, value: action.value) }
+        }
+        func end(_ commands: any MTLCommandBuffer) {
+            for action in signalling { commands.encodeSignalEvent(action.event, value: action.value) }
+            if let whenScheduled { commands.addScheduledHandler { _ in whenScheduled() } }
+            if let onComplete { commands.addCompletedHandler { _ in onComplete() } }
+        }
+        let places = zip(output.colorTextures, output.viewports).map { texture, viewport in
+            (texture: texture, viewport: MTLViewport(
+                originX: viewport.originX * Double(texture.width), originY: viewport.originY * Double(texture.height),
+                width: max((viewport.width * Double(texture.width)).rounded(), 1), height: max((viewport.height * Double(texture.height)).rounded(), 1),
+                znear: 0, zfar: 1))
+        }
+        func target(for place: (texture: any MTLTexture, viewport: MTLViewport)) -> RenderTargetDescriptor {
+            var target = RenderTargetDescriptor(width: Int(place.viewport.width), height: Int(place.viewport.height), clearColor: background, sampleCount: samples)
+            target.finish = FrameFinish(keepsLight: ![.rgba8Unorm, .rgba8Unorm_srgb, .bgra8Unorm, .bgra8Unorm_srgb].contains(place.texture.pixelFormat))
+            return target
+        }
+        if let draw = drawer.drawInMetal {
+            for (index, place) in places.enumerated() {
+                try draw(encoder, target(for: place), false, { if index == 0 { start($0) } }) { frame in
+                    // Encoded colours are read as the light they stand for.
+                    guard let source = frame.colorTexture.pixelFormat == .rgba8Unorm ? frame.colorTexture.makeTextureView(pixelFormat: .rgba8Unorm_srgb)
+                            : frame.colorTexture else { throw RealityKitError.unsupported("There's no memory for a frame") }
+                    try self.draw(source, isUpsideDown: true, .displayP3, over: place.texture, in: place.viewport, frame.commandBuffer)
+                    if index == places.count - 1 { end(frame.commandBuffer) }
+                }
+            }
+            return
+        }
         guard let commands = queue.makeCommandBuffer() else { throw RealityKitError.unsupported("Metal has no room for more work") }
-        for action in waiting { commands.encodeWaitForEvent(action.event, value: action.value) }
-        for (texture, viewport) in zip(output.colorTextures, output.viewports) {
-            let width = max(Int((viewport.width * Double(texture.width)).rounded()), 1)
-            let height = max(Int((viewport.height * Double(texture.height)).rounded()), 1)
-            var target = RenderTargetDescriptor(width: width, height: height, clearColor: background, sampleCount: samples)
-            target.finish = FrameFinish(keepsLight: ![.rgba8Unorm, .rgba8Unorm_srgb, .bgra8Unorm, .bgra8Unorm_srgb].contains(texture.pixelFormat))
-            let drawn = try frame(target)
-            guard let source = self.texture(of: drawn) else { throw RealityKitError.unsupported("There's no memory for a frame") }
-            let pass = MTLRenderPassDescriptor()
-            pass.colorAttachments[0].texture = texture
-            pass.colorAttachments[0].loadAction = .load
-            pass.colorAttachments[0].storeAction = .store
-            guard let encoder = commands.makeRenderCommandEncoder(descriptor: pass) else { continue }
-            encoder.setRenderPipelineState(try pipeline(for: texture.pixelFormat))
-            encoder.setViewport(MTLViewport(originX: viewport.originX * Double(texture.width), originY: viewport.originY * Double(texture.height),
-                                            width: Double(width), height: Double(height), znear: 0, zfar: 1))
-            encoder.setFragmentTexture(source, index: 0)
-            encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
-            encoder.endEncoding()
+        start(commands)
+        for place in places {
+            guard let source = self.texture(of: try drawer.image(encoder, target(for: place))) else {
+                throw RealityKitError.unsupported("There's no memory for a frame")
+            }
+            try draw(source, isUpsideDown: false, .displayP3, over: place.texture, in: place.viewport, commands)
         }
-        for action in signalling { commands.encodeSignalEvent(action.event, value: action.value) }
-        if let whenScheduled { commands.addScheduledHandler { _ in whenScheduled() } }
-        if let onComplete { commands.addCompletedHandler { _ in onComplete() } }
+        end(commands)
         commands.commit()
-    }
-
-    /// Draws a texture over a target. A frame's colour is covered by its alpha once already, where it's clear behind.
-    private func pipeline(for format: MTLPixelFormat) throws -> any MTLRenderPipelineState {
-        if let made = pipelines[format] { return made }
-        let library = try device.makeLibrary(source: """
-        #include <metal_stdlib>
-        using namespace metal;
-        struct Corner { float4 position [[position]]; float2 uv; };
-        vertex Corner corner(uint id [[vertex_id]]) {
-            float2 uv = float2((id << 1) & 2, id & 2);
-            return { float4(uv.x * 2 - 1, 1 - uv.y * 2, 0, 1), uv };
-        }
-        fragment float4 shade(Corner in [[stage_in]], texture2d<float> frame [[texture(0)]]) {
-            float4 color = frame.sample(sampler(filter::nearest), in.uv);
-            // sRGB's primaries in Display P3's.
-            return float4(float3x3(float3(0.8224620, 0.0331942, 0.0170826), float3(0.1775380, 0.9668058, 0.0723974),
-                                   float3(0.0, 0.0, 0.9105199)) * color.rgb, color.a);
-        }
-        """, options: nil)
-        let descriptor = MTLRenderPipelineDescriptor()
-        descriptor.vertexFunction = library.makeFunction(name: "corner")
-        descriptor.fragmentFunction = library.makeFunction(name: "shade")
-        let color = descriptor.colorAttachments[0]!
-        color.pixelFormat = format
-        color.isBlendingEnabled = true
-        color.sourceRGBBlendFactor = .one
-        color.sourceAlphaBlendFactor = .one
-        color.destinationRGBBlendFactor = .oneMinusSourceAlpha
-        color.destinationAlphaBlendFactor = .oneMinusSourceAlpha
-        let made = try device.makeRenderPipelineState(descriptor: descriptor)
-        pipelines[format] = made
-        return made
     }
 }
 
@@ -296,7 +277,6 @@ public extension LightmapComponent {
 
         /// Throws for an entity without a `LightmapComponent`.
         public convenience init(lightmapRootEntity: Entity) throws {
-            ViewShowing.startVideo()
             try self.init(lightmapRootEntity: lightmapRootEntity, ARView.defaultDrawer())
         }
 
@@ -317,9 +297,7 @@ public extension LightmapComponent {
                                                  cameraOutput: RealityRenderer.CameraOutput, cameraTransform: Transform = .init(),
                                                  cameraFOVDegrees: Float = 90, onComplete: (@Sendable () -> Void)? = nil) throws {
             let encoder = encoder(mode, atlasTextureIndex, textureSliceIndex, eye: cameraTransform.translation)
-            try metal.present(cameraOutput, samples: 1, over: .zero, onComplete: onComplete) { [drawer] target in
-                try drawer.image(encoder, target)
-            }
+            try metal.present(cameraOutput, samples: 1, over: .zero, onComplete: onComplete, encoder, with: drawer)
         }
 
         private func encoder(_ mode: ExtractionMode, _ texture: Int, _ slice: Int, eye: SIMD3<Float>) -> RealityFrameEncoder {
