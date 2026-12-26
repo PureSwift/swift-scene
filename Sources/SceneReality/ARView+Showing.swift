@@ -2,8 +2,8 @@
 import Foundation
 import QuartzCore
 import SceneCore
-#if canImport(SceneSDL)
-import SceneSDL
+#if canImport(Metal)
+import Metal
 #endif
 #if canImport(AppKit) && !targetEnvironment(macCatalyst)
 public import AppKit
@@ -31,7 +31,6 @@ final class ViewShowing {
             return
         }
         guard link == nil else { return }
-        Self.startVideo()
         // The link keeps what it calls, so it's given something that doesn't keep the view.
         let target = LinkTarget { [weak self] time in self?.draw(at: time) }
         #if canImport(AppKit) && !targetEnvironment(macCatalyst)
@@ -42,23 +41,59 @@ final class ViewShowing {
         link?.add(to: .main, forMode: .common)
     }
 
-    /// Starts SDL's video, which drawing needs, if it isn't running.
-    static func startVideo() {
-        #if canImport(SceneSDL)
-        SDLVideo.start()
-        #endif
-    }
-
     private func draw(at time: TimeInterval) {
         guard let view, view.bounds.width > 0, view.bounds.height > 0 else { return }
         let start = CACurrentMediaTime()
-        guard let image = view.renderFrame(atTime: time)?.cgImage(isOpaque: !view.isBackgroundClear) else { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        view.frameLayer?.contents = image
+        defer { CATransaction.commit() }
+        guard drawInMetal(view, at: time) || drawImage(view, at: time) else { return }
         statistics.update(view, at: time, cost: CACurrentMediaTime() - start)
-        CATransaction.commit()
     }
+
+    /// Reads a frame back and shows it, as OpenGL's are; false where there's none.
+    private func drawImage(_ view: ARView, at time: TimeInterval) -> Bool {
+        guard let image = view.renderFrame(atTime: time)?.cgImage(isOpaque: !view.isBackgroundClear) else { return false }
+        view.frameLayer?.contents = image
+        return true
+    }
+
+    #if canImport(Metal)
+    /// Where a view's frames are shown when Metal draws them: under what else its layer has.
+    private(set) var metalLayer: CAMetalLayer?
+
+    /// Draws a frame straight to the display; false where the view doesn't draw with Metal.
+    func drawInMetal(_ view: ARView, at time: TimeInterval) -> Bool {
+        guard let device = view.metalDevice, let parent = view.frameLayer else { return false }
+        let layer = metalLayer ?? CAMetalLayer()
+        if metalLayer == nil {
+            metalLayer = layer
+            layer.device = device
+            // What's drawn is sRGB's values already.
+            layer.pixelFormat = .bgra8Unorm
+            layer.colorspace = CGColorSpace(name: CGColorSpace.sRGB)
+            layer.framebufferOnly = true
+        }
+        if layer.superlayer !== parent { parent.insertSublayer(layer, at: 0) }
+        let target = view.target, size = CGSize(width: target.width, height: target.height)
+        if layer.frame != parent.bounds { layer.frame = parent.bounds }
+        if layer.contentsScale != view.contentScaleFactor { layer.contentsScale = view.contentScaleFactor }
+        if layer.drawableSize != size { layer.drawableSize = size }
+        if layer.isOpaque == view.isBackgroundClear { layer.isOpaque = !view.isBackgroundClear }
+        do {
+            try view.drawFrame(atTime: time) { commands in
+                guard let drawable = layer.nextDrawable() else { return nil }
+                commands.present(drawable)
+                return drawable.texture
+            }
+        } catch {
+            // The next frame is tried afresh.
+        }
+        return true
+    }
+    #else
+    private func drawInMetal(_ view: ARView, at time: TimeInterval) -> Bool { false }
+    #endif
 
     private final class LinkTarget: NSObject {
         let action: (TimeInterval) -> Void
