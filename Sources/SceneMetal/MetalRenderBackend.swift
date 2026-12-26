@@ -1,5 +1,5 @@
 #if canImport(Metal)
-import Metal
+public import Metal
 import SceneCore
 import SceneGL
 
@@ -92,6 +92,62 @@ public final class MetalRenderBackend: SnapshotRenderBackend {
             framebuffer.unbind()
             context.finish()
         }
+    }
+
+    /// A frame as it's left on the GPU, for work on it to go on there.
+    public struct Frame {
+
+        /// What drew it, and is to do what's done with it: it's sent to the GPU afterwards, so don't commit it.
+        public let commandBuffer: any MTLCommandBuffer
+
+        /// Its colour, rows from the bottom up, as OpenGL's are: 8-bit sRGB values, covered by their alpha, or linear
+        /// light where the target's finish keeps it. The next frame is drawn into the same texture.
+        public let colorTexture: any MTLTexture
+
+        /// Its depth, one sample a pixel and rows from the bottom up, 0 at the near plane and 1 at the far one; nil
+        /// unless it's asked for.
+        public let depthTexture: (any MTLTexture)?
+    }
+
+    /// Draws the frame and does more with it on the GPU, without waiting for it or reading it back.
+    ///
+    /// - Parameters:
+    ///   - needsDepth: Whether the frame's depth is wanted as well.
+    ///   - prepare: Encodes what's to come before anything's drawn, such as waiting for an event.
+    ///   - body: Encodes what's done with the frame. Its textures are what later frames are drawn into, so it's to copy
+    ///     what it wants to keep.
+    public func draw(_ commands: RecordedCommandBuffer, needsDepth: Bool = false, prepare: (any MTLCommandBuffer) -> Void = { _ in },
+                     then body: (Frame) throws -> Void) throws {
+        guard commands.target.width > 0, commands.target.height > 0 else { throw RenderError.targetUnavailable }
+        try context.withCurrent { () throws(any Error) in
+            let framebuffer = try framebuffer(for: commands.target)
+            defer { context.finish() }
+            prepare(context.commandBuffer())
+            framebuffer.bind()
+            renderer.draw(commands)
+            framebuffer.resolve()
+            framebuffer.unbind()
+            guard let color = context.settled(renderer.lightFramebuffer ?? framebuffer.resolvedName)?.color else { throw RenderError.targetUnavailable }
+            var depth: (any MTLTexture)?
+            if needsDepth, let drawn = context.settled(renderer.depthFramebuffer ?? framebuffer.name)?.depth { depth = singleSampled(drawn) }
+            context.endPass()
+            try body(Frame(commandBuffer: context.commandBuffer(), colorTexture: context.realize(color), depthTexture: depth))
+        }
+    }
+
+    /// Where a multisampled frame's depth is put.
+    private var depth: MetalGL.Texture?
+
+    private func singleSampled(_ drawn: MetalGL.Texture) -> any MTLTexture {
+        guard drawn.samples > 1 else { return context.realize(drawn) }
+        if depth?.width != drawn.width || depth?.height != drawn.height || depth?.format != drawn.format {
+            let made = MetalGL.Texture()
+            (made.width, made.height, made.format) = (drawn.width, drawn.height, drawn.format)
+            made.texture = context.makeTexture(format: MetalGL.pixelFormat(drawn.format), width: drawn.width, height: drawn.height, levels: 1, isTarget: true)
+            depth = made
+        }
+        context.copy(drawn, to: depth, width: drawn.width, height: drawn.height)
+        return context.realize(depth!)
     }
 
     /// Draws the frame and reads it back.
