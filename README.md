@@ -396,8 +396,18 @@ capsule up, across and down, along what it meets, telling which of its sides tou
 `CharacterControllerStateComponent` keeps its velocity and whether it's on the ground: whether its last move took it
 down onto it. It keeps its skin's width away, at least a centimetre and at most a tenth of its radius.
 
-`CustomMaterial` runs GLSL functions where RealityKit's runs Metal ones, through the OpenGL backends' shader
-modifiers. A `ShaderLibrary` holds the GLSL, as an `MTLLibrary` holds Metal (`ShaderLibrary.makeDefaultLibrary()`
+`CustomMaterial` runs RealityKit's Metal functions, and GLSL ones too. `SurfaceShader(named:in:)` and
+`GeometryModifier(named:in:)` take an `MTLLibrary` as RealityKit's do: one compiled against RealityKit's headers, whose
+functions are `[[visible]]`. SceneMetal's `MetalRenderBackend` links them into its own shaders, with the functions
+those headers declare written here, so a library made for RealityKit runs as it is:
+
+```swift
+let library = try device.makeLibrary(URL: url)
+let material = try CustomMaterial(surfaceShader: .init(named: "tint", in: library), lightingModel: .lit)
+let view = ARView(frame: frame, backend: try MetalRenderBackend(device: device))
+```
+
+GLSL functions run through the OpenGL backends' shader modifiers, and SceneMetal's. A `ShaderLibrary` holds the GLSL, as an `MTLLibrary` holds Metal (`ShaderLibrary.makeDefaultLibrary()`
 joins a bundle's `.glsl` files), and `SurfaceShader(named:in:)` and `GeometryModifier(named:in:)` name functions in
 it, which take with them what they use from the library. A function sees RealityKit's parameters by RealityKit's
 names, as fields where Metal has methods:
@@ -419,10 +429,10 @@ seaweed.custom.value = [0.2, 0.8, 0.3, 1]
 
 | Parameters | Fields |
 | --- | --- |
-| `params.uniforms` | `time`, `custom_parameter`, `model_to_world`, `world_to_model`, `model_to_view`, `view_to_projection`, `projection_to_view`, `uv0_transform`, `uv1_transform` (the material's texture coordinate transforms, as a `mat3` of `(u, v, 1)`) |
-| `params.geometry` | `model_position`, `model_position_offset` (what a geometry modifier moves a vertex by), `world_position`, `view_direction`, `normal`, `tangent`, `uv0`, `uv1`, `color` |
+| `params.uniforms` | `time`, `custom_parameter`, `model_to_world`, `world_to_model`, `model_to_view`, `world_to_view`, `view_to_projection`, `projection_to_view`, `uv0_transform`, `uv1_transform` (the material's texture coordinate transforms, as a `mat3` of `(u, v, 1)`) |
+| `params.geometry` | `model_position`, `model_position_offset` (what a geometry modifier moves a vertex by), `world_position`, `view_direction`, `normal`, `tangent`, `bitangent`, `uv0`, `uv1`, `color`, `screen_position` (in pixels from the top left, then RealityKit's depth and one over the distance) |
 | `params.surface` | `base_color`, `emissive_color`, `roughness`, `metallic`, `ambient_occlusion`, `specular`, `opacity`, `normal` (in tangent space), `clearcoat`, `clearcoat_roughness`, each starting at the material's own; the clear layer is drawn only with the `.clearcoat` lighting model |
-| `params.material_constants` | `base_color_tint`, `opacity_scale`, `roughness_scale`, `metallic_scale`, `emissive_color`, `specular_scale` |
+| `params.material_constants` | `base_color_tint`, `opacity_scale`, `opacity_threshold`, `roughness_scale`, `metallic_scale`, `emissive_color`, `specular_scale`, `clearcoat_scale`, `clearcoat_roughness_scale` |
 | `textures` | samplers: `base_color`, `metallic`, `normal`, `ambient_occlusion`, `emissive_color`, `custom` |
 
 `ARView.renderCallbacks.postProcessPass` is a GLSL pass over each finished frame, where RealityKit's is a closure that
@@ -563,7 +573,10 @@ What differs from RealityKit, for now:
   materials, audio or environments, nor components it doesn't have in common with SceneReality: those are left out and
   logged. It gives only the bounds of collision shapes, and every animation's timing curve as linear, so shapes are found
   by casting rays at them and curves by playing them. None are written.
-- Metal's shader libraries aren't run: a `CustomMaterial` made with one throws.
+- A `CustomMaterial`'s compiled Metal functions, from an `MTLLibrary`, are run by SceneMetal alone, and the OpenGL backends
+  draw the material without them. They're linked with RealityKit's functions written here, which were measured against
+  RealityKit's to give the same values. A mesh's third to eighth texture coordinates and its custom attribute read
+  as nothing, as does hovering, and a function has eight samplers of its own. What `withMutableUniforms` sets isn't read by either kind of function.
 - Physics steps as RealityKit's was measured to, by a sixtieth of a second and at most four times an update, so it runs
   slow below 15 frames a second. Box3D works out each step its own way, so bodies don't land quite where RealityKit's do.
   Nothing passes through a static body for going too fast, as it was measured to in RealityKit.
@@ -589,8 +602,9 @@ What differs from RealityKit, for now:
   each, up to eight, 1024 texels square, looked up over 3 × 3 texels. A directional light's covers what the camera
   sees out to its maximum distance; a spot light's, its cone out to its range. Point lights and particles cast none,
   and `DynamicLightShadowComponent` keeps an entity and those below it from casting them.
-- Custom materials and post-processing are GLSL rather than Metal, and only the OpenGL backends and SceneMetal's run them.
-  `prepareWithDevice` is never called.
+- Post-processing passes are GLSL, and custom materials GLSL or compiled Metal functions; only the OpenGL backends and
+  SceneMetal's run the GLSL. `RenderCallbacks.postProcess` and `PostProcessEffect` work on Metal textures the frame is
+  copied to.
 - Lit particles are lit diffuse only, on the side the camera sees. Each emission cycle draws its own durations, up to
   their variations either way. The particles' noise is as strong, as fine and as quick to change as RealityKit's, but
   not the same field. The presets show round glows as bright as Apple's images, many times white in fireworks and magic,
