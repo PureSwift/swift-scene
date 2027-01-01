@@ -201,12 +201,21 @@ public struct USDBlendShape: Sendable {
     /// in-betweens to 1 (`offsets`), interpolated linearly, and extrapolated past either end, as UsdSkel blends.
     public func offset(_ slot: Int, weight: Float) -> SIMD3<Float> {
         guard !inbetweens.isEmpty else { return offsets[slot] * weight }
-        let keys: [(weight: Float, offset: SIMD3<Float>)] = [(0, .zero)] + inbetweens.map { ($0.weight, $0.offsets[slot]) }
-            + [(1, offsets[slot])]
+        let shares = shares(at: weight)
+        var offset = offsets[slot] * shares.full
+        for (shape, share) in zip(inbetweens, shares.inbetweens) where share != 0 { offset += shape.offsets[slot] * share }
+        return offset
+    }
+
+    /// How much of the shape itself and of each in-between there is at `weight`.
+    func shares(at weight: Float) -> (full: Float, inbetweens: [Float]) {
+        let keys = [0] + inbetweens.map(\.weight) + [1]
         var lower = 0
-        while lower < keys.count - 2, weight > keys[lower + 1].weight { lower += 1 }
-        let a = keys[lower], b = keys[lower + 1]
-        guard b.weight != a.weight else { return a.offset }
-        return a.offset + (b.offset - a.offset) * ((weight - a.weight) / (b.weight - a.weight))
+        while lower < keys.count - 2, weight > keys[lower + 1] { lower += 1 }
+        var shares = [Float](repeating: 0, count: keys.count)
+        let t = keys[lower + 1] == keys[lower] ? 0 : (weight - keys[lower]) / (keys[lower + 1] - keys[lower])
+        shares[lower] = 1 - t
+        shares[lower + 1] = t
+        return (shares[keys.count - 1], Array(shares[1..<keys.count - 1]))
     }
 }
