@@ -123,6 +123,11 @@ public final class Node {
         }
     }
 
+    /// Adds to each of the angles the node is turned by.
+    func turn(byEulerAngles angles: SIMD3<Float>) {
+        eulerAngles = (eulerAnglesAsSet ?? orientation.eulerAngles) + angles
+    }
+
     public var scale: SIMD3<Float> {
         get { localTransform.transform.scale }
         set { store.modify(LocalTransform.self, of: entity) { $0.transform.scale = newValue } }

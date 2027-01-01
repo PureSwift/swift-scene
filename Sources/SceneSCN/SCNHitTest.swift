@@ -70,8 +70,8 @@ public final class SCNHitTestResult: NSObject {
     /// The node's transform in the scene when it was hit.
     public let simdModelTransform: simd_float4x4
 
-    /// Never set: swift-scene doesn't hit skinned meshes by their bones.
-    public let boneNode: SCNNode? = nil
+    /// The bone that moves the point hit the most; nil for a mesh without a skinner, or a bounding box.
+    public let boneNode: SCNNode?
 
     /// How far along the ray it was hit, for sorting.
     let distance: Float
@@ -88,6 +88,7 @@ public final class SCNHitTestResult: NSObject {
         localNormal: SIMD3<Float>,
         modelTransform: Matrix4x4,
         distance: Float,
+        boneNode: SCNNode? = nil,
         coordinates: @escaping (Int) -> SIMD2<Float>?
     ) {
         self.node = node
@@ -97,6 +98,7 @@ public final class SCNHitTestResult: NSObject {
         self.simdLocalNormal = localNormal
         self.simdModelTransform = modelTransform
         self.distance = distance
+        self.boneNode = boneNode
         self.coordinates = coordinates
         super.init()
     }
@@ -190,6 +192,7 @@ struct SCNHitTester {
     /// The hits along a ray in the scene's space, between `range`'s distances in the ray's direction's lengths, of
     /// `root` and the nodes below it.
     func search(_ ray: Ray, from root: SCNNode, in range: ClosedRange<Float>) -> [SCNHitTestResult] {
+        root.poseGeometries()
         var results: [SCNHitTestResult] = []
         var done = false
         visit(root, ray: ray, range: range, results: &results, done: &done)
@@ -265,6 +268,7 @@ struct SCNHitTester {
                     localCoordinates: triangle.point(at: hit.barycentric),
                     localNormal: normal.length > 0 ? normal.normalized : SIMD3(0, 0, 1),
                     modelTransform: world, distance: hit.distance,
+                    boneNode: node.skinner?.bone(moving: corners, weights: weights),
                     coordinates: { channel in
                         guard let stream = mesh.stream(.textureCoordinate(channel)), stream.componentCount >= 2 else { return nil }
                         func uv(_ v: Int) -> SIMD2<Float> {
@@ -364,6 +368,7 @@ extension SCNRenderer {
     /// Whether any of a node's geometry, or that of those below it, is inside the frustum seen from a node.
     func isNode(_ node: SCNNode, insideFrustumOf pointOfView: SCNNode, viewport size: CGSize) -> Bool {
         guard let scene, size.width > 0, size.height > 0 else { return false }
+        node.poseGeometries()
         let frustum = scene.sceneGraphScene.cameraUniforms(pointOfView: pointOfView.sceneGraphNode,
                                                            aspectRatio: Float(size.width / size.height)).frustum
         let bounds = node.sceneGraphNode.hierarchyBoundingBox
@@ -374,6 +379,7 @@ extension SCNRenderer {
     /// The nodes with geometry inside the frustum seen from a node, depth first.
     func nodesInsideFrustum(of pointOfView: SCNNode, viewport size: CGSize) -> [SCNNode] {
         guard let scene, size.width > 0, size.height > 0 else { return [] }
+        scene.rootNode.poseGeometries()
         let frustum = scene.sceneGraphScene.cameraUniforms(pointOfView: pointOfView.sceneGraphNode,
                                                            aspectRatio: Float(size.width / size.height)).frustum
         var inside: [SCNNode] = []

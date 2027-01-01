@@ -2,6 +2,13 @@ import Foundation
 import SceneCore
 import SceneGraph
 
+/// When a light's shadows are drawn, as SceneKit's. Every mode draws as `.forward`.
+public enum SCNShadowMode: Int, Sendable {
+    case forward = 0
+    case deferred = 1
+    case modulated = 2
+}
+
 /// A light, as SceneKit's `SCNLight`, over a SceneGraph `Light`. Directional and spot lights cast shadows;
 /// `.IES`, `.probe` and `.area` lights light nothing.
 public final class SCNLight: NSObject, NSCopying {
@@ -23,11 +30,7 @@ public final class SCNLight: NSObject, NSCopying {
         public static let area = LightType(rawValue: "area")
     }
 
-    public enum ShadowMode: Int, Sendable {
-        case forward = 0
-        case deferred = 1
-        case modulated = 2
-    }
+    public typealias ShadowMode = SCNShadowMode
 
     /// The light in swift-scene's terms.
     public let sceneGraphLight: Light
@@ -165,7 +168,7 @@ public final class SCNLight: NSObject, NSCopying {
     }
 
     // Kept, not used: shadows draw as `.forward` ones do.
-    public var shadowMode: ShadowMode = .forward
+    public var shadowMode: SCNShadowMode = .forward
     public var shadowRadius: CGFloat = 3
     public var shadowSampleCount: Int = 0
     public var shadowMapSize = CGSize(width: 0, height: 0)

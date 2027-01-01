@@ -279,6 +279,7 @@ extension SCNNode {
 
     /// Sets a property: at once, or, inside an animating transaction, over its duration.
     func setAnimated(_ value: SCNAnimatedValue) {
+        guard !isPresentation else { return }
         let property = value.property
         let replaced = implicitAnimations.removeValue(forKey: property)
         guard let (duration, frames) = SCNTransaction.animation() else {

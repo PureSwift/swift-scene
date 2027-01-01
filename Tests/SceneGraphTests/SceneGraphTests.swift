@@ -56,6 +56,16 @@ private func isClose(_ a: SIMD3<Float>, _ b: SIMD3<Float>, tolerance: Float = 1e
         #expect(root.store.entityCount == 1)
     }
 
+    /// Apple's SceneKit ends with the same angles.
+    @Test func turningByEulerAnglesAddsThem() {
+        let scene = Scene(), node = Node()
+        scene.rootNode.addChild(node)
+        node.eulerAngles = SIMD3(0.2, 0.5, -0.3)
+        node.runAction(.rotate(byEulerAngles: SIMD3(-0.4, 0.1, 0.7), duration: .milliseconds(100)))
+        for _ in 0..<8 { scene.update(by: .milliseconds(16)) }
+        #expect((node.orientation.eulerAngles - SIMD3(-0.2, 0.6, 0.4)).length < 1e-4)
+    }
+
     @Test func eulerAnglesReadBackAsSet() {
         let node = Node()
         node.eulerAngles = SIMD3(0, .pi / 2, 0)

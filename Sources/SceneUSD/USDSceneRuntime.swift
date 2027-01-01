@@ -53,6 +53,8 @@ public final class USDSceneRuntime: SceneSystem {
         var animation: USDSkelAnimation?
         /// Each of the animation's joints' index among the skeleton's.
         var animated: [Int?]
+        /// A node for each joint, once `takeSkins()` has made them, which are then posed.
+        var jointNodes: [Node] = []
     }
 
     struct Skin {
@@ -130,6 +132,10 @@ public final class USDSceneRuntime: SceneSystem {
             track.node.geometry?.source = .mesh(mesh)
             if let skin = skins.firstIndex(where: { $0.node === track.node }) { skins[skin].base = built.mesh }
         }
+        for skeleton in skeletons where !skeleton.jointNodes.isEmpty {
+            for (joint, local) in zip(skeleton.jointNodes, Self.localTransforms(skeleton, at: timeCode)) { joint.transform = local }
+        }
+        guard !skins.isEmpty else { return }
         let skinning = skeletons.map { skinningTransforms($0, at: timeCode) }
         for skin in skins {
             track(skin, skinning[skin.skeleton], skeleton: skeletons[skin.skeleton].node, timeCode: timeCode)
