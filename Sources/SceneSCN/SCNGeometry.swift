@@ -92,6 +92,23 @@ public final class SCNGeometrySource: NSObject {
         self.init(semantic: semantic, values: values, componentsPerVector: componentsPerVector)
     }
 
+    /// The source a mesh's stream is; nil for one SceneKit has no name for.
+    convenience init?(_ stream: VertexStream) {
+        let semantic: Semantic
+        switch stream.semantic {
+        case .position: semantic = .vertex
+        case .normal: semantic = .normal
+        case .tangent: semantic = .tangent
+        case .color: semantic = .color
+        case .textureCoordinate: semantic = .texcoord
+        case .jointIndices: semantic = .boneIndices
+        case .jointWeights: semantic = .boneWeights
+        case .custom(let name): semantic = Semantic(rawValue: name)
+        case .bitangent: return nil
+        }
+        self.init(semantic: semantic, values: stream.data, componentsPerVector: stream.componentCount)
+    }
+
     var vertexSemantic: VertexSemantic {
         switch semantic {
         case .vertex: .position
@@ -108,29 +125,32 @@ public final class SCNGeometrySource: NSObject {
 
 // MARK: - Elements
 
+/// What an element's vertices make, as SceneKit's.
+public enum SCNGeometryPrimitiveType: Int, Sendable {
+    case triangles = 0
+    case triangleStrip = 1
+    case line = 2
+    case point = 3
+    case polygon = 4
+}
+
 /// How a geometry's vertices make primitives, as SceneKit's `SCNGeometryElement`: one submesh, with its own material.
 public final class SCNGeometryElement: NSObject {
 
-    public enum PrimitiveType: Int, Sendable {
-        case triangles = 0
-        case triangleStrip = 1
-        case line = 2
-        case point = 3
-        case polygon = 4
-    }
+    public typealias PrimitiveType = SCNGeometryPrimitiveType
 
-    public let primitiveType: PrimitiveType
+    public let primitiveType: SCNGeometryPrimitiveType
 
     public let indices: [Int]
 
-    public init<Index: BinaryInteger>(indices: [Index], primitiveType: PrimitiveType) {
+    public init<Index: BinaryInteger>(indices: [Index], primitiveType: SCNGeometryPrimitiveType) {
         self.indices = indices.map { Int($0) }
         self.primitiveType = primitiveType
         super.init()
     }
 
     /// Indices read from bytes, `bytesPerIndex` (1, 2 or 4) each, little-endian.
-    public convenience init(data: Data?, primitiveType: PrimitiveType, primitiveCount: Int, bytesPerIndex: Int) {
+    public convenience init(data: Data?, primitiveType: SCNGeometryPrimitiveType, primitiveCount: Int, bytesPerIndex: Int) {
         let bytes = [UInt8](data ?? Data())
         let count = bytes.count / max(bytesPerIndex, 1)
         let indices: [Int] = (0..<count).map { i in
@@ -146,6 +166,18 @@ public final class SCNGeometryElement: NSObject {
         case .line: indices.count / 2
         case .point: indices.count
         case .polygon: 0
+        }
+    }
+
+    /// The element a mesh's submesh is; a line strip's as separate lines.
+    convenience init(_ submesh: Submesh, of mesh: MeshBuffer) {
+        let indices = submesh.range.map { mesh.vertex(at: $0) }
+        switch submesh.primitive {
+        case .triangles: self.init(indices: indices, primitiveType: .triangles)
+        case .triangleStrip: self.init(indices: indices, primitiveType: .triangleStrip)
+        case .lines: self.init(indices: indices, primitiveType: .line)
+        case .lineStrip: self.init(indices: zip(indices, indices.dropFirst()).flatMap { [$0, $1] }, primitiveType: .line)
+        case .points: self.init(indices: indices, primitiveType: .point)
         }
     }
 
@@ -267,14 +299,25 @@ public class SCNGeometry: NSObject, NSCopying {
         materialList.first { $0.name == name }
     }
 
-    public var sources: [SCNGeometrySource] { sourceList }
+    /// What the geometry was made from, or, for a built-in shape or one from a file, what its mesh holds.
+    public var sources: [SCNGeometrySource] {
+        sourceList.isEmpty ? sceneGraphGeometry.mesh.streams.compactMap(SCNGeometrySource.init) : sourceList
+    }
 
-    public var elements: [SCNGeometryElement] { elementList }
+    public var elements: [SCNGeometryElement] {
+        guard sourceList.isEmpty else { return elementList }
+        let mesh = sceneGraphGeometry.mesh
+        return mesh.submeshes.map { SCNGeometryElement($0, of: mesh) }
+    }
 
     public var elementCount: Int { max(elementList.count, sceneGraphGeometry.mesh.submeshes.count) }
 
+    public func element(at elementIndex: Int) -> SCNGeometryElement {
+        elements[elementIndex]
+    }
+
     public func sources(for semantic: SCNGeometrySource.Semantic) -> [SCNGeometrySource] {
-        sourceList.filter { $0.semantic == semantic }
+        sources.filter { $0.semantic == semantic }
     }
 
     /// The mesh's bounds, in its own space.
