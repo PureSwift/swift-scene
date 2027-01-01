@@ -189,7 +189,14 @@ let renderer = SceneRenderer(backend: backend, scene: scene.sceneGraphScene)
 colour and image types to `SCNColorContents` and `SCNImageContents` to pass them as SceneKit takes `UIColor` and
 `CGImage`. Shader modifiers may use Metal's type names (`float4`) and SceneKit's `scn_frame` and `scn_node` buffers.
 `SCNScene(url:)` gives a file's top-level nodes its units and up axis, and plays a USD stage's animation through an
-`SCNAnimationPlayer` on the first of them.
+`SCNAnimationPlayer` on the first of them. A glTF file's animations are players there too, and the first of them plays.
+
+`SCNSkinner` and `SCNMorpher` deform a node's geometry, on the processor, each time its bones or weights change. Files'
+skinned and morphed meshes come with them, and a USD skeleton with a node for each joint, so code can pose and morph
+what it reads. As in Apple's SceneKit, bones alone place a skinned mesh, wherever its node is; weights are used as they
+are; a clone's skinner follows the same bones; and a morpher's weights, set one by one, animate in an `SCNTransaction`.
+`SCNNode.presentation` is the node as it's drawn, part of the way through a transaction, and has the bounds of meshes
+as they're posed. `flattenedClone()` puts a node's geometries into one, with an element for each material.
 
 `SCNParticleSystem` emits from the nodes it's added to through SceneGraph's `ParticleSystem`, which the scene's
 updates simulate and `SceneRenderer` draws as camera-facing quads, one streamed draw per emitter. Property
@@ -219,7 +226,9 @@ far one. Hit tests meet triangles in the node's own space, by SceneKit's options
 double-sided materials), bounding boxes only, hidden nodes, categories, a root node, and the camera's depth range.
 Results give the node, element, triangle, local and world points and normals, and texture coordinates.
 `SCNNode.hitTestWithSegment(from:to:options:)` searches a node and those below it, and `isNode(_:insideFrustumOf:)` and
-`nodesInsideFrustum(of:)` test bounds against the camera's frustum. Skinned meshes are hit in their rest pose.
+`nodesInsideFrustum(of:)` test bounds against the camera's frustum. Skinned and morphed meshes are hit where they're
+drawn, and `boneNode` is the bone that moves the point hit the most. Apple's gives the coordinates
+of a skinned mesh's hit from its rest pose, and can miss where bones share the weight; here they're where the ray met it.
 
 `SCNAction`s run on nodes through SceneGraph's actions, and constraints (`SCNLookAtConstraint`,
 `SCNBillboardConstraint`, `SCNDistanceConstraint`, `SCNAccelerationConstraint`, `SCNTransformConstraint`) through its
@@ -254,13 +263,14 @@ scene.lightingEnvironment.intensity = 1.5
 ```
 
 What draws differently from SceneKit, for now: only the OpenGL backends draw skyboxes and light by environment, and on
-OpenGL ES 2.0 only diffuse light; `multiply` tints the diffuse colour before lighting; animations start and stop
-without blending; fog and materials' `reflective` are kept but not drawn; scene time doesn't loop or go back.
-Directional and spot lights that cast shadows draw them with the OpenGL backends as RealityKit's do, below, from nodes
-that cast them, in view or not, and by `shadowColor`'s alpha, `shadowBias` and `maximumShadowDistance`; every
-`shadowMode` draws as `.forward`, and `shadowRadius`, `shadowSampleCount` and `shadowMapSize` are kept but not used. A
-scene archive doesn't keep these shadow settings, only whether a light casts shadows, nor the lighting environment or
-a background of six images. The replicator, slider, IK and avoid-occluder constraints are not there yet.
+OpenGL ES 2.0 only diffuse light; `multiply` tints the diffuse colour before lighting; animations start and stop without
+blending; fog and materials' `reflective` are kept but not drawn; scene time doesn't loop or go back. Directional and
+spot lights that cast shadows draw them with the OpenGL backends as RealityKit's do, below, from nodes that cast them,
+in view or not, and by `shadowColor`'s alpha, `shadowBias` and `maximumShadowDistance`; every `shadowMode` draws as
+`.forward`, and `shadowRadius`, `shadowSampleCount` and `shadowMapSize` are kept but not used. A scene archive doesn't
+keep these shadow settings, only whether a light casts shadows, nor the lighting environment or a background of six
+images, and one with a skinner or a morpher doesn't load. A USD mesh whose points are animated plays but has no skinner
+or morpher. The replicator, slider, IK and avoid-occluder constraints are not there yet.
 
 ## RealityKit
 
