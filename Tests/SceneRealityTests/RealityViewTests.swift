@@ -1,9 +1,11 @@
 #if canImport(SwiftUI) && canImport(AppKit)
 import AppKit
+import Metal
 import SceneCore
 @_spi(SceneRealityEngine) @testable import SceneReality
 @testable import SceneRealityPhysics
 @testable import SceneRealityUI
+import SceneSDL
 import SDL3Swift
 import Spatial
 import SwiftUI
@@ -168,13 +170,43 @@ import Testing
         #expect(entity.position.y == 1 && isDone)
     }
 
-    @Test(.enabled("The display isn't asleep") { CGDisplayIsAsleep(CGMainDisplayID()) == 0 }) func drawsIntoTheWindow() async throws {
+    /// The middle pixel of what's drawn, and the one in its corner.
+    private func middleAndCorner(_ pixels: [UInt8], width: Int, height: Int) -> (middle: [UInt8], corner: [UInt8]) {
+        let middle = (height / 2 * width + width / 2) * 4
+        return (Array(pixels[middle ..< middle + 4]), Array(pixels[0 ..< 4]))
+    }
+
+    @Test(.enabled("The display isn't asleep, and Metal draws") { CGDisplayIsAsleep(CGMainDisplayID()) == 0 && MTLCreateSystemDefaultDevice() != nil })
+    func drawsIntoTheWindow() async throws {
         let record = Record(), window = show(Shown(record: record))
         defer { window.close() }
         try await wait { record.updates.contains(0) }
         let view = try #require(record.content).model.view
+        // The display's own turns make the layer, and draw to it.
+        try await wait { view.showing?.metalLayer != nil }
+        let layer = try #require(view.showing?.metalLayer)
+        #expect(layer.superlayer === view.layer && view.window === window)
+        let scale = window.backingScaleFactor
+        #expect(!layer.isOpaque && layer.frame == view.bounds && layer.drawableSize == CGSize(width: 200 * scale, height: 200 * scale))
+        let frame = try #require(view.snapshot())
+        let (middle, corner) = middleAndCorner(frame.pixels, width: frame.width, height: frame.height)
+        #expect(middle == [217, 0, 0, 255], "red as RealityKit tones it")
+        #expect(corner == [0, 0, 0, 0], "what's behind shows")
+    }
+
+    @Test("Frames Metal doesn't draw are shown in a window as images", .enabled("The display isn't asleep") { CGDisplayIsAsleep(CGMainDisplayID()) == 0 })
+    func showsImagesInTheWindow() async throws {
+        let view = ARView(frame: CGRect(x: 0, y: 0, width: 200, height: 200), backend: try SDLOffscreenRenderBackend(profile: .core))
+        view.isBackgroundClear = true
+        let anchor = AnchorEntity(world: SIMD3(0, 0, -2))
+        anchor.addChild(ModelEntity(mesh: .generateBox(size: 1), materials: [UnlitMaterial(color: .red)]))
+        view.scene.addAnchor(anchor)
+        let window = show(EmptyView())
+        defer { window.close() }
+        window.contentView = view
         try await wait { view.layer?.contents != nil }
         let contents = try #require(view.layer?.contents), image = contents as! CGImage
+        #expect(view.showing?.metalLayer == nil)
         var pixels = [UInt8](repeating: 9, count: 4 * image.width * image.height)
         pixels.withUnsafeMutableBytes { bytes in
             let context = CGContext(data: bytes.baseAddress, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width * 4,
@@ -182,9 +214,9 @@ import Testing
             context.setBlendMode(.copy)
             context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
         }
-        let middle = (image.height / 2 * image.width + image.width / 2) * 4
-        #expect(Array(pixels[middle ..< middle + 4]) == [217, 0, 0, 255], "red as RealityKit tones it")
-        #expect(Array(pixels[0 ..< 4]) == [0, 0, 0, 0], "what's behind shows")
+        let (middle, corner) = middleAndCorner(pixels, width: image.width, height: image.height)
+        #expect(middle == [217, 0, 0, 255], "red as RealityKit tones it")
+        #expect(corner == [0, 0, 0, 0], "what's behind shows")
     }
 
     // MARK: As on a headset
