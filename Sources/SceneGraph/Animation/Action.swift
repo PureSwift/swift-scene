@@ -380,12 +380,7 @@ final class ActionRunner {
             node.position = relative ? node.position + v * step : startPosition + (v - startPosition) * p
         case .rotateEuler(let v, let relative, let shortest):
             if relative {
-                // Each angle's turn added: about x from outside, about y and z from inside, which is the angles'
-                // sums for a node that is not rolled.
-                let dx = Quaternion(angle: v.x * step, around: SIMD3(1, 0, 0))
-                let dy = Quaternion(angle: v.y * step, around: SIMD3(0, 1, 0))
-                let dz = Quaternion(angle: v.z * step, around: SIMD3(0, 0, 1))
-                node.orientation = dx * node.orientation * dy * dz
+                node.turn(byEulerAngles: v * step)
             } else if shortest {
                 node.orientation = .slerp(from: startRotation, to: Quaternion(eulerAngles: v), t: p)
             } else {
