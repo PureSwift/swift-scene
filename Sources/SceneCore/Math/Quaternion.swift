@@ -134,12 +134,12 @@ public extension Quaternion {
         self.init(real: Elementary.cos(angle / 2), imag: axis * s)
     }
 
-    /// Pitch, yaw and roll as SceneKit applies them: about z first, then y, then x.
+    /// Pitch, yaw and roll as SceneKit applies them: about x first, then y, then z.
     init(eulerAngles e: SIMD3<Float>) {
         let x = Quaternion(angle: e.x, around: SIMD3(1, 0, 0))
         let y = Quaternion(angle: e.y, around: SIMD3(0, 1, 0))
         let z = Quaternion(angle: e.z, around: SIMD3(0, 0, 1))
-        self = x * y * z
+        self = z * y * x
     }
 
     /// The rotation of a matrix's upper left 3 by 3, which must be orthonormal.
@@ -198,17 +198,17 @@ public extension Quaternion {
     /// The rotation as Euler angles. With `sceneKitReadBack`, a quarter turn about y exactly reads back
     /// turned the other way, as a SceneKit node's `eulerAngles` does: games tell which way a thing faces by that sign.
     func eulerAngles(sceneKitReadBack: Bool) -> SIMD3<Float> {
-        // The matrix is Rx * Ry * Rz.
+        // The matrix is Rz * Ry * Rx.
         let m = Matrix4x4(rotation: self)
-        let sine = min(max(m[row: 0, column: 2], -1), 1)
+        let sine = min(max(-m[row: 2, column: 0], -1), 1)
         let yaw = Elementary.asin(sine)
         if abs(sine) < 0.99999 {
-            return SIMD3(Elementary.atan2(-m[row: 1, column: 2], m[row: 2, column: 2]), yaw, Elementary.atan2(-m[row: 0, column: 1], m[row: 0, column: 0]))
+            return SIMD3(Elementary.atan2(m[row: 2, column: 1], m[row: 2, column: 2]), yaw, Elementary.atan2(m[row: 1, column: 0], m[row: 0, column: 0]))
         }
         if sceneKitReadBack, abs(sine) >= 0.9999999, abs(m[row: 1, column: 1] - 1) < 1e-6 {
             return SIMD3(0, -yaw, 0)
         }
-        return SIMD3(Elementary.atan2(m[row: 2, column: 1], m[row: 1, column: 1]), yaw, 0)
+        return SIMD3(Elementary.atan2(-m[row: 1, column: 2], m[row: 1, column: 1]), yaw, 0)
     }
 }
 
