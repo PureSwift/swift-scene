@@ -5,6 +5,19 @@ import SceneGraph
 import simd
 #endif
 
+/// What SceneKit may take for granted about how a node moves, as SceneKit's.
+public enum SCNMovabilityHint: Int, Sendable {
+    case fixed = 0
+    case movable = 1
+}
+
+/// What a node is to the focus system, as SceneKit's.
+public enum SCNNodeFocusBehavior: Int, Sendable {
+    case none = 0
+    case occluding = 1
+    case focusable = 2
+}
+
 /// A place in a scene, as SceneKit's `SCNNode`, over a SceneGraph `Node`: a transform, what it shows, and children.
 ///
 /// The node and its SceneGraph node stay in step: change the tree through this API, and the SceneGraph tree follows.
@@ -15,9 +28,24 @@ public final class SCNNode: NSObject, NSCopying {
 
     private var childList: [SCNNode] = []
 
-    public private(set) weak var parent: SCNNode?
+    private weak var storedParent: SCNNode?
+
+    /// The node a presentation node shows; nil for any other node.
+    private weak var presented: SCNNode?
+
+    /// Whether the node shows where another is drawn. Changing one does nothing.
+    let isPresentation: Bool
+
+    private var storedPresentation: SCNNode?
 
     private var storedGeometry: SCNGeometry?
+
+    private var storedSkinner: SCNSkinner?
+
+    private var storedMorpher: SCNMorpher?
+
+    /// The geometry drawn in place of the node's own while it has a skinner or a morpher.
+    private var deformedGeometry: SCNDeformedGeometry?
 
     private var storedLight: SCNLight?
 
@@ -39,7 +67,12 @@ public final class SCNNode: NSObject, NSCopying {
     var implicitAnimations: [SCNAnimatedProperty: SCNImplicitAnimation] = [:]
 
     /// What modules built on SceneSCN keep on the node, by a key of their own: SceneSCNPhysics's body, say.
-    package var attachments: [String: AnyObject] = [:]
+    package var attachments: [String: AnyObject] {
+        get { source.storedAttachments }
+        set { if !isPresentation { storedAttachments = newValue } }
+    }
+
+    private var storedAttachments: [String: AnyObject] = [:]
 
     public override convenience init() {
         self.init(wrapping: Node())
@@ -58,13 +91,14 @@ public final class SCNNode: NSObject, NSCopying {
 
     init(wrapping node: Node, with wrapper: inout Wrapper) {
         sceneGraphNode = node
+        isPresentation = false
         storedGeometry = node.geometry.map { wrapper.geometry($0) }
         storedLight = node.light.map { wrapper.light($0) }
         storedCamera = node.camera.map { wrapper.camera($0) }
         super.init()
         for child in node.children {
             let wrapped = SCNNode(wrapping: child, with: &wrapper)
-            wrapped.parent = self
+            wrapped.storedParent = self
             childList.append(wrapped)
         }
     }
@@ -106,7 +140,8 @@ public final class SCNNode: NSObject, NSCopying {
 
     // MARK: Copying
 
-    /// A copy of the node and the nodes below it, sharing their geometries, lights and cameras, as SceneKit's.
+    /// A copy of the node and the nodes below it, sharing their geometries, lights and cameras, as SceneKit's. Skinners
+    /// and morphers are copied: the copies' skinners follow the same bones, and their morphers have weights of their own.
     public func clone() -> SCNNode {
         SCNNode(cloneOf: self, node: sceneGraphNode.clone())
     }
@@ -116,50 +151,147 @@ public final class SCNNode: NSObject, NSCopying {
     }
 
     private init(cloneOf original: SCNNode, node: Node) {
+        let original = original.source
         sceneGraphNode = node
+        isPresentation = false
         storedGeometry = original.storedGeometry
         storedLight = original.storedLight
         storedCamera = original.storedCamera
+        storedSkinner = original.storedSkinner?.duplicate()
+        storedMorpher = original.storedMorpher?.duplicate()
+        movabilityHint = original.movabilityHint
+        focusBehavior = original.focusBehavior
         particleSystemWrappers = original.particleSystemWrappers
         super.init()
+        if original.deformedGeometry != nil { updateDeformedGeometry() }
         // SceneGraph clones children in order; any the SceneKit tree doesn't know of are at the end.
         for (child, clonedNode) in zip(original.childList, node.children) {
             let wrapped = SCNNode(cloneOf: child, node: clonedNode)
-            wrapped.parent = self
+            wrapped.storedParent = self
             childList.append(wrapped)
         }
+    }
+
+    // MARK: Presentation
+
+    private init(presenting node: SCNNode) {
+        sceneGraphNode = node.sceneGraphNode
+        isPresentation = true
+        presented = node
+        super.init()
+    }
+
+    /// The node as it's drawn now, with its animations applied: where a transaction has moved it so far, say, when the
+    /// node itself already reads as it will end up. Its parent and children are theirs, and its `boundingBox` is that of
+    /// skinned and morphed meshes as posed. Changing it does nothing.
+    public var presentation: SCNNode {
+        if isPresentation { return self }
+        if let storedPresentation { return storedPresentation }
+        let made = SCNNode(presenting: self)
+        storedPresentation = made
+        return made
+    }
+
+    /// The node that keeps what this one shows: itself, but for a presentation node.
+    private var source: SCNNode { presented ?? self }
+
+    public var parent: SCNNode? {
+        isPresentation ? presented?.storedParent?.presentation : storedParent
     }
 
     // MARK: Contents
 
     public var name: String? {
         get { sceneGraphNode.name }
-        set { sceneGraphNode.name = newValue }
+        set { if !isPresentation { sceneGraphNode.name = newValue } }
     }
 
+    /// Setting it gives the node's skinner a new base geometry too, as in SceneKit.
     public var geometry: SCNGeometry? {
-        get { storedGeometry }
+        get { source.storedGeometry }
         set {
+            guard !isPresentation else { return }
             storedGeometry = newValue
-            sceneGraphNode.geometry = newValue?.sceneGraphGeometry
+            if let newValue { storedSkinner?.baseGeometry = newValue }
+            updateDeformedGeometry()
+        }
+    }
+
+    /// Moves the geometry's vertices with bones. The mesh is then where its bones put it, whatever the node's own
+    /// transform. A node given a skinner gives it its geometry as base geometry, if it has one.
+    public var skinner: SCNSkinner? {
+        get { source.storedSkinner }
+        set {
+            guard !isPresentation else { return }
+            storedSkinner = newValue
+            if let storedGeometry { newValue?.baseGeometry = storedGeometry }
+            updateDeformedGeometry()
+        }
+    }
+
+    /// Blends the geometry with others, before any skinner moves it. A presentation node's has the weights drawn now.
+    public var morpher: SCNMorpher? {
+        get { isPresentation ? presented?.storedMorpher?.presented() : storedMorpher }
+        set {
+            guard !isPresentation else { return }
+            storedMorpher = newValue
+            updateDeformedGeometry()
+        }
+    }
+
+    /// Gives the SceneGraph node the geometry to draw: the node's own, or its deformed one.
+    private func updateDeformedGeometry() {
+        guard storedGeometry != nil, storedSkinner != nil || storedMorpher != nil else {
+            deformedGeometry = nil
+            sceneGraphNode.geometry = storedGeometry?.sceneGraphGeometry
+            return
+        }
+        let deformed = SCNDeformedGeometry()
+        deformedGeometry = deformed
+        sceneGraphNode.geometry = deformed.geometry
+        poseGeometry()
+    }
+
+    /// Deforms the node's geometry by its morpher's weights and its skinner's bones as they are drawn now.
+    private func poseGeometry() {
+        guard let deformedGeometry, let storedGeometry else { return }
+        deformedGeometry.pose(storedGeometry, morpher: storedMorpher, skinner: storedSkinner,
+                              world: sceneGraphNode.worldTransform)
+    }
+
+    /// Deforms the geometries of the node and those below it that have a skinner or a morpher, for what is about to
+    /// draw, hit or measure them.
+    func poseGeometries() {
+        let node = source
+        node.poseGeometry()
+        for child in node.childList {
+            child.poseGeometries()
         }
     }
 
     public var light: SCNLight? {
-        get { storedLight }
+        get { source.storedLight }
         set {
+            guard !isPresentation else { return }
             storedLight = newValue
             sceneGraphNode.light = newValue?.sceneGraphLight
         }
     }
 
     public var camera: SCNCamera? {
-        get { storedCamera }
+        get { source.storedCamera }
         set {
+            guard !isPresentation else { return }
             storedCamera = newValue
             sceneGraphNode.camera = newValue?.sceneGraphCamera
         }
     }
+
+    /// Kept, not used: swift-scene draws no motion blur.
+    public var movabilityHint = SCNMovabilityHint.fixed
+
+    /// Kept, not used.
+    public var focusBehavior = SCNNodeFocusBehavior.none
 
     // MARK: Transform
 
@@ -240,47 +372,75 @@ public final class SCNNode: NSObject, NSCopying {
 
     public var simdPivot: simd_float4x4 {
         get { sceneGraphNode.pivot }
-        set { sceneGraphNode.pivot = newValue }
+        set { if !isPresentation { sceneGraphNode.pivot = newValue } }
     }
 
     public var pivot: SCNMatrix4 {
         get { SCNMatrix4(sceneGraphNode.pivot) }
-        set { sceneGraphNode.pivot = Matrix4x4(newValue) }
+        set { simdPivot = Matrix4x4(newValue) }
     }
 
     /// The transform within the parent. Setting it takes it apart into position, rotation and scale, at once: a
     /// transform set as a matrix doesn't animate in a transaction.
     public var simdTransform: simd_float4x4 {
-        get { sceneGraphNode.transform }
+        get { localMatrix }
         set { setTransform(newValue) }
     }
 
     public var transform: SCNMatrix4 {
-        get { SCNMatrix4(sceneGraphNode.transform) }
+        get { SCNMatrix4(localMatrix) }
         set { setTransform(Matrix4x4(newValue)) }
     }
 
+    /// The transform within the parent as set, where a transaction may still be moving the node to.
+    var localTransform: LocalTransform {
+        var local = sceneGraphNode.localTransform
+        if !implicitAnimations.isEmpty {
+            local.transform = Transform(scale: simdScale, rotation: modelOrientation.rotation, translation: simdPosition)
+        }
+        return local
+    }
+
+    private var localMatrix: Matrix4x4 { localTransform.matrix }
+
+    /// The transform in the scene, with the node and those above it where they were set.
+    private var worldMatrix: Matrix4x4 {
+        var current: SCNNode? = isPresentation ? nil : self
+        var isMoving = false
+        while let node = current, !isMoving {
+            isMoving = !node.implicitAnimations.isEmpty
+            current = node.storedParent
+        }
+        guard isMoving else { return sceneGraphNode.worldTransform }
+        return (storedParent?.worldMatrix ?? .identity) * localMatrix
+    }
+
     private func setTransform(_ matrix: Matrix4x4) {
+        guard !isPresentation else { return }
         cancelImplicitAnimations([.position, .orientation, .scale])
         sceneGraphNode.transform = matrix
     }
 
     public var simdWorldTransform: simd_float4x4 {
-        get { sceneGraphNode.worldTransform }
+        get { worldMatrix }
         set {
-            let parentWorld = parent?.sceneGraphNode.worldTransform ?? .identity
+            let parentWorld = parent?.worldMatrix ?? .identity
             setTransform((parentWorld.inverted ?? .identity) * newValue)
         }
     }
 
     public var worldTransform: SCNMatrix4 {
-        SCNMatrix4(sceneGraphNode.worldTransform)
+        SCNMatrix4(worldMatrix)
+    }
+
+    public func setWorldTransform(_ worldTransform: SCNMatrix4) {
+        simdWorldTransform = Matrix4x4(worldTransform)
     }
 
     public var simdWorldPosition: SIMD3<Float> {
-        get { sceneGraphNode.worldPosition }
+        get { worldMatrix.translation }
         set {
-            let parentWorld = parent?.sceneGraphNode.worldTransform ?? .identity
+            let parentWorld = parent?.worldMatrix ?? .identity
             simdPosition = (parentWorld.inverted ?? .identity).transformPoint(newValue)
         }
     }
@@ -291,9 +451,9 @@ public final class SCNNode: NSObject, NSCopying {
     }
 
     public var simdWorldOrientation: simd_quatf {
-        get { Self.rotation(of: sceneGraphNode.worldTransform) }
+        get { Self.rotation(of: worldMatrix) }
         set {
-            let parentRotation = parent.map { Self.rotation(of: $0.sceneGraphNode.worldTransform) } ?? .identity
+            let parentRotation = parent.map { Self.rotation(of: $0.worldMatrix) } ?? .identity
             setAnimated(.orientation((parentRotation.inverse * newValue).normalized, eulerAngles: nil))
         }
     }
@@ -327,16 +487,22 @@ public final class SCNNode: NSObject, NSCopying {
     public static var localRight: SCNVector3 { SCNVector3(simdLocalRight) }
 
     public var simdWorldFront: SIMD3<Float> {
-        Self.rotation(of: sceneGraphNode.worldTransform).act(Self.simdLocalFront)
+        Self.rotation(of: worldMatrix).act(Self.simdLocalFront)
     }
 
     public var simdWorldUp: SIMD3<Float> {
-        Self.rotation(of: sceneGraphNode.worldTransform).act(Self.simdLocalUp)
+        Self.rotation(of: worldMatrix).act(Self.simdLocalUp)
     }
 
     public var simdWorldRight: SIMD3<Float> {
-        Self.rotation(of: sceneGraphNode.worldTransform).act(Self.simdLocalRight)
+        Self.rotation(of: worldMatrix).act(Self.simdLocalRight)
     }
+
+    public var worldFront: SCNVector3 { SCNVector3(simdWorldFront) }
+
+    public var worldUp: SCNVector3 { SCNVector3(simdWorldUp) }
+
+    public var worldRight: SCNVector3 { SCNVector3(simdWorldRight) }
 
     /// Turns the node so `localFront` points at `worldTarget`, with its up toward `worldUp`; both in the scene's space.
     public func simdLook(at worldTarget: SIMD3<Float>, up worldUp: SIMD3<Float>, localFront: SIMD3<Float>) {
@@ -346,7 +512,7 @@ public final class SCNNode: NSObject, NSCopying {
         guard let facing = Matrix4x4.lookAt(eye: eye, target: worldTarget, up: worldUp).inverted else { return }
         let toFront = Quaternion(turning: localFront.normalized, to: Self.simdLocalFront)
         let world = Quaternion(rotationMatrix: facing) * toFront
-        let parentRotation = parent.map { Self.rotation(of: $0.sceneGraphNode.worldTransform) } ?? .identity
+        let parentRotation = parent.map { Self.rotation(of: $0.worldMatrix) } ?? .identity
         setAnimated(.orientation((parentRotation.inverse * world).normalized, eulerAngles: nil))
     }
 
@@ -365,7 +531,7 @@ public final class SCNNode: NSObject, NSCopying {
 
     /// Moves the node along its own axes.
     public func simdLocalTranslate(by translation: SIMD3<Float>) {
-        simdPosition += sceneGraphNode.orientation.act(translation)
+        simdPosition += modelOrientation.rotation.act(translation)
     }
 
     public func localTranslate(by translation: SCNVector3) {
@@ -377,12 +543,42 @@ public final class SCNNode: NSObject, NSCopying {
         setAnimated(.orientation((modelOrientation.rotation * rotation).normalized, eulerAngles: nil))
     }
 
-    public func simdConvertPosition(_ position: SIMD3<Float>, to node: SCNNode?) -> SIMD3<Float> {
-        sceneGraphNode.convertPosition(position, to: node?.sceneGraphNode)
+    public func localRotate(by rotation: SCNQuaternion) {
+        simdLocalRotate(by: Quaternion(vector: SIMD4(rotation)))
     }
 
+    /// Turns the node about a point, both in the scene's space, carrying it around the point.
+    public func simdRotate(by worldRotation: simd_quatf, aroundTarget worldTarget: SIMD3<Float>) {
+        let turn = Matrix4x4(translation: worldTarget) * Matrix4x4(rotation: worldRotation.normalized)
+            * Matrix4x4(translation: -worldTarget)
+        simdWorldTransform = turn * worldMatrix
+    }
+
+    public func rotate(by worldRotation: SCNQuaternion, aroundTarget worldTarget: SCNVector3) {
+        simdRotate(by: Quaternion(vector: SIMD4(worldRotation)), aroundTarget: SIMD3(worldTarget))
+    }
+
+    // MARK: Converting
+
+    /// From this node's space to another's, or the scene's for nil.
+    private func matrix(to node: SCNNode?) -> Matrix4x4 {
+        guard let node else { return worldMatrix }
+        return (node.worldMatrix.inverted ?? .identity) * worldMatrix
+    }
+
+    /// To this node's space from another's, or the scene's for nil.
+    private func matrix(from node: SCNNode?) -> Matrix4x4 {
+        (worldMatrix.inverted ?? .identity) * (node?.worldMatrix ?? .identity)
+    }
+
+    /// A point in this node's space, in another node's, or the scene's for nil.
+    public func simdConvertPosition(_ position: SIMD3<Float>, to node: SCNNode?) -> SIMD3<Float> {
+        matrix(to: node).transformPoint(position)
+    }
+
+    /// A point in another node's space, or the scene's for nil, in this node's.
     public func simdConvertPosition(_ position: SIMD3<Float>, from node: SCNNode?) -> SIMD3<Float> {
-        sceneGraphNode.convertPosition(position, from: node?.sceneGraphNode)
+        matrix(from: node).transformPoint(position)
     }
 
     public func convertPosition(_ position: SCNVector3, to node: SCNNode?) -> SCNVector3 {
@@ -395,21 +591,43 @@ public final class SCNNode: NSObject, NSCopying {
 
     /// A direction in this node's space, in another node's, or the scene's for nil.
     public func simdConvertVector(_ vector: SIMD3<Float>, to node: SCNNode?) -> SIMD3<Float> {
-        let inScene = sceneGraphNode.worldTransform.transformDirection(vector)
-        guard let node else { return inScene }
-        return (node.sceneGraphNode.worldTransform.inverted ?? .identity).transformDirection(inScene)
+        matrix(to: node).transformDirection(vector)
     }
 
     public func simdConvertVector(_ vector: SIMD3<Float>, from node: SCNNode?) -> SIMD3<Float> {
-        let inScene = node.map { $0.sceneGraphNode.worldTransform.transformDirection(vector) } ?? vector
-        return (sceneGraphNode.worldTransform.inverted ?? .identity).transformDirection(inScene)
+        matrix(from: node).transformDirection(vector)
+    }
+
+    public func convertVector(_ vector: SCNVector3, to node: SCNNode?) -> SCNVector3 {
+        SCNVector3(simdConvertVector(SIMD3(vector), to: node))
+    }
+
+    public func convertVector(_ vector: SCNVector3, from node: SCNNode?) -> SCNVector3 {
+        SCNVector3(simdConvertVector(SIMD3(vector), from: node))
+    }
+
+    /// A transform in this node's space, in another node's, or the scene's for nil.
+    public func simdConvertTransform(_ transform: simd_float4x4, to node: SCNNode?) -> simd_float4x4 {
+        matrix(to: node) * transform
+    }
+
+    public func simdConvertTransform(_ transform: simd_float4x4, from node: SCNNode?) -> simd_float4x4 {
+        matrix(from: node) * transform
+    }
+
+    public func convertTransform(_ transform: SCNMatrix4, to node: SCNNode?) -> SCNMatrix4 {
+        SCNMatrix4(simdConvertTransform(Matrix4x4(transform), to: node))
+    }
+
+    public func convertTransform(_ transform: SCNMatrix4, from node: SCNNode?) -> SCNMatrix4 {
+        SCNMatrix4(simdConvertTransform(Matrix4x4(transform), from: node))
     }
 
     // MARK: Appearance
 
     public var isHidden: Bool {
         get { sceneGraphNode.isHidden }
-        set { sceneGraphNode.isHidden = newValue }
+        set { if !isPresentation { sceneGraphNode.isHidden = newValue } }
     }
 
     public var opacity: CGFloat {
@@ -423,49 +641,51 @@ public final class SCNNode: NSObject, NSCopying {
     /// When the node's geometry is drawn among the rest: lower first.
     public var renderingOrder: Int {
         get { sceneGraphNode.renderingOrder }
-        set { sceneGraphNode.renderingOrder = newValue }
+        set { if !isPresentation { sceneGraphNode.renderingOrder = newValue } }
     }
 
     public var categoryBitMask: Int {
         get { sceneGraphNode.categoryBitMask }
-        set { sceneGraphNode.categoryBitMask = newValue }
+        set { if !isPresentation { sceneGraphNode.categoryBitMask = newValue } }
     }
 
     /// Whether the node's own geometry, not its children's, casts shadows.
     public var castsShadow: Bool {
         get { sceneGraphNode.castsShadow }
-        set { sceneGraphNode.castsShadow = newValue }
+        set { if !isPresentation { sceneGraphNode.castsShadow = newValue } }
     }
 
     /// A paused node's animations and actions, and those below it, wait.
     public var isPaused: Bool {
         get { sceneGraphNode.isPaused }
-        set { sceneGraphNode.isPaused = newValue }
+        set { if !isPresentation { sceneGraphNode.isPaused = newValue } }
     }
 
     // MARK: Tree
 
-    public var childNodes: [SCNNode] { childList }
+    public var childNodes: [SCNNode] {
+        isPresentation ? source.childList.map(\.presentation) : childList
+    }
 
     /// Adds a child last; a node in another parent moves. Adding the node or one of its ancestors does nothing.
     public func addChildNode(_ child: SCNNode) {
-        insertChildNode(child, at: child.parent === self ? childList.count - 1 : childList.count)
+        insertChildNode(child, at: child.storedParent === self ? childList.count - 1 : childList.count)
     }
 
     public func insertChildNode(_ child: SCNNode, at index: Int) {
-        guard child !== self, !isDescendant(of: child) else { return }
+        guard !isPresentation, !child.isPresentation, child !== self, !isDescendant(of: child) else { return }
         child.removeFromParentNode()
         let index = min(max(index, 0), childList.count)
         // The SceneKit children come first in the SceneGraph node, in the same order.
         sceneGraphNode.insertChild(child.sceneGraphNode, at: index)
         childList.insert(child, at: index)
-        child.parent = self
+        child.storedParent = self
     }
 
     public func removeFromParentNode() {
-        guard let parent else { return }
+        guard let parent = storedParent else { return }
         parent.childList.removeAll { $0 === self }
-        self.parent = nil
+        storedParent = nil
         sceneGraphNode.removeFromParent()
     }
 
@@ -476,16 +696,16 @@ public final class SCNNode: NSObject, NSCopying {
     }
 
     private func isDescendant(of ancestor: SCNNode) -> Bool {
-        var node = parent
+        var node = storedParent
         while let current = node {
             if current === ancestor { return true }
-            node = current.parent
+            node = current.storedParent
         }
         return false
     }
 
     public func childNode(withName name: String, recursively: Bool) -> SCNNode? {
-        for child in childList {
+        for child in childNodes {
             if child.name == name { return child }
             if recursively, let found = child.childNode(withName: name, recursively: true) { return found }
         }
@@ -504,7 +724,7 @@ public final class SCNNode: NSObject, NSCopying {
     public func enumerateChildNodes(_ block: (SCNNode, UnsafeMutablePointer<ObjCBool>) -> Void) {
         var stop = ObjCBool(false)
         withUnsafeMutablePointer(to: &stop) { pointer in
-            for child in childList {
+            for child in childNodes {
                 guard child.enumerate(block, stop: pointer) else { return }
             }
         }
@@ -522,7 +742,7 @@ public final class SCNNode: NSObject, NSCopying {
     private func enumerate(_ block: (SCNNode, UnsafeMutablePointer<ObjCBool>) -> Void, stop: UnsafeMutablePointer<ObjCBool>) -> Bool {
         block(self, stop)
         if stop.pointee.boolValue { return false }
-        for child in childList {
+        for child in childNodes {
             guard child.enumerate(block, stop: stop) else { return false }
         }
         return true
@@ -530,34 +750,48 @@ public final class SCNNode: NSObject, NSCopying {
 
     // MARK: Bounds
 
-    /// The bounds of the node's geometry and every geometry below it, in the node's space.
+    /// The bounds of the node's geometry and every geometry below it, in the node's space. Skinned and morphed meshes
+    /// count as they are at rest, but for a presentation node, whose count as they're drawn.
     public var boundingBox: (min: SCNVector3, max: SCNVector3) {
         get {
-            let box = sceneGraphNode.hierarchyBoundingBox
+            let box = bounds
             return box.isEmpty ? (SCNVector3Zero, SCNVector3Zero) : (SCNVector3(box.min), SCNVector3(box.max))
         }
     }
 
     public var boundingSphere: (center: SCNVector3, radius: Float) {
-        let box = sceneGraphNode.hierarchyBoundingBox
+        let box = bounds
         guard !box.isEmpty else { return (SCNVector3Zero, 0) }
         let sphere = box.boundingSphere
         return (SCNVector3(sphere.center), sphere.radius)
+    }
+
+    private var bounds: BoundingBox {
+        if isPresentation {
+            poseGeometries()
+            return sceneGraphNode.hierarchyBoundingBox
+        }
+        var box = storedGeometry?.sceneGraphGeometry.boundingBox ?? .empty
+        for child in childList {
+            box.formUnion(child.bounds.transformed(by: child.localMatrix))
+        }
+        return box
     }
 
     // MARK: Animations
 
     /// The keys of the animations on the node, in the order they were added.
     public var animationKeys: [String] {
-        players.map(\.key)
+        source.players.map(\.key)
     }
 
     public func animationPlayer(forKey key: String) -> SCNAnimationPlayer? {
-        players.first { $0.key == key }?.player
+        source.players.first { $0.key == key }?.player
     }
 
     /// Adds a player under `key`, or a key of its own for nil, replacing any with the same key.
     public func addAnimationPlayer(_ player: SCNAnimationPlayer, forKey key: String?) {
+        guard !isPresentation else { return }
         let key = key ?? "animation-\(players.count)"
         players.removeAll { $0.key == key }
         players.append((key, player))
@@ -573,17 +807,26 @@ public final class SCNNode: NSObject, NSCopying {
 
     /// Moves the node's animations, and those below it, on by `seconds`.
     func advanceAnimations(by seconds: Double) {
+        var morphers: Set<ObjectIdentifier> = []
+        advanceAnimations(by: seconds, advanced: &morphers)
+    }
+
+    /// Nodes may share a morpher, which moves on once: `morphers` has those that have.
+    private func advanceAnimations(by seconds: Double, advanced morphers: inout Set<ObjectIdentifier>) {
         guard !isPaused else { return }
         for (_, player) in players {
             player.advance(by: seconds)
         }
         advanceImplicitAnimations(by: seconds)
+        if let storedMorpher, morphers.insert(ObjectIdentifier(storedMorpher)).inserted {
+            storedMorpher.advance(by: seconds)
+        }
         for child in childList {
-            child.advanceAnimations(by: seconds)
+            child.advanceAnimations(by: seconds, advanced: &morphers)
         }
     }
 
     public override var description: String {
-        "SCNNode(\(name ?? "unnamed"), \(childList.count) children)"
+        "SCNNode(\(name ?? "unnamed"), \(childNodes.count) children)"
     }
 }
