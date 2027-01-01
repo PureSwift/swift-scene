@@ -177,6 +177,8 @@ open class SCNRenderer: NSObject, SCNSceneRenderer {
         let renderer = owner ?? self
         delegate?.renderer(renderer, willRenderScene: scene, atTime: time)
         defer { delegate?.renderer(renderer, didRenderScene: scene, atTime: time) }
+        // Bones may have moved since the scene's last update.
+        scene.rootNode.poseGeometries()
         let drawer = frameDrawer
         let pointOfView = pointOfView?.sceneGraphNode
         // A backend that can't read back still draws the frame.
