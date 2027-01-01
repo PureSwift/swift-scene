@@ -36,6 +36,13 @@ func isClose(_ a: Matrix4x4, _ b: Matrix4x4, tolerance: Float = 1e-4) -> Bool {
         #expect(isClose(Quaternion(eulerAngles: q.eulerAngles).act(SIMD3(1, 2, 3)), q.act(SIMD3(1, 2, 3))))
     }
 
+    @Test func eulerAnglesApplyInSceneKitsOrder() {
+        // What a node of Apple's SceneKit has for an orientation.
+        let q = Quaternion(eulerAngles: SIMD3(-0.4, 0.1, 0.7))
+        #expect(abs(q.vector.dot(SIMD4(-0.2032, -0.0220, 0.3450, 0.9161)) - 1) < 1e-4)
+        #expect(isClose(q.eulerAngles, SIMD3(-0.4, 0.1, 0.7)))
+    }
+
     @Test func sceneKitQuarterTurnReadsBackOtherWay() {
         let q = Quaternion(angle: .pi / 2, around: SIMD3(0, 1, 0))
         #expect(isClose(q.eulerAngles(sceneKitReadBack: false).y, .pi / 2))
