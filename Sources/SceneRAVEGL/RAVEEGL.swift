@@ -80,7 +80,10 @@ private final class RAVEEGL {
             }
         }
         guard let display = found else { throw .noContext("no EGL display") }
-        // EGL_OPENGL_ES_API.
+        // EGL_OPENGL_ES_API. What the thread had is put back, for a library that makes OpenGL contexts there.
+        let queryAPI: @convention(c) () -> UInt32 = try load("eglQueryAPI")
+        let oldAPI = queryAPI()
+        defer { _ = bindAPI(oldAPI) }
         guard bindAPI(0x30A0) != 0 else { throw .noContext("EGL has no OpenGL ES") }
         // EGL_SURFACE_TYPE a pbuffer's, EGL_RENDERABLE_TYPE OpenGL ES 2's: frames are drawn into framebuffer objects,
         // so the surface's own format doesn't matter.
