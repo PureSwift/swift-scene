@@ -22,6 +22,9 @@ final class GLFrameFinisher {
 
     private let gl: GLFunctions
     private let isES: Bool
+    /// What a camera does to the light, where a frame's finish has that.
+    private lazy var cameraEffects = GLCameraEffects(gl: gl, isES: isES)
+    private var hasCameraEffects = false
     private var programs: [Pass: Program] = [:]
     /// Whether the context turned out not to be able to.
     private var isUnsupported = false
@@ -162,6 +165,15 @@ final class GLFrameFinisher {
         if let polygonMode = gl.polygonMode { polygonMode(GLConstant.frontAndBack, GLConstant.fill) }
         if vertexArray == 0 { gl.genVertexArrays?(1, &vertexArray) }
         gl.bindVertexArray?(vertexArray)
+
+        if let camera = finish.camera {
+            hasCameraEffects = true
+            cameraEffects.draw(camera, light: light.texture, width: width, height: height, into: target, gamma: gamma)
+            gl.bindVertexArray?(0)
+            gl.depthMask(GLConstant.true_)
+            gl.enable(GLConstant.depthTest)
+            return
+        }
 
         var glow: GLuint?
         if let bloom = finish.bloom, bloom.strength != 0, makeSpread() {
@@ -343,6 +355,8 @@ final class GLFrameFinisher {
     /// Frees the GL objects; call while the context is current.
     func releaseResources() {
         releaseTargets()
+        if hasCameraEffects { cameraEffects.releaseResources() }
+        hasCameraEffects = false
         for program in programs.values { gl.deleteProgram(program.name) }
         programs.removeAll()
         if vertexArray != 0 { gl.deleteVertexArrays?(1, &vertexArray) }
