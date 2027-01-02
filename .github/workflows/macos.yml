@@ -15,6 +15,7 @@ jobs:
       BOX3D_COMMIT: 042be585b58d7eebcafecb287053d2448c116b06
       # Missing graphics must fail this job, not skip the screenshot comparison.
       SCENE_REQUIRE_RENDER_TESTS: '1'
+      DRAWING_TESTS: SceneRealityTests|SceneSDLTests|SceneQuickDraw3DTests|SceneQuickDraw3DABITests|SceneSCNTests
     steps:
       - uses: actions/checkout@v4
 
@@ -48,6 +49,7 @@ jobs:
           cmake --install box3d-build
 
       - name: Build
+        id: build
         run: |
           export PKG_CONFIG_PATH="$HOME/.local/box3d/lib/pkgconfig"
           swiftly run swift build --build-tests
@@ -108,10 +110,35 @@ jobs:
           swiftly run swift build --product QuickDraw3D
           sh Tools/quickdraw3d-abi/conformance/math-test.sh "$HOME/quickdraw3d-assets/Quesa" .build/debug/libQuickDraw3D.dylib
 
+      # Apple's OpenGL draws without the GPU here, and takes hours over these tests. ANGLE draws with Metal, which has it.
+      - name: Cache ANGLE
+        id: angle
+        uses: actions/cache@v4
+        with:
+          path: ~/angle
+          key: angle-macos-arm64-${{ hashFiles('Tools/fetch-angle.sh') }}
+
+      - name: Fetch ANGLE
+        if: steps.angle.outputs.cache-hit != 'true'
+        run: Tools/fetch-angle.sh "$HOME/angle"
+
+      # The targets that draw the most, by OpenGL ES through ANGLE. Linux's job draws them by OpenGL 3.3.
+      - name: Test drawing
+        run: |
+          export PKG_CONFIG_PATH="$HOME/.local/box3d/lib/pkgconfig"
+          export QUICKDRAW3D_ASSETS="$HOME/quickdraw3d-assets" SCENE_REQUIRE_QUICKDRAW3D_ASSETS=1
+          export SCENE_GL_PROFILE=es SDL_OPENGL_ES_DRIVER=1 ANGLE_DEFAULT_PLATFORM=metal
+          export SDL_EGL_LIBRARY="$HOME/angle/libEGL.dylib" SDL_OPENGL_LIBRARY="$HOME/angle/libGLESv2.dylib"
+          # Any other driver must fail the job, not take hours over it.
+          export SCENE_EXPECTED_RENDERER="ANGLE Metal Renderer"
+          swiftly run swift test --skip-build --filter "^($DRAWING_TESTS|SceneMetalTests)\\."
+
+      # The rest, and SceneMetal's again, which compares Metal's pictures with Apple's OpenGL's.
       - name: Test
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           export PKG_CONFIG_PATH="$HOME/.local/box3d/lib/pkgconfig"
           # Missing sample assets must fail the job, not skip their tests.
           export USD_WG_ASSETS="$HOME/usd-wg-assets" SCENE_REQUIRE_USD_WG_ASSETS=1
           export QUICKDRAW3D_ASSETS="$HOME/quickdraw3d-assets" SCENE_REQUIRE_QUICKDRAW3D_ASSETS=1
-          swiftly run swift test --skip-build
+          swiftly run swift test --skip-build --skip "^($DRAWING_TESTS)\\."
