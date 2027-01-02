@@ -61,7 +61,7 @@ struct GLLightImages {
     }
 
     /// Four floats a texel.
-    private static func texels(of image: ImageBuffer) -> [Float] {
+    static func texels(of image: ImageBuffer) -> [Float] {
         var result: [Float] = []
         result.reserveCapacity(image.width * image.height * 4)
         image.pixels.withUnsafeBytes { bytes in
