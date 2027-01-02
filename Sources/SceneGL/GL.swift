@@ -284,7 +284,8 @@ struct GLFunctions {
         frontFace = try load("glFrontFace")
         blendFunc = try load("glBlendFunc")
         blendFuncSeparate = try load("glBlendFuncSeparate")
-        polygonMode = dialect == .openGLES20 ? nil : loader("glPolygonMode").map { unsafeBitCast($0, to: (@convention(c) (GLenum, GLenum) -> Void).self) }
+        // OpenGL ES has none, though a lookup may still answer with another library's.
+        polygonMode = dialect.isES ? nil : loader("glPolygonMode").map { unsafeBitCast($0, to: (@convention(c) (GLenum, GLenum) -> Void).self) }
         polygonOffset = try load("glPolygonOffset")
         drawBuffers = try loadAfterES2("glDrawBuffers")
         readBuffer = try loadAfterES2("glReadBuffer")

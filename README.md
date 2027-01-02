@@ -83,6 +83,10 @@ swift build
 swift test
 ```
 
+On a Mac in a virtual machine, as GitHub's are, Apple's OpenGL draws without the GPU, so the drawing tests take hours.
+`Tools/fetch-angle.sh` fetches [ANGLE](https://github.com/google/angle), which draws OpenGL ES with Metal, and says how
+to test with it. `SCENE_GL_PROFILE=es` has `SceneSDL` ask for OpenGL ES 3.0 wherever it would ask for OpenGL 3.3.
+
 Conventions: right-handed, y up, cameras and lights look down -z, angles in radians (camera field of view and spot
 angles in degrees, as SceneKit's). Matrices are column-major acting on column vectors; `Matrix4x4(quickDraw3D:)`
 reads QuickDraw 3D's row-vector matrices.
