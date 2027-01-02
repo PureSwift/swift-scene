@@ -208,6 +208,51 @@ struct MetalPictureTests {
         try compare(scene(bright, target: target))
     }
 
+    @Test func drawsCameraEffects() throws {
+        func frame(_ change: (inout CameraEffects) -> Void) -> RecordedCommandBuffer {
+            var effects = CameraEffects()
+            change(&effects)
+            var target = RenderTargetDescriptor(width: Self.size, height: Self.size, clearColor: SIMD4(0.1, 0.2, 0.3, 1))
+            target.finish = FrameFinish(camera: effects)
+            return scene(.lambert(diffuse: SIMD4(0.9, 0.4, 0.2, 1)), target: target)
+        }
+        // Nothing to do leaves the picture as it was.
+        let plain = try compare(scene(.lambert(diffuse: SIMD4(0.9, 0.4, 0.2, 1))))
+        let untouched = try compare(frame { _ in })
+        let off = zip(plain.pixels, untouched.pixels).map { abs(Int($0) - Int($1)) }
+        #expect(Double(off.reduce(0, +)) / Double(off.count) < 0.3)
+        try compare(frame { $0.contrast = 0.5; $0.saturation = 0.5; $0.whiteBalanceTemperature = 0.5; $0.vignettingPower = 1 })
+        try compare(frame { $0.colorFringeStrength = 3; $0.grainIntensity = 1; $0.grainScale = 1.5 })
+        // A cube of colours whose red and blue are the other way round.
+        var colors: [UInt8] = []
+        for green in 0..<8 {
+            for column in 0..<64 {
+                let red = column % 8, blue = column / 8
+                colors += [UInt8(blue * 36), UInt8(green * 36), UInt8(red * 36), 255]
+            }
+        }
+        let cube = ImageBuffer(width: 64, height: 8, format: .rgba8, pixels: colors)
+        try compare(frame { $0.colorGrading = cube })
+        try compare(frame {
+            $0.wantsHDR = true
+            $0.wantsExposureAdaptation = false
+            $0.exposureOffset = 1
+            $0.whitePoint = 2
+            $0.bloomIntensity = 0.5
+            $0.bloomThreshold = 0.3
+            $0.bloomIterationCount = 2
+        })
+        // Frame after frame, the exposure goes the same way.
+        let adapting = frame {
+            $0.wantsHDR = true
+            $0.exposureAdaptationDarkeningSpeedFactor = 20
+            $0.exposureAdaptationBrighteningSpeedFactor = 20
+        }
+        let first = try compare(adapting)
+        for _ in 0..<20 { try compare(adapting) }
+        #expect(try compare(adapting).pixels != first.pixels)
+    }
+
     @Test func runsShaderModifiers() throws {
         var material = MaterialDescriptor.lambert(diffuse: SIMD4(0.9, 0.4, 0.2, 1))
         material.shaderModifiers[.geometry] = "_geometry.position.xyz *= 1.0 + 0.2 * sin(_geometry.position.y * 6.0);"
