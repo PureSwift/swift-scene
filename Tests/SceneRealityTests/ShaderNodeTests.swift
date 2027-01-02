@@ -176,13 +176,18 @@ struct ShaderNodeValueTests {
         }
         // A software renderer takes seconds to make each shader ready, so it draws a few.
         let isSoftware = ["software", "llvmpipe", "softpipe"].contains { backend.renderer.renderer.lowercased().contains($0) }
-        let some = isSoftware ? cells.enumerated().filter { $0.offset % 48 == 0 }.map(\.element) : cells
+        // Each is drawn where RealityKit's was, as what reads the surroundings changes a little by its place.
+        var some = cells.enumerated().filter { !isSoftware || $0.offset % 48 == 0 }.map { (cell: $0.element, place: $0.element["at"] as? Int ?? $0.offset % (side * side)) }
+        // GLSL leaves acosh of less than 1 undefined, and ANGLE works a constant's out as 0, not as no number.
+        if backend.renderer.renderer.contains("ANGLE") { some.removeAll { $0.cell["id"] as? String == "ND_MTL_acosh_float.out#1" } }
         let mesh = MeshResource.generatePlane(width: 1, height: 1)
+        // A virtual machine's GPU gives up on a frame that takes ten seconds, as one with 64 new shaders can.
+        let perFrame = 16
         var drawn: [(Cell, [Double])] = []
-        for start in stride(from: 0, to: some.count, by: side * side) {
-            let part = some[start..<min(start + side * side, some.count)]
-            let planes = try part.enumerated().map { index, cell in
-                let material = try makeMaterial(cell, textures), place = cell["at"] as? Int ?? index
+        for start in stride(from: 0, to: some.count, by: perFrame) {
+            let part = some[start..<min(start + perFrame, some.count)]
+            let planes = try part.map { cell, place in
+                let material = try makeMaterial(cell, textures)
                 #expect(material.undrawnNodes.isEmpty, "\(cell["id"] ?? "")")
                 let plane = ModelEntity(mesh: mesh, materials: [material])
                 plane.position = [Float(place % side) - 3.5, 3.5 - Float(place / side), 0]
@@ -203,7 +208,7 @@ struct ShaderNodeValueTests {
                         let value = Double(picture.pixels[row * picture.bytesPerRow + column * 4 + 1]) / 255
                         return value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
                     }
-                    drawn.append((part[part.startIndex + index], values))
+                    drawn.append((part[part.startIndex + index].cell, values))
                     planes[index].removeFromParent()
                 }
             }
