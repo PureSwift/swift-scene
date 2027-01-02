@@ -397,7 +397,45 @@ private final class SCNArchive {
         camera.zFar = Float(source["zFar"]?.number ?? 1000)
         camera.usesOrthographicProjection = source["usesOrthographicProjection"]?.number == 1
         camera.orthographicScale = Float(source["orthographicScale"]?.number ?? 1)
-        return Camera(camera)
+        let result = Camera(camera)
+        result.effects = cameraEffects(source)
+        return result
+    }
+
+    func cameraEffects(_ source: [String: AssetPlistValue]) -> CameraEffects {
+        var effects = CameraEffects()
+        func read(_ key: String, _ value: inout Float) { if let number = source[key]?.number { value = Float(number) } }
+        func read(_ key: String, _ value: inout Bool) { if let number = source[key]?.number { value = number != 0 } }
+        read("wantsHDR", &effects.wantsHDR)
+        read("exposureOffset", &effects.exposureOffset)
+        read("averageGray", &effects.averageGray)
+        read("whitePoint", &effects.whitePoint)
+        read("wantsExposureAdaptation", &effects.wantsExposureAdaptation)
+        read("exposureAdaptationBrighteningSpeedFactor", &effects.exposureAdaptationBrighteningSpeedFactor)
+        read("exposureAdaptationDarkeningSpeedFactor", &effects.exposureAdaptationDarkeningSpeedFactor)
+        read("minimumExposure", &effects.minimumExposure)
+        read("maximumExposure", &effects.maximumExposure)
+        read("bloomThreshold", &effects.bloomThreshold)
+        read("bloomIntensity", &effects.bloomIntensity)
+        read("bloomBlurRadius", &effects.bloomBlurRadius)
+        if let count = source["bloomIteration"]?.number, count > 1 { effects.bloomIterationCount = 2 }
+        read("whiteBalanceTemperature", &effects.whiteBalanceTemperature)
+        read("whiteBalanceTint", &effects.whiteBalanceTint)
+        read("contrast", &effects.contrast)
+        read("saturation", &effects.saturation)
+        read("vignettingPower", &effects.vignettingPower)
+        read("vignettingIntensity", &effects.vignettingIntensity)
+        read("colorFringeStrength", &effects.colorFringeStrength)
+        read("colorFringeIntensity", &effects.colorFringeIntensity)
+        read("grainIntensity", &effects.grainIntensity)
+        read("grainScale", &effects.grainScale)
+        read("grainIsColored", &effects.grainIsColored)
+        // One that can't be read changes no colours.
+        if let grading = try? property(source["colorGrading"]), case .texture(.image(let image)) = grading.contents {
+            effects.colorGrading = image
+            effects.colorGradingIntensity = grading.intensity
+        }
+        return effects
     }
 
     func light(_ value: AssetPlistValue?) throws(SceneFormatError) -> Light {
