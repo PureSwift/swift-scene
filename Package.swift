@@ -53,6 +53,7 @@ let package = Package(
         .library(name: "SceneQuickDraw3D", targets: ["SceneQuickDraw3D"]),
         // QuickDraw 3D 1.6's C API, for programs written against Apple's headers. CMake builds the shipped library.
         .library(name: "QuickDraw3D", type: .dynamic, targets: ["SceneQuickDraw3DABI"]),
+        .library(name: "SceneRAVE", targets: ["SceneRAVE"]),
         .library(name: "ScenePhysics", targets: ["ScenePhysics"]),
         .library(name: "SceneGL", targets: ["SceneGL"]),
         // Draws with Metal, on Apple's platforms; empty elsewhere.
@@ -93,6 +94,11 @@ let package = Package(
         .target(
             name: "SceneCore",
             dependencies: [.product(name: "SwiftMath", package: "swift-math")],
+            swiftSettings: swiftSettings
+        ),
+        // A software drawing engine for RAVE, QuickDraw 3D's accelerator interface.
+        .target(
+            name: "SceneRAVE",
             swiftSettings: swiftSettings
         ),
         // The SceneKit-style retained scene graph.
@@ -338,6 +344,11 @@ let package = Package(
         .testTarget(
             name: "SceneCoreTests",
             dependencies: ["SceneCore"],
+            swiftSettings: swiftSettings
+        ),
+        .testTarget(
+            name: "SceneRAVETests",
+            dependencies: ["SceneRAVE"],
             swiftSettings: swiftSettings
         ),
         .testTarget(
