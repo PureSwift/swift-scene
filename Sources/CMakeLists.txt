@@ -6,6 +6,10 @@ target_link_libraries(SceneGraph PUBLIC SceneCore)
 # A software drawing engine for RAVE.
 scene_add_library(SceneRAVE)
 
+# The same with OpenGL ES, or any current OpenGL.
+scene_add_library(SceneRAVEGL)
+target_link_libraries(SceneRAVEGL PUBLIC SceneRAVE PRIVATE ${CMAKE_DL_LIBS})
+
 # The baked scene form, which a program reads without a format's decoder.
 scene_add_library(SceneArchive)
 target_link_libraries(SceneArchive PUBLIC SceneCore SceneGraph BinaryParsing)

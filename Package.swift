@@ -54,6 +54,7 @@ let package = Package(
         // QuickDraw 3D 1.6's C API, for programs written against Apple's headers. CMake builds the shipped library.
         .library(name: "QuickDraw3D", type: .dynamic, targets: ["SceneQuickDraw3DABI"]),
         .library(name: "SceneRAVE", targets: ["SceneRAVE"]),
+        .library(name: "SceneRAVEGL", targets: ["SceneRAVEGL"]),
         .library(name: "ScenePhysics", targets: ["ScenePhysics"]),
         .library(name: "SceneGL", targets: ["SceneGL"]),
         // Draws with Metal, on Apple's platforms; empty elsewhere.
@@ -99,6 +100,13 @@ let package = Package(
         // A software drawing engine for RAVE, QuickDraw 3D's accelerator interface.
         .target(
             name: "SceneRAVE",
+            swiftSettings: swiftSettings
+        ),
+        // The same with OpenGL ES 2.0, in any current context or one of EGL's. It doesn't use SceneGL, so that a
+        // program can have it beside libQuickDraw3D, which has SceneGL in it.
+        .target(
+            name: "SceneRAVEGL",
+            dependencies: ["SceneRAVE"],
             swiftSettings: swiftSettings
         ),
         // The SceneKit-style retained scene graph.
@@ -349,6 +357,11 @@ let package = Package(
         .testTarget(
             name: "SceneRAVETests",
             dependencies: ["SceneRAVE"],
+            swiftSettings: swiftSettings
+        ),
+        .testTarget(
+            name: "SceneRAVEGLTests",
+            dependencies: ["SceneRAVE", "SceneRAVEGL", "SceneSDL", .product(name: "SDL3Swift", package: "SDL")],
             swiftSettings: swiftSettings
         ),
         .testTarget(

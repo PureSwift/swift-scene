@@ -15,7 +15,7 @@ jobs:
       BOX3D_COMMIT: 042be585b58d7eebcafecb287053d2448c116b06
       # Missing graphics must fail this job, not skip the screenshot comparison.
       SCENE_REQUIRE_RENDER_TESTS: '1'
-      DRAWING_TESTS: SceneRealityTests|SceneSDLTests|SceneQuickDraw3DTests|SceneQuickDraw3DABITests|SceneSCNTests
+      DRAWING_TESTS: SceneRAVEGLTests|SceneRealityTests|SceneSDLTests|SceneQuickDraw3DTests|SceneQuickDraw3DABITests|SceneSCNTests
     steps:
       - uses: actions/checkout@v4
 

@@ -81,6 +81,12 @@ public struct RAVEVertex: Equatable, Sendable {
 public struct RAVETexture: Sendable {
     public let width: Int, height: Int
     public let pixels: [UInt32]
+    /// The same for copies of one texture, and for no other: an engine that keeps textures elsewhere tells them by it.
+    public let identity = Identity()
+
+    public final class Identity: Sendable {
+        init() {}
+    }
 
     /// Nil when there aren't the pixels the size asks for.
     public init?(width: Int, height: Int, pixels: [UInt32]) {
