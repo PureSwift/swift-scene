@@ -3,6 +3,9 @@ scene_add_library(SceneCore)
 scene_add_library(SceneGraph)
 target_link_libraries(SceneGraph PUBLIC SceneCore)
 
+# A software drawing engine for RAVE.
+scene_add_library(SceneRAVE)
+
 # The baked scene form, which a program reads without a format's decoder.
 scene_add_library(SceneArchive)
 target_link_libraries(SceneArchive PUBLIC SceneCore SceneGraph BinaryParsing)
