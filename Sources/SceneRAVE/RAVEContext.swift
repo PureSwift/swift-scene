@@ -5,7 +5,7 @@
 ///
 /// A frame is `start()`, drawing calls, and `end()`. With two buffers `pixels` is the last frame ended; with one it
 /// is what has been drawn.
-public struct RAVEContext: Sendable {
+public struct RAVEContext: RAVEDrawing, Sendable {
     public let width: Int, height: Int
     public var state = RAVEState()
     /// Whether the pixels are compared by depth at all.
@@ -16,8 +16,7 @@ public struct RAVEContext: Sendable {
     private var drawn: [UInt32]
     private var shown: [UInt32]
     private var depths: [Float]
-    /// The vertices `draw(_:indices:)` draws from.
-    private var submitted: [RAVEVertex] = []
+    public var submitted: [RAVEVertex] = []
 
     /// The largest width or height.
     public static let maximumSize = 4096
@@ -38,7 +37,7 @@ public struct RAVEContext: Sendable {
     public var pixels: [UInt32] { isDoubleBuffered ? shown : drawn }
 
     /// Starts a frame: everything becomes the background, or the image and depths of another context of the same size.
-    public mutating func start(from initial: RAVEContext? = nil) {
+    public mutating func start(from initial: RAVEContext?) {
         if let initial, initial.width == width, initial.height == height {
             drawn = initial.drawn
             if hasDepth {
@@ -58,44 +57,6 @@ public struct RAVEContext: Sendable {
     }
 
     // MARK: Drawing
-
-    /// Draws vertices as points, lines or triangles. Vertices left over are ignored.
-    public mutating func draw(_ vertices: [RAVEVertex], as mode: RAVEVertexMode, textured: Bool = false) {
-        let count = vertices.count
-        switch mode {
-        case .points:
-            for vertex in vertices { point(vertex) }
-        case .lines:
-            for index in stride(from: 1, to: count, by: 2) { line(vertices[index - 1], vertices[index]) }
-        case .polyline:
-            for index in stride(from: 1, to: count, by: 1) { line(vertices[index - 1], vertices[index]) }
-        case .triangles:
-            for index in stride(from: 2, to: count, by: 3) {
-                triangle(vertices[index - 2], vertices[index - 1], vertices[index], textured: textured)
-            }
-        case .strip:
-            for index in stride(from: 2, to: count, by: 1) {
-                triangle(vertices[index - 2], vertices[index - 1], vertices[index], textured: textured)
-            }
-        case .fan:
-            for index in stride(from: 2, to: count, by: 1) {
-                triangle(vertices[0], vertices[index - 1], vertices[index], textured: textured)
-            }
-        }
-    }
-
-    /// Keeps the vertices a mesh's triangles are made of.
-    public mutating func submit(_ vertices: [RAVEVertex]) { submitted = vertices }
-
-    /// Draws triangles of the submitted vertices, three indices each. One with an index out of range is ignored.
-    public mutating func drawMesh(indices: [Int], textured: Bool = false) {
-        let vertices = submitted
-        for index in stride(from: 2, to: indices.count, by: 3) {
-            let (a, b, c) = (indices[index - 2], indices[index - 1], indices[index])
-            guard vertices.indices.contains(a), vertices.indices.contains(b), vertices.indices.contains(c) else { continue }
-            triangle(vertices[a], vertices[b], vertices[c], textured: textured)
-        }
-    }
 
     /// A square of pixels as wide as the state's width.
     public mutating func point(_ vertex: RAVEVertex) {
