@@ -6,12 +6,16 @@ public struct FrameFinish: Hashable, Sendable {
 
     public var toneCurve: ToneCurve?
 
+    /// What a camera does to the light. Backends do it instead of the bloom and the tone curve, not as well.
+    public var camera: CameraEffects?
+
     /// Whether a frame read back is linear `rgba32Float`, with the light that's brighter than shows, by backends that can.
     public var keepsLight: Bool
 
-    public init(bloom: Bloom? = nil, toneCurve: ToneCurve? = nil, keepsLight: Bool = false) {
+    public init(bloom: Bloom? = nil, toneCurve: ToneCurve? = nil, camera: CameraEffects? = nil, keepsLight: Bool = false) {
         self.bloom = bloom
         self.toneCurve = toneCurve
+        self.camera = camera
         self.keepsLight = keepsLight
     }
 
