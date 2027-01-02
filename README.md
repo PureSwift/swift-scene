@@ -266,15 +266,37 @@ scene.lightingEnvironment.contents = sky
 scene.lightingEnvironment.intensity = 1.5
 ```
 
-What draws differently from SceneKit, for now: only the OpenGL backends draw skyboxes and light by environment, and on
-OpenGL ES 2.0 only diffuse light; `multiply` tints the diffuse colour before lighting; animations start and stop without
-blending; fog and materials' `reflective` are kept but not drawn; scene time doesn't loop or go back. Directional and
-spot lights that cast shadows draw them with the OpenGL backends as RealityKit's do, below, from nodes that cast them,
-in view or not, and by `shadowColor`'s alpha, `shadowBias` and `maximumShadowDistance`; every `shadowMode` draws as
-`.forward`, and `shadowRadius`, `shadowSampleCount` and `shadowMapSize` are kept but not used. A scene archive doesn't
-keep these shadow settings, only whether a light casts shadows, nor the lighting environment or a background of six
-images, and one with a skinner or a morpher doesn't load. A USD mesh whose points are animated plays but has no skinner
-or morpher. The replicator, slider, IK and avoid-occluder constraints are not there yet.
+`SCNCamera` has all of SceneKit's settings. Its lens goes by `fieldOfView` or by `focalLength` and `sensorHeight`, or
+takes a `projectionTransform`, and `categoryBitMask` picks the nodes it sees. With `wantsHDR` a frame is exposed
+(`exposureOffset`, `averageGray`, and adaptation to the average light, a sixtieth of a second's worth each frame drawn),
+its tones are mapped by `whitePoint`, and what's brighter than `bloomThreshold` blooms. With or without it, white balance,
+contrast, `colorGrading`, saturation, vignetting, colour fringes and grain are drawn, in the order Apple's SceneKit was
+measured to draw them, and come within a hundredth of its colours:
+
+```swift
+camera.wantsHDR = true
+camera.wantsExposureAdaptation = false
+camera.bloomIntensity = 0.8
+camera.bloomBlurRadius = 9
+camera.vignettingPower = 0.6
+```
+
+The defaults are the ones SceneKit's cameras have, not always those its documentation gives: `bloomThreshold` is 0.5. A
+`.scn` file's camera keeps these settings.
+
+What draws differently from SceneKit, for now: cameras' effects aren't drawn on OpenGL ES 2.0; depth of field, motion
+blur and screen space ambient occlusion are kept but not drawn, and `automaticallyAdjustsZRange` is kept but not used;
+`bloomIterationCount` draws any count above 1 as 2, and `bloomIterationSpread` changes nothing, as in SceneKit; grain is
+as strong as SceneKit's, in another pattern; the exposure's first few frames adapt a little faster; only the OpenGL
+backends draw skyboxes and light by environment, and on OpenGL ES 2.0 only diffuse light; `multiply` tints the diffuse
+colour before lighting; animations start and stop without blending; fog and materials' `reflective` are kept but not
+drawn; scene time doesn't loop or go back. Directional and spot lights that cast shadows draw them with the OpenGL
+backends as RealityKit's do, below, from nodes that cast them, in view or not, and by `shadowColor`'s alpha,
+`shadowBias` and `maximumShadowDistance`; every `shadowMode` draws as `.forward`, and `shadowRadius`,
+`shadowSampleCount` and `shadowMapSize` are kept but not used. A scene archive doesn't keep these shadow settings, only
+whether a light casts shadows, nor cameras' effects, the lighting environment or a background of six images, and one
+with a skinner or a morpher doesn't load. A USD mesh whose points are animated plays but has no skinner or morpher. The
+replicator, slider, IK and avoid-occluder constraints are not there yet.
 
 ## RealityKit
 
