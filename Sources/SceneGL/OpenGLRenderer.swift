@@ -379,7 +379,8 @@ public final class OpenGLRenderer {
         toneModes = (0, 0)
         var destination: GLuint?
         var hasGlowing = false
-        if let finish = target.finish, target.colorSpace == .linear, finish.toneCurve != nil || finish.bloom != nil || finish.keepsLight {
+        if let finish = target.finish, target.colorSpace == .linear, finish.toneCurve != nil || finish.bloom != nil
+            || finish.camera != nil || finish.keepsLight {
             tonePieces = finish.toneCurve?.pieces
             destination = dialect == .openGLES20 ? nil : finisher.begin(width: target.width, height: target.height, samples: target.sampleCount)
             if destination != nil {

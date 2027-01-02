@@ -137,6 +137,7 @@ final class SCNFrameDrawer {
         }
         read = { scene, pointOfView, lighting, target throws(RenderError) in
             prepare(scene, pointOfView, lighting)
+            let target = renderer.finished(target)
             var commands = try backend.beginFrame(target: target)
             renderer.encode(scene, target: target, into: &commands)
             return try backend.snapshot(commands)

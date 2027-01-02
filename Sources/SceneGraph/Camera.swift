@@ -7,6 +7,12 @@ public final class Camera {
 
     public var descriptor: CameraDescriptor
 
+    /// What's done to the light of a frame seen from it, by backends that can.
+    public var effects = CameraEffects()
+
+    /// Only nodes whose category bit mask shares a bit with this are seen from it.
+    public var categoryBitMask = -1
+
     public init(_ descriptor: CameraDescriptor = CameraDescriptor()) {
         self.descriptor = descriptor
     }

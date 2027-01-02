@@ -49,7 +49,7 @@ struct EnvironmentContents {
         return image(contents).map { [$0] } ?? []
     }
 
-    private static func image(_ contents: Any?) -> ImageBuffer? {
+    static func image(_ contents: Any?) -> ImageBuffer? {
         guard case .texture(let source) = materialContents(contents) else { return nil }
         guard case .named(let name) = source else { return TextureImageLoader.load(source) }
         // As SceneKit takes a string: a file's path, or else a resource of the main bundle.

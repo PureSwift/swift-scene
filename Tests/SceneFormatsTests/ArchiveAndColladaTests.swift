@@ -22,6 +22,44 @@ import SceneGraph
         }
     }
 
+    @Test func archivedCameraEffects() throws {
+        let url = try #require(Bundle.module.url(forResource: "reference", withExtension: "scn", subdirectory: "Fixtures"))
+        var plist = try #require(PropertyListSerialization.propertyList(from: Data(contentsOf: url), format: nil) as? [String: Any])
+        func effects() throws -> CameraEffects {
+            let bytes = [UInt8](try PropertyListSerialization.data(fromPropertyList: plist, format: .binary, options: 0))
+            let scene = try SCNArchiveDecoder().decodeScene(bytes)
+            return try #require(scene.rootNode.childNodes { $0.camera != nil }.first?.camera).effects
+        }
+        // As SceneKit saved it, with its defaults.
+        #expect(try effects() == CameraEffects())
+        var objects = try #require(plist["$objects"] as? [Any])
+        let index = try #require(objects.firstIndex { ($0 as? [String: Any])?["bloomThreshold"] != nil })
+        var camera = try #require(objects[index] as? [String: Any])
+        for (key, value) in ["wantsHDR": true, "wantsExposureAdaptation": false, "exposureOffset": 0.5, "whitePoint": 2.0, "bloomIntensity": 0.25,
+                             "bloomIteration": 2, "saturation": 0.75, "contrast": 0.5, "vignettingPower": 1.0, "colorFringeStrength": 2.0,
+                             "whiteBalanceTemperature": -0.5, "grainIntensity": 0.125, "grainIsColored": true] as [String: Any] {
+            try #require(camera[key] != nil, "SceneKit saves \(key)")
+            camera[key] = value
+        }
+        objects[index] = camera
+        plist["$objects"] = objects
+        var expected = CameraEffects()
+        expected.wantsHDR = true
+        expected.wantsExposureAdaptation = false
+        expected.exposureOffset = 0.5
+        expected.whitePoint = 2
+        expected.bloomIntensity = 0.25
+        expected.bloomIterationCount = 2
+        expected.saturation = 0.75
+        expected.contrast = 0.5
+        expected.vignettingPower = 1
+        expected.colorFringeStrength = 2
+        expected.whiteBalanceTemperature = -0.5
+        expected.grainIntensity = 0.125
+        expected.grainIsColored = true
+        #expect(try effects() == expected)
+    }
+
     @Test func archivedMaterialColorSpaces() throws {
         let url = try #require(Bundle.module.url(forResource: "reference", withExtension: "scn", subdirectory: "Fixtures"))
         let original = try #require(PropertyListSerialization.propertyList(from: Data(contentsOf: url), format: nil) as? [String: Any])

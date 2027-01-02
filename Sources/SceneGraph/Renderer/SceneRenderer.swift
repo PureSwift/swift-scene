@@ -35,11 +35,21 @@ public final class SceneRenderer<Backend: RenderBackend> {
 
     /// Draws a frame of the scene.
     public func render(target: RenderTargetDescriptor) throws(RenderError) {
+        let target = finished(target)
         var commands = try backend.beginFrame(target: target)
         if let scene {
             encode(scene, target: target, into: &commands)
         }
         try backend.endFrame(commands)
+    }
+
+    /// A target whose frame is finished by the effects of the camera the scene's seen from, unless it's finished already.
+    public func finished(_ target: RenderTargetDescriptor) -> RenderTargetDescriptor {
+        guard target.finish == nil, let scene, let camera = (pointOfView ?? scene.firstCameraNode)?.camera,
+              camera.effects.changesFrame else { return target }
+        var target = target
+        target.finish = FrameFinish(camera: camera.effects)
+        return target
     }
 
     /// Encodes a frame of the scene into a command buffer, for a caller that adds commands of its own.
@@ -52,12 +62,13 @@ public final class SceneRenderer<Backend: RenderBackend> {
         let lights = lights(in: scene, camera: camera)
         commands.setLights(lights)
         let frustum = isFrustumCullingEnabled ? camera.frustum : nil
+        let categories = categoryBitMask & ((pointOfView ?? scene.firstCameraNode)?.camera?.categoryBitMask ?? -1)
         // By rendering order, then opaque before translucent, as SceneKit draws.
         var layers: [Int: (opaque: [DrawCall], translucent: [(depth: Float, call: DrawCall)])] = [:]
         // What's out of view still casts its shadow into it.
         var unseenCasters: [DrawCall]? = lights.contains { $0.light.drawsShadows } ? [] : nil
         collect(scene.rootNode, parentWorld: .identity, opacity: 1, frustum: frustum, view: camera.viewMatrix,
-                unseenCasters: &unseenCasters) { order, call in
+                categories: categories, unseenCasters: &unseenCasters) { order, call in
             if call.material.isTranslucent || call.opacity < 1 {
                 let center = call.worldTransform.transformPoint(call.mesh.bounds.center)
                 layers[order, default: ([], [])].translucent.append(((camera.viewMatrix.transformPoint(center)).z, call))
@@ -161,6 +172,7 @@ public final class SceneRenderer<Backend: RenderBackend> {
         opacity parentOpacity: Float,
         frustum: Frustum?,
         view: Matrix4x4,
+        categories: Int,
         unseenCasters: inout [DrawCall]?,
         _ emit: (Int, DrawCall) -> Void
     ) {
@@ -169,7 +181,7 @@ public final class SceneRenderer<Backend: RenderBackend> {
         let opacity = parentOpacity * visibility.opacity
         guard opacity > 0 else { return }
         let world = parentWorld * node.transform
-        if let geometry = node.geometry, visibility.categoryBitMask & categoryBitMask != 0 {
+        if let geometry = node.geometry, visibility.categoryBitMask & categories != 0 {
             let mesh = geometry.mesh
             let visible = frustum.map { $0.intersects(mesh.bounds.transformed(by: world)) } ?? true
             if visible || (unseenCasters != nil && node.castsShadow) {
@@ -190,7 +202,7 @@ public final class SceneRenderer<Backend: RenderBackend> {
                 }
             }
         }
-        if !node.particleSystems.isEmpty, visibility.categoryBitMask & categoryBitMask != 0 {
+        if !node.particleSystems.isEmpty, visibility.categoryBitMask & categories != 0 {
             // Streamed each frame: the quads face the camera, and the particles move.
             for (system, mesh) in node.particleMeshes(world: world, view: view)
             where frustum.map({ $0.intersects(mesh.bounds) }) ?? true {
@@ -207,7 +219,7 @@ public final class SceneRenderer<Backend: RenderBackend> {
         }
         for child in node.children {
             collect(child, parentWorld: world, opacity: opacity, frustum: frustum, view: view,
-                    unseenCasters: &unseenCasters, emit)
+                    categories: categories, unseenCasters: &unseenCasters, emit)
         }
     }
 }

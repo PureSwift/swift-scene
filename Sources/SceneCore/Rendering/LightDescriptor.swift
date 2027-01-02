@@ -145,6 +145,20 @@ public struct CameraDescriptor: Hashable, Sendable {
     /// A fixed asset camera aspect ratio; nil follows the render target.
     public var aspectRatio: Float?
 
+    /// A projection used as it is, whatever the rest of the lens or the viewport is; nil to make one from them.
+    public var projection: Matrix4x4?
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(fieldOfView)
+        hasher.combine(projectionDirection)
+        hasher.combine(usesOrthographicProjection)
+        hasher.combine(orthographicScale)
+        hasher.combine(zNear)
+        hasher.combine(zFar)
+        hasher.combine(aspectRatio)
+        hasher.combine(projection)
+    }
+
     public init(
         fieldOfView: Float = 60,
         projectionDirection: ProjectionDirection = .vertical,
@@ -165,6 +179,7 @@ public struct CameraDescriptor: Hashable, Sendable {
 
     /// The projection for a viewport of the aspect ratio, width over height.
     public func projectionMatrix(aspectRatio aspect: Float) -> Matrix4x4 {
+        if let projection { return projection }
         let requested = aspectRatio ?? aspect
         let aspect = requested > 0 ? requested : 1
         if usesOrthographicProjection {
