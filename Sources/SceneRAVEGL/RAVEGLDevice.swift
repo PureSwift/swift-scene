@@ -7,6 +7,14 @@ public final class RAVEGLDevice {
     /// Runs its argument with the OpenGL context current, and answers whether it could.
     let withCurrent: (() -> Void) -> Bool
 
+    /// What OpenGL calls what it draws with, such as a GPU's name.
+    public let renderer: String
+    /// Whether that is a processor's work and not a GPU's, by the names such drivers have.
+    public var isSoftware: Bool {
+        let name = renderer.lowercased()
+        return ["llvmpipe", "softpipe", "swrast", "swiftshader", "software"].contains { name.contains($0) }
+    }
+
     struct Program {
         var name: UInt32
         var scale: Int32, interpolates: Int32
@@ -30,6 +38,7 @@ public final class RAVEGLDevice {
         let gl = try RAVEGLFunctions(loader, dialect)
         var made: Result<(Program, Program), RAVEGLError> = .failure(.noContext("it can't be made current"))
         var (array, buffer): (UInt32, UInt32) = (0, 0)
+        var renderer = ""
         _ = withCurrent {
             do throws(RAVEGLError) {
                 made = .success((try Self.program(gl, dialect, isTextured: false), try Self.program(gl, dialect, isTextured: true)))
@@ -37,12 +46,14 @@ public final class RAVEGLDevice {
                 made = .failure(error)
                 return
             }
+            if let name = gl.getString(GL.renderer) { renderer = String(cString: name) }
             gl.genVertexArrays?(1, &array)
             gl.genBuffers(1, &buffer)
         }
         (plain, textured) = try made.get()
         (self.gl, self.withCurrent) = (gl, withCurrent)
         (vertexArray, self.buffer) = (array, buffer)
+        self.renderer = renderer
     }
 
     deinit {
