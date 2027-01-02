@@ -27,6 +27,20 @@ struct OffscreenContextTests {
         Array(try backend.snapshot(try backend.beginFrame(target: target)).pixels.prefix(4))
     }
 
+    /// A missing driver falls back to another without a word, perhaps one that takes hours.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["SCENE_EXPECTED_RENDERER"] != nil))
+    func theExpectedDriverDraws() throws {
+        let expected = try #require(ProcessInfo.processInfo.environment["SCENE_EXPECTED_RENDERER"])
+        let renderer = try SDLOffscreenRenderBackend().renderer.renderer
+        #expect(renderer.contains(expected), "\(renderer) draws")
+    }
+
+    /// Whether or not the driver can multisample windows.
+    @Test func aWindowOpensWithMultisamplingAskedFor() throws {
+        let backend = try SDLRenderBackend(title: "Multisampled", width: 4, height: 4, sampleCount: 4, isHidden: true)
+        #expect(Array(try backend.snapshot(try backend.beginFrame(target: target)).pixels.prefix(4)) == [255, 0, 0, 255])
+    }
+
     @Test func aThreadWithNoContextIsLeftWithNone() throws {
         _ = SDL_GL_MakeCurrent(nil, nil)
         let backend = try SDLOffscreenRenderBackend()
