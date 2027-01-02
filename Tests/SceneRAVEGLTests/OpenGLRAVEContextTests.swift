@@ -216,6 +216,10 @@ private func vertex(_ x: Float, _ y: Float, _ z: Float = 0.5, _ color: (Float, F
         }
     }
 
+    @Test func aDeviceSaysWhatDraws() throws {
+        for (name, device) in try Self.devices() { #expect(!device.renderer.isEmpty, "\(name)") }
+    }
+
     @Test func sizesThatCannotBeAreRefused() throws {
         for (_, device) in try Self.devices() {
             #expect(try OpenGLRAVEContext(device: device, width: 0, height: 4) == nil)
