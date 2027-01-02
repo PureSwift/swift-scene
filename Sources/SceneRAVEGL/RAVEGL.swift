@@ -60,6 +60,7 @@ struct RAVEGLFunctions {
     let uniform1i: @convention(c) (Int32, Int32) -> Void
     let uniform1f: @convention(c) (Int32, Float) -> Void
     let uniform2f: @convention(c) (Int32, Float, Float) -> Void
+    let getString: @convention(c) (Enum) -> UnsafePointer<UInt8>?
     let drawArrays: @convention(c) (Enum, Int32, Int32) -> Void
     let texImage: @convention(c) (Enum, Int32, Int32, Int32, Int32, Int32, Enum, Enum, UnsafeRawPointer?) -> Void
     let texParameter: @convention(c) (Enum, Enum, Int32) -> Void
@@ -121,6 +122,7 @@ struct RAVEGLFunctions {
         uniform1i = try load("glUniform1i")
         uniform1f = try load("glUniform1f")
         uniform2f = try load("glUniform2f")
+        getString = try load("glGetString")
         drawArrays = try load("glDrawArrays")
         texImage = try load("glTexImage2D")
         texParameter = try load("glTexParameteri")
@@ -140,6 +142,7 @@ struct RAVEGLFunctions {
 
 /// The constants used, from the OpenGL registry.
 enum GL {
+    static let renderer: UInt32 = 0x1F01
     static let triangles: UInt32 = 4
     static let colorBit: UInt32 = 0x4000, depthBit: UInt32 = 0x100
     static let depthTest: UInt32 = 0x0B71, blend: UInt32 = 0x0BE2, cullFace: UInt32 = 0x0B44
